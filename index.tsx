@@ -2,6 +2,7 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import './index.css';
+import posthog, { isPostHogConfigured } from './lib/posthog.ts';
 import App from './App.tsx';
 
 // Register Service Worker for Outdoor Offline Field Mode
@@ -31,3 +32,7 @@ root.render(
     <App />
   </React.StrictMode>
 );
+
+if (isPostHogConfigured) {
+  posthog.logger.info('web_app_rendered', { runtime: 'browser' });
+}

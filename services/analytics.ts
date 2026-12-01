@@ -1,4 +1,5 @@
 import { recordUsageEventToFirestore, UsageEventType } from './superAdminService.ts';
+import posthog, { isPostHogConfigured } from '../lib/posthog.ts';
 
 declare global {
   interface Window {
@@ -164,9 +165,28 @@ function sanitizeAnalyticsParams(params?: Record<string, any>): Record<string, a
   return clean;
 }
 
+const posthogEvents = new Set<keyof AnalyticsEventParams>([
+  'hero_cta_click',
+  'signup_start',
+  'sign_up',
+  'login',
+  'demo_click',
+  'lesson_planner_click',
+  'fitness_assessment_click',
+  'assessment_click',
+  'report_preview',
+  'pricing_view',
+  'feature_click',
+  'tool_used',
+  'resource_downloaded',
+  'resource_viewed',
+  'resource_shared',
+  'profile_created',
+]);
+
 /**
  * Safely track custom GA4 events using window.gtag with data-minimization guardrails,
- * and mirror sanitized tool/download usage into Firestore usage_events for Super Admin insights.
+ * mirror selected product actions to PostHog, and record tool/download usage in Firestore.
  */
 export function trackEvent<K extends keyof AnalyticsEventParams>(
   eventName: K,
@@ -174,6 +194,16 @@ export function trackEvent<K extends keyof AnalyticsEventParams>(
 ): void {
   try {
     const sanitized = sanitizeAnalyticsParams(params);
+
+    if (isPostHogConfigured && posthogEvents.has(eventName)) {
+      try {
+        // Event names describe the completed action. Properties stay out of PostHog because
+        // some existing GA4 call sites derive them from user-provided resource content.
+        posthog.capture(eventName);
+      } catch (error) {
+        console.warn('[PostHog] Error tracking event:', error);
+      }
+    }
 
     if (typeof window !== 'undefined' && typeof window.gtag === 'function') {
       window.gtag('event', eventName, sanitized);

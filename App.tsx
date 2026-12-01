@@ -96,6 +96,7 @@ import { onAuthStateChanged, User as FirebaseUser, signOut } from 'firebase/auth
 import { trackEvent } from './services/analytics.ts';
 import { toast, SHOW_TOAST_EVENT, SHOW_CONFIRM_EVENT, ToastConfig, ConfirmConfig } from './services/toast.ts';
 import { userActivityService } from './services/userActivityService.ts';
+import posthog, { isPostHogConfigured } from './lib/posthog.ts';
 import { isBrandSuperAdmin } from './types.ts';
 
 type Tab = 'dashboard' | 'super-admin-dashboard' | 'cbse-physical-education' | 'khelo-india-fitness-assessment' | 'ai-pe-lesson-planner' | 'physical-education-assessment' | 'planner' | 'yearly' | 'weekly-planner' | 'skillmastery' | 'workload-planner' | 'compliance' | 'tools' | 'theory' | 'khelo' | 'rules' | 'fitness' | 'cbse-practical' | 'physical-development' | 'coaching-assessment' | 'coaching-academy' | 'testpaper' | 'tournament-fixtures' | 'parentletters' | 'widgets' | 'school-results' | 'school-students' | 'school-teams' | 'school-overview' | 'school-admin' | 'skill-analysis' | 'logs' | 'fitness-reports' | 'about' | 'contact' | 'privacy' | 'principal-dashboard' | 'department-office' | 'brand-welcome' | 'subscription-plans';
@@ -848,6 +849,7 @@ const App: React.FC = () => {
   const [showOnboardingModal, setShowOnboardingModal] = useState(false);
   const [toasts, setToasts] = useState<ToastConfig[]>([]);
   const [confirmDialog, setConfirmDialog] = useState<ConfirmConfig | null>(null);
+  const identifiedUserIdRef = useRef<string | null>(null);
   const mainRef = useRef<HTMLElement>(null);
 
   // Link-sharing and direct hash deep link handler for athletic merit reports
@@ -949,6 +951,20 @@ const App: React.FC = () => {
       setUser(currentUser);
       setIsAuthReady(true);
       if (currentUser) {
+        if (isPostHogConfigured) {
+          if (identifiedUserIdRef.current && identifiedUserIdRef.current !== currentUser.uid) {
+            posthog.reset();
+          }
+
+          if (identifiedUserIdRef.current !== currentUser.uid) {
+            const personProperties: Record<string, string> = {};
+            if (currentUser.email) personProperties.email = currentUser.email;
+            if (currentUser.displayName) personProperties.name = currentUser.displayName;
+            posthog.identify(currentUser.uid, personProperties);
+            identifiedUserIdRef.current = currentUser.uid;
+          }
+        }
+
         setIsAuthView(false); // Reset auth view when user logs in
         userActivityService.ensureUserProfileAndSession(currentUser).catch(() => {});
 
@@ -978,6 +994,11 @@ const App: React.FC = () => {
           toast.success(`Welcome back, ${name}!`);
           sessionStorage.setItem('welcome_notified', 'true');
         }
+      } else if (identifiedUserIdRef.current) {
+        if (isPostHogConfigured) {
+          posthog.reset();
+        }
+        identifiedUserIdRef.current = null;
       }
     }, (error) => {
       console.error("Auth state change error:", error);
