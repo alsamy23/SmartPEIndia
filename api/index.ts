@@ -3,6 +3,7 @@ import { GoogleGenAI } from "@google/genai";
 import * as genAiPackage from "@google/genai";
 const ThinkingLevel = (genAiPackage as any).ThinkingLevel;
 import Groq from "groq-sdk";
+import { captureAiGeneration, type AiObservabilityContext } from "./posthog.js";
 import "dotenv/config";
 import path from "path";
 import { fileURLToPath } from "url";
@@ -144,6 +145,21 @@ async function verifyFirebaseIdToken(token: string): Promise<VerifiedTokenPayloa
 interface AuthenticatedRequest extends express.Request {
   user?: VerifiedTokenPayload;
 }
+
+const aiIdentifierPattern = /^[A-Za-z0-9\-_~.@()!':|]+$/;
+
+const getAiObservabilityContext = (req: AuthenticatedRequest): AiObservabilityContext => {
+  const readHeader = (name: string) => {
+    const value = req.headers[name];
+    return typeof value === "string" && aiIdentifierPattern.test(value) ? value : undefined;
+  };
+
+  return {
+    distinctId: req.user?.uid,
+    sessionId: readHeader("x-posthog-ai-session-id") || `process-${process.pid}`,
+    traceId: readHeader("x-posthog-ai-trace-id") || crypto.randomUUID(),
+  };
+};
 
 const optionalAuth = async (req: AuthenticatedRequest, res: express.Response, next: express.NextFunction) => {
   const authHeader = req.headers.authorization;
@@ -1142,6 +1158,7 @@ apiRouter.post("/ai/generate", optionalAuth, async (req: AuthenticatedRequest, r
     }
 
     const { model, contents, config } = req.body;
+    const aiContext = getAiObservabilityContext(req);
 
     // Input length & shape validation before dispatching upstream
     if (model !== undefined && (typeof model !== "string" || model.length > 120)) {
@@ -1239,6 +1256,7 @@ apiRouter.post("/ai/generate", optionalAuth, async (req: AuthenticatedRequest, r
                 finalConfig.thinkingConfig = { thinkingLevel: "LOW" };
               }
 
+              const generationStartedAt = Date.now();
               const response = await ai.models.generateContent({
                 model: currentModel,
                 contents: formattedContents,
@@ -1249,6 +1267,18 @@ apiRouter.post("/ai/generate", optionalAuth, async (req: AuthenticatedRequest, r
               });
 
               clearTimeout(timeoutTimer);
+              captureAiGeneration({
+                context: aiContext,
+                input: formattedContents,
+                latency: (Date.now() - generationStartedAt) / 1000,
+                model: currentModel,
+                output: [{ role: "assistant", content: response.text || "" }],
+                provider: "gemini",
+                usage: {
+                  input_tokens: response.usageMetadata?.promptTokenCount,
+                  output_tokens: response.usageMetadata?.candidatesTokenCount,
+                },
+              });
               return res.json({
                 text: response.text,
                 provider: "gemini",
@@ -1338,17 +1368,28 @@ apiRouter.post("/ai/generate", optionalAuth, async (req: AuthenticatedRequest, r
         for (const gModel of groqModels) {
           for (const useResponseFormat of (isJson ? [true, false] : [false])) {
             try {
+              const messages = [
+                { role: "system", content: systemPrompt },
+                { role: "user", content: promptText }
+              ];
+              const generationStartedAt = Date.now();
               const completion = await groq.chat.completions.create({
-                messages: [
-                  { role: "system", content: systemPrompt },
-                  { role: "user", content: promptText }
-                ],
+                messages,
                 model: gModel,
                 ...(useResponseFormat ? { response_format: { type: "json_object" as const } } : {})
               });
 
               const outText = completion.choices[0]?.message?.content;
               if (outText) {
+                captureAiGeneration({
+                  context: aiContext,
+                  input: messages,
+                  latency: (Date.now() - generationStartedAt) / 1000,
+                  model: gModel,
+                  output: [{ role: "assistant", content: outText }],
+                  provider: "groq",
+                  usage: completion.usage,
+                });
                 return res.json({
                   text: outText,
                   provider: "groq",
@@ -1397,6 +1438,11 @@ apiRouter.post("/ai/generate", optionalAuth, async (req: AuthenticatedRequest, r
             const orAbort = new AbortController();
             const orTimer = setTimeout(() => orAbort.abort(), 16000);
             try {
+              const messages = [
+                { role: "system", content: systemPrompt },
+                { role: "user", content: promptText }
+              ];
+              const generationStartedAt = Date.now();
               const orRes = await fetch("https://openrouter.ai/api/v1/chat/completions", {
                 method: "POST",
                 headers: {
@@ -1407,10 +1453,7 @@ apiRouter.post("/ai/generate", optionalAuth, async (req: AuthenticatedRequest, r
                 },
                 body: JSON.stringify({
                   model: orModel,
-                  messages: [
-                    { role: "system", content: systemPrompt },
-                    { role: "user", content: promptText }
-                  ],
+                  messages,
                   ...(useResponseFormat ? { response_format: { type: "json_object" } } : {})
                 }),
                 signal: orAbort.signal
@@ -1434,6 +1477,15 @@ apiRouter.post("/ai/generate", optionalAuth, async (req: AuthenticatedRequest, r
               const orData: any = await orRes.json();
               const textOut = orData?.choices?.[0]?.message?.content;
               if (textOut) {
+                captureAiGeneration({
+                  context: aiContext,
+                  input: messages,
+                  latency: (Date.now() - generationStartedAt) / 1000,
+                  model: orModel,
+                  output: [{ role: "assistant", content: textOut }],
+                  provider: "openrouter",
+                  usage: orData?.usage,
+                });
                 return res.json({
                   text: textOut,
                   provider: "openrouter",
@@ -1488,6 +1540,7 @@ apiRouter.post("/ai/generate", optionalAuth, async (req: AuthenticatedRequest, r
 // Dedicated Audio Transcription Endpoint (Protected by User/IP Rate Limiting & Optional Auth)
 apiRouter.post("/ai/transcribe", express.json({ limit: "15mb" }), optionalAuth, async (req: AuthenticatedRequest, res) => {
   try {
+    const aiContext = getAiObservabilityContext(req);
     const clientIp = getClientIp(req);
     const isAuthenticatedUser = Boolean(req.user?.uid);
     const userKey = isAuthenticatedUser ? `u:${req.user!.uid}` : `ip:${clientIp}`;
@@ -1548,13 +1601,13 @@ apiRouter.post("/ai/transcribe", express.json({ limit: "15mb" }), optionalAuth, 
 
         for (const currentModel of modelsToTry) {
           try {
+            const transcriptionPrompt = prompt || "Listen to this audio recording carefully and transcribe the spoken words verbatim. Keep all sports terms, referee rules, drill positions, player names, and numbers exact. Return ONLY the transcribed text. Do NOT add commentary, conversational replies, quotes, or pleasantries.";
+            const generationStartedAt = Date.now();
             const response = await ai.models.generateContent({
               model: currentModel,
               contents: [
                 audioPart,
-                { 
-                  text: prompt || "Listen to this audio recording carefully and transcribe the spoken words verbatim. Keep all sports terms, referee rules, drill positions, player names, and numbers exact. Return ONLY the transcribed text. Do NOT add commentary, conversational replies, quotes, or pleasantries."
-                }
+                { text: transcriptionPrompt }
               ],
               config: {
                 systemInstruction: "You are a professional Physical Education & Sports audio speech-to-text transcriber. Transcribe exactly what is spoken in the audio without adding conversational replies, pleasantries, or explanations. If no speech is detected, output nothing."
@@ -1562,6 +1615,18 @@ apiRouter.post("/ai/transcribe", express.json({ limit: "15mb" }), optionalAuth, 
             });
 
             const transcription = response.text || "";
+            captureAiGeneration({
+              context: aiContext,
+              input: [{ role: "user", content: [{ type: "audio", mimeType: audioPart.inlineData.mimeType }, { type: "text", text: transcriptionPrompt }] }],
+              latency: (Date.now() - generationStartedAt) / 1000,
+              model: currentModel,
+              output: [{ role: "assistant", content: transcription }],
+              provider: "gemini",
+              usage: {
+                input_tokens: response.usageMetadata?.promptTokenCount,
+                output_tokens: response.usageMetadata?.candidatesTokenCount,
+              },
+            });
 
             return res.json({
               text: transcription.trim(),

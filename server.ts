@@ -1,4 +1,6 @@
 import app from "./api/index.js";
+import { shutdownPostHog } from "./api/posthog.js";
+import { logPostHogServerInfo, shutdownPostHogLogs } from "./api/posthog-logs.js";
 import path from "path";
 import express from "express";
 import "dotenv/config";
@@ -7,6 +9,23 @@ import "dotenv/config";
 const portArgIndex = process.argv.indexOf("--port");
 const portArg = portArgIndex !== -1 ? parseInt(process.argv[portArgIndex + 1], 10) : undefined;
 const PORT = portArg || 3000;
+let isShuttingDown = false;
+let server: ReturnType<typeof app.listen> | undefined;
+
+const shutdown = () => {
+  if (isShuttingDown) return;
+  isShuttingDown = true;
+  void Promise.allSettled([shutdownPostHog(), shutdownPostHogLogs()]).finally(() => {
+    if (server) {
+      server.close(() => process.exit(0));
+    } else {
+      process.exit(0);
+    }
+  });
+};
+
+process.once("SIGINT", shutdown);
+process.once("SIGTERM", shutdown);
 
 async function startServer() {
   if (process.env.NODE_ENV !== "production") {
@@ -30,8 +49,12 @@ async function startServer() {
     });
   }
 
-  app.listen(PORT, "0.0.0.0", () => {
+  server = app.listen(PORT, "0.0.0.0", () => {
     console.log(`Server running on http://localhost:${PORT}`);
+    logPostHogServerInfo("server_listening", {
+      port: PORT,
+      runtime_mode: process.env.NODE_ENV || "development",
+    });
   });
 }
 

@@ -1,10 +1,27 @@
 import { BoardType, LessonPlan, YearlyPlan, TheoryContent, Language, FitnessAssessment, BiomechanicsConcept, TestPaper } from "../types.ts";
 import { auth } from "./firebase.ts";
+import posthog from "../lib/posthog.ts";
 import { reportAIFailure } from "./telemetryService.ts";
 import { getComprehensiveMindMapFallback, getComprehensiveTheoryFallback } from "./cbseTheoryDatabase.ts";
 import { buildGamesRubricFallback, buildUnitPlanFallback, buildAIToolContentFallback, buildTestPaperFallback } from "./toolFallbacks.ts";
 
-export const callAIBase = async (payload: any, retries = 2): Promise<any> => {
+interface AiRequestContext {
+  sessionId: string;
+  traceId: string;
+}
+
+const browserAiSessionId = crypto.randomUUID();
+
+const createAiRequestContext = (): AiRequestContext => ({
+  sessionId: posthog.get_session_id() || browserAiSessionId,
+  traceId: crypto.randomUUID(),
+});
+
+export const callAIBase = async (
+  payload: any,
+  retries = 2,
+  aiContext: AiRequestContext = createAiRequestContext()
+): Promise<any> => {
   // Map deprecated/legacy names to current best supported model
   const m = (payload.model || "").toLowerCase();
   if (m.includes("3.1-pro") || m.includes("pro-preview") || m.includes("pro")) {
@@ -29,7 +46,11 @@ export const callAIBase = async (payload: any, retries = 2): Promise<any> => {
   const timeoutId = setTimeout(() => controller.abort(), 90000); 
   
   try {
-    const headers: Record<string, string> = { "Content-Type": "application/json" };
+    const headers: Record<string, string> = {
+      "Content-Type": "application/json",
+      "X-PostHog-AI-Session-Id": aiContext.sessionId,
+      "X-PostHog-AI-Trace-Id": aiContext.traceId,
+    };
     if (auth.currentUser) {
       try {
         const idToken = await auth.currentUser.getIdToken();
@@ -93,7 +114,7 @@ export const callAIBase = async (payload: any, retries = 2): Promise<any> => {
       if (errorData?.originalError) error.originalError = errorData.originalError;
 
       if (retries > 0 && !error.nonRetryable && response.status >= 500) {
-        return callAIBase(payload, retries - 1);
+        return callAIBase(payload, retries - 1, aiContext);
       }
       throw error;
     }
@@ -130,7 +151,7 @@ export const callAIBase = async (payload: any, retries = 2): Promise<any> => {
         /failed to fetch|networkerror|load failed|network request failed/i.test(error?.message || ''));
 
     if (retries > 0 && !error?.nonRetryable && !error?.status && isFetchNetworkFailure) {
-      return callAIBase(payload, retries - 1);
+      return callAIBase(payload, retries - 1, aiContext);
     }
 
     const finalError: any = isFetchNetworkFailure
