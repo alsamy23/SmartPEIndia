@@ -202,25 +202,34 @@
             }
         }
     </style>
-    <!-- Google Analytics GA4 -->
+    <!-- Google Analytics GA4 (Google tag) -->
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-TYN05R4X9Q" onload="window.__smartpeGtagScriptLoaded=true" onerror="window.__smartpeGtagScriptError=true"></script>
     <script>
       window.dataLayer = window.dataLayer || [];
-      function gtag(){dataLayer.push(arguments);}
+      function gtag(){window.dataLayer.push(arguments);}
+      window.gtag = gtag;
       gtag('js', new Date());
 
       (function() {
-        var trackingId = '%VITE_GA_MEASUREMENT_ID%';
-        if (!trackingId || trackingId.startsWith('%VITE_') || trackingId === '') {
-          trackingId = 'G-TYN05R4X9Q';
-        }
+        var envTrackingId = '%VITE_GA_MEASUREMENT_ID%';
+        var defaultId = 'G-TYN05R4X9Q';
+        var trackingId = (envTrackingId && !envTrackingId.startsWith('%VITE_') && envTrackingId.trim() !== '')
+          ? envTrackingId.trim()
+          : defaultId;
         window.GA_MEASUREMENT_ID = trackingId;
-        
-        var script = document.createElement('script');
-        script.async = true;
-        script.src = 'https://www.googletagmanager.com/gtag/js?id=' + trackingId;
-        document.head.appendChild(script);
-        
-        gtag('config', trackingId);
+
+        if (trackingId !== defaultId) {
+          var customScript = document.createElement('script');
+          customScript.async = true;
+          customScript.src = 'https://www.googletagmanager.com/gtag/js?id=' + encodeURIComponent(trackingId);
+          customScript.onload = function() { window.__smartpeGtagScriptLoaded = true; };
+          customScript.onerror = function() { window.__smartpeGtagScriptError = true; };
+          document.head.appendChild(customScript);
+        }
+
+        gtag('config', trackingId, {
+          send_page_view: true
+        });
       })();
     </script>
 </head>

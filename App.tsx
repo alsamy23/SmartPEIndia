@@ -55,6 +55,7 @@ import StudentManagement from './components/StudentManagement.tsx';
 import TeamManagement from './components/TeamManagement.tsx';
 import TestPaperGenerator from './components/TestPaperGenerator.tsx';
 import TournamentMaker from './components/TournamentMaker.tsx';
+import LiveTournamentViewer from './components/tournament/LiveTournamentViewer.tsx';
 import ParentLetters from './components/ParentLetters.tsx';
 import ClassroomWidgets from './components/ClassroomWidgets.tsx';
 import Disclaimer from './components/Disclaimer.tsx';
@@ -93,7 +94,7 @@ import { fitnessService } from './services/fitnessService.ts';
 import { offlineCacheService } from './services/offlineCacheService.ts';
 import { auth } from './services/firebase.ts';
 import { onAuthStateChanged, User as FirebaseUser, signOut } from 'firebase/auth';
-import { trackEvent } from './services/analytics.ts';
+import { trackEvent, trackPageView } from './services/analytics.ts';
 import { toast, SHOW_TOAST_EVENT, SHOW_CONFIRM_EVENT, ToastConfig, ConfirmConfig } from './services/toast.ts';
 import { userActivityService } from './services/userActivityService.ts';
 import { isBrandSuperAdmin } from './types.ts';
@@ -187,6 +188,22 @@ const PROTECTED_ROUTE_COPY: Record<string, { title: string; subtitle: string; ba
     title: 'Sign In Required for Super Admin Hub',
     subtitle: 'Sign in with the authorized brand administrator account to view registered schools, teachers, and platform analytics.',
   },
+};
+
+// Helper to extract live tournament ID from /live/:id or ?live=:id
+const getLiveTournamentIdFromLocation = (): string | null => {
+  if (typeof window === 'undefined') return null;
+  const pathname = window.location.pathname || '';
+  const pathMatch = /^\/live\/([a-zA-Z0-9_-]+)\/?$/i.exec(pathname);
+  if (pathMatch && pathMatch[1]) {
+    return pathMatch[1];
+  }
+  const searchParams = new URLSearchParams(window.location.search);
+  const queryId = searchParams.get('live');
+  if (queryId && /^[a-zA-Z0-9_-]+$/.test(queryId)) {
+    return queryId;
+  }
+  return null;
 };
 
 // Helper to determine initial tab from URL pathname, query, or hash
@@ -849,6 +866,11 @@ const App: React.FC = () => {
   const [isFeedbackModalOpen, setIsFeedbackModalOpen] = useState(false);
   const [spotlightInfo, setSpotlightInfo] = useState<SpotlightData | null>(null);
   const [showOnboardingModal, setShowOnboardingModal] = useState(false);
+  const [liveTournamentId, setLiveTournamentId] = useState<string | null>(() => getLiveTournamentIdFromLocation());
+  const liveTournamentIdRef = useRef<string | null>(liveTournamentId);
+  useEffect(() => {
+    liveTournamentIdRef.current = liveTournamentId;
+  }, [liveTournamentId]);
   const [toasts, setToasts] = useState<ToastConfig[]>([]);
   const [confirmDialog, setConfirmDialog] = useState<ConfirmConfig | null>(null);
   const mainRef = useRef<HTMLElement>(null);
@@ -914,7 +936,39 @@ const App: React.FC = () => {
     }
   }, [activeTab, isAuthView]);
 
-  // Listen for browser popstate events (Forward/Back button navigation across paths and /login)
+  // Emit standard GA4 page_view events for SPA route transitions (skipping initial load handled by index.html)
+  const initialGaRouteHandledRef = useRef(false);
+  const lastTrackedGaPathRef = useRef<string>(
+    typeof window !== 'undefined' ? window.location.pathname : '/'
+  );
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    if (!initialGaRouteHandledRef.current) {
+      initialGaRouteHandledRef.current = true;
+      lastTrackedGaPathRef.current = window.location.pathname || '/';
+      return;
+    }
+
+    const timer = setTimeout(() => {
+      const targetPath = liveTournamentId
+        ? `/live/${liveTournamentId}`
+        : isAuthView
+          ? '/login'
+          : (TAB_ROUTES[activeTab] || window.location.pathname || '/');
+      if (targetPath && targetPath !== lastTrackedGaPathRef.current) {
+        lastTrackedGaPathRef.current = targetPath;
+        trackPageView({
+          page_path: targetPath,
+          page_title: document.title,
+          page_location: `${window.location.origin}${targetPath}`
+        });
+      }
+    }, 80);
+
+    return () => clearTimeout(timer);
+  }, [activeTab, liveTournamentId, isAuthView]);
+
+  // Listen for browser popstate events (Forward/Back button navigation across paths, /live/:id, and /login)
   useEffect(() => {
     const handlePopState = () => {
       const currentPath = window.location.pathname.replace(/^\/+/, '').replace(/\/+$/, '').toLowerCase();
@@ -922,8 +976,12 @@ const App: React.FC = () => {
         setIsAuthView(true);
       } else {
         setIsAuthView(false);
-        const resolvedTab = getInitialTab();
-        setActiveTab(resolvedTab);
+        const liveId = getLiveTournamentIdFromLocation();
+        setLiveTournamentId(liveId);
+        if (!liveId) {
+          const resolvedTab = getInitialTab();
+          setActiveTab(resolvedTab);
+        }
       }
     };
 
@@ -934,17 +992,37 @@ const App: React.FC = () => {
   const openAuth = useCallback(() => {
     setIsAuthView(true);
     if (typeof window !== 'undefined' && window.location.pathname !== '/login') {
-      window.history.pushState({ authOpen: true, tab: activeTab }, '', '/login');
+      window.history.pushState({ authOpen: true, tab: activeTab, liveTournamentId }, '', '/login');
     }
-  }, [activeTab]);
+  }, [activeTab, liveTournamentId]);
 
   const handleCloseAuth = useCallback(() => {
     setIsAuthView(false);
     if (typeof window !== 'undefined' && window.location.pathname === '/login') {
-      const targetPath = TAB_ROUTES[activeTab] || '/';
-      window.history.replaceState({ tab: activeTab }, '', targetPath);
+      const targetPath = liveTournamentId ? `/live/${liveTournamentId}` : (TAB_ROUTES[activeTab] || '/');
+      window.history.replaceState({ tab: activeTab, liveTournamentId }, '', targetPath);
     }
-  }, [activeTab]);
+  }, [activeTab, liveTournamentId]);
+
+  const openLiveTournament = useCallback((id: string) => {
+    if (!id) return;
+    setLiveTournamentId(id);
+    setIsAuthView(false);
+    if (typeof window !== 'undefined') {
+      const target = `/live/${id}`;
+      if (window.location.pathname !== target) {
+        window.history.pushState({ liveTournamentId: id }, '', target);
+      }
+    }
+  }, []);
+
+  const exitLiveTournament = useCallback(() => {
+    setLiveTournamentId(null);
+    setActiveTab('tournament-fixtures');
+    if (typeof window !== 'undefined') {
+      window.history.pushState({ tab: 'tournament-fixtures' }, '', '/tournament-fixtures');
+    }
+  }, []);
   
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (currentUser: FirebaseUser | null) => {
@@ -955,8 +1033,9 @@ const App: React.FC = () => {
         setIsAuthView(false); // Reset auth view when user logs in
         userActivityService.ensureUserProfileAndSession(currentUser).catch(() => {});
 
+        const activeLiveId = liveTournamentIdRef.current;
         let landedOnSuperAdmin = false;
-        if (isVerifiedSuperAdminUser(currentUser)) {
+        if (!activeLiveId && isVerifiedSuperAdminUser(currentUser)) {
           if (sessionStorage.getItem('smartpe_superadmin_landed') !== currentUser.uid) {
             sessionStorage.setItem('smartpe_superadmin_landed', currentUser.uid);
             const currentPath = window.location.pathname.replace(/^\/+/, '').replace(/\/+$/, '').toLowerCase();
@@ -969,7 +1048,7 @@ const App: React.FC = () => {
         }
 
         if (!landedOnSuperAdmin && window.location.pathname === '/login') {
-          const fallbackPath = TAB_ROUTES[getInitialTab()] || '/';
+          const fallbackPath = activeLiveId ? `/live/${activeLiveId}` : (TAB_ROUTES[getInitialTab()] || '/');
           window.history.replaceState({}, '', fallbackPath);
         }
 
@@ -1319,7 +1398,7 @@ const App: React.FC = () => {
         return <Dashboard apiStatus={apiStatus} debugInfo={debugInfo} onTestConnection={handleTestConnection} isTesting={isTesting} onNavigate={handleTabChange} />;
       case 'fitness-reports': return <FitnessReports initialStudentId={selectedReportStudentId || undefined} />;
       case 'testpaper': return <TestPaperGenerator />;
-      case 'tournament-fixtures': return <TournamentMaker />;
+      case 'tournament-fixtures': return <TournamentMaker user={user} onOpenAuth={openAuth} onOpenLiveView={openLiveTournament} />;
       case 'parentletters': return <ParentLetters />;
       case 'widgets': return <ClassroomWidgets />;
       case 'skill-analysis': return <SkillAnalysis />;
@@ -1348,6 +1427,42 @@ const App: React.FC = () => {
       <ErrorBoundary>
         <Auth onBack={handleCloseAuth} />
       </ErrorBoundary>
+    );
+  }
+
+  if (liveTournamentId) {
+    return (
+      <HelmetProvider>
+        <ErrorBoundary>
+          <div className="font-sans">
+            <div className="fixed top-20 right-4 sm:right-6 z-[200] space-y-3 max-w-sm w-[calc(100%-2rem)] sm:w-full pointer-events-none">
+              {toasts.map(t => (
+                <div
+                  key={t.id}
+                  className="p-4 rounded-2xl shadow-xl border-4 border-slate-900 pointer-events-auto flex items-center space-x-3 text-xs font-black uppercase tracking-wider animate-slide-up bg-white text-slate-900"
+                >
+                  <div className={`w-3.5 h-3.5 rounded-full flex-shrink-0 ${
+                    t.type === 'success' ? 'bg-emerald-500' : t.type === 'error' ? 'bg-rose-500' : 'bg-[#D4A017]'
+                  }`} />
+                  <p className="flex-1 text-slate-900 leading-tight">{t.message}</p>
+                  <button
+                    onClick={() => setToasts(prev => prev.filter(item => item.id !== t.id))}
+                    className="p-1 hover:bg-slate-100 rounded text-slate-400 hover:text-slate-900 transition-colors pointer-events-auto"
+                  >
+                    <X size={14} />
+                  </button>
+                </div>
+              ))}
+            </div>
+            <LiveTournamentViewer
+              tournamentId={liveTournamentId}
+              user={user}
+              onOpenAuth={openAuth}
+              onExitLive={exitLiveTournament}
+            />
+          </div>
+        </ErrorBoundary>
+      </HelmetProvider>
     );
   }
 

@@ -88,7 +88,6 @@ const Auth: React.FC<AuthProps> = ({ onBack }) => {
       const provider = new GoogleAuthProvider();
       const userCredential = await signInWithPopup(auth, provider);
       const user = userCredential.user;
-      userActivityService.markLoginRecordedForSession(user.uid);
 
       // Check if user already has a profile
       const userDocRef = doc(db, 'users', user.uid);
@@ -311,7 +310,6 @@ const Auth: React.FC<AuthProps> = ({ onBack }) => {
       if (isLogin) {
         const userCredential = await signInWithEmailAndPassword(auth, cleanInputEmail, password);
         const user = userCredential.user;
-        userActivityService.markLoginRecordedForSession(user.uid);
         // Determine active workspace from user document
         const userDocRef = doc(db, 'users', user.uid);
         const userSnap = await getDoc(userDocRef);
@@ -339,7 +337,6 @@ const Auth: React.FC<AuthProps> = ({ onBack }) => {
       } else {
         const userCredential = await createUserWithEmailAndPassword(auth, cleanInputEmail, password);
         const user = userCredential.user;
-        userActivityService.markLoginRecordedForSession(user.uid);
 
         await updateProfile(user, { displayName });
         if (!user.emailVerified) {

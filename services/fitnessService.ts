@@ -26,6 +26,7 @@ import {
   PracticalAssessment,
   isBrandSuperAdmin
 } from '../types';
+import { reconcileRegisteredUsers } from '../utils/userReconciliation';
 
 export enum OperationType {
   CREATE = 'create',
@@ -921,192 +922,36 @@ export const fitnessService = {
   getAllRegisteredUsers: async (): Promise<any[]> => {
     if (!auth.currentUser) return [];
     try {
-      const userMap = new Map<string, any>();
+      const [
+        usersSnap,
+        membersSnap,
+        schoolsSnap,
+        progsSnap,
+        loginSnap,
+        usageSnap,
+        feedbackSnap,
+        tournamentsSnap
+      ] = await Promise.all([
+        getDocs(collection(db, 'users')).catch(() => null),
+        getDocs(collection(db, 'schoolMembers')).catch(() => null),
+        getDocs(collection(db, 'schools')).catch(() => null),
+        getDocs(collection(db, 'academic_programs')).catch(() => null),
+        getDocs(query(collection(db, 'login_activity'), orderBy('timestamp', 'desc'), limit(1000))).catch(() => null),
+        getDocs(query(collection(db, 'usage_events'), orderBy('timestamp', 'desc'), limit(1000))).catch(() => null),
+        getDocs(query(collection(db, 'teacher_feedback'), orderBy('createdAt', 'desc'), limit(200))).catch(() => null),
+        getDocs(collection(db, 'tournaments')).catch(() => null)
+      ]);
 
-      // 1. Fetch from 'users' collection
-      try {
-        const usersSnap = await getDocs(collection(db, 'users'));
-        usersSnap.docs.forEach(doc => {
-          const data = doc.data();
-          userMap.set(doc.id, { uid: doc.id, ...data });
-        });
-      } catch (e) {}
-
-      // 2. Fetch from 'schoolMembers' collection to supplement missing users or names
-      try {
-        const membersSnap = await getDocs(collection(db, 'schoolMembers'));
-        membersSnap.docs.forEach(doc => {
-          const data = doc.data();
-          const uid = data.uid || doc.id;
-          const existing = userMap.get(uid);
-          if (existing) {
-            if (!existing.displayName && data.displayName) existing.displayName = data.displayName;
-            if (!existing.email && data.email) existing.email = data.email;
-            if (!existing.schoolName && data.schoolName) existing.schoolName = data.schoolName;
-            if (!existing.role && data.role) existing.role = data.role;
-          } else {
-            userMap.set(uid, {
-              uid,
-              displayName: data.displayName || (data.email ? data.email.split('@')[0] : 'Educator'),
-              email: data.email || '',
-              schoolName: data.schoolName || 'School',
-              role: data.role || 'teacher',
-              workspaceType: 'school',
-              createdAt: data.createdAt || new Date().toISOString()
-            });
-          }
-        });
-      } catch (e) {}
-
-      // 3. Fetch from 'academic_programs' to supplement coaches whose records might not be in 'users'
-      try {
-        const progsSnap = await getDocs(collection(db, 'academic_programs'));
-        progsSnap.docs.forEach(doc => {
-          const prog = doc.data();
-          const progName = prog.programName || 'Sports Academy';
-
-          // Head coach
-          if (prog.headCoachId) {
-            const existing = userMap.get(prog.headCoachId);
-            if (existing) {
-              if (!existing.academyName) existing.academyName = progName;
-              if (existing.workspaceType !== 'school') existing.workspaceType = 'academy';
-            } else {
-              userMap.set(prog.headCoachId, {
-                uid: prog.headCoachId,
-                displayName: prog.headCoachName || (prog.adminEmail ? prog.adminEmail.split('@')[0] : 'Head Coach'),
-                email: prog.adminEmail || '',
-                academyName: progName,
-                role: 'admin',
-                workspaceType: 'academy',
-                createdAt: prog.createdAt || new Date().toISOString()
-              });
-            }
-          }
-
-          // Teachers list in academy
-          if (Array.isArray(prog.teachersList)) {
-            prog.teachersList.forEach((teacher: any, idx: number) => {
-              const email = (teacher.email || '').trim().toLowerCase();
-              if (email) {
-                let foundUid = '';
-                for (const [uid, u] of userMap.entries()) {
-                  if (u.email?.toLowerCase() === email) {
-                    foundUid = uid;
-                    if (!u.displayName || u.displayName === 'Registered User') {
-                      u.displayName = teacher.name || email.split('@')[0];
-                    }
-                    u.academyName = progName;
-                    break;
-                  }
-                }
-                if (!foundUid) {
-                  const syntheticUid = `coach_${prog.id}_${idx}`;
-                  userMap.set(syntheticUid, {
-                    uid: syntheticUid,
-                    displayName: teacher.name || email.split('@')[0],
-                    email,
-                    academyName: progName,
-                    role: teacher.role || 'coach',
-                    workspaceType: 'academy',
-                    createdAt: teacher.addedAt || prog.createdAt || new Date().toISOString()
-                  });
-                }
-              }
-            });
-          }
-
-          // Coach emails array
-          if (Array.isArray(prog.coachEmails)) {
-            prog.coachEmails.forEach((cEmail: string, idx: number) => {
-              const email = (cEmail || '').trim().toLowerCase();
-              if (email) {
-                let found = false;
-                for (const u of userMap.values()) {
-                  if (u.email?.toLowerCase() === email) {
-                    found = true;
-                    const cName = prog.coachNames?.[idx];
-                    if (cName && (!u.displayName || u.displayName === 'Registered User')) {
-                      u.displayName = cName;
-                    }
-                    break;
-                  }
-                }
-                if (!found) {
-                  const cName = prog.coachNames?.[idx] || email.split('@')[0];
-                  const cUid = prog.coachUids?.[idx] || `coach_${prog.id}_c_${idx}`;
-                  userMap.set(cUid, {
-                    uid: cUid,
-                    displayName: cName,
-                    email,
-                    academyName: progName,
-                    role: 'coach',
-                    workspaceType: 'academy',
-                    createdAt: prog.createdAt || new Date().toISOString()
-                  });
-                }
-              }
-            });
-          }
-        });
-      } catch (e) {}
-
-      // 4. Reconcile login_activity so any authenticated UID whose users/{uid} doc was incomplete/missing still appears
-      // and loginCount accurately reflects recorded sessions
-      try {
-        const loginSnap = await getDocs(query(collection(db, 'login_activity'), orderBy('timestamp', 'desc'), limit(500)));
-        const activityStatsByUid = new Map<string, { count: number; latest?: string; email?: string; displayName?: string; schoolName?: string; workspaceType?: string }>();
-
-        loginSnap.docs.forEach(d => {
-          const log = d.data();
-          const uid = log.uid;
-          if (!uid) return;
-          const prev = activityStatsByUid.get(uid) || { count: 0 };
-          prev.count += 1;
-          if (!prev.latest || (log.timestamp && log.timestamp > prev.latest)) {
-            prev.latest = log.timestamp;
-            prev.email = log.email || prev.email;
-            prev.displayName = log.displayName || prev.displayName;
-            prev.schoolName = log.schoolName || prev.schoolName;
-            prev.workspaceType = log.workspaceType || prev.workspaceType;
-          }
-          activityStatsByUid.set(uid, prev);
-        });
-
-        for (const [uid, stat] of activityStatsByUid.entries()) {
-          const existing = userMap.get(uid);
-          if (existing) {
-            existing.loginCount = Math.max(Number(existing.loginCount || 0), stat.count, 1);
-            if (!existing.lastLoginAt && stat.latest) existing.lastLoginAt = stat.latest;
-            if (!existing.lastActiveAt && stat.latest) existing.lastActiveAt = stat.latest;
-            if (!existing.email && stat.email) existing.email = stat.email;
-            if (!existing.displayName && stat.displayName) existing.displayName = stat.displayName;
-            if (!existing.schoolName && stat.schoolName) existing.schoolName = stat.schoolName;
-          } else {
-            userMap.set(uid, {
-              uid,
-              displayName: stat.displayName || (stat.email ? stat.email.split('@')[0] : 'Educator'),
-              email: stat.email || '',
-              schoolName: stat.schoolName || 'School',
-              role: 'teacher',
-              workspaceType: stat.workspaceType === 'academy' ? 'academy' : 'school',
-              loginCount: stat.count,
-              lastLoginAt: stat.latest,
-              lastActiveAt: stat.latest,
-              createdAt: stat.latest || new Date().toISOString()
-            });
-          }
-        }
-      } catch (e) {}
-
-      // Clean up display names: if displayName is missing, infer from email
-      const result = Array.from(userMap.values()).map(u => ({
-        ...u,
-        loginCount: Math.max(Number(u.loginCount || 0), 1),
-        displayName: u.displayName || (u.email ? u.email.split('@')[0] : 'Registered User')
-      }));
-
-      return result;
+      return reconcileRegisteredUsers({
+        users: usersSnap ? usersSnap.docs.map(d => ({ uid: d.id, ...d.data() })) : [],
+        schoolMembers: membersSnap ? membersSnap.docs.map(d => ({ uid: d.id, ...d.data() })) : [],
+        schools: schoolsSnap ? schoolsSnap.docs.map(d => ({ id: d.id, ...d.data() })) : [],
+        academicPrograms: progsSnap ? progsSnap.docs.map(d => ({ id: d.id, ...d.data() })) : [],
+        loginActivity: loginSnap ? loginSnap.docs.map(d => ({ id: d.id, ...d.data() })) : [],
+        usageEvents: usageSnap ? usageSnap.docs.map(d => ({ id: d.id, ...d.data() })) : [],
+        feedbackList: feedbackSnap ? feedbackSnap.docs.map(d => ({ id: d.id, ...d.data() })) : [],
+        tournaments: tournamentsSnap ? tournamentsSnap.docs.map(d => ({ id: d.id, ...d.data() })) : []
+      });
     } catch (err) {
       logError(err, 'error', { context: 'getAllRegisteredUsers failed' });
       return [];

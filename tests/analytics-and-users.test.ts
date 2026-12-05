@@ -1,0 +1,178 @@
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { sanitizeAnalyticsParams } from '../services/analytics.ts';
+import { reconcileRegisteredUsers } from '../utils/userReconciliation.ts';
+
+describe('GA4 Privacy Sanitizer & Configuration Checks', () => {
+  it('strips student PII and scores while preserving safe page/tool telemetry', () => {
+    const cleaned = sanitizeAnalyticsParams({
+      page_path: '/fixtures',
+      page_title: 'Tournament Fixtures | SmartPE India',
+      tool_name: 'Knockout Bracket Generator',
+      studentName: 'Aarav Sharma',
+      roll_number: '12A-09',
+      score: 94,
+      marks: 28,
+      email: 'student@school.edu.in',
+      students: ['s1', 's2', 's3'],
+      tags: ['cbse', 'khelo-india', 'indoor'],
+      nested: {
+        medical: 'Asthma',
+        category: 'Sports'
+      }
+    });
+
+    assert.equal(cleaned.page_path, '/fixtures');
+    assert.equal(cleaned.page_title, 'Tournament Fixtures | SmartPE India');
+    assert.equal(cleaned.tool_name, 'Knockout Bracket Generator');
+    assert.equal(cleaned.tags, 3);
+    assert.deepEqual(cleaned.nested, { category: 'Sports' });
+
+    assert.equal('students' in cleaned, false);
+    assert.equal('studentName' in cleaned, false);
+    assert.equal('roll_number' in cleaned, false);
+    assert.equal('score' in cleaned, false);
+    assert.equal('marks' in cleaned, false);
+    assert.equal('email' in cleaned, false);
+  });
+
+  it('allows regional GA4 endpoints in vercel.json and firebase.json CSP headers', () => {
+    const vercelConfig = JSON.parse(fs.readFileSync(path.resolve('vercel.json'), 'utf8'));
+    const firebaseConfig = JSON.parse(fs.readFileSync(path.resolve('firebase.json'), 'utf8'));
+
+    const vercelCsp = vercelConfig.headers[0].headers.find((h: any) => h.key === 'Content-Security-Policy')?.value || '';
+    const firebaseCsp = firebaseConfig.hosting.headers[0].headers.find((h: any) => h.key === 'Content-Security-Policy')?.value || '';
+
+    for (const csp of [vercelCsp, firebaseCsp]) {
+      assert.match(csp, /https:\/\/\*\.google-analytics\.com/);
+      assert.match(csp, /https:\/\/\*\.analytics\.google\.com/);
+      assert.match(csp, /https:\/\/\*\.googletagmanager\.com/);
+      assert.match(csp, /https:\/\/stats\.g\.doubleclick\.net/);
+    }
+  });
+
+  it('includes static gtag.js script and window.gtag assignment in index.html and canonical sitemap in robots.txt', () => {
+    const indexHtml = fs.readFileSync(path.resolve('index.html'), 'utf8');
+    const robotsTxt = fs.readFileSync(path.resolve('public/robots.txt'), 'utf8');
+
+    assert.match(indexHtml, /https:\/\/www\.googletagmanager\.com\/gtag\/js\?id=G-TYN05R4X9Q/);
+    assert.match(indexHtml, /window\.gtag\s*=\s*gtag/);
+    assert.match(robotsTxt, /Sitemap:\s*https:\/\/smartpeindia\.app\/sitemap\.xml/);
+  });
+});
+
+describe('Super Admin User Reconciliation', () => {
+  it('merges cross-collection users, upgrades pending invites, ignores guests, and sorts active newest-first', () => {
+    const reconciled = reconcileRegisteredUsers({
+      users: [
+        {
+          uid: 'uid_older',
+          email: 'Principal@School.in',
+          displayName: 'Principal Rao',
+          schoolName: 'Delhi Public School',
+          role: 'admin',
+          workspaceType: 'school',
+          createdAt: '2026-11-01T08:00:00.000Z',
+          lastLoginAt: '2026-11-10T09:00:00.000Z',
+          loginCount: 3
+        }
+      ],
+      schoolMembers: [
+        {
+          uid: 'pending_123',
+          email: 'principal@school.in', // Same email as active user -> should merge, not duplicate
+          displayName: 'Invited Principal',
+          schoolName: 'Delhi Public School',
+          role: 'admin',
+          createdAt: '2026-10-25T08:00:00.000Z'
+        },
+        {
+          uid: 'pending_coach_999',
+          email: 'pending.coach@school.in',
+          displayName: 'Pending Coach',
+          schoolName: 'Delhi Public School',
+          role: 'teacher',
+          createdAt: '2026-12-04T10:00:00.000Z'
+        }
+      ],
+      academicPrograms: [
+        {
+          id: 'acad_1',
+          programName: 'Apex Badminton Academy',
+          headCoachId: 'uid_coach_head',
+          headCoachName: 'Coach Vikram',
+          adminEmail: 'vikram@academy.in',
+          createdAt: '2026-12-01T07:00:00.000Z',
+          coachEmails: ['assistant@academy.in'],
+          coachNames: ['Assistant Coach']
+        }
+      ],
+      loginActivity: [
+        {
+          uid: 'uid_new_teacher',
+          email: 'anita.pe@school.in',
+          displayName: 'Anita Verma',
+          schoolName: 'Kendriya Vidyalaya',
+          workspaceType: 'school',
+          timestamp: '2026-12-05T11:30:00.000Z'
+        },
+        {
+          uid: 'uid_new_teacher',
+          email: 'anita.pe@school.in',
+          displayName: 'Anita Verma',
+          schoolName: 'Kendriya Vidyalaya',
+          workspaceType: 'school',
+          timestamp: '2026-12-05T09:00:00.000Z'
+        }
+      ],
+      usageEvents: [
+        {
+          uid: 'guest',
+          userName: 'Anonymous Visitor',
+          timestamp: '2026-12-05T12:00:00.000Z'
+        },
+        {
+          uid: 'uid_coach_head',
+          userEmail: 'vikram@academy.in',
+          userName: 'Coach Vikram',
+          workspaceType: 'academy',
+          timestamp: '2026-12-04T18:00:00.000Z'
+        }
+      ],
+      tournaments: [
+        {
+          id: 'trn_1',
+          ownerUid: 'uid_tournament_host',
+          ownerName: 'District Sports Secretary',
+          createdAt: '2026-12-03T06:00:00.000Z',
+          updatedAt: '2026-12-03T15:00:00.000Z'
+        }
+      ]
+    });
+
+    // Guest should be ignored; pending_123 merged into uid_older
+    assert.equal(reconciled.some((u) => u.uid === 'guest'), false);
+    assert.equal(reconciled.some((u) => u.uid === 'pending_123'), false);
+
+    // Total unique entries: uid_new_teacher, uid_coach_head, uid_tournament_host, uid_older (4 active) + 2 invited_pending
+    const active = reconciled.filter((u) => u.accountStatus === 'active');
+    const invited = reconciled.filter((u) => u.accountStatus === 'invited_pending');
+    assert.equal(active.length, 4);
+    assert.equal(invited.length, 2);
+
+    // Active accounts appear before invited_pending, sorted newest active first
+    assert.equal(reconciled[0].uid, 'uid_new_teacher');
+    assert.equal(reconciled[0].loginCount, 2);
+    assert.equal(reconciled[1].uid, 'uid_coach_head');
+    assert.equal(reconciled[2].uid, 'uid_tournament_host');
+    assert.equal(reconciled[3].uid, 'uid_older');
+
+    // Pending invites keep 0 loginCount and sit after active accounts
+    for (const inv of invited) {
+      assert.equal(inv.loginCount, 0);
+      assert.equal(inv.accountStatus, 'invited_pending');
+    }
+  });
+});

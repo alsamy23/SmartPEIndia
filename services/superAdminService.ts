@@ -11,9 +11,10 @@ import {
   where
 } from 'firebase/firestore';
 import { auth, db } from './firebase.ts';
-import { fitnessService, School, SchoolMember } from './fitnessService.ts';
+import { School, SchoolMember } from './fitnessService.ts';
 import { LoginActivityRecord } from './userActivityService.ts';
 import { isBrandSuperAdmin } from '../types.ts';
+import { reconcileRegisteredUsers, ReconciledUserRecord } from '../utils/userReconciliation.ts';
 
 export enum OperationType {
   CREATE = 'create',
@@ -107,7 +108,7 @@ export interface SuperAdminOverviewData {
   schoolsWithTeachers: SchoolWithTeachers[];
   unassignedTeachers: SchoolMember[];
   totalAssignedTeachers: number;
-  registeredUsers: any[];
+  registeredUsers: ReconciledUserRecord[];
   academicPrograms: any[];
   totalAcademyCoaches: number;
   usageEvents: UsageEventRecord[];
@@ -266,26 +267,32 @@ export async function fetchSuperAdminOverview(): Promise<SuperAdminOverviewData>
   }
 
   const [
-    schools,
-    registeredUsers,
-    academicPrograms,
+    schoolsSnap,
+    usersSnap,
+    programsSnap,
     membersSnap,
     workloadsSnap,
     usageSnap,
     feedbackSnap,
     supportFeedbackSnap,
-    loginActivitySnap
+    loginActivitySnap,
+    tournamentsSnap
   ] = await Promise.all([
-    fitnessService.getAllSchools(),
-    fitnessService.getAllRegisteredUsers(),
-    fitnessService.getAllAcademicPrograms(),
+    getDocs(collection(db, 'schools')).catch(err => handleFirestoreError(err, OperationType.LIST, 'schools')),
+    getDocs(collection(db, 'users')).catch(err => handleFirestoreError(err, OperationType.LIST, 'users')),
+    getDocs(collection(db, 'academic_programs')).catch(err => handleFirestoreError(err, OperationType.LIST, 'academic_programs')),
     getDocs(collection(db, 'schoolMembers')).catch(err => handleFirestoreError(err, OperationType.LIST, 'schoolMembers')),
     getDocs(collection(db, 'workloads')).catch(() => null),
-    getDocs(query(collection(db, 'usage_events'), orderBy('timestamp', 'desc'), limit(500))).catch(() => null),
+    getDocs(query(collection(db, 'usage_events'), orderBy('timestamp', 'desc'), limit(1000))).catch(() => null),
     getDocs(query(collection(db, 'teacher_feedback'), orderBy('createdAt', 'desc'), limit(200))).catch(() => null),
     getDocs(query(collection(db, 'system_logs'), where('category', '==', 'USER_FEEDBACK'), limit(100))).catch(() => null),
-    getDocs(query(collection(db, 'login_activity'), orderBy('timestamp', 'desc'), limit(500))).catch(() => null)
+    getDocs(query(collection(db, 'login_activity'), orderBy('timestamp', 'desc'), limit(1000))).catch(() => null),
+    getDocs(collection(db, 'tournaments')).catch(() => null)
   ]);
+
+  const schools: School[] = schoolsSnap.docs.map(d => ({ id: d.id, ...(d.data() as Omit<School, 'id'>) }));
+  const rawUsers = usersSnap.docs.map(d => ({ uid: d.id, ...d.data() }));
+  const academicPrograms = programsSnap.docs.map(d => ({ id: d.id, ...d.data() }));
 
   const allMembers: SchoolMember[] = membersSnap.docs.map(d => ({
     uid: d.id,
@@ -335,7 +342,7 @@ export async function fetchSuperAdminOverview(): Promise<SuperAdminOverviewData>
 
   // Total coaches assigned across Coaching Academies
   let totalAcademyCoaches = 0;
-  academicPrograms.forEach(prog => {
+  academicPrograms.forEach((prog: any) => {
     const coachEmails = Array.isArray(prog.coachEmails) ? prog.coachEmails.length : 0;
     const teachersList = Array.isArray(prog.teachersList) ? prog.teachersList.length : 0;
     totalAcademyCoaches += Math.max(1, coachEmails, teachersList);
@@ -383,6 +390,21 @@ export async function fetchSuperAdminOverview(): Promise<SuperAdminOverviewData>
   const loginActivity: LoginActivityRecord[] = loginActivitySnap
     ? loginActivitySnap.docs.map(d => ({ id: d.id, ...(d.data() as Omit<LoginActivityRecord, 'id'>) }))
     : [];
+
+  const tournaments = tournamentsSnap
+    ? tournamentsSnap.docs.map(d => ({ id: d.id, ...d.data() }))
+    : [];
+
+  const registeredUsers = reconcileRegisteredUsers({
+    users: rawUsers,
+    schoolMembers: allMembers,
+    schools,
+    academicPrograms,
+    loginActivity,
+    usageEvents,
+    feedbackList,
+    tournaments
+  });
 
   return {
     schoolsWithTeachers,

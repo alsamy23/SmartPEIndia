@@ -3,13 +3,32 @@ import { motion } from 'motion/react';
 import { 
   Trophy, Users, Calendar, Clock, Printer, Trash2, Plus, RefreshCw, 
   ChevronRight, ArrowRight, Shield, Download, Sparkles, AlertCircle, CheckCircle2, HelpCircle,
-  ExternalLink, Share2, FileText, Check, Copy, LayoutTemplate, Grid, ListOrdered, Image as ImageIcon
+  ExternalLink, Share2, FileText, Check, Copy, LayoutTemplate, Grid, ListOrdered, Image as ImageIcon,
+  Radio
 } from 'lucide-react';
+import { User as FirebaseUser } from 'firebase/auth';
 import { toast } from '../../services/toast.ts';
 import { trackEvent } from '../../services/analytics.ts';
 import { reportTournamentFailure } from '../../services/telemetryService.ts';
 import ClassicSheetBracket from './ClassicSheetBracket.tsx';
 import TournamentPrintPreviewModal from './TournamentPrintPreviewModal.tsx';
+import LiveTournamentControlBar from './LiveTournamentControlBar.tsx';
+import LiveMatchScoreEditor from './LiveMatchScoreRow.tsx';
+import {
+  LiveMatchStatus,
+  LiveTournament,
+  LiveTournamentMatch,
+  ResolvedLiveMatch,
+  extractAvailableCourts,
+  resolveKnockoutLiveMatches
+} from './liveBracketResolver.ts';
+import {
+  KnockoutPublishMatchInput,
+  publishKnockoutTournament,
+  subscribeToLiveTournament,
+  updateMatchLiveResult,
+  updateTournamentVisibilityAndStatus
+} from '../../services/tournamentLiveService.ts';
 import { safeOpenExternal, downloadBlobFile } from '../../utils/safeBrowser.ts';
 import {
   EliminationType,
@@ -88,6 +107,9 @@ export const POPULAR_SPORTS = [
 ];
 
 interface KnockoutBracketProps {
+  user?: FirebaseUser | null;
+  onOpenAuth?: () => void;
+  onOpenLiveView?: (tournamentId: string) => void;
   sport?: string;
   setSport?: (val: string) => void;
   venue?: string;
@@ -111,6 +133,9 @@ interface KnockoutBracketProps {
 }
 
 export const KnockoutBracket: React.FC<KnockoutBracketProps> = ({
+  user = null,
+  onOpenAuth,
+  onOpenLiveView,
   sport: controlledSport,
   setSport: setControlledSport,
   venue: controlledVenue,
@@ -161,8 +186,8 @@ export const KnockoutBracket: React.FC<KnockoutBracketProps> = ({
   const [thirdPlaceDate, setThirdPlaceDate] = useState(new Date().toISOString().split('T')[0]);
   const [thirdPlaceTime, setThirdPlaceTime] = useState('15:15');
 
-  // Format Switcher Tab: 'classic-sheet' | 'cards' | 'table'
-  const [activeViewMode, setActiveViewMode] = useState<'classic-sheet' | 'cards' | 'table'>('classic-sheet');
+  // Format Switcher Tab: 'classic-sheet' | 'cards' | 'table' | 'live-scoring'
+  const [activeViewMode, setActiveViewMode] = useState<'classic-sheet' | 'cards' | 'table' | 'live-scoring'>('classic-sheet');
 
   // Multi-Day Tournament States
   interface DailyConfig {
@@ -228,11 +253,124 @@ export const KnockoutBracket: React.FC<KnockoutBracketProps> = ({
   // Computed Schedule Bracket Data (Unified with ClassicSheetBracket & Vector PDF)
   const [generatedRounds, setGeneratedRounds] = useState<Array<{ name: string; matches: Array<Match & { court?: string; seed1?: number | null; seed2?: number | null }> }>>([]);
   const [thirdPlaceMatch, setThirdPlaceMatch] = useState<(Match & { court?: string }) | null>(null);
+  const [playableLiveInputs, setPlayableLiveInputs] = useState<KnockoutPublishMatchInput[]>([]);
+  const [liveTournamentId, setLiveTournamentId] = useState<string | null>(null);
+  const [liveTournament, setLiveTournament] = useState<LiveTournament | null>(null);
+  const [liveMatches, setLiveMatches] = useState<LiveTournamentMatch[]>([]);
+  const [isPublishingLive, setIsPublishingLive] = useState(false);
   const [byeSeeds, setByeSeeds] = useState<Set<number>>(new Set());
   const [matchTimeOverrides, setMatchTimeOverrides] = useState<Record<string, { time?: string; date?: string }>>({});
   const [isPrintModalOpen, setIsPrintModalOpen] = useState(false);
 
   const printAreaRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!liveTournamentId) {
+      setLiveTournament(null);
+      setLiveMatches([]);
+      return;
+    }
+    const unsub = subscribeToLiveTournament(liveTournamentId, {
+      onTournament: (docData) => setLiveTournament(docData),
+      onMatches: (matchesData) => setLiveMatches(matchesData),
+      onError: (err) => {
+        console.error('Live knockout sync error:', err);
+      }
+    });
+    return () => unsub();
+  }, [liveTournamentId]);
+
+  const resolvedLiveMatches = React.useMemo(
+    () => resolveKnockoutLiveMatches(liveMatches),
+    [liveMatches]
+  );
+
+  const availableLiveCourts = React.useMemo(() => {
+    if (liveMatches.length > 0) {
+      return extractAvailableCourts(liveMatches, courtsCount);
+    }
+    const seen = new Set<string>();
+    playableLiveInputs.forEach((m) => {
+      if (m.court) seen.add(m.court);
+    });
+    return Array.from(seen).sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }));
+  }, [liveMatches, playableLiveInputs, courtsCount]);
+
+  const handlePublishOrSyncLive = async () => {
+    if (!user) {
+      toast.error('Please sign in first to publish a live tournament link.');
+      onOpenAuth?.();
+      return;
+    }
+    if (playableLiveInputs.length === 0) {
+      toast.error('Generate the knockout draw first before publishing.');
+      return;
+    }
+    setIsPublishingLive(true);
+    try {
+      const published = await publishKnockoutTournament({
+        existingTournamentId: liveTournamentId,
+        tournamentName,
+        subTitle,
+        sport,
+        category,
+        venue,
+        startDate,
+        startTime,
+        eliminationType,
+        courtsCount,
+        teamsList,
+        matches: playableLiveInputs
+      });
+      setLiveTournamentId(published.id);
+      setLiveTournament(published);
+      toast.success(
+        liveTournamentId
+          ? 'Live knockout fixtures synced!'
+          : 'Live Knockout published! Share the link with participating schools.'
+      );
+      trackEvent('tool_used', { tool_name: 'Live Knockout Publisher' });
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to publish live knockout.');
+    } finally {
+      setIsPublishingLive(false);
+    }
+  };
+
+  const handleTogglePublicLive = async (nextPublic: boolean) => {
+    if (!liveTournamentId) return;
+    try {
+      await updateTournamentVisibilityAndStatus(liveTournamentId, {
+        isPublicLive: nextPublic,
+        status: nextPublic ? 'live' : 'paused'
+      });
+      toast.success(nextPublic ? 'Public live link resumed.' : 'Public live link paused.');
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to update public visibility.');
+    }
+  };
+
+  const handleSaveLiveMatchResult = async (
+    match: ResolvedLiveMatch,
+    payload: {
+      score1: number | null;
+      score2: number | null;
+      winner: string | null;
+      loser: string | null;
+      status: LiveMatchStatus;
+    }
+  ) => {
+    if (!liveTournamentId) return;
+    try {
+      await updateMatchLiveResult(liveTournamentId, match.id, {
+        ...payload,
+        updatedByName: user?.displayName || user?.email?.split('@')[0] || 'Organizer'
+      });
+      toast.success(`${match.matchCode} result updated live!`);
+    } catch (err: any) {
+      toast.error(err?.message || `Failed to save ${match.matchCode}.`);
+    }
+  };
 
   const setup = React.useMemo(() => {
     const N = teamsList.length;
@@ -432,6 +570,100 @@ Generated via SmartPE India Official Tournament Studio.`;
           }
         : null
     );
+
+    const publishList: KnockoutPublishMatchInput[] = [];
+    finalTree.rounds.forEach((rd) => {
+      rd.matches
+        .filter((m) => !m.isBye)
+        .forEach((m) => {
+          publishList.push({
+            id: m.id,
+            matchCode: m.matchCode,
+            stage: m.stage,
+            roundIndex: m.roundIndex,
+            roundNumber: m.roundIndex + 1,
+            matchIndexInRound: m.matchIndexInRound,
+            team1: m.seed1 ? `[${m.seed1}] ${m.team1}` : m.team1,
+            team2: m.seed2 ? `[${m.seed2}] ${m.team2}` : m.team2,
+            seed1: m.seed1 ?? null,
+            seed2: m.seed2 ?? null,
+            isThirdPlace: false,
+            date: m.date,
+            time: m.time,
+            timeMinutes: m.timeMinutes,
+            court: m.court
+          });
+        });
+    });
+
+    if (finalTree.thirdPlaceMatch) {
+      const tp = finalTree.thirdPlaceMatch;
+      publishList.push({
+        id: tp.id,
+        matchCode: tp.matchCode,
+        stage: tp.stage,
+        roundIndex: tp.roundIndex,
+        roundNumber: tp.roundIndex + 1,
+        matchIndexInRound: tp.matchIndexInRound,
+        team1: tp.team1,
+        team2: tp.team2,
+        seed1: null,
+        seed2: null,
+        isThirdPlace: true,
+        date: tp.date,
+        time: tp.time,
+        timeMinutes: tp.timeMinutes,
+        court: tp.court
+      });
+    }
+
+    if (eliminationType === 'double') {
+      finalTree.losersRounds.forEach((rd, idx) => {
+        const baseIdx = finalTree.rounds.length + idx;
+        rd.matches.forEach((m) => {
+          publishList.push({
+            id: m.id,
+            matchCode: m.matchCode,
+            stage: m.stage,
+            roundIndex: baseIdx,
+            roundNumber: baseIdx + 1,
+            matchIndexInRound: m.matchIndexInRound,
+            team1: m.team1,
+            team2: m.team2,
+            seed1: null,
+            seed2: null,
+            isThirdPlace: false,
+            date: m.date,
+            time: m.time,
+            timeMinutes: m.timeMinutes,
+            court: m.court
+          });
+        });
+      });
+      if (finalTree.grandFinalMatch) {
+        const gf = finalTree.grandFinalMatch;
+        const gfIdx = finalTree.rounds.length + finalTree.losersRounds.length;
+        publishList.push({
+          id: gf.id,
+          matchCode: gf.matchCode,
+          stage: gf.stage,
+          roundIndex: gfIdx,
+          roundNumber: gfIdx + 1,
+          matchIndexInRound: 0,
+          team1: gf.team1,
+          team2: gf.team2,
+          seed1: null,
+          seed2: null,
+          isThirdPlace: false,
+          date: gf.date,
+          time: gf.time,
+          timeMinutes: gf.timeMinutes,
+          court: gf.court
+        });
+      }
+    }
+
+    setPlayableLiveInputs(publishList);
   };
 
   const handleGenerate = () => {
@@ -849,6 +1081,21 @@ Generated via SmartPE India Official Tournament Studio.`;
         </div>
       </div>
 
+      {/* LIVE MATCH PUBLISHING & MULTI-COURT SCOREKEEPERS BAR (PHASE 1 + PHASE 3) */}
+      <LiveTournamentControlBar
+        user={user}
+        onOpenAuth={() => onOpenAuth?.()}
+        onOpenLiveView={(id) => onOpenLiveView?.(id)}
+        liveTournament={liveTournament}
+        isPublishing={isPublishingLive}
+        onPublishOrSync={handlePublishOrSyncLive}
+        onTogglePublicLive={handleTogglePublicLive}
+        availableCourts={availableLiveCourts}
+        formatLabel={eliminationType === 'double' ? 'Double Elimination Knockout' : 'Knockout Bracket'}
+        teamsCount={teamsList.length}
+        matchesCount={playableLiveInputs.length}
+      />
+
       {/* VIEW MODE SELECTION TABS & EXPORT ACTIONS */}
       <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 bg-[#0D2B52] text-white p-4 md:p-6 rounded-3xl shadow-lg border border-[#164077]">
         <div>
@@ -861,8 +1108,8 @@ Generated via SmartPE India Official Tournament Studio.`;
         </div>
 
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full lg:w-auto">
-          {/* 3 View Tabs */}
-          <div className="bg-[#08182D]/90 p-1.5 rounded-2xl border border-white/10 grid grid-cols-3 gap-1 sm:flex sm:items-center">
+          {/* View Tabs */}
+          <div className="bg-[#08182D]/90 p-1.5 rounded-2xl border border-white/10 grid grid-cols-2 sm:flex sm:items-center gap-1">
             <button
               onClick={() => setActiveViewMode('classic-sheet')}
               className={`px-3 py-2 rounded-xl font-black text-xs uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 ${
@@ -897,6 +1144,18 @@ Generated via SmartPE India Official Tournament Studio.`;
             >
               <ListOrdered size={14} />
               <span className="truncate">Table</span>
+            </button>
+
+            <button
+              onClick={() => setActiveViewMode('live-scoring')}
+              className={`px-3 py-2 rounded-xl font-black text-xs uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 ${
+                activeViewMode === 'live-scoring'
+                  ? 'bg-rose-600 text-white shadow-md'
+                  : 'text-slate-300 hover:text-white hover:bg-white/5'
+              }`}
+            >
+              <Radio size={14} />
+              <span className="truncate">Live Scoring</span>
             </button>
           </div>
 
@@ -1182,6 +1441,61 @@ Generated via SmartPE India Official Tournament Studio.`;
               </tbody>
             </table>
           </div>
+        </div>
+      )}
+
+      {activeViewMode === 'live-scoring' && (
+        <div className="bg-white p-5 sm:p-6 md:p-8 rounded-[2rem] sm:rounded-[2.5rem] border-2 border-slate-900 shadow-sm space-y-6">
+          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 border-b border-slate-100 pb-4">
+            <div>
+              <h4 className="text-lg font-black text-slate-900 uppercase flex items-center gap-2">
+                <Radio size={18} className="text-rose-600" />
+                <span>Live Knockout Scoring Console</span>
+              </h4>
+              <p className="text-xs text-slate-500 font-bold">
+                Enter match scores below. Completing a match automatically advances the winner to the next round for all schools.
+              </p>
+            </div>
+            {liveTournament && onOpenLiveView && (
+              <button
+                type="button"
+                onClick={() => onOpenLiveView(liveTournament.id)}
+                className="min-h-[42px] px-4 py-2 bg-[#0D2B52] hover:bg-[#164077] text-white rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-1.5"
+              >
+                <ExternalLink size={14} />
+                <span>Open Public View</span>
+              </button>
+            )}
+          </div>
+
+          {!liveTournament ? (
+            <div className="bg-slate-50 border border-slate-200 rounded-2xl p-6 text-center space-y-3">
+              <p className="text-sm font-bold text-slate-700">
+                Publish this Knockout Bracket first to activate live scorekeeping and share the school results link.
+              </p>
+              <button
+                type="button"
+                onClick={handlePublishOrSyncLive}
+                disabled={isPublishingLive}
+                className="min-h-[44px] px-5 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-black uppercase tracking-wider inline-flex items-center gap-2"
+              >
+                <Radio size={14} />
+                <span>{user ? 'Publish Live & Start Scoring' : 'Sign In to Publish Live'}</span>
+              </button>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {resolvedLiveMatches.map((m) => (
+                <LiveMatchScoreEditor
+                  key={m.id}
+                  match={m}
+                  format="knockout"
+                  canEdit={Boolean(user && liveTournament.ownerUid === user.uid)}
+                  onSaveResult={handleSaveLiveMatchResult}
+                />
+              ))}
+            </div>
+          )}
         </div>
       )}
 

@@ -39,6 +39,7 @@ import { userActivityService, LoginActivityRecord } from '../services/userActivi
 import { privacyAuditService } from '../services/privacyAuditService.ts';
 import { toast } from '../services/toast.ts';
 import { downloadCsvFile, safeCopyToClipboard, safeOpenExternal } from '../utils/safeBrowser.ts';
+import { reconcileRegisteredUsers, ReconciledUserRecord } from '../utils/userReconciliation.ts';
 
 type SuperAdminTab = 'overview' | 'schools' | 'coaching' | 'users' | 'feedback';
 
@@ -67,7 +68,7 @@ export const SuperAdminDashboard: React.FC<SuperAdminDashboardProps> = ({ onNavi
   const [schoolSearch, setSchoolSearch] = useState('');
   const [expandedSchoolIds, setExpandedSchoolIds] = useState<Record<string, boolean>>({});
   const [userSearch, setUserSearch] = useState('');
-  const [userFilter, setUserFilter] = useState<'all' | 'school' | 'academy' | 'active7d'>('all');
+  const [userFilter, setUserFilter] = useState<'all' | 'school' | 'academy' | 'active7d' | 'invited'>('all');
   const [feedbackFilter, setFeedbackFilter] = useState<'all' | 'new' | 'reviewed' | 'resolved'>('all');
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [updatingFeedbackId, setUpdatingFeedbackId] = useState<string | null>(null);
@@ -108,17 +109,32 @@ export const SuperAdminDashboard: React.FC<SuperAdminDashboardProps> = ({ onNavi
     return recentLogins.length >= data.loginActivity.length ? recentLogins : data.loginActivity;
   }, [recentLogins, data.loginActivity]);
 
+  const effectiveUsers: ReconciledUserRecord[] = useMemo(() => {
+    if (recentLogins.length === 0) return data.registeredUsers;
+    return reconcileRegisteredUsers({
+      users: data.registeredUsers,
+      loginActivity: recentLogins
+    });
+  }, [data.registeredUsers, recentLogins]);
+
   // Derived analytics (Zero student data!)
   const stats = useMemo(() => {
     const now = Date.now();
     const sevenDaysMs = 7 * 24 * 60 * 60 * 1000;
     const oneDayMs = 24 * 60 * 60 * 1000;
 
+    let activeUsersCount = 0;
+    let pendingInvitesCount = 0;
     let active7d = 0;
     let active24h = 0;
     let totalVisits = 0;
 
-    data.registeredUsers.forEach((u) => {
+    effectiveUsers.forEach((u) => {
+      if (u.accountStatus === 'invited_pending') {
+        pendingInvitesCount++;
+        return;
+      }
+      activeUsersCount++;
       totalVisits += Number(u.loginCount || 1);
       const last = u.lastActiveAt || u.lastLoginAt;
       if (last) {
@@ -166,6 +182,8 @@ export const SuperAdminDashboard: React.FC<SuperAdminDashboardProps> = ({ onNavi
     const newFeedbackCount = data.feedbackList.filter((f) => f.status === 'new').length;
 
     return {
+      activeUsersCount,
+      pendingInvitesCount,
       active7d,
       active24h,
       totalVisits,
@@ -176,7 +194,7 @@ export const SuperAdminDashboard: React.FC<SuperAdminDashboardProps> = ({ onNavi
       userUsageCountMap,
       newFeedbackCount
     };
-  }, [data]);
+  }, [effectiveUsers, data.usageEvents, data.feedbackList]);
 
   const toggleSchoolExpand = (schoolId: string) => {
     setExpandedSchoolIds((prev) => ({ ...prev, [schoolId]: !prev[schoolId] }));
@@ -317,6 +335,42 @@ export const SuperAdminDashboard: React.FC<SuperAdminDashboardProps> = ({ onNavi
     toast.success('Schools & assigned teachers report exported (zero student data).');
   };
 
+  const handleExportUsersCsv = () => {
+    const headers = [
+      'Name',
+      'Email',
+      'Account Status',
+      'Workspace',
+      'School / Academy',
+      'Role',
+      'Tool Actions',
+      'Downloads',
+      'Logins',
+      'Last Active',
+      'Joined Date',
+      'UID'
+    ];
+    const rows = effectiveUsers.map((u) => {
+      const usage = stats.userUsageCountMap.get(u.uid) || { actions: 0, downloads: 0 };
+      return [
+        u.displayName || 'Educator',
+        u.email || '',
+        u.accountStatus === 'invited_pending' ? 'Invited (Pending Sign-In)' : 'Active Registered',
+        u.workspaceType === 'academy' ? 'Coaching & Academy' : 'School PE',
+        u.schoolName || u.academyName || 'Independent',
+        u.role || 'teacher',
+        usage.actions,
+        usage.downloads,
+        u.loginCount || 0,
+        u.lastActiveAt || u.lastLoginAt || '',
+        u.createdAt || '',
+        u.uid
+      ];
+    });
+    downloadCsvFile(`smartpe_registered_users_${new Date().toISOString().split('T')[0]}.csv`, headers, rows);
+    toast.success(`Exported ${rows.length} educator/coach records (zero student data).`);
+  };
+
   if (!isSuperAdmin) {
     return (
       <div className="p-16 text-center space-y-4">
@@ -430,9 +484,10 @@ export const SuperAdminDashboard: React.FC<SuperAdminDashboardProps> = ({ onNavi
               <span className="text-[10px] font-black uppercase tracking-wider">App Users</span>
               <Activity size={15} />
             </div>
-            <div className="text-2xl font-black mt-1">{data.registeredUsers.length}</div>
+            <div className="text-2xl font-black mt-1">{stats.activeUsersCount}</div>
             <div className="text-[10px] text-emerald-300 font-bold mt-0.5">
               {stats.totalVisits} logins • {stats.active7d} active 7d
+              {stats.pendingInvitesCount > 0 ? ` • ${stats.pendingInvitesCount} invited` : ''}
             </div>
           </button>
 
@@ -489,7 +544,7 @@ export const SuperAdminDashboard: React.FC<SuperAdminDashboardProps> = ({ onNavi
           { id: 'overview', label: 'App Usage & Downloads', icon: BarChart3 },
           { id: 'schools', label: `Schools & Assigned Teachers (${data.schoolsWithTeachers.length})`, icon: Building },
           { id: 'coaching', label: `Coaching & Academies (${data.academicPrograms.length})`, icon: Trophy },
-          { id: 'users', label: `All Users (${data.registeredUsers.length})`, icon: Users },
+          { id: 'users', label: `All Users (${stats.activeUsersCount})`, icon: Users },
           { id: 'feedback', label: `Teacher Feedback (${data.feedbackList.length})`, icon: MessageSquareHeart }
         ].map((tab) => {
           const Icon = tab.icon;
@@ -513,19 +568,22 @@ export const SuperAdminDashboard: React.FC<SuperAdminDashboardProps> = ({ onNavi
       {/* TAB 1: OVERVIEW, APP USAGE & DOWNLOADS */}
       {activeTab === 'overview' && (
         <div className="space-y-6">
-          {/* Firebase Auth vs Google Analytics Diagnostic Banner */}
+          {/* Firebase Auth vs Google Analytics vs Search Console Guide Banner */}
           <div className="bg-sky-50 border-2 border-slate-900 rounded-[2rem] p-5 shadow-[4px_4px_0px_0px_rgba(15,23,42,1)] flex flex-col lg:flex-row lg:items-center justify-between gap-4">
             <div className="space-y-1.5 flex-1">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="px-2.5 py-0.5 bg-slate-900 text-white rounded-lg text-[10px] font-black uppercase tracking-wider">
-                  Auth &amp; Analytics Sync
+                  Analytics &amp; Real Users Guide
                 </span>
                 <span className="text-xs font-black text-slate-900">
-                  {data.registeredUsers.length} Synced Educator Accounts • {stats.totalVisits} Recorded Sessions ({effectiveLogins.length} login logs)
+                  {stats.activeUsersCount} Signed-In Accounts{stats.pendingInvitesCount > 0 ? ` (+${stats.pendingInvitesCount} Invited)` : ''} • {stats.totalVisits} Sessions ({effectiveLogins.length} login logs)
                 </span>
               </div>
               <p className="text-xs text-slate-700 font-medium leading-relaxed">
-                <strong>Why Google Analytics (G-TYN05R4X9Q) counts look higher:</strong> Google Analytics tracks <em>all</em> public website events (including anonymous page views, reloads, and UI click triggers), whereas this dashboard tracks <strong>verified signed-in educator accounts</strong> synced automatically on every sign-in and active session resume.
+                <strong>Three separate Google &amp; SmartPE views:</strong>{' '}
+                <strong>1) Google Analytics (G-TYN05R4X9Q)</strong> counts <em>all</em> public website visitors (anonymous guests, page views, and clicks).{' '}
+                <strong>2) Google Search Console</strong> shows Google Search page indexing for <code>smartpeindia.app</code> / <code>www.smartpeindia.app</code>, not logged-in users.{' '}
+                <strong>3) All Users</strong> here shows <strong>real signed-in educators &amp; coaches</strong> synced across login, school, academy, and tool-usage records (sorted newest active first). Use <strong>Firebase Auth Console</strong> to inspect raw email/Google login credentials.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -534,14 +592,21 @@ export const SuperAdminDashboard: React.FC<SuperAdminDashboardProps> = ({ onNavi
                 onClick={() => safeOpenExternal('https://console.firebase.google.com/project/project-afbef9ac-2800-4c65-a90/authentication/users')}
                 className="px-3.5 py-2.5 bg-white hover:bg-slate-100 border-2 border-slate-900 rounded-xl text-[11px] font-black uppercase tracking-wider text-slate-900 transition-all cursor-pointer"
               >
-                Firebase Auth Console →
+                Firebase Auth Users →
               </button>
               <button
                 type="button"
                 onClick={() => safeOpenExternal('https://analytics.google.com/')}
                 className="px-3.5 py-2.5 bg-indigo-600 hover:bg-indigo-700 border-2 border-slate-900 rounded-xl text-[11px] font-black uppercase tracking-wider text-white transition-all cursor-pointer"
               >
-                Google Analytics →
+                GA4 Realtime →
+              </button>
+              <button
+                type="button"
+                onClick={() => safeOpenExternal('https://search.google.com/search-console')}
+                className="px-3.5 py-2.5 bg-emerald-600 hover:bg-emerald-700 border-2 border-slate-900 rounded-xl text-[11px] font-black uppercase tracking-wider text-white transition-all cursor-pointer"
+              >
+                Search Console →
               </button>
             </div>
           </div>
@@ -970,10 +1035,11 @@ export const SuperAdminDashboard: React.FC<SuperAdminDashboardProps> = ({ onNavi
 
             <div className="flex flex-wrap gap-2">
               {[
-                { id: 'all', label: `All (${data.registeredUsers.length})` },
+                { id: 'all', label: `Active (${stats.activeUsersCount})` },
                 { id: 'school', label: 'School PE' },
                 { id: 'academy', label: 'Coaching / Club' },
-                { id: 'active7d', label: `Active 7d (${stats.active7d})` }
+                { id: 'active7d', label: `Active 7d (${stats.active7d})` },
+                ...(stats.pendingInvitesCount > 0 ? [{ id: 'invited', label: `Invited (${stats.pendingInvitesCount})` }] : [])
               ].map((f) => (
                 <button
                   key={f.id}
@@ -988,6 +1054,14 @@ export const SuperAdminDashboard: React.FC<SuperAdminDashboardProps> = ({ onNavi
                   {f.label}
                 </button>
               ))}
+              <button
+                type="button"
+                onClick={handleExportUsersCsv}
+                className="px-3.5 py-2 rounded-xl text-xs font-black uppercase tracking-wider border border-emerald-700 bg-emerald-600 hover:bg-emerald-700 text-white flex items-center gap-1.5 cursor-pointer"
+              >
+                <Download size={13} />
+                <span>Export CSV</span>
+              </button>
             </div>
           </div>
 
@@ -998,7 +1072,7 @@ export const SuperAdminDashboard: React.FC<SuperAdminDashboardProps> = ({ onNavi
                   <th className="p-3.5">Educator / Coach</th>
                   <th className="p-3.5">Email</th>
                   <th className="p-3.5">School / Academy</th>
-                  <th className="p-3.5">Role</th>
+                  <th className="p-3.5">Role &amp; Status</th>
                   <th className="p-3.5">App Usage &amp; Downloads</th>
                   <th className="p-3.5">Visits</th>
                   <th className="p-3.5">Last Active</th>
@@ -1006,8 +1080,10 @@ export const SuperAdminDashboard: React.FC<SuperAdminDashboardProps> = ({ onNavi
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200 font-semibold text-slate-700 bg-white">
-                {data.registeredUsers
+                {effectiveUsers
                   .filter((u) => {
+                    if (userFilter === 'invited') return u.accountStatus === 'invited_pending';
+                    if (u.accountStatus === 'invited_pending') return false;
                     if (userFilter === 'school') return u.workspaceType !== 'academy';
                     if (userFilter === 'academy') return u.workspaceType === 'academy';
                     if (userFilter === 'active7d') {
@@ -1028,23 +1104,49 @@ export const SuperAdminDashboard: React.FC<SuperAdminDashboardProps> = ({ onNavi
                   .map((u, idx) => {
                     const usage = stats.userUsageCountMap.get(u.uid) || { actions: 0, downloads: 0 };
                     const last = u.lastActiveAt || u.lastLoginAt;
+                    const isInvited = u.accountStatus === 'invited_pending';
                     return (
                       <tr key={u.uid || idx} className="hover:bg-indigo-50/40">
-                        <td className="p-3.5 font-black text-slate-900">{u.displayName || 'Teacher'}</td>
-                        <td className="p-3.5 font-mono text-slate-600">{u.email || '—'}</td>
-                        <td className="p-3.5">{u.schoolName || u.academyName || 'Independent'}</td>
                         <td className="p-3.5">
-                          <span className="px-2 py-0.5 bg-slate-100 rounded text-[10px] font-black uppercase">
-                            {u.role || 'teacher'}
-                          </span>
+                          <div className="font-black text-slate-900">{u.displayName || 'Teacher'}</div>
+                          {u.createdAt && (
+                            <div className="text-[10px] text-slate-400">
+                              Joined {new Date(u.createdAt).toLocaleDateString()}
+                            </div>
+                          )}
+                        </td>
+                        <td className="p-3.5 font-mono text-slate-600">{u.email || '—'}</td>
+                        <td className="p-3.5">
+                          <div>{u.schoolName || u.academyName || 'Independent'}</div>
+                          <div className="text-[10px] text-slate-400 uppercase font-bold">
+                            {u.workspaceType === 'academy' ? 'Coaching Academy' : 'School PE'}
+                          </div>
+                        </td>
+                        <td className="p-3.5">
+                          <div className="flex flex-wrap items-center gap-1">
+                            <span className="px-2 py-0.5 bg-slate-100 rounded text-[10px] font-black uppercase">
+                              {u.role || 'teacher'}
+                            </span>
+                            <span className={`px-2 py-0.5 rounded text-[10px] font-black uppercase ${
+                              isInvited
+                                ? 'bg-amber-100 text-amber-800'
+                                : 'bg-emerald-100 text-emerald-800'
+                            }`}>
+                              {isInvited ? 'Invited' : 'Active'}
+                            </span>
+                          </div>
                         </td>
                         <td className="p-3.5">
                           <span className="text-indigo-700 font-black">{usage.actions}</span> actions •{' '}
                           <span className="text-emerald-700 font-black">{usage.downloads}</span> downloads
                         </td>
-                        <td className="p-3.5">{u.loginCount || 1}</td>
+                        <td className="p-3.5">{isInvited ? '0' : (u.loginCount || 1)}</td>
                         <td className="p-3.5 text-[11px] text-slate-500">
-                          {last ? new Date(last).toLocaleDateString() : 'Registered'}
+                          {isInvited
+                            ? 'Pending Sign-In'
+                            : last
+                            ? new Date(last).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+                            : 'Registered'}
                         </td>
                         <td className="p-3.5 text-right">
                           <div className="flex items-center justify-end gap-1.5">

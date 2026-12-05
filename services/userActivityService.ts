@@ -15,6 +15,7 @@ export interface LoginActivityRecord {
 }
 
 const SESSION_LOGIN_PREFIX = 'smartpe_session_login_';
+const PROFILE_SYNCED_PREFIX = 'smartpe_profile_synced_';
 const PRESENCE_PREFIX = 'smartpe_presence_';
 const INTERACTIVE_AUTH_KEY = 'smartpe_interactive_auth_ts';
 
@@ -53,6 +54,7 @@ export const userActivityService = {
     try {
       if (typeof window !== 'undefined' && uid) {
         sessionStorage.setItem(`${SESSION_LOGIN_PREFIX}${uid}`, String(Date.now()));
+        sessionStorage.setItem(`${PROFILE_SYNCED_PREFIX}${uid}`, '1');
       }
     } catch {
       // ignore storage restrictions
@@ -63,7 +65,8 @@ export const userActivityService = {
     try {
       if (typeof window === 'undefined' || !uid) return false;
       const val = sessionStorage.getItem(`${SESSION_LOGIN_PREFIX}${uid}`);
-      if (!val) return false;
+      const profileSynced = sessionStorage.getItem(`${PROFILE_SYNCED_PREFIX}${uid}`);
+      if (!val || profileSynced !== '1') return false;
       // Treat as same login session for up to 12 hours within the active browser session
       return Date.now() - Number(val) < 12 * 60 * 60 * 1000;
     } catch {
@@ -80,11 +83,11 @@ export const userActivityService = {
   ): Promise<void> => {
     try {
       if (!user || !user.uid) return;
-      userActivityService.markLoginRecordedForSession(user.uid);
 
       const nowIso = new Date().toISOString();
       const cleanEmail = (user.email || '').trim().toLowerCase();
       const cleanName = user.displayName?.trim() || cleanEmail.split('@')[0] || 'Teacher';
+      const primaryProvider = user.providerData?.[0]?.providerId || 'password';
 
       // 1. Fetch current user document to get existing stats
       const userRef = doc(db, 'users', user.uid);
@@ -103,6 +106,8 @@ export const userActivityService = {
         uid: user.uid,
         email: cleanEmail,
         displayName: existingData.displayName || cleanName,
+        emailVerified: Boolean(user.emailVerified),
+        authProvider: existingData.authProvider || primaryProvider,
         createdAt,
         registrationDate: existingData.registrationDate || createdAt,
         lastLoginAt: nowIso,
@@ -120,6 +125,9 @@ export const userActivityService = {
         } : {}),
         updatedAt: nowIso
       }, { merge: true });
+
+      // Mark session recorded only AFTER Firestore profile write succeeds
+      userActivityService.markLoginRecordedForSession(user.uid);
 
       if (typeof window !== 'undefined' && schoolName) {
         try {
@@ -222,14 +230,20 @@ export const userActivityService = {
       const lastLoginMs = data.lastLoginAt ? new Date(data.lastLoginAt).getTime() : 0;
       const recentlyLoggedIn = lastLoginMs > 0 && Date.now() - lastLoginMs < 20 * 1000;
 
-      // If Auth.tsx just recorded a login within the last 20 seconds, do not double-count
-      if (recentlyLoggedIn) {
+      // If Auth.tsx just recorded a login within the last 20 seconds and core fields exist, do not double-count
+      const needsFieldBackfill =
+        !data.uid ||
+        !data.email ||
+        !data.displayName ||
+        !data.createdAt ||
+        data.emailVerified !== Boolean(user.emailVerified);
+
+      if (recentlyLoggedIn && !needsFieldBackfill) {
         userActivityService.markLoginRecordedForSession(user.uid);
         await userActivityService.recordUserPresence(user);
         return;
       }
 
-      const needsFieldBackfill = !data.uid || !data.email || !data.displayName || !data.createdAt;
       const resolvedSchool = data.schoolName || data.academyName || '';
       if (typeof window !== 'undefined' && resolvedSchool) {
         try {

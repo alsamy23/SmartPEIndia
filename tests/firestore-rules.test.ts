@@ -520,5 +520,245 @@ describe("SmartPE Firestore Security Rules Emulator Tests", () => {
       })
     );
   });
+
+  it("20. Unauthenticated spectator can read public live tournament and matches but cannot read scorekeepers or write matches", async () => {
+    const anonDb = testEnv.unauthenticatedContext().firestore();
+
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      const adminDb = context.firestore();
+      await setDoc(doc(adminDb, "tournaments", "trn_public1"), {
+        id: "trn_public1",
+        ownerUid: "owner_1",
+        tournamentName: "10-School District Cup",
+        sport: "Football",
+        format: "knockout",
+        courtsCount: 2,
+        teamsList: ["School A", "School B"],
+        isPublicLive: true,
+        status: "live",
+        createdAt: "2026-12-05T08:00:00.000Z",
+        updatedAt: "2026-12-05T08:00:00.000Z"
+      });
+      await setDoc(doc(adminDb, "tournaments", "trn_public1", "matches", "m_M1"), {
+        id: "m_M1",
+        tournamentId: "trn_public1",
+        matchNumber: 1,
+        matchCode: "M1",
+        stage: "Round 1",
+        roundIndex: 0,
+        roundNumber: 1,
+        matchIndexInRound: 0,
+        team1: "School A",
+        team2: "School B",
+        court: "Court 1",
+        status: "upcoming",
+        updatedAt: "2026-12-05T08:00:00.000Z"
+      });
+      await setDoc(doc(adminDb, "tournaments", "trn_public1", "scorekeepers", "ref1@school.edu.in"), {
+        email: "ref1@school.edu.in",
+        assignedCourt: "Court 1",
+        addedByUid: "owner_1",
+        createdAt: "2026-12-05T08:00:00.000Z"
+      });
+    });
+
+    await assertSucceeds(getDoc(doc(anonDb, "tournaments", "trn_public1")));
+    await assertSucceeds(getDoc(doc(anonDb, "tournaments", "trn_public1", "matches", "m_M1")));
+    await assertFails(getDoc(doc(anonDb, "tournaments", "trn_public1", "scorekeepers", "ref1@school.edu.in")));
+    await assertFails(
+      updateDoc(doc(anonDb, "tournaments", "trn_public1", "matches", "m_M1"), {
+        score1: 2,
+        score2: 1
+      })
+    );
+  });
+
+  it("21. Unauthenticated spectator is denied when tournament is paused (isPublicLive == false)", async () => {
+    const anonDb = testEnv.unauthenticatedContext().firestore();
+
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      const adminDb = context.firestore();
+      await setDoc(doc(adminDb, "tournaments", "trn_paused"), {
+        id: "trn_paused",
+        ownerUid: "owner_1",
+        tournamentName: "Private Cup",
+        sport: "Badminton",
+        format: "roundrobin",
+        courtsCount: 2,
+        teamsList: ["Team 1", "Team 2"],
+        isPublicLive: false,
+        status: "paused",
+        createdAt: "2026-12-05T08:00:00.000Z",
+        updatedAt: "2026-12-05T08:00:00.000Z"
+      });
+    });
+
+    await assertFails(getDoc(doc(anonDb, "tournaments", "trn_paused")));
+  });
+
+  it("22. Court-scoped scorekeeper can update assigned court match scores only and cannot edit other courts", async () => {
+    const ref1Db = testEnv.authenticatedContext("ref1_uid", {
+      email: "ref1@school.edu.in",
+      email_verified: true
+    }).firestore();
+
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      const adminDb = context.firestore();
+      await setDoc(doc(adminDb, "tournaments", "trn_courts"), {
+        id: "trn_courts",
+        ownerUid: "owner_1",
+        tournamentName: "Inter-School Badminton",
+        sport: "Badminton",
+        format: "knockout",
+        courtsCount: 2,
+        teamsList: ["School 1", "School 2", "School 3", "School 4"],
+        isPublicLive: true,
+        status: "live",
+        createdAt: "2026-12-05T08:00:00.000Z",
+        updatedAt: "2026-12-05T08:00:00.000Z"
+      });
+      await setDoc(doc(adminDb, "tournaments", "trn_courts", "scorekeepers", "ref1@school.edu.in"), {
+        email: "ref1@school.edu.in",
+        assignedCourt: "Court 1",
+        addedByUid: "owner_1",
+        createdAt: "2026-12-05T08:00:00.000Z"
+      });
+      await setDoc(doc(adminDb, "tournaments", "trn_courts", "matches", "m_M1"), {
+        id: "m_M1",
+        tournamentId: "trn_courts",
+        matchNumber: 1,
+        matchCode: "M1",
+        stage: "Semifinal 1",
+        roundIndex: 0,
+        roundNumber: 1,
+        matchIndexInRound: 0,
+        team1: "School 1",
+        team2: "School 2",
+        court: "Court 1",
+        status: "upcoming",
+        updatedAt: "2026-12-05T08:00:00.000Z"
+      });
+      await setDoc(doc(adminDb, "tournaments", "trn_courts", "matches", "m_M2"), {
+        id: "m_M2",
+        tournamentId: "trn_courts",
+        matchNumber: 2,
+        matchCode: "M2",
+        stage: "Semifinal 2",
+        roundIndex: 0,
+        roundNumber: 1,
+        matchIndexInRound: 1,
+        team1: "School 3",
+        team2: "School 4",
+        court: "Court 2",
+        status: "upcoming",
+        updatedAt: "2026-12-05T08:00:00.000Z"
+      });
+    });
+
+    await assertSucceeds(
+      updateDoc(doc(ref1Db, "tournaments", "trn_courts", "matches", "m_M1"), {
+        score1: 21,
+        score2: 18,
+        winner: "School 1",
+        loser: "School 2",
+        status: "completed",
+        updatedByUid: "ref1_uid",
+        updatedByName: "Referee 1",
+        updatedAt: "2026-12-05T09:00:00.000Z"
+      })
+    );
+
+    await assertFails(
+      updateDoc(doc(ref1Db, "tournaments", "trn_courts", "matches", "m_M2"), {
+        score1: 21,
+        score2: 19,
+        winner: "School 3",
+        loser: "School 4",
+        status: "completed",
+        updatedByUid: "ref1_uid",
+        updatedByName: "Referee 1",
+        updatedAt: "2026-12-05T09:00:00.000Z"
+      })
+    );
+  });
+
+  it("23. Scorekeeper cannot tamper with team names or court assignment on a match", async () => {
+    const ref1Db = testEnv.authenticatedContext("ref1_uid", {
+      email: "ref1@school.edu.in",
+      email_verified: true
+    }).firestore();
+
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      const adminDb = context.firestore();
+      await setDoc(doc(adminDb, "tournaments", "trn_tamper"), {
+        id: "trn_tamper",
+        ownerUid: "owner_1",
+        tournamentName: "Tamper Guard Cup",
+        sport: "Football",
+        format: "knockout",
+        courtsCount: 2,
+        teamsList: ["Team A", "Team B"],
+        isPublicLive: true,
+        status: "live",
+        createdAt: "2026-12-05T08:00:00.000Z",
+        updatedAt: "2026-12-05T08:00:00.000Z"
+      });
+      await setDoc(doc(adminDb, "tournaments", "trn_tamper", "scorekeepers", "ref1@school.edu.in"), {
+        email: "ref1@school.edu.in",
+        assignedCourt: "Court 1",
+        addedByUid: "owner_1",
+        createdAt: "2026-12-05T08:00:00.000Z"
+      });
+      await setDoc(doc(adminDb, "tournaments", "trn_tamper", "matches", "m_M1"), {
+        id: "m_M1",
+        tournamentId: "trn_tamper",
+        matchNumber: 1,
+        matchCode: "M1",
+        stage: "Final",
+        roundIndex: 0,
+        roundNumber: 1,
+        matchIndexInRound: 0,
+        team1: "Team A",
+        team2: "Team B",
+        court: "Court 1",
+        status: "upcoming",
+        updatedAt: "2026-12-05T08:00:00.000Z"
+      });
+    });
+
+    await assertFails(
+      updateDoc(doc(ref1Db, "tournaments", "trn_tamper", "matches", "m_M1"), {
+        team1: "Fake Team",
+        score1: 3,
+        score2: 0,
+        status: "completed",
+        updatedAt: "2026-12-05T09:00:00.000Z"
+      })
+    );
+  });
+
+  it("24. Unverified email user cannot create a live tournament", async () => {
+    const unverifiedDb = testEnv.authenticatedContext("unverified_uid", {
+      email: "coach@school.edu.in",
+      email_verified: false
+    }).firestore();
+
+    await assertFails(
+      setDoc(doc(unverifiedDb, "tournaments", "trn_unverified"), {
+        id: "trn_unverified",
+        ownerUid: "unverified_uid",
+        tournamentName: "Unverified Cup",
+        sport: "Football",
+        format: "knockout",
+        courtsCount: 2,
+        teamsList: ["Team 1", "Team 2"],
+        isPublicLive: true,
+        status: "live",
+        createdAt: "2026-12-05T08:00:00.000Z",
+        updatedAt: "2026-12-05T08:00:00.000Z"
+      })
+    );
+  });
 });
+
 

@@ -1,8 +1,10 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { 
   Trophy, RefreshCw, Sparkles, Layers, Printer, Share2, 
-  FileText, Shield, CheckCircle2, ChevronRight, HelpCircle
+  FileText, Shield, CheckCircle2, ChevronRight, HelpCircle,
+  Radio, ExternalLink
 } from 'lucide-react';
+import { User as FirebaseUser } from 'firebase/auth';
 import KnockoutBracket from './KnockoutBracket.tsx';
 import RoundRobinLeague from './RoundRobinLeague.tsx';
 import CombinationTournament from './CombinationTournament.tsx';
@@ -10,15 +12,55 @@ import TournamentPrintPreviewModal from './TournamentPrintPreviewModal.tsx';
 import { toast } from '../../services/toast.ts';
 import { safeOpenExternal } from '../../utils/safeBrowser.ts';
 import { trackEvent } from '../../services/analytics.ts';
+import {
+  fetchMyLiveTournaments,
+  getRecentLiveTournaments,
+  RecentLiveTournamentEntry
+} from '../../services/tournamentLiveService.ts';
+import { LiveTournament } from './liveBracketResolver.ts';
 
 export type FixtureMode = 'knockout' | 'roundrobin' | 'combination';
 
 export interface TournamentFixturesProps {
   initialMode?: FixtureMode;
+  user?: FirebaseUser | null;
+  onOpenAuth?: () => void;
+  onOpenLiveView?: (tournamentId: string) => void;
 }
 
-export const TournamentFixtures: React.FC<TournamentFixturesProps> = ({ initialMode = 'knockout' }) => {
+export const TournamentFixtures: React.FC<TournamentFixturesProps> = ({
+  initialMode = 'knockout',
+  user = null,
+  onOpenAuth,
+  onOpenLiveView
+}) => {
   const [fixtureMode, setFixtureMode] = useState<FixtureMode>(initialMode);
+  const [myLiveTournaments, setMyLiveTournaments] = useState<LiveTournament[]>([]);
+  const [recentScorekeeperTournaments, setRecentScorekeeperTournaments] = useState<RecentLiveTournamentEntry[]>([]);
+
+  useEffect(() => {
+    setRecentScorekeeperTournaments(
+      getRecentLiveTournaments().filter((item) => item.role === 'scorekeeper')
+    );
+  }, [user?.uid]);
+
+  useEffect(() => {
+    if (!user?.uid) {
+      setMyLiveTournaments([]);
+      return;
+    }
+    let active = true;
+    fetchMyLiveTournaments(user.uid)
+      .then((list) => {
+        if (active) setMyLiveTournaments(list);
+      })
+      .catch(() => {
+        // Non-blocking quick access bar
+      });
+    return () => {
+      active = false;
+    };
+  }, [user?.uid]);
 
   // Shared Tournament State across formats
   const [sport, setSport] = useState<string>('Football');
@@ -163,9 +205,66 @@ https://smartpeindia.app/tournament-fixtures`;
         </div>
       </div>
 
+      {/* QUICK ACCESS: PUBLISHED LIVE TOURNAMENTS & SCOREKEEPER SESSIONS */}
+      {(myLiveTournaments.length > 0 || recentScorekeeperTournaments.length > 0) && (
+        <div className="bg-white rounded-3xl border border-slate-200 shadow-sm p-4 sm:p-5 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-[#0D2B52]">
+              <Radio size={15} className="text-emerald-600 animate-pulse" />
+              <span>Active Live Tournaments</span>
+            </div>
+            <span className="text-[11px] font-medium text-slate-500">
+              Jump directly to any published Live Match Center
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+            {myLiveTournaments.slice(0, 6).map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => onOpenLiveView?.(t.id)}
+                className="text-left p-3 rounded-2xl border border-slate-200 hover:border-[#0D2B52] bg-slate-50 hover:bg-white transition-all flex items-center justify-between gap-3"
+              >
+                <div className="min-w-0">
+                  <div className="text-xs font-black text-slate-900 truncate">{t.tournamentName}</div>
+                  <div className="text-[11px] font-semibold text-slate-500 truncate">
+                    {t.sport} • {t.format === 'knockout' ? 'Knockout' : 'League'} • {t.isPublicLive ? 'Public Live' : 'Paused'}
+                  </div>
+                </div>
+                <ExternalLink size={15} className="text-[#0D2B52] shrink-0" />
+              </button>
+            ))}
+
+            {recentScorekeeperTournaments
+              .filter((r) => !myLiveTournaments.some((m) => m.id === r.tournamentId))
+              .slice(0, 3)
+              .map((r) => (
+                <button
+                  key={r.tournamentId}
+                  type="button"
+                  onClick={() => onOpenLiveView?.(r.tournamentId)}
+                  className="text-left p-3 rounded-2xl border border-amber-200 hover:border-amber-400 bg-amber-50/50 hover:bg-amber-50 transition-all flex items-center justify-between gap-3"
+                >
+                  <div className="min-w-0">
+                    <div className="text-xs font-black text-slate-900 truncate">{r.tournamentName}</div>
+                    <div className="text-[11px] font-semibold text-amber-800 truncate">
+                      Scorekeeper ({r.assignedCourt || 'Court'}) • {r.sport}
+                    </div>
+                  </div>
+                  <ExternalLink size={15} className="text-amber-700 shrink-0" />
+                </button>
+              ))}
+          </div>
+        </div>
+      )}
+
       {/* RENDER ACTIVE MODE */}
       {fixtureMode === 'knockout' && (
         <KnockoutBracket
+          user={user}
+          onOpenAuth={onOpenAuth}
+          onOpenLiveView={onOpenLiveView}
           sport={sport}
           setSport={setSport}
           venue={venue}
@@ -191,6 +290,9 @@ https://smartpeindia.app/tournament-fixtures`;
 
       {fixtureMode === 'roundrobin' && (
         <RoundRobinLeague
+          user={user}
+          onOpenAuth={onOpenAuth}
+          onOpenLiveView={onOpenLiveView}
           tournamentName={tournamentName}
           setTournamentName={setTournamentName}
           subTitle={subTitle}

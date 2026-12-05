@@ -4,18 +4,33 @@ import {
   Trophy, Users, Calendar, Clock, Printer, Plus, RefreshCw, 
   ChevronRight, ArrowRight, Shield, Download, Sparkles, AlertCircle, 
   CheckCircle2, Share2, FileText, Check, Copy, Table, ListFilter, Activity,
-  FileSpreadsheet, Image as ImageIcon
+  FileSpreadsheet, Image as ImageIcon, Radio, Save
 } from 'lucide-react';
 import html2canvas from 'html2canvas';
+import { User as FirebaseUser } from 'firebase/auth';
 import { toast } from '../../services/toast.ts';
 import { trackEvent } from '../../services/analytics.ts';
 import { PRESET_SCHOOLS } from './KnockoutBracket.tsx';
 import TournamentPrintPreviewModal from './TournamentPrintPreviewModal.tsx';
+import LiveTournamentControlBar from './LiveTournamentControlBar.tsx';
+import {
+  LiveTournament,
+  LiveTournamentMatch,
+  extractAvailableCourts
+} from './liveBracketResolver.ts';
+import {
+  publishRoundRobinTournament,
+  subscribeToLiveTournament,
+  updateMatchLiveResult,
+  updateTournamentVisibilityAndStatus
+} from '../../services/tournamentLiveService.ts';
 import { safeOpenExternal, downloadBlobFile } from '../../utils/safeBrowser.ts';
 import {
   TournamentPdfConfig,
   exportTournamentToCsv,
-  formatDisplayDate
+  formatDisplayDate,
+  getCourtLabel,
+  inferCourtPrefix
 } from './tournamentDrawEngine.ts';
 import { buildTournamentVectorPdf } from './TournamentVectorPdf.ts';
 
@@ -27,9 +42,11 @@ export interface RoundRobinMatch {
   team2: string;
   time: string;
   date: string;
+  court?: string;
   score1: number | null;
   score2: number | null;
   completed: boolean;
+  liveStatus?: 'upcoming' | 'live' | 'completed';
 }
 
 export interface TeamStanding {
@@ -45,6 +62,9 @@ export interface TeamStanding {
 }
 
 interface RoundRobinLeagueProps {
+  user?: FirebaseUser | null;
+  onOpenAuth?: () => void;
+  onOpenLiveView?: (tournamentId: string) => void;
   sport?: string;
   venue?: string;
   courtsCount?: number;
@@ -63,6 +83,9 @@ interface RoundRobinLeagueProps {
 }
 
 export const RoundRobinLeague: React.FC<RoundRobinLeagueProps> = ({
+  user = null,
+  onOpenAuth,
+  onOpenLiveView,
   sport = 'Football',
   venue = 'School Main Sports Ground',
   courtsCount = 2,
@@ -101,9 +124,164 @@ export const RoundRobinLeague: React.FC<RoundRobinLeagueProps> = ({
   const [hasGenerated, setHasGenerated] = useState(false);
   const [isPrintModalOpen, setIsPrintModalOpen] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
+  const [liveTournamentId, setLiveTournamentId] = useState<string | null>(null);
+  const [liveTournament, setLiveTournament] = useState<LiveTournament | null>(null);
+  const [liveMatches, setLiveMatches] = useState<LiveTournamentMatch[]>([]);
+  const [isPublishingLive, setIsPublishingLive] = useState(false);
+  const [savingMatchId, setSavingMatchId] = useState<number | null>(null);
 
   const printAreaRef = useRef<HTMLDivElement>(null);
   const captureRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!liveTournamentId) {
+      setLiveTournament(null);
+      setLiveMatches([]);
+      return;
+    }
+    const unsub = subscribeToLiveTournament(liveTournamentId, {
+      onTournament: (docData) => setLiveTournament(docData),
+      onMatches: (matchesData) => {
+        setLiveMatches(matchesData);
+        if (matchesData.length > 0) {
+          const byNumber = new Map<number, LiveTournamentMatch>();
+          matchesData.forEach((lm) => byNumber.set(lm.matchNumber, lm));
+          setMatches((prev) =>
+            prev.map((m) => {
+              const live = byNumber.get(m.id);
+              if (!live) return m;
+              return {
+                ...m,
+                court: live.court || m.court,
+                score1: live.score1,
+                score2: live.score2,
+                completed: live.status === 'completed',
+                liveStatus: live.status
+              };
+            })
+          );
+        }
+      },
+      onError: (err) => {
+        console.error('Live league sync error:', err);
+      }
+    });
+    return () => unsub();
+  }, [liveTournamentId]);
+
+  const availableLiveCourts = React.useMemo(() => {
+    if (liveMatches.length > 0) {
+      return extractAvailableCourts(liveMatches, courtsCount);
+    }
+    const seen = new Set<string>();
+    matches.forEach((m) => {
+      if (m.court) seen.add(m.court);
+    });
+    if (seen.size === 0) {
+      const prefix = inferCourtPrefix(sport);
+      const count = Math.max(1, Math.min(16, courtsCount || 2));
+      for (let i = 0; i < count; i++) {
+        seen.add(getCourtLabel(i, count, prefix));
+      }
+    }
+    return Array.from(seen).sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }));
+  }, [liveMatches, matches, courtsCount, sport]);
+
+  const handlePublishOrSyncLive = async () => {
+    if (!user) {
+      toast.error('Please sign in first to publish a live league link.');
+      onOpenAuth?.();
+      return;
+    }
+    if (matches.length === 0) {
+      toast.error('Generate the league fixtures first before publishing.');
+      return;
+    }
+    setIsPublishingLive(true);
+    try {
+      const published = await publishRoundRobinTournament({
+        existingTournamentId: liveTournamentId,
+        tournamentName,
+        subTitle,
+        sport,
+        category,
+        venue,
+        startDate,
+        startTime,
+        leagueType,
+        winPoints,
+        drawPoints,
+        lossPoints,
+        courtsCount,
+        teamsList,
+        matches
+      });
+      setLiveTournamentId(published.id);
+      setLiveTournament(published);
+      toast.success(
+        liveTournamentId
+          ? 'Live league fixtures synced!'
+          : 'Live League published! Share the link with participating schools.'
+      );
+      trackEvent('tool_used', { tool_name: 'Live League Publisher' });
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to publish live league.');
+    } finally {
+      setIsPublishingLive(false);
+    }
+  };
+
+  const handleTogglePublicLive = async (nextPublic: boolean) => {
+    if (!liveTournamentId) return;
+    try {
+      await updateTournamentVisibilityAndStatus(liveTournamentId, {
+        isPublicLive: nextPublic,
+        status: nextPublic ? 'live' : 'paused'
+      });
+      toast.success(nextPublic ? 'Public live link resumed.' : 'Public live link paused.');
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to update public visibility.');
+    }
+  };
+
+  const handleSaveLiveLeagueMatch = async (
+    m: RoundRobinMatch,
+    nextStatus?: 'upcoming' | 'live' | 'completed'
+  ) => {
+    if (!liveTournamentId) return;
+    const statusToSave =
+      nextStatus ||
+      (m.score1 !== null && m.score2 !== null ? 'completed' : m.liveStatus || 'upcoming');
+    const s1 = m.score1;
+    const s2 = m.score2;
+    let winner: string | null = null;
+    let loser: string | null = null;
+    if (statusToSave === 'completed' && s1 !== null && s2 !== null) {
+      if (s1 > s2) {
+        winner = m.team1;
+        loser = m.team2;
+      } else if (s2 > s1) {
+        winner = m.team2;
+        loser = m.team1;
+      }
+    }
+    setSavingMatchId(m.id);
+    try {
+      await updateMatchLiveResult(liveTournamentId, `m_${m.id}`, {
+        score1: s1,
+        score2: s2,
+        winner,
+        loser,
+        status: statusToSave,
+        updatedByName: user?.displayName || user?.email?.split('@')[0] || 'Organizer'
+      });
+      toast.success(`Match #${m.id} synced live!`);
+    } catch (err: any) {
+      toast.error(err?.message || `Failed to save Match #${m.id}.`);
+    } finally {
+      setSavingMatchId(null);
+    }
+  };
 
   const getSchoolName = () => {
     try {
@@ -142,6 +320,7 @@ export const RoundRobinLeague: React.FC<RoundRobinLeagueProps> = ({
       team2: m.team2,
       date: m.date || startDate,
       time: m.time,
+      court: m.court,
       score1: m.score1,
       score2: m.score2,
       completed: m.completed
@@ -355,7 +534,9 @@ Generated via SmartPE India Official Tournament Studio.`;
             continue;
           }
 
-          const matchTime = addMinutesToTime(startTime, matchInRound * roundBlockDuration);
+          const courtLabel = getCourtLabel(matchInRound, courtsCount, inferCourtPrefix(sport));
+          const wave = Math.floor(matchInRound / Math.max(1, courtsCount));
+          const matchTime = addMinutesToTime(startTime, wave * roundBlockDuration);
           matchInRound++;
 
           // In second cycle (double round robin), swap home/away
@@ -370,9 +551,11 @@ Generated via SmartPE India Official Tournament Studio.`;
             team2: t2,
             time: matchTime,
             date: matchDate,
+            court: courtLabel,
             score1: null,
             score2: null,
-            completed: false
+            completed: false,
+            liveStatus: 'upcoming'
           });
         }
 
@@ -690,6 +873,21 @@ Generated via SmartPE India Official Tournament Studio.`;
       {/* Fixture Schedule & Live Table */}
       {hasGenerated && matches.length > 0 && (
         <div className="space-y-6" ref={printAreaRef}>
+          {/* LIVE MATCH PUBLISHING & MULTI-COURT SCOREKEEPERS BAR (PHASE 1 + PHASE 3) */}
+          <LiveTournamentControlBar
+            user={user}
+            onOpenAuth={() => onOpenAuth?.()}
+            onOpenLiveView={(id) => onOpenLiveView?.(id)}
+            liveTournament={liveTournament}
+            isPublishing={isPublishingLive}
+            onPublishOrSync={handlePublishOrSyncLive}
+            onTogglePublicLive={handleTogglePublicLive}
+            availableCourts={availableLiveCourts}
+            formatLabel={leagueType === 'double' ? 'Double Round Robin League' : 'Round Robin League'}
+            teamsCount={teamsList.length}
+            matchesCount={matches.length}
+          />
+
           {/* Sub Tab Switcher with Brand Palette and Full Mobile/Desktop Export Actions */}
           <div className="flex flex-col gap-4 bg-[#0D2B52] text-white p-4 sm:p-6 rounded-3xl border border-[#164077] shadow-lg">
             <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
@@ -810,8 +1008,15 @@ Generated via SmartPE India Official Tournament Studio.`;
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       {roundMatches.map(m => (
                         <div key={m.id} className="bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-3">
-                          <div className="flex justify-between items-center text-[10px] font-black text-slate-400 uppercase">
-                            <span>Match #{m.id}</span>
+                          <div className="flex flex-wrap justify-between items-center gap-2 text-[10px] font-black text-slate-400 uppercase">
+                            <div className="flex items-center gap-2">
+                              <span>Match #{m.id}</span>
+                              {m.court && (
+                                <span className="px-2 py-0.5 bg-white border border-slate-200 rounded text-slate-700">
+                                  {m.court}
+                                </span>
+                              )}
+                            </div>
                             <span className="flex items-center gap-1 text-slate-600">
                               <Clock size={12} />
                               <span>{m.time}</span>
@@ -832,7 +1037,7 @@ Generated via SmartPE India Official Tournament Studio.`;
                                 value={m.score1 !== null ? m.score1 : ''}
                                 onChange={(e) => handleScoreChange(m.id, e.target.value, m.score2 !== null ? String(m.score2) : '')}
                                 aria-label={`${m.team1} score`}
-                                className="w-8 h-8 sm:w-9 sm:h-9 bg-slate-50 border border-slate-300 rounded-lg text-center font-black text-xs sm:text-sm outline-none focus:border-indigo-600 focus:bg-white"
+                                className="w-8 h-8 sm:w-9 sm:h-9 bg-slate-50 border border-slate-300 rounded-lg text-center font-black text-xs sm:text-sm outline-none focus:border-indigo-600 focus:bg-white tabular-nums"
                               />
                               <span className="text-xs font-black text-slate-400">:</span>
                               <input 
@@ -842,7 +1047,7 @@ Generated via SmartPE India Official Tournament Studio.`;
                                 value={m.score2 !== null ? m.score2 : ''}
                                 onChange={(e) => handleScoreChange(m.id, m.score1 !== null ? String(m.score1) : '', e.target.value)}
                                 aria-label={`${m.team2} score`}
-                                className="w-8 h-8 sm:w-9 sm:h-9 bg-slate-50 border border-slate-300 rounded-lg text-center font-black text-xs sm:text-sm outline-none focus:border-indigo-600 focus:bg-white"
+                                className="w-8 h-8 sm:w-9 sm:h-9 bg-slate-50 border border-slate-300 rounded-lg text-center font-black text-xs sm:text-sm outline-none focus:border-indigo-600 focus:bg-white tabular-nums"
                               />
                             </div>
 
@@ -850,6 +1055,38 @@ Generated via SmartPE India Official Tournament Studio.`;
                               {m.team2}
                             </div>
                           </div>
+
+                          {liveTournament && (
+                            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200/70">
+                              <span className="text-[10px] font-black uppercase tracking-wider text-slate-500">
+                                {m.liveStatus === 'live'
+                                  ? 'Live on Match Center'
+                                  : m.liveStatus === 'completed' || m.completed
+                                  ? 'Synced as Final'
+                                  : 'Pending Score'}
+                              </span>
+                              <div className="flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  disabled={savingMatchId === m.id}
+                                  onClick={() => handleSaveLiveLeagueMatch(m, 'live')}
+                                  className="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-[10px] font-black uppercase tracking-wider flex items-center gap-1"
+                                >
+                                  <Radio size={11} />
+                                  <span>Mark Live</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={savingMatchId === m.id}
+                                  onClick={() => handleSaveLiveLeagueMatch(m, 'completed')}
+                                  className="px-2.5 py-1 rounded-lg bg-[#0D2B52] hover:bg-[#164077] text-white text-[10px] font-black uppercase tracking-wider flex items-center gap-1"
+                                >
+                                  <Save size={11} />
+                                  <span>Save Final</span>
+                                </button>
+                              </div>
+                            </div>
+                          )}
                         </div>
                       ))}
                     </div>

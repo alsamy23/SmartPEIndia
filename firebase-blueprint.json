@@ -395,6 +395,87 @@
         "updatedAt": { "type": "string", "maxLength": 64 }
       },
       "required": ["id", "uid", "teacherName", "category", "rating", "message", "status", "createdAt"]
+    },
+    "LiveTournament": {
+      "title": "LiveTournament",
+      "description": "Published live Knockout or Round Robin tournament metadata (zero PII)",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 160 },
+        "ownerUid": { "type": "string", "maxLength": 160 },
+        "ownerName": { "type": "string", "maxLength": 120 },
+        "tournamentName": { "type": "string", "maxLength": 160 },
+        "subTitle": { "type": "string", "maxLength": 200 },
+        "sport": { "type": "string", "maxLength": 80 },
+        "category": { "type": "string", "maxLength": 80 },
+        "venue": { "type": "string", "maxLength": 200 },
+        "startDate": { "type": "string", "maxLength": 40 },
+        "startTime": { "type": "string", "maxLength": 30 },
+        "format": { "type": "string", "enum": ["knockout", "roundrobin"] },
+        "eliminationType": { "type": "string", "enum": ["single", "double"] },
+        "leagueType": { "type": "string", "enum": ["single", "double"] },
+        "winPoints": { "type": "number" },
+        "drawPoints": { "type": "number" },
+        "lossPoints": { "type": "number" },
+        "courtsCount": { "type": "number" },
+        "teamsList": { "type": "array", "items": { "type": "string" } },
+        "scorekeeperCount": { "type": "number" },
+        "isPublicLive": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["live", "paused", "completed"] },
+        "createdAt": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id", "ownerUid", "tournamentName", "sport", "format", "courtsCount", "teamsList", "isPublicLive", "status", "createdAt", "updatedAt"]
+    },
+    "LiveTournamentMatch": {
+      "title": "LiveTournamentMatch",
+      "description": "Individual match record for atomic multi-court live score updates",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 160 },
+        "tournamentId": { "type": "string", "maxLength": 160 },
+        "matchNumber": { "type": "number" },
+        "matchCode": { "type": "string", "maxLength": 24 },
+        "stage": { "type": "string", "maxLength": 120 },
+        "roundIndex": { "type": "number" },
+        "roundNumber": { "type": "number" },
+        "matchIndexInRound": { "type": "number" },
+        "team1": { "type": "string", "maxLength": 160 },
+        "team2": { "type": "string", "maxLength": 160 },
+        "seed1": { "type": "number" },
+        "seed2": { "type": "number" },
+        "sourceMatchCode1": { "type": "string", "maxLength": 24 },
+        "sourceRole1": { "type": "string", "enum": ["winner", "loser"] },
+        "sourceMatchCode2": { "type": "string", "maxLength": 24 },
+        "sourceRole2": { "type": "string", "enum": ["winner", "loser"] },
+        "isThirdPlace": { "type": "boolean" },
+        "date": { "type": "string", "maxLength": 40 },
+        "time": { "type": "string", "maxLength": 40 },
+        "timeMinutes": { "type": "number" },
+        "court": { "type": "string", "maxLength": 60 },
+        "score1": { "type": "number" },
+        "score2": { "type": "number" },
+        "winner": { "type": "string", "maxLength": 160 },
+        "loser": { "type": "string", "maxLength": 160 },
+        "status": { "type": "string", "enum": ["upcoming", "live", "completed"] },
+        "updatedByUid": { "type": "string", "maxLength": 160 },
+        "updatedByName": { "type": "string", "maxLength": 120 },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id", "tournamentId", "matchNumber", "matchCode", "stage", "roundIndex", "roundNumber", "matchIndexInRound", "team1", "team2", "court", "status", "updatedAt"]
+    },
+    "TournamentScorekeeper": {
+      "title": "TournamentScorekeeper",
+      "description": "Authorized court scorekeeper assignment for live tournament score updates",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "maxLength": 200 },
+        "name": { "type": "string", "maxLength": 120 },
+        "assignedCourt": { "type": "string", "maxLength": 60 },
+        "addedByUid": { "type": "string", "maxLength": 160 },
+        "createdAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["email", "assignedCourt", "addedByUid", "createdAt"]
     }
   },
   "firestore": {
@@ -417,6 +498,9 @@
     "/workloads/{workloadId}": { "schema": "DepartmentWorkload", "description": "Teacher workload schedules and curriculum setups" },
     "/sportsDays/{schoolId}": { "schema": "SportsDay", "description": "Sports Day tracker data for schools" },
     "/usage_events/{eventId}": { "schema": "UsageEvent", "description": "Sanitized educator tool usage and download events" },
-    "/teacher_feedback/{feedbackId}": { "schema": "TeacherFeedback", "description": "Teacher feedback and ratings for Super Admin review" }
+    "/teacher_feedback/{feedbackId}": { "schema": "TeacherFeedback", "description": "Teacher feedback and ratings for Super Admin review" },
+    "/tournaments/{tournamentId}": { "schema": "LiveTournament", "description": "Published live tournaments (public read when isPublicLive is true, zero PII)" },
+    "/tournaments/{tournamentId}/matches/{matchId}": { "schema": "LiveTournamentMatch", "description": "Atomic live match scorecards per tournament" },
+    "/tournaments/{tournamentId}/scorekeepers/{scorekeeperEmail}": { "schema": "TournamentScorekeeper", "description": "Private court-scoped scorekeeper RBAC assignments" }
   }
 }

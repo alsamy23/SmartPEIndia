@@ -4,10 +4,16 @@ import { GoogleGenAI } from "@google/genai";
 import "dotenv/config";
 import path from "path";
 import { fileURLToPath } from "url";
+import { createRequire } from "module";
 import { initializeApp, getApps, getApp } from "firebase-admin/app";
 import { getAuth, type DecodedIdToken } from "firebase-admin/auth";
 import { getFirestore } from "firebase-admin/firestore";
-import firebaseConfig from "../firebase-applet-config.json" with { type: "json" };
+
+const require = createRequire(import.meta.url);
+const firebaseConfig = require("../firebase-applet-config.json") as {
+  projectId: string;
+  firestoreDatabaseId?: string;
+};
 import { 
   getEmailConfig, 
   checkBrevoStatus,

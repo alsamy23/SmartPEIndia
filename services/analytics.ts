@@ -3,11 +3,14 @@ import { recordUsageEventToFirestore, UsageEventType } from './superAdminService
 declare global {
   interface Window {
     gtag?: (
-      command: 'event',
-      eventName: string,
+      command: 'js' | 'config' | 'event' | 'set',
+      eventNameOrTarget: any,
       eventParams?: Record<string, any>
     ) => void;
+    dataLayer?: any[];
     GA_MEASUREMENT_ID?: string;
+    __smartpeGtagScriptLoaded?: boolean;
+    __smartpeGtagScriptError?: boolean;
   }
 }
 
@@ -132,7 +135,7 @@ export interface AnalyticsEventParams {
  * Guarantees that no student names, student IDs, assessment scores,
  * medical notes, marks, or personal student identifiers are ever sent to analytics.
  */
-function sanitizeAnalyticsParams(params?: Record<string, any>): Record<string, any> {
+export function sanitizeAnalyticsParams(params?: Record<string, any>): Record<string, any> {
   if (!params || typeof params !== 'object') return {};
 
   const forbiddenKeys = new Set([
@@ -162,6 +165,72 @@ function sanitizeAnalyticsParams(params?: Record<string, any>): Record<string, a
   }
 
   return clean;
+}
+
+/**
+ * Sends a standard GA4 page_view event during SPA route transitions.
+ * Strips query parameters/hashes to ensure zero accidental PII or tokens enter GA4 URLs.
+ */
+export function trackPageView(params?: {
+  page_path?: string;
+  page_title?: string;
+  page_location?: string;
+}): void {
+  try {
+    if (typeof window === 'undefined') return;
+    const rawPath = params?.page_path || window.location.pathname || '/';
+    const cleanPath = rawPath.split('?')[0].split('#')[0] || '/';
+    const cleanLocation = params?.page_location
+      ? params.page_location.split('?')[0].split('#')[0]
+      : `${window.location.origin}${cleanPath}`;
+    const cleanTitle = (params?.page_title || document.title || 'SmartPE India').slice(0, 200);
+    const measurementId = window.GA_MEASUREMENT_ID || 'G-TYN05R4X9Q';
+
+    const payload = sanitizeAnalyticsParams({
+      page_path: cleanPath,
+      page_location: cleanLocation,
+      page_title: cleanTitle,
+      send_to: measurementId
+    });
+
+    if (typeof window.gtag === 'function') {
+      window.gtag('event', 'page_view', payload);
+    } else if (Array.isArray(window.dataLayer)) {
+      window.dataLayer.push(['event', 'page_view', payload]);
+    }
+  } catch {
+    // Non-fatal analytics error
+  }
+}
+
+export interface GaRuntimeDiagnostics {
+  measurementId: string;
+  gtagReady: boolean;
+  scriptLoaded: boolean;
+  scriptBlockedOrFailed: boolean;
+  dataLayerEvents: number;
+  currentHostname: string;
+}
+
+export function getGaRuntimeDiagnostics(): GaRuntimeDiagnostics {
+  if (typeof window === 'undefined') {
+    return {
+      measurementId: 'G-TYN05R4X9Q',
+      gtagReady: false,
+      scriptLoaded: false,
+      scriptBlockedOrFailed: false,
+      dataLayerEvents: 0,
+      currentHostname: ''
+    };
+  }
+  return {
+    measurementId: window.GA_MEASUREMENT_ID || 'G-TYN05R4X9Q',
+    gtagReady: typeof window.gtag === 'function',
+    scriptLoaded: Boolean(window.__smartpeGtagScriptLoaded),
+    scriptBlockedOrFailed: Boolean(window.__smartpeGtagScriptError),
+    dataLayerEvents: Array.isArray(window.dataLayer) ? window.dataLayer.length : 0,
+    currentHostname: window.location.hostname || ''
+  };
 }
 
 /**
