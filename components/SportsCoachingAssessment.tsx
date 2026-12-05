@@ -43,7 +43,8 @@ import {
   UserCheck,
   AlertTriangle,
   ExternalLink,
-  FileSpreadsheet
+  FileSpreadsheet,
+  Lock
 } from 'lucide-react';
 import { 
   sportsCoachingService, 
@@ -63,6 +64,7 @@ import {
 } from '../services/academicCoachingCloudService';
 import { coachingExcelReportService } from '../services/coachingExcelReportService';
 import { PlayerProfileData, PlayerAssessmentRecord } from '../services/academyService';
+import { auth } from '../services/firebase';
 import { toast } from '../services/toast';
 import { safeCopyToClipboard } from '../utils/safeBrowser';
 
@@ -75,6 +77,13 @@ export const SportsCoachingAssessment: React.FC = () => {
   const [academicModalTab, setAcademicModalTab] = useState<'register' | 'join'>('register');
   const [isSyncingCloud, setIsSyncingCloud] = useState(false);
   const [copiedCode, setCopiedCode] = useState(false);
+  const [isManagingInvite, setIsManagingInvite] = useState(false);
+
+  const isHeadCoach = !academicProgram || (
+    academicProgram.headCoachId
+      ? auth.currentUser?.uid === academicProgram.headCoachId
+      : academicProgram.isHeadCoach !== false
+  );
 
   // Coach & Academy Profile
   const [coachProfile, setCoachProfile] = useState<CoachProfile>(() => sportsCoachingService.getCoachProfile());
@@ -200,15 +209,47 @@ export const SportsCoachingAssessment: React.FC = () => {
   };
 
   const handleCopyInviteCode = async () => {
-    if (!academicProgram?.inviteCode) return;
+    if (!academicProgram?.inviteCode || academicProgram?.inviteStatus === 'revoked') return;
     const ok = await safeCopyToClipboard(
       academicProgram.inviteCode,
-      `Invite Code ${academicProgram.inviteCode} copied! Share with your colleague teacher.`
+      'Invite code copied! Share it privately with your colleague teacher.'
     );
     if (ok) {
       setCopiedCode(true);
       setTimeout(() => setCopiedCode(false), 2500);
     }
+  };
+
+  const runHubInviteAction = async (action: 'regenerate' | 'revoke') => {
+    if (!academicProgram?.id || !isHeadCoach) return;
+    setIsManagingInvite(true);
+    try {
+      const updated = await academicCoachingCloudService.manageInviteCode(academicProgram.id, action);
+      setAcademicProgram(updated);
+      toast.success(
+        action === 'revoke'
+          ? 'Invite code revoked. New joins are blocked until you generate a new code.'
+          : 'New invite code generated! Previous invite code is now inactive.'
+      );
+    } catch (err: any) {
+      toast.error(err?.message || `Failed to ${action} invite code.`);
+    } finally {
+      setIsManagingInvite(false);
+    }
+  };
+
+  const handleManageInviteCode = (action: 'regenerate' | 'revoke') => {
+    if (!academicProgram?.id || !isHeadCoach) return;
+    if (action === 'revoke') {
+      toast.confirm(
+        'Revoke the current invite code? Existing coaches stay connected, and new coaches cannot join until you regenerate a code.',
+        () => {
+          void runHubInviteAction('revoke');
+        }
+      );
+      return;
+    }
+    void runHubInviteAction('regenerate');
   };
 
   const handleManualCloudSync = async () => {
@@ -254,7 +295,7 @@ export const SportsCoachingAssessment: React.FC = () => {
         programType: prog.programType
       }));
       setIsAcademicModalOpen(false);
-      toast.success(`🎉 Academic Coaching Program registered! 5-Day Full Cloud Access active. Invite Code: ${prog.inviteCode}`);
+      toast.success('🎉 Academic Coaching Program registered! 5-Day Full Cloud Access active.');
     } catch (err: any) {
       toast.error(err.message || 'Failed to register academic program.');
     }
@@ -263,7 +304,7 @@ export const SportsCoachingAssessment: React.FC = () => {
   const handleJoinProgram = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!joinInviteCode.trim()) {
-      toast.error('Please enter the 6-character Invite Code.');
+      toast.error('Please enter the Program Invite Code.');
       return;
     }
     try {
@@ -552,7 +593,7 @@ export const SportsCoachingAssessment: React.FC = () => {
               {academicProgram && (
                 <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-blue-500/20 border border-blue-500/40 rounded-full text-blue-300 text-xs font-bold">
                   <UserCheck size={13} />
-                  <span>{academicProgram.coachNames.length} Coach(es) in Group</span>
+                  <span>{(academicProgram.coachNames || []).length} Coach(es) in Group</span>
                 </span>
               )}
             </div>
@@ -572,20 +613,60 @@ export const SportsCoachingAssessment: React.FC = () => {
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
             {academicProgram ? (
               <>
-                {/* 6-Character Invite Code Chip */}
-                <div className="bg-white/10 backdrop-blur-md px-3.5 py-2 rounded-2xl border border-white/20 flex items-center justify-between sm:justify-start gap-3">
+                {/* Invite Code Status & Lifecycle Chip */}
+                <div className="bg-white/10 backdrop-blur-md px-3.5 py-2 rounded-2xl border border-white/20 flex items-center justify-between sm:justify-start gap-2.5">
                   <div>
-                    <div className="text-[10px] font-black uppercase tracking-wider text-slate-400">Group Invite Code</div>
-                    <div className="text-sm font-black font-mono tracking-widest text-[#D4A017]">{academicProgram.inviteCode}</div>
+                    <div className="text-[10px] font-black uppercase tracking-wider text-slate-400">
+                      {!isHeadCoach
+                        ? 'Cohort Access'
+                        : academicProgram.inviteStatus === 'revoked' || !academicProgram.inviteCode
+                        ? 'Invite Revoked'
+                        : 'Group Invite Code'}
+                    </div>
+                    <div className="text-sm font-black font-mono tracking-widest text-[#D4A017]">
+                      {!isHeadCoach
+                        ? 'ACTIVE MEMBER'
+                        : academicProgram.inviteStatus === 'revoked' || !academicProgram.inviteCode
+                        ? 'REVOKED'
+                        : academicProgram.inviteCode}
+                    </div>
                   </div>
-                  <button
-                    onClick={handleCopyInviteCode}
-                    className="p-1.5 hover:bg-white/20 rounded-xl text-slate-200 hover:text-white transition-all text-xs font-bold flex items-center gap-1"
-                    title="Share code with 1-2 colleague teachers"
-                  >
-                    {copiedCode ? <Check size={14} className="text-emerald-400" /> : <Copy size={14} />}
-                    <span className="text-[11px]">{copiedCode ? 'Copied' : 'Share'}</span>
-                  </button>
+                  {isHeadCoach && (
+                    <div className="flex items-center gap-1">
+                      {academicProgram.inviteStatus !== 'revoked' && Boolean(academicProgram.inviteCode) && (
+                        <button
+                          type="button"
+                          onClick={handleCopyInviteCode}
+                          disabled={isManagingInvite}
+                          className="p-1.5 hover:bg-white/20 rounded-xl text-slate-200 hover:text-white transition-all text-xs font-bold flex items-center gap-1"
+                          title="Copy invite code to share with 1-2 colleague teachers"
+                        >
+                          {copiedCode ? <Check size={14} className="text-emerald-400" /> : <Copy size={14} />}
+                          <span className="text-[11px]">{copiedCode ? 'Copied' : 'Share'}</span>
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => handleManageInviteCode('regenerate')}
+                        disabled={isManagingInvite}
+                        className="p-1.5 hover:bg-white/20 rounded-xl text-slate-200 hover:text-white transition-all text-xs font-bold flex items-center gap-1"
+                        title="Generate a new invite code and invalidate the old one"
+                      >
+                        <RotateCcw size={13} className={isManagingInvite ? 'animate-spin' : ''} />
+                      </button>
+                      {academicProgram.inviteStatus !== 'revoked' && Boolean(academicProgram.inviteCode) && (
+                        <button
+                          type="button"
+                          onClick={() => handleManageInviteCode('revoke')}
+                          disabled={isManagingInvite}
+                          className="p-1.5 hover:bg-rose-500/30 rounded-xl text-rose-200 hover:text-white transition-all text-xs font-bold flex items-center gap-1"
+                          title="Revoke invite code"
+                        >
+                          <Lock size={13} />
+                        </button>
+                      )}
+                    </div>
+                  )}
                 </div>
 
                 {/* Cloud Sync Button */}
@@ -633,7 +714,7 @@ export const SportsCoachingAssessment: React.FC = () => {
         </div>
 
         {/* Co-Teachers Cohort Indicator */}
-        {academicProgram && academicProgram.coachNames.length > 0 && (
+        {academicProgram && Array.isArray(academicProgram.coachNames) && academicProgram.coachNames.length > 0 && (
           <div className="pt-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-300">
             <div className="flex items-center gap-2">
               <span className="font-bold text-slate-400">Coaching Staff (Max 3 in Group):</span>
@@ -646,7 +727,11 @@ export const SportsCoachingAssessment: React.FC = () => {
               </div>
             </div>
             <span className="text-[11px] text-slate-400">
-              Colleague teachers can enter invite code <strong>{academicProgram.inviteCode}</strong> to share this student roster.
+              {isHeadCoach
+                ? academicProgram.inviteStatus === 'revoked' || !academicProgram.inviteCode
+                  ? 'Invite code is currently revoked. Click the rotate icon above to generate a new code.'
+                  : 'Colleague teachers can enter your active invite code to share this student roster.'
+                : 'Connected as a collaborating coach in this academy cohort.'}
             </span>
           </div>
         )}
@@ -1724,7 +1809,7 @@ export const SportsCoachingAssessment: React.FC = () => {
                     <span>Instant 5-Day All-Access Academic Pass</span>
                   </div>
                   <p className="text-[11px] text-indigo-800 leading-relaxed font-medium">
-                    Creates a dedicated cloud database for student testing and progress tracking. Automatically generates a 6-character Invite Code so 1–2 colleague teachers or assistant coaches can join and share student access.
+                    Creates a dedicated cloud database for student testing and progress tracking. Automatically generates a secure Program Invite Code so 1–2 colleague teachers or assistant coaches can join and share student access.
                   </p>
                 </div>
 
@@ -1811,23 +1896,23 @@ export const SportsCoachingAssessment: React.FC = () => {
                     <span>Join Colleague Teacher / Coach Cohort</span>
                   </div>
                   <p className="text-[11px] text-amber-900/90 leading-relaxed font-medium">
-                    Working together with another PE teacher or coach? Enter their 6-character Invite Code to instantly access their students, enter test results, and track skill progress together.
+                    Working together with another PE teacher or coach? Enter their Program Invite Code to instantly access their students, enter test results, and track skill progress together.
                   </p>
                 </div>
 
                 <div>
-                  <label className="font-bold text-slate-700 block mb-1">6-Character Invite Code *</label>
+                  <label className="font-bold text-slate-700 block mb-1">Program Invite Code *</label>
                   <input
                     type="text"
                     required
                     value={joinInviteCode}
                     onChange={e => setJoinInviteCode(e.target.value.toUpperCase())}
-                    placeholder="e.g. CP-8924"
-                    maxLength={10}
+                    placeholder="e.g. CP-7K9M2P4Q"
+                    maxLength={24}
                     className="w-full p-3 bg-slate-50 border-2 border-indigo-300 focus:border-indigo-600 rounded-xl font-mono text-base font-black tracking-widest uppercase outline-none text-slate-900"
                   />
                   <span className="text-[10px] text-slate-500 mt-1 block">
-                    Ask the lead coach for their program invite code found in their Coaching Hub banner.
+                    Ask the lead coach for their active program invite code found in their Coaching Hub banner.
                   </span>
                 </div>
 

@@ -1,5 +1,6 @@
 import { auth, db } from './firebase';
 import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
+import { redactFreeTextPII, sanitizePageUrl, sanitizeTelemetryDetails } from '../utils/privacyRedaction';
 
 export type IncidentCategory = 
   | 'AI_GENERATION_FAILED' 
@@ -106,18 +107,27 @@ export const reportIncident = async (payload: IncidentReport): Promise<{ success
   const currentUser = auth.currentUser;
   const isGuest = !currentUser;
 
+  const sanitizedTitle = redactFreeTextPII(payload.title || 'Unexpected Error').slice(0, 140);
+  const sanitizedMessage = redactFreeTextPII(payload.message || 'No message provided').slice(0, 500);
+  const sanitizedModule = redactFreeTextPII(payload.module || 'General').slice(0, 80);
+  const sanitizedNote = payload.userNote ? redactFreeTextPII(payload.userNote).slice(0, 500) : undefined;
+  const sanitizedDetails = sanitizeTelemetryDetails(payload.details);
+  const sanitizedUrl = sanitizePageUrl(payload.userContext?.pageUrl || (typeof window !== 'undefined' ? window.location.href : undefined));
+
+  // Exclude sensitive user identifiers (email, uid, userAgent, userContact) from telemetry reports
   const enriched: IncidentReport = {
-    ...payload,
     id: payload.id || 'inc_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+    category: payload.category,
+    title: sanitizedTitle,
+    message: sanitizedMessage,
+    module: sanitizedModule,
+    details: sanitizedDetails,
+    userNote: sanitizedNote,
     timestamp: payload.timestamp || new Date().toISOString(),
     userContext: {
-      email: currentUser?.email || undefined,
-      uid: currentUser?.uid || undefined,
-      role: (currentUser as any)?.role || (isGuest ? 'Guest Visitor' : 'Authenticated Teacher'),
+      role: isGuest ? 'Guest Visitor' : 'Authenticated User',
       isGuest,
-      pageUrl: window.location.href,
-      userAgent: navigator.userAgent,
-      ...(payload.userContext || {})
+      pageUrl: sanitizedUrl
     }
   };
 
@@ -131,7 +141,7 @@ export const reportIncident = async (payload: IncidentReport): Promise<{ success
     // Ignore
   }
 
-  // 3. Try Firestore if user is authenticated (system_logs collection)
+  // 3. Try Firestore if user is authenticated (system_logs collection) without userEmail
   if (currentUser) {
     try {
       addDoc(collection(db, 'system_logs'), {
@@ -140,9 +150,8 @@ export const reportIncident = async (payload: IncidentReport): Promise<{ success
         message: enriched.message,
         module: enriched.module,
         details: enriched.details ? JSON.stringify(enriched.details).slice(0, 2000) : null,
-        url: enriched.userContext?.pageUrl,
+        url: enriched.userContext?.pageUrl || null,
         userId: currentUser.uid,
-        userEmail: currentUser.email,
         timestamp: serverTimestamp()
       }).catch(() => {
         // Non-blocking firestore write
@@ -154,9 +163,19 @@ export const reportIncident = async (payload: IncidentReport): Promise<{ success
 
   // 4. Send to Server Telemetry endpoint (Dispatches automated Email & generates WhatsApp link)
   try {
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    if (currentUser) {
+      try {
+        const idToken = await currentUser.getIdToken();
+        headers['Authorization'] = `Bearer ${idToken}`;
+      } catch {
+        // Continue with sanitized unauthenticated telemetry
+      }
+    }
+
     const res = await fetch('/api/telemetry/incident', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers,
       body: JSON.stringify(enriched)
     });
 
@@ -172,9 +191,9 @@ export const reportIncident = async (payload: IncidentReport): Promise<{ success
     console.warn('[Telemetry] Server report could not be dispatched (offline/network):', err);
   }
 
-  // Fallback WhatsApp link if server is unreachable
+  // Fallback WhatsApp link if server is unreachable (no email/PII)
   const cleanPhone = '919443389025';
-  const fallbackWaText = `🚨 SmartPE Incident: ${enriched.category} in ${enriched.module}\nError: ${enriched.message.slice(0, 100)}\nReporter: ${enriched.userContext?.email || 'Guest'}`;
+  const fallbackWaText = `SmartPE Incident: ${enriched.category} in ${enriched.module}\nError: ${enriched.message.slice(0, 100)}\nSession: ${isGuest ? 'Guest' : 'Authenticated User'}`;
   const whatsappAlertUrl = `https://api.whatsapp.com/send?phone=${cleanPhone}&text=${encodeURIComponent(fallbackWaText)}`;
 
   return { success: true, incidentId: enriched.id, whatsappAlertUrl };
@@ -184,7 +203,7 @@ export const reportIncident = async (payload: IncidentReport): Promise<{ success
  * Specialized Reporter: AI Generation / Quota Failure
  */
 export const reportAIFailure = async (error: any, moduleName: string, promptInfo?: any) => {
-  const errMsg = error?.message || String(error);
+  const errMsg = redactFreeTextPII(error?.message || String(error));
   const isQuota = errMsg.toLowerCase().includes('quota') || errMsg.toLowerCase().includes('rate limit') || errMsg.toLowerCase().includes('429');
   const isTimeout = errMsg.toLowerCase().includes('timeout') || errMsg.toLowerCase().includes('aborted');
 
@@ -200,7 +219,7 @@ export const reportAIFailure = async (error: any, moduleName: string, promptInfo
     details: {
       isQuota,
       isTimeout,
-      promptInfo: typeof promptInfo === 'object' ? promptInfo : { summary: String(promptInfo).slice(0, 250) }
+      metadata: sanitizeTelemetryDetails(promptInfo)
     }
   });
 };
@@ -209,13 +228,13 @@ export const reportAIFailure = async (error: any, moduleName: string, promptInfo
  * Specialized Reporter: Auth / Login Failure
  */
 export const reportAuthFailure = async (error: any, screenName: string, context?: any) => {
-  const errMsg = error?.message || String(error);
+  const errMsg = redactFreeTextPII(error?.message || String(error));
   return reportIncident({
     category: 'AUTH_LOGIN_FAILED',
     title: `Login / Authentication Error in ${screenName}`,
     message: errMsg,
     module: screenName,
-    details: context
+    details: sanitizeTelemetryDetails(context)
   });
 };
 
@@ -223,13 +242,13 @@ export const reportAuthFailure = async (error: any, screenName: string, context?
  * Specialized Reporter: Fitness Test / Student Access Failure
  */
 export const reportFitnessTestFailure = async (error: any, actionName: string, context?: any) => {
-  const errMsg = error?.message || String(error);
+  const errMsg = redactFreeTextPII(error?.message || String(error));
   return reportIncident({
     category: 'FITNESS_TEST_FAILED',
     title: `Fitness Test Failure: ${actionName}`,
     message: errMsg,
     module: 'Khelo India & Fitness Assessment Hub',
-    details: context
+    details: sanitizeTelemetryDetails(context)
   });
 };
 
@@ -237,28 +256,28 @@ export const reportFitnessTestFailure = async (error: any, actionName: string, c
  * Specialized Reporter: Tournament Check-in / Bracket Failure
  */
 export const reportTournamentFailure = async (error: any, actionName: string, context?: any) => {
-  const errMsg = error?.message || String(error);
+  const errMsg = redactFreeTextPII(error?.message || String(error));
   return reportIncident({
     category: 'TOURNAMENT_CHECKIN_FAILED',
     title: `Tournament Check-in Error: ${actionName}`,
     message: errMsg,
     module: 'Tournament Fixtures Studio',
-    details: context
+    details: sanitizeTelemetryDetails(context)
   });
 };
 
 /**
  * Specialized Reporter: User Feedback / Problem Report
  */
-export const reportUserFeedback = async (userNote: string, userContact: string, context?: any) => {
+export const reportUserFeedback = async (userNote: string, _userContact: string, context?: any) => {
+  const safeNote = redactFreeTextPII(userNote);
   return reportIncident({
     category: 'USER_FEEDBACK',
-    title: `Visitor Problem Report: "${userNote.slice(0, 50)}..."`,
-    message: userNote,
+    title: `Visitor Problem Report: "${safeNote.slice(0, 50)}..."`,
+    message: safeNote,
     module: context?.module || 'Visitor Help Widget',
-    userContact,
-    userNote,
-    details: context
+    userNote: safeNote,
+    details: sanitizeTelemetryDetails(context)
   });
 };
 
@@ -269,27 +288,29 @@ export const buildWhatsAppSupportUrl = (phone: string, incident?: IncidentReport
   const cleanPhone = phone.replace(/[^0-9]/g, '');
   let text = `Hello SmartPE Support,\n\n`;
   if (userMessage) {
-    text += `${userMessage}\n\n`;
+    text += `${redactFreeTextPII(userMessage)}\n\n`;
   }
   if (incident) {
-    text += `*Details:*\n- Module: ${incident.module}\n- Issue: ${incident.title}\n- Error: ${incident.message?.slice(0, 100)}\n- Page: ${window.location.hash || window.location.pathname}\n\n`;
+    const cleanRoute = sanitizePageUrl(typeof window !== 'undefined' ? window.location.pathname : undefined) || '/';
+    text += `*Details:*\n- Module: ${redactFreeTextPII(incident.module)}\n- Issue: ${redactFreeTextPII(incident.title)}\n- Error: ${redactFreeTextPII(incident.message)?.slice(0, 100)}\n- Page: ${cleanRoute}\n\n`;
   }
   text += `Please help me resolve this.`;
   return `https://api.whatsapp.com/send?phone=${cleanPhone}&text=${encodeURIComponent(text)}`;
 };
 
 /**
- * Formats an incident into a prompt ready for AI Studio
+ * Formats an incident into a sanitized prompt ready for AI Studio
  */
 export const formatAIStudioPrompt = (incident: IncidentReport): string => {
+  const cleanDetails = sanitizeTelemetryDetails(incident.details);
   return `Fix the following issue in SmartPE India:
-- Module: ${incident.module}
+- Module: ${redactFreeTextPII(incident.module)}
 - Category: ${incident.category}
-- Summary: ${incident.title}
-- Error: ${incident.message}
-- Page URL: ${incident.userContext?.pageUrl || 'SmartPE App'}
-- Technical Details:
-${typeof incident.details === 'object' ? JSON.stringify(incident.details, null, 2) : String(incident.details || '')}
+- Summary: ${redactFreeTextPII(incident.title)}
+- Error: ${redactFreeTextPII(incident.message)}
+- Page Route: ${sanitizePageUrl(incident.userContext?.pageUrl) || 'SmartPE App'}
+- Sanitized Technical Details:
+${cleanDetails ? (typeof cleanDetails === 'object' ? JSON.stringify(cleanDetails, null, 2) : String(cleanDetails)) : 'None'}
 
 Please inspect the code and implement the necessary fix.`;
 };

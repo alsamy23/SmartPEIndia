@@ -219,7 +219,11 @@
         "coachNames": { "type": "array", "items": { "type": "string" } },
         "coachUids": { "type": "array", "items": { "type": "string" } },
         "teachersList": { "type": "array" },
-        "inviteCode": { "type": "string", "description": "6-character join code for 1-2 co-coaches" },
+        "inviteCode": { "type": "string", "description": "Cryptographic join code for 1-2 co-coaches" },
+        "inviteStatus": { "type": "string", "enum": ["active", "revoked"], "description": "Invitation code activation state" },
+        "inviteExpiresAt": { "type": "string", "format": "date-time", "description": "ISO timestamp when current invitation code expires" },
+        "inviteRevokedAt": { "type": "string", "format": "date-time", "description": "ISO timestamp when invitation code was revoked" },
+        "inviteUpdatedAt": { "type": "string", "format": "date-time", "description": "ISO timestamp of latest invitation update" },
         "trialExpiresAt": { "type": "string", "description": "ISO timestamp of 5-day academic access window" },
         "createdAt": { "type": "string", "format": "date-time" }
       },

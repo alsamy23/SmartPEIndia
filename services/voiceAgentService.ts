@@ -5,6 +5,7 @@
  */
 
 import { callAIBase } from './geminiService';
+import { redactFreeTextPII } from '../utils/privacyRedaction';
 
 export interface VoiceFeatureAction {
   tabId: string;
@@ -404,13 +405,14 @@ ${JSON.stringify(catalogSummary, null, 2)}
   "screenGuidance": "1 sentence explaining where on that screen to look or click (e.g. 'Click Add Player at the top to score 20 skill levels')."
 }`;
 
+      const safeQuery = redactFreeTextPII(spokenQuery);
       const rawData = await callAIBase({
         model: 'gemini-3.1-flash-lite',
         contents: [
           {
             role: 'user',
             parts: [
-              { text: `${systemPrompt}\n\nUser Voice Query: "${spokenQuery}"` }
+              { text: `${systemPrompt}\n\nUser Voice Query: "${safeQuery}"` }
             ]
           }
         ],

@@ -31,12 +31,24 @@ export interface EmailServiceStatus {
   fromEmail: string;
 }
 
+function escapeHtml(value: unknown): string {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 export async function sendTeacherInviteEmail(payload: {
   toEmail: string;
   recipientName?: string;
   schoolName?: string;
   inviterName?: string;
   role?: string;
+  schoolId?: string;
+  programId?: string;
+  inviteDocId?: string;
 }): Promise<{ success: boolean; message: string; provider?: string }> {
   try {
     const headers = await getAuthHeaders();
@@ -140,9 +152,11 @@ export async function sendFeatureAnnouncementEmail(
 }
 
 export function generateWelcomeEmailHtml(recipientName?: string, schoolName?: string): { subject: string; html: string; text: string } {
-  const safeName = recipientName && recipientName.trim() ? recipientName.trim() : "Physical Education Educator";
-  const safeSchool = schoolName && schoolName.trim() ? schoolName.trim() : "your school";
-  const subject = `Welcome to Smart PE India, ${safeName} — Your 1-Year Free Founding Educator Pass is Active! 🏆`;
+  const rawName = (recipientName && recipientName.trim() ? recipientName.trim() : "Physical Education Educator").replace(/[\r\n]+/g, ' ');
+  const rawSchool = (schoolName && schoolName.trim() ? schoolName.trim() : "your school").replace(/[\r\n]+/g, ' ');
+  const safeName = escapeHtml(rawName);
+  const safeSchool = escapeHtml(rawSchool);
+  const subject = `Welcome to Smart PE India, ${rawName} — Your 1-Year Free Founding Educator Pass is Active! 🏆`;
 
   const html = `<!DOCTYPE html>
 <html lang="en" xmlns="http://www.w3.org/1999/xhtml" xmlns:o="urn:schemas-microsoft-com:office:office">
@@ -150,7 +164,7 @@ export function generateWelcomeEmailHtml(recipientName?: string, schoolName?: st
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta http-equiv="X-UA-Compatible" content="IE=edge">
-  <title>${subject}</title>
+  <title>${escapeHtml(subject)}</title>
   <!--[if mso]>
   <style>
     table {border-collapse:collapse;border-spacing:0;margin:0;}
@@ -385,9 +399,9 @@ export function generateWelcomeEmailHtml(recipientName?: string, schoolName?: st
 </html>`;
 
   const text = `
-Dear ${safeName},
+Dear ${rawName},
 
-Welcome to Smart PE India! Your 1-Year Free Founding Educator Pass has been activated for ${safeSchool}.
+Welcome to Smart PE India! Your 1-Year Free Founding Educator Pass has been activated for ${rawSchool}.
 
 🌟 Key Highlights of Your Smart PE India Portal:
 1. ⚡ AI PE Lesson Planner & Drill Generator — Generate CBSE/ICSE/State aligned lesson plans in under 60 seconds with diagrams and safety cues.
@@ -519,7 +533,11 @@ export async function fetchNurturePreview(
       name: name || 'Physical Education Educator',
       school: school || 'Smart PE Partner School'
     });
-    const res = await fetch(`/api/email/nurture/preview?${params.toString()}`);
+    const headers = await getAuthHeaders();
+    const res = await fetch(`/api/email/nurture/preview?${params.toString()}`, { headers });
+    if (!res.ok) {
+      throw new Error(`Preview request failed (${res.status})`);
+    }
     const data = await res.json();
     return data;
   } catch {
@@ -536,7 +554,11 @@ export async function fetchNurturePreview(
 
 export async function getEmailConfigStatus(): Promise<EmailServiceStatus> {
   try {
-    const res = await fetch('/api/email/status');
+    const headers = await getAuthHeaders();
+    const res = await fetch('/api/email/status', { headers });
+    if (!res.ok) {
+      throw new Error(`Email status request failed (${res.status})`);
+    }
     const data = await res.json();
     return data;
   } catch {
@@ -568,8 +590,19 @@ export interface BrevoLiveStatus {
 
 export async function getBrevoLiveStatus(): Promise<BrevoLiveStatus> {
   try {
-    const res = await fetch('/api/email/brevo/status');
+    const headers = await getAuthHeaders();
+    const res = await fetch('/api/email/brevo/status', { headers });
     const data = await res.json();
+    if (!res.ok) {
+      return {
+        configured: false,
+        connected: false,
+        apiKeyFound: false,
+        fromEmail: 'noreply@smartpeindia.app',
+        senderVerified: false,
+        error: data?.error || `Failed to inspect email status (${res.status})`
+      };
+    }
     return data;
   } catch (err: any) {
     return {
@@ -591,12 +624,21 @@ export async function sendBrevoTestEmail(toEmail?: string): Promise<{
   error?: string;
 }> {
   try {
+    const headers = await getAuthHeaders();
     const res = await fetch('/api/email/test', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers,
       body: JSON.stringify({ toEmail: toEmail || 'contact@smartpeindia.app' })
     });
     const data = await res.json();
+    if (!res.ok) {
+      return {
+        success: false,
+        message: data?.error || data?.message || `Test email failed (${res.status})`,
+        provider: 'brevo',
+        error: data?.error
+      };
+    }
     return data;
   } catch (err: any) {
     return {

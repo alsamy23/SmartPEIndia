@@ -6,7 +6,8 @@ import {
   updateProfile,
   signInWithPopup,
   GoogleAuthProvider,
-  sendPasswordResetEmail
+  sendPasswordResetEmail,
+  sendEmailVerification
 } from 'firebase/auth';
 import { collection, query, where, getDocs, deleteDoc, doc, setDoc, getDoc, updateDoc, arrayUnion } from 'firebase/firestore';
 import { auth, db } from '../services/firebase';
@@ -114,16 +115,17 @@ const Auth: React.FC<AuthProps> = ({ onBack }) => {
             programId = progDoc.id;
             progName = progData.programName;
 
-            if (!progData.coachUids.includes(user.uid)) {
+            if (progData.headCoachId === user.uid && !progData.coachUids?.includes(user.uid)) {
               try {
                 await updateDoc(progDoc.ref, {
                   coachUids: arrayUnion(user.uid),
                   coachNames: arrayUnion(cleanName)
                 });
-                progData.coachUids.push(user.uid);
-                progData.coachNames.push(cleanName);
+                progData.coachUids = [...(progData.coachUids || []), user.uid];
+                progData.coachNames = [...(progData.coachNames || []), cleanName];
               } catch (e) {}
             }
+            progData.isHeadCoach = progData.headCoachId === user.uid;
             academicCoachingCloudService.setLocalProgram(progData);
           } else {
             progName = academyName.trim() || `${cleanName}'s Sports Academy`;
@@ -340,6 +342,9 @@ const Auth: React.FC<AuthProps> = ({ onBack }) => {
         userActivityService.markLoginRecordedForSession(user.uid);
 
         await updateProfile(user, { displayName });
+        if (!user.emailVerified) {
+          sendEmailVerification(user).catch(() => {});
+        }
         const nowIso = new Date().toISOString();
 
         if (workspaceType === 'academy') {

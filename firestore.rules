@@ -24,6 +24,10 @@ service cloud.firestore {
       return isAuthenticated() && (request.auth.uid == userId || isSuperAdmin());
     }
 
+    function isValidDocId(id) {
+      return id is string && id.size() > 0 && id.size() <= 160 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
     // Explicit School Membership Verification
     // Allows personal teacher workspaces (personal_UID, school_UID) and verified school members
     function isSchoolMember(schoolId) {
@@ -60,7 +64,7 @@ service cloud.firestore {
 
     // Explicit Academy / Sports Coaching Program Tenancy Verification
     function isAcademyMember(programId) {
-      return isAuthenticated() && (
+      return isAuthenticated() && request.auth.token.email_verified == true && (
         isSuperAdmin() ||
         (programId != null && programId != '' && (
           (exists(/databases/$(database)/documents/academic_programs/$(programId)) && (
@@ -129,6 +133,7 @@ service cloud.firestore {
               exists(/databases/$(database)/documents/schoolMembers/$(request.resource.data.inviteDocId)) &&
               get(/databases/$(database)/documents/schoolMembers/$(request.resource.data.inviteDocId)).data.schoolId == request.resource.data.schoolId &&
               request.auth.token.email != null &&
+              request.auth.token.email_verified == true &&
               get(/databases/$(database)/documents/schoolMembers/$(request.resource.data.inviteDocId)).data.email == request.auth.token.email &&
               request.resource.data.role == get(/databases/$(database)/documents/schoolMembers/$(request.resource.data.inviteDocId)).data.role
             )
@@ -219,25 +224,71 @@ service cloud.firestore {
       allow delete: if isAuthenticated() && (isSuperAdmin() || hasValidSchoolReadOrDelete(resource.data));
     }
 
-    // 9. Academic Coaching Programs: Head Coach, Cohort Coaches, Invite Code lookup, or Super Admin
+    function isValidAcademyProgramCreate(programId, data) {
+      return isValidDocId(programId) &&
+        data.id == programId &&
+        data.headCoachId == request.auth.uid &&
+        data.programName is string && data.programName.size() > 0 && data.programName.size() <= 200 &&
+        data.inviteCode is string && data.inviteCode.matches('^CP-[A-Z0-9]{4,16}$') &&
+        (!('inviteStatus' in data) || data.inviteStatus == 'active') &&
+        (!('inviteExpiresAt' in data) || (data.inviteExpiresAt is string && data.inviteExpiresAt.size() > 0 && data.inviteExpiresAt.size() <= 64)) &&
+        data.trialExpiresAt is string && data.trialExpiresAt.size() > 0 && data.trialExpiresAt.size() <= 64 &&
+        data.coachUids is list && data.coachUids.size() >= 1 && data.coachUids.size() <= 3 &&
+        request.auth.uid in data.coachUids &&
+        (!('coachEmails' in data) || (data.coachEmails is list && data.coachEmails.size() <= 5)) &&
+        (!('coachNames' in data) || (data.coachNames is list && data.coachNames.size() <= 5));
+    }
+
+    function isValidAcademyProgramUpdate(existing, incoming) {
+      let changed = incoming.diff(existing).affectedKeys();
+      return incoming.id == existing.id &&
+        incoming.headCoachId == existing.headCoachId &&
+        (!('createdAt' in existing) || incoming.createdAt == existing.createdAt) &&
+        (!('trialExpiresAt' in existing) || incoming.trialExpiresAt == existing.trialExpiresAt) &&
+        ('trialExpiresAt' in existing || !('trialExpiresAt' in incoming)) &&
+        incoming.programName is string && incoming.programName.size() > 0 && incoming.programName.size() <= 200 &&
+        (!('coachUids' in incoming) || (incoming.coachUids is list && incoming.coachUids.size() <= 3)) &&
+        (!('coachEmails' in incoming) || (incoming.coachEmails is list && incoming.coachEmails.size() <= 5)) &&
+        (!('coachNames' in incoming) || (incoming.coachNames is list && incoming.coachNames.size() <= 5)) &&
+        (
+          !changed.hasAny(['inviteCode', 'inviteStatus', 'inviteExpiresAt', 'inviteRevokedAt', 'inviteUpdatedAt']) ||
+          (
+            (!('inviteStatus' in incoming) || incoming.inviteStatus in ['active', 'revoked']) &&
+            (
+              (incoming.get('inviteStatus', 'active') == 'revoked' && incoming.inviteCode == '') ||
+              (incoming.get('inviteStatus', 'active') == 'active' && incoming.inviteCode is string && incoming.inviteCode.matches('^CP-[A-Z0-9]{4,16}$'))
+            ) &&
+            (!('inviteExpiresAt' in incoming) || (incoming.inviteExpiresAt is string && incoming.inviteExpiresAt.size() > 0 && incoming.inviteExpiresAt.size() <= 64))
+          )
+        );
+    }
+
+    // 9. Academic Coaching Programs: Head Coach or Super Admin
     match /academic_programs/{programId} {
       allow read: if isAuthenticated() && (
         isSuperAdmin() ||
-        isAcademyMember(programId) ||
-        (resource != null && resource.data.inviteCode != null)
-      );
-      allow create: if isAuthenticated() && (
-        request.resource.data.headCoachId == request.auth.uid ||
-        isSuperAdmin()
-      );
-      allow update: if isAuthenticated() && (
-        isSuperAdmin() ||
-        (resource != null && resource.data.headCoachId == request.auth.uid) ||
         isAcademyMember(programId)
       );
+      allow create: if isAuthenticated() && request.auth.token.email_verified == true && (
+        isSuperAdmin() ||
+        isValidAcademyProgramCreate(programId, request.resource.data)
+      );
+      allow update: if isAuthenticated() && isValidDocId(programId) && (
+        isSuperAdmin() ||
+        (
+          resource != null &&
+          request.auth.token.email_verified == true &&
+          resource.data.headCoachId == request.auth.uid &&
+          isValidAcademyProgramUpdate(resource.data, request.resource.data)
+        )
+      );
       allow delete: if isAuthenticated() && (
-        isSuperAdmin() || 
-        (resource != null && resource.data.headCoachId == request.auth.uid)
+        isSuperAdmin() ||
+        (
+          resource != null &&
+          request.auth.token.email_verified == true &&
+          resource.data.headCoachId == request.auth.uid
+        )
       );
     }
 
@@ -417,9 +468,6 @@ service cloud.firestore {
     }
 
     // 18b. Sanitized Usage Events (Tool Usage & Downloads - Zero Student PII)
-    function isValidDocId(id) {
-      return id is string && id.size() > 0 && id.size() <= 160 && id.matches('^[a-zA-Z0-9_\\-]+$');
-    }
 
     function isValidUsageEvent(data) {
       return data.keys().hasAll(['id', 'uid', 'eventType', 'featureName', 'timestamp']) &&

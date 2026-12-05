@@ -1,8 +1,43 @@
 import { BoardType, LessonPlan, YearlyPlan, TheoryContent, Language, FitnessAssessment, BiomechanicsConcept, TestPaper } from "../types.ts";
 import { auth } from "./firebase.ts";
 import { reportAIFailure } from "./telemetryService.ts";
+import { redactFreeTextPII, sanitizePromptParams } from "../utils/privacyRedaction.ts";
+import { calculateExactBMI } from "../utils/bmiUtils.ts";
 import { getComprehensiveMindMapFallback, getComprehensiveTheoryFallback } from "./cbseTheoryDatabase.ts";
 import { buildGamesRubricFallback, buildUnitPlanFallback, buildAIToolContentFallback, buildTestPaperFallback } from "./toolFallbacks.ts";
+
+function getKheloIndiaAgeBand(age: string | number): string {
+  const n = Number(age);
+  if (!Number.isFinite(n) || n <= 0) return '9-14';
+  if (n <= 8) return '5-8';
+  if (n <= 11) return '9-11';
+  if (n <= 14) return '12-14';
+  return '15-18';
+}
+
+function sanitizeFitnessTestInput(testName: string, value: string): string {
+  const lowerName = String(testName || '').toLowerCase();
+  const rawVal = String(value || '').trim();
+  const isBmiInput =
+    lowerName.includes('bmi') ||
+    (lowerName.includes('height') && lowerName.includes('weight')) ||
+    /^\d+(?:\.\d+)?\s*[/,]\s*\d+(?:\.\d+)?$/.test(rawVal);
+
+  if (isBmiInput) {
+    const bmiRes = calculateExactBMI(rawVal);
+    return bmiRes.bmi > 0 ? `BMI Category: ${bmiRes.category}` : 'BMI Category: Not Recorded';
+  }
+  return redactFreeTextPII(rawVal);
+}
+
+function escapeXmlText(value: unknown): string {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
 
 export const callAIBase = async (payload: any, retries = 2): Promise<any> => {
   // Map deprecated/legacy names to current best supported model
@@ -109,7 +144,7 @@ export const callAIBase = async (payload: any, retries = 2): Promise<any> => {
     try {
       parsed = JSON.parse(text);
     } catch (e) {
-      const parseErr: any = new Error(`Server returned invalid JSON response: ${text.substring(0, 120)}`);
+      const parseErr: any = new Error("Server returned an invalid response format from AI service.");
       parseErr.status = response.status;
       throw parseErr;
     }
@@ -140,17 +175,9 @@ export const callAIBase = async (payload: any, retries = 2): Promise<any> => {
         )
       : error;
 
-    const contentPreview =
-      typeof payload?.contents === 'string'
-        ? payload.contents.slice(0, 150)
-        : Array.isArray(payload?.contents)
-          ? JSON.stringify(payload.contents).slice(0, 150)
-          : undefined;
-
-    // Report failure to server telemetry (alerts admin via email & WhatsApp)
+    // Report failure metadata to server telemetry without forwarding prompt text or student inputs
     reportAIFailure(finalError, 'AI Core Service', {
-      model: payload?.model,
-      promptSnippet: contentPreview
+      model: payload?.model
     }).catch(() => {});
 
     throw finalError;
@@ -463,9 +490,13 @@ export const generateLessonPlan = async (
     required: ["objectives", "starter", "mainActivity", "plenary", "warmupDiagramPrompt", "explanationDiagramPrompt"]
   };
 
+  const safeTopic = redactFreeTextPII(topic);
+  const safeSport = redactFreeTextPII(sport);
+  const safeEquipment = redactFreeTextPII(equipment || 'Standard PE equipment') || 'Standard PE equipment';
+
   const response = await callAIBase({
     model: 'gemini-3.7-flash',
-    contents: `Detailed PE Lesson Plan. Board: ${board}, Grade: ${grade}, Sport: ${sport}, Topic: ${topic}, Lang: ${language}, Duration: ${duration}, Available Equipment: ${equipment || 'Standard PE equipment'}.`,
+    contents: `Detailed PE Lesson Plan. Board: ${board}, Grade: ${grade}, Sport: ${safeSport}, Topic: ${safeTopic}, Lang: ${language}, Duration: ${duration}, Available Equipment: ${safeEquipment}.`,
     config: {
       thinkingConfig: { thinkingLevel: "LOW" },
       systemInstruction: `You are an expert Physical Education Curriculum Designer and Senior Educator following CBSE / NCERT / National Indian school standards. 
@@ -1329,7 +1360,11 @@ export const generateYearlyPlan = async (
   term2Game: string = 'Basketball & Volleyball'
 ): Promise<YearlyPlan> => {
   try {
-    const safeCalendarText = calendarText ? calendarText.substring(0, 1500) : "No calendar.";
+    const safeCalendarText = redactFreeTextPII(calendarText ? calendarText.substring(0, 1500) : "No calendar.");
+    const safeTerm1Focus = redactFreeTextPII(term1Focus);
+    const safeTerm2Focus = redactFreeTextPII(term2Focus);
+    const safeTerm1Game = redactFreeTextPII(term1Game || 'Football & Athletics') || 'Football & Athletics';
+    const safeTerm2Game = redactFreeTextPII(term2Game || 'Basketball & Volleyball') || 'Basketball & Volleyball';
     
     const schema = {
       type: "OBJECT",
@@ -1381,10 +1416,10 @@ export const generateYearlyPlan = async (
       Grade: ${grade}, Board: ${board}, Language: ${language}. 
       Cycle: Indian Academic Session (April to March - 12 Months).
       Plan Track: ${planTrack}.
-      Term 1 Chosen Practical Game/Sport: "${term1Game || 'Football & Athletics'}".
-      Term 1 Theory Syllabus / Units: "${term1Focus}".
-      Term 2 Chosen Practical Game/Sport: "${term2Game || 'Basketball & Volleyball'}".
-      Term 2 Theory Syllabus / Units: "${term2Focus}".
+      Term 1 Chosen Practical Game/Sport: "${safeTerm1Game}".
+      Term 1 Theory Syllabus / Units: "${safeTerm1Focus}".
+      Term 2 Chosen Practical Game/Sport: "${safeTerm2Game}".
+      Term 2 Theory Syllabus / Units: "${safeTerm2Focus}".
       Additional Holidays/Calendar: ${safeCalendarText}`,
       config: {
         thinkingConfig: { thinkingLevel: "LOW" },
@@ -1507,10 +1542,11 @@ export const generateMindMap = async (grade: string, chapter: string, board: Boa
     required: ["center", "branches"]
   };
 
+  const safeChapter = redactFreeTextPII(chapter);
   try {
     const response = await callAIBase({
       model: 'gemini-3.1-flash-lite',
-      contents: `Generate a comprehensive mind map structure for CBSE Physical Education Grade ${grade} Chapter/Unit: "${chapter}". 
+      contents: `Generate a comprehensive mind map structure for CBSE Physical Education Grade ${grade} Chapter/Unit: "${safeChapter}". 
       Include ALL major topics and sub-topics from the latest 2025-2026 CBSE curriculum and NCERT textbook.
       Provide exactly 6 to 8 main branches with clear, academic titles and brief descriptions.
       Each branch should have 3-5 sub-topics.`,
@@ -1562,10 +1598,11 @@ export const generateTheoryContent = async (grade: string, topic: string, board:
     required: ["title", "content", "questions"]
   };
 
+  const safeTopic = redactFreeTextPII(topic);
   try {
     const response = await callAIBase({
       model: 'gemini-3.1-flash-lite',
-      contents: `CBSE Physical Education Theory Content. Grade: ${grade}, Board: ${board}. Topic/Unit: "${topic}". Content Type: ${contentType}. Language: ${language}.`,
+      contents: `CBSE Physical Education Theory Content. Grade: ${grade}, Board: ${board}. Topic/Unit: "${safeTopic}". Content Type: ${contentType}. Language: ${language}.`,
       config: { 
         thinkingConfig: { thinkingLevel: "LOW" },
         systemInstruction: `You are an expert CBSE Physical Education Senior Faculty Member and Chief Examiner for Subject Code 048 and CBSE Health & Physical Education.
@@ -1650,13 +1687,15 @@ export const generateGamesRubric = async (
     }
   };
 
+  const safeSport = redactFreeTextPII(sport);
+  const safeComponents = (Array.isArray(components) ? components : []).map(c => redactFreeTextPII(c));
   const marksPerSkill = numSkills > 0 ? (totalMarks / numSkills) : 0;
-  const prompt = `Create a CBSE-aligned Physical Education Practical Assessment Rubric for proficiency in ${sport}.
+  const prompt = `Create a CBSE-aligned Physical Education Practical Assessment Rubric for proficiency in ${safeSport}.
 The total marks allocated for the Game/Sport proficiency section is ${totalMarks}.
-We need to assess exactly ${numSkills} specific skills for ${sport}. 
+We need to assess exactly ${numSkills} specific skills for ${safeSport}. 
 Therefore, each skill should be graded out of exactly ${marksPerSkill} marks.
 
-Include the following additional assessment components with standard nominal marks: ${components.join(', ')}.
+Include the following additional assessment components with standard nominal marks: ${safeComponents.join(', ')}.
 
 Provide a structured output matching the schema:`;
 
@@ -1733,21 +1772,27 @@ export const generateUnitPlan = async (
     required: ["unitTitle", "overview", "learningObjectives", "weeklyBreakdown"]
   };
 
+  const safeTopic = redactFreeTextPII(topic);
+  const safeCurriculum = redactFreeTextPII(curriculum);
+  const safeObjectives = redactFreeTextPII(learningObjectives || 'Standard grade-appropriate physical competence and cognitive understanding');
+  const safeAssessments = redactFreeTextPII(assessmentStrategies || 'Formative observation, skill checks, and peer evaluations');
+  const safeEquipment = redactFreeTextPII(availableEquipment || 'Standard school sports facilities and equipment');
+
   try {
     const response = await callAIBase({
       model: 'gemini-3.1-flash-lite',
       contents: `Generate a comprehensive Physical Education Unit Plan.
-Topic/Unit: "${topic}".
+Topic/Unit: "${safeTopic}".
 Grade/Level: "${grade}".
 Number of Lessons: ${numberOfLessons}.
 Lesson Duration: ${duration} minutes.
-Curriculum Standards: "${curriculum}".
-User Objectives: "${learningObjectives || 'Standard grade-appropriate physical competence and cognitive understanding'}".
-User Assessments: "${assessmentStrategies || 'Formative observation, skill checks, and peer evaluations'}".
-Available Equipment: "${availableEquipment || 'Standard school sports facilities and equipment'}".`,
+Curriculum Standards: "${safeCurriculum}".
+User Objectives: "${safeObjectives}".
+User Assessments: "${safeAssessments}".
+Available Equipment: "${safeEquipment}".`,
       config: {
         thinkingConfig: { thinkingLevel: "LOW" },
-        systemInstruction: `You are an expert Physical Education Curriculum Director specializing in Indian and international PE curricula (${curriculum}, CBSE, ICSE, National Framework).
+        systemInstruction: `You are an expert Physical Education Curriculum Director specializing in Indian and international PE curricula (${safeCurriculum}, CBSE, ICSE, National Framework).
 Generate a complete, highly practical, and syllabus-aligned Unit Plan.
 Break the unit down into exactly ${numberOfLessons} progressive lessons, with clear skill progressions, coaching cues, starter warm-ups, core drills, cool-downs, differentiation, safety, and assessment checkpoints.
 Output strictly valid JSON matching the schema.`,
@@ -1798,10 +1843,13 @@ export const generateAIToolContent = async (toolId: string, params: any) => {
 
   const selectedInstruction = toolPrompts[toolId] || "You are a PE Expert. Be decisive and do not ask for clarification. Generate high-quality, actionable content. Do not return empty fields.";
 
+  const knownPerson = typeof params?.name === 'string' ? params.name : undefined;
+  const sanitizedParams = sanitizePromptParams(params, knownPerson);
+
   try {
     const response = await callAIBase({
       model: 'gemini-3.1-flash-lite',
-      contents: `PE Tool: ${toolId}. User Input Parameters: ${JSON.stringify(params)}. Generate an exhaustive, professional, and syllabus-aligned resource.`,
+      contents: `PE Tool: ${toolId}. User Input Parameters: ${JSON.stringify(sanitizedParams)}. Generate an exhaustive, professional, and syllabus-aligned resource.`,
       config: { 
         thinkingConfig: { thinkingLevel: "LOW" },
         systemInstruction: `${selectedInstruction} Ensure the content is relevant to school physical education, actionable, and formatted cleanly into title, content, items array, and summary.`,
@@ -1823,12 +1871,38 @@ export const generateAIToolContent = async (toolId: string, params: any) => {
 export const generateLessonDiagram = async (prompt: string, context: string = 'general') => {
   if (!prompt || prompt.length < 5) return undefined;
   try {
-    // Using a free image generation service (Pollinations AI) to provide actual visuals for drills
-    const seed = Math.floor(Math.random() * 10000);
-    const encodedPrompt = encodeURIComponent(`Professional sports coaching diagram, minimalist, whiteboard style, overhead view, ${context}: ${prompt}`);
-    return `https://image.pollinations.ai/prompt/${encodedPrompt}?width=1024&height=1024&nologo=true&seed=${seed}`;
-  } catch (err) { 
-    console.error("Diagram URL generation error:", err); 
+    const safeContextLabel = escapeXmlText(redactFreeTextPII(context).slice(0, 32).toUpperCase() || 'DRILL LAYOUT');
+    const cleanText = redactFreeTextPII(prompt).replace(/\s+/g, ' ').trim().slice(0, 84);
+    const line1 = escapeXmlText(cleanText.slice(0, 42));
+    const line2 = escapeXmlText(cleanText.slice(42, 84));
+    const lowerCtx = context.toLowerCase();
+    const fieldFill = lowerCtx.includes('warm') ? '#ecfdf5' : lowerCtx.includes('game') ? '#eff6ff' : '#fffbeb';
+    const strokeAccent = lowerCtx.includes('warm') ? '#059669' : lowerCtx.includes('game') ? '#2563eb' : '#d97706';
+
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360">
+  <rect width="640" height="360" rx="18" fill="#ffffff" stroke="#0f172a" stroke-width="4"/>
+  <rect x="28" y="64" width="584" height="240" rx="12" fill="${fieldFill}" stroke="${strokeAccent}" stroke-width="3"/>
+  <line x1="320" y1="64" x2="320" y2="304" stroke="${strokeAccent}" stroke-width="2" stroke-dasharray="6 6"/>
+  <circle cx="320" cy="184" r="42" fill="none" stroke="${strokeAccent}" stroke-width="2"/>
+  <rect x="28" y="134" width="44" height="100" fill="none" stroke="${strokeAccent}" stroke-width="2"/>
+  <rect x="568" y="134" width="44" height="100" fill="none" stroke="${strokeAccent}" stroke-width="2"/>
+  <circle cx="150" cy="128" r="11" fill="#0D2B52"/>
+  <circle cx="150" cy="240" r="11" fill="#0D2B52"/>
+  <circle cx="490" cy="128" r="11" fill="#D4A017" stroke="#0f172a" stroke-width="2"/>
+  <circle cx="490" cy="240" r="11" fill="#D4A017" stroke="#0f172a" stroke-width="2"/>
+  <polygon points="245,112 254,128 236,128" fill="#dc2626"/>
+  <polygon points="245,240 254,256 236,256" fill="#dc2626"/>
+  <polygon points="395,176 404,192 386,192" fill="#dc2626"/>
+  <line x1="165" y1="128" x2="300" y2="168" stroke="#0f172a" stroke-width="2.5" stroke-dasharray="5 4"/>
+  <line x1="165" y1="240" x2="300" y2="200" stroke="#0f172a" stroke-width="2.5" stroke-dasharray="5 4"/>
+  <line x1="340" y1="184" x2="472" y2="134" stroke="#2563eb" stroke-width="2.5"/>
+  <text x="28" y="34" font-family="sans-serif" font-size="13" font-weight="800" fill="#0D2B52">SMART PE TACTICAL BOARD • ${safeContextLabel}</text>
+  <text x="28" y="330" font-family="sans-serif" font-size="12" font-weight="700" fill="#334155">${line1}</text>
+  ${line2 ? `<text x="28" y="347" font-family="sans-serif" font-size="12" font-weight="700" fill="#64748b">${line2}</text>` : ''}
+</svg>`;
+    return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+  } catch (err) {
+    console.error("Diagram generation error:", err);
   }
   return undefined;
 };
@@ -1858,7 +1932,7 @@ export const generateSkillProgression = async (sport: string, skill: string) => 
 
   const response = await callAIBase({
     model: 'gemini-3.7-flash',
-    contents: `Skill progression: ${sport} - ${skill}`,
+    contents: `Skill progression: ${redactFreeTextPII(sport)} - ${redactFreeTextPII(skill)}`,
     config: { 
       thinkingConfig: { thinkingLevel: "LOW" },
       systemInstruction: "Be decisive and do not ask for clarification. Generate a detailed 3-4 phase skill progression. Ensure diagrams prompts are descriptive. Drills must be actionable.",
@@ -1872,7 +1946,7 @@ export const generateSkillProgression = async (sport: string, skill: string) => 
 export const getStateRegulationInsights = async (state: string, board: BoardType) => {
   const response = await callAIBase({
     model: 'gemini-3.7-flash',
-    contents: `PE regulations for ${state} ${board}. Marks, Hours, Curriculum.`,
+    contents: `PE regulations for ${redactFreeTextPII(state)} ${board}. Marks, Hours, Curriculum.`,
     config: { thinkingConfig: { thinkingLevel: "LOW" } }
   });
   return response.text;
@@ -1888,7 +1962,6 @@ export const evaluateFitnessTests = async (
   const schema = {
     type: "OBJECT",
     properties: {
-      studentName: { type: "STRING" },
       age: { type: "NUMBER" },
       gender: { type: "STRING" },
       overallSummary: { type: "STRING" },
@@ -1907,16 +1980,22 @@ export const evaluateFitnessTests = async (
         }
       }
     },
-    required: ["studentName", "age", "gender", "tests", "overallSummary"]
+    required: ["age", "gender", "tests", "overallSummary"]
   };
+
+  const ageBand = getKheloIndiaAgeBand(age);
+  const safeTestName = redactFreeTextPII(testName);
+  const safeCategory = redactFreeTextPII(category);
+  const safeGender = redactFreeTextPII(gender);
+  const minimizedValue = sanitizeFitnessTestInput(safeTestName, value);
 
   const response = await callAIBase({
     model: 'gemini-3.7-flash',
     contents: `Assess fitness test result. 
-    Category: ${category}.
-    Test: ${testName}.
-    Result: ${value}.
-    Student: Age ${age}, ${gender}.`,
+    Category: ${safeCategory}.
+    Test: ${safeTestName}.
+    Result: ${minimizedValue}.
+    Student: Age Band ${ageBand} years, ${safeGender}.`,
     config: {
       thinkingConfig: { thinkingLevel: "LOW" },
       systemInstruction: `You are a professional Sports Scientist and Fitness Assessor specializing in CBSE Physical Education & Khelo India Fitness Test (KIFT) protocols. 
@@ -1931,12 +2010,17 @@ export const evaluateFitnessTests = async (
       - Modified Push-Ups (Girls on knees): 60s trial (Class 6-8: Needs Imp <10, Avg 10-16, Good 17-25, Excellent 26-32, Elite >32).
       - Sit-Ups / Partial Curl-Ups: 60s trial (Class 6-8: Needs Imp <15, Avg 15-24, Good 25-38, Excellent 39-48, Elite >48).
       Output JSON must be fully populated.
-      Calculate percentile and rating strictly based on standard age/gender norms.`,
+      Calculate percentile and rating strictly based on standard age-band/gender norms.`,
       responseMimeType: "application/json",
       responseSchema: schema
     }
   });
-  return safeParseJson(response.text || response);
+  const parsed = safeParseJson(response.text || response);
+  const numericAge = Number(age);
+  if (parsed && typeof parsed === 'object' && Number.isFinite(numericAge) && numericAge > 0) {
+    parsed.age = numericAge;
+  }
+  return parsed;
 };
 
 export const evaluateKheloIndiaScores = async (
@@ -1947,7 +2031,6 @@ export const evaluateKheloIndiaScores = async (
   const schema = {
     type: "OBJECT",
     properties: {
-      studentName: { type: "STRING" },
       age: { type: "NUMBER" },
       gender: { type: "STRING" },
       overallSummary: { type: "STRING" },
@@ -1966,14 +2049,21 @@ export const evaluateKheloIndiaScores = async (
         }
       }
     },
-    required: ["studentName", "age", "gender", "tests", "overallSummary"]
+    required: ["age", "gender", "tests", "overallSummary"]
   };
+
+  const ageBand = getKheloIndiaAgeBand(age);
+  const safeGender = redactFreeTextPII(gender);
+  const safeTests = (Array.isArray(tests) ? tests : []).map((t) => ({
+    name: redactFreeTextPII(t.name),
+    value: sanitizeFitnessTestInput(t.name, t.value)
+  }));
 
   const response = await callAIBase({
     model: 'gemini-3.7-flash',
     contents: `Assess fitness based on Khelo India Norms. 
-    Student: Age ${age}, ${gender}.
-    Tests Provided: ${JSON.stringify(tests)}.`,
+    Student: Age Band ${ageBand} years, ${safeGender}.
+    Tests Provided: ${JSON.stringify(safeTests)}.`,
     config: {
       thinkingConfig: { thinkingLevel: "LOW" },
       systemInstruction: `You are an official Khelo India & CBSE Physical Education Fitness Assessor. 
@@ -1987,14 +2077,19 @@ export const evaluateKheloIndiaScores = async (
       - Push-Ups (Boys): 60s trial (Class 6-8: Needs Imp <12, Avg 12-18, Good 19-27, Excellent 28-35, Elite >35).
       - Modified Push-Ups (Girls on knees): 60s trial (Class 6-8: Needs Imp <10, Avg 10-16, Good 17-25, Excellent 26-32, Elite >32).
       - Sit-Ups / Partial Curl-Ups: 60s trial (Class 6-8: Needs Imp <15, Avg 15-24, Good 25-38, Excellent 39-48, Elite >48).
-      CRITICAL: If test scores are missing or empty in the input, ESTIMATE typical scores for a student of this age/gender who is 'Average' and label them as (Estimated).
+      CRITICAL: If test scores are missing or empty in the input, ESTIMATE typical scores for a student of this age band/gender who is 'Average' and label them as (Estimated).
       Output JSON must be fully populated. Do not return empty strings for recommendations or ratings.
       Calculate percentiles strictly.`,
       responseMimeType: "application/json",
       responseSchema: schema
     }
   });
-  return safeParseJson(response.text || response);
+  const parsed = safeParseJson(response.text || response);
+  const numericAge = Number(age);
+  if (parsed && typeof parsed === 'object' && Number.isFinite(numericAge) && numericAge > 0) {
+    parsed.age = numericAge;
+  }
+  return parsed;
 };
 
 export const generateTestPaper = async (
@@ -2177,9 +2272,12 @@ export const explainBiomechanics = async (
     required: ["concept", "explanation", "analogy", "diagramPrompt"]
   };
 
+  const safeSport = redactFreeTextPII(sport);
+  const safeConcept = redactFreeTextPII(concept);
+
   const response = await callAIBase({
     model: 'gemini-3.7-flash',
-    contents: `Explain biomechanics concept '${concept}' in '${sport}'. Language: ${language}.`,
+    contents: `Explain biomechanics concept '${safeConcept}' in '${safeSport}'. Language: ${language}.`,
     config: {
       thinkingConfig: { thinkingLevel: "LOW" },
       systemInstruction: `Output JSON. Be decisive and do not ask for clarification. Explanation must be simple for school students. Include a visual analogy description. Language: ${language}.`,
@@ -2193,7 +2291,7 @@ export const explainBiomechanics = async (
 export const getSportsRule = async (sport: string, query: string, language: Language) => {
   const response = await callAIBase({
     model: 'gemini-3.7-flash',
-    contents: `Rule Check: ${sport}. Question: ${query}. Language: ${language}`,
+    contents: `Rule Check: ${redactFreeTextPII(sport)}. Question: ${redactFreeTextPII(query)}. Language: ${language}`,
     config: {
       thinkingConfig: { thinkingLevel: "LOW" },
       systemInstruction: `You are an expert official for global and Indian Sports (Kabaddi, Kho-Kho, Cricket, Football, Basketball, Tennis, Badminton, Athletics, Hockey, etc.). Be decisive and do not ask for clarification. Provide specific rule numbers if possible. Keep it concise. Language: ${language}.`,
@@ -2209,10 +2307,12 @@ export const generateParentLetter = async (
   details: string,
   language: Language
 ): Promise<string> => {
-  // Anonymize names to protect student privacy: AI generates template, client inserts actual names
-  const safePurpose = purpose || 'Physical Education Progress Update';
-  const safeDetails = details || 'Regular semester PE and fitness evaluation';
-  
+  // Redact personal identifiers from free-text purpose/details before AI draft generation;
+  // placeholders are populated locally on the device (regex redaction reduces PII exposure
+  // but does not guarantee formal anonymisation).
+  const safePurpose = redactFreeTextPII(purpose, studentName) || 'Physical Education Progress Update';
+  const safeDetails = redactFreeTextPII(details, studentName) || 'Regular semester PE and fitness evaluation';
+
   const response = await callAIBase({
     model: 'gemini-3.7-flash',
     contents: `Generate a professional parent letter template. 
@@ -2240,7 +2340,7 @@ export const generateParentLetter = async (
   if (!rawText) {
     throw new Error('The AI service returned an empty letter draft. Please try again.');
   }
-  // Fill in the actual names locally on the device without ever sending student PII over the wire
+  // Fill in the actual names locally on the device without sending student identifiers in template fields
   return rawText
     .replace(/\{\{STUDENT_NAME\}\}/g, studentName || 'Student')
     .replace(/\{\{TEACHER_NAME\}\}/g, teacherName || 'Physical Education Teacher')
@@ -2303,9 +2403,14 @@ export const generateWeeklyAcademicPlan = async (
     required: ["classLabel", "section", "weekNo", "weekOf", "rows"]
   };
 
+  const safeTopic = redactFreeTextPII(topic);
+  const safeClassLabel = redactFreeTextPII(classLabel);
+  const safeWeekNo = redactFreeTextPII(weekNo);
+  const safeWeekOf = redactFreeTextPII(weekOf);
+
   const response = await callAIBase({
     model: 'gemini-3.7-flash',
-    contents: `Generate a Weekly Academic Planner for class ${classLabel}, section ${section}, week number ${weekNo}, week range ${weekOf} on the topic of "${topic}". Split the physical education or sport skill of "${topic}" into 3 to 4 sequential weekly sessions or sub-concepts. Language: ${language}.`,
+    contents: `Generate a Weekly Academic Planner for class ${safeClassLabel}, week number ${safeWeekNo}, week range ${safeWeekOf} on the topic of "${safeTopic}". Split the physical education or sport skill of "${safeTopic}" into 3 to 4 sequential weekly sessions or sub-concepts. Language: ${language}.`,
     config: {
       thinkingConfig: { thinkingLevel: "LOW" },
       systemInstruction: `You are a curriculum director and Physical Education expert in an elite school. Your task is to generate a comprehensive, highly specific, and beautifully structured Weekly Academic Planner that splits the requested sport skill/topic into 3 to 4 sequential, actionable sessions (lessons/classes) during that week.
@@ -2324,6 +2429,13 @@ Make sure descriptions are realistic, detailed, and professional. Language: ${la
     }
   });
 
-  return safeParseJson(response.text || response);
+  const parsed = safeParseJson(response.text || response);
+  if (parsed && typeof parsed === 'object') {
+    return {
+      ...parsed,
+      section: section || parsed.section || ''
+    };
+  }
+  return parsed;
 };
 

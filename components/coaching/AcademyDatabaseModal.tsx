@@ -28,12 +28,13 @@ import {
 } from '../../services/academicCoachingCloudService';
 import { academyService, SPORT_TEMPLATES, CoachingSportId } from '../../services/academyService';
 import { auth } from '../../services/firebase';
-import { sendAutomatedWelcomeEmail } from '../../services/emailService';
+import { sendAutomatedWelcomeEmail, sendTeacherInviteEmail } from '../../services/emailService';
 import { 
   signInWithPopup, 
   GoogleAuthProvider, 
   signInWithEmailAndPassword, 
   createUserWithEmailAndPassword,
+  sendEmailVerification,
   onAuthStateChanged,
   User as FirebaseUser
 } from 'firebase/auth';
@@ -80,8 +81,15 @@ export const AcademyDatabaseModal: React.FC<AcademyDatabaseModalProps> = ({
   const [teachers, setTeachers] = useState<AcademyTeacher[]>([]);
   const [isAddingColleague, setIsAddingColleague] = useState(false);
 
-  // Invite code copied feedback
+  // Invite code copied / lifecycle state
   const [copiedCode, setCopiedCode] = useState(false);
+  const [isManagingInvite, setIsManagingInvite] = useState(false);
+
+  const isHeadCoach = !program || (
+    program.headCoachId
+      ? currentUser?.uid === program.headCoachId
+      : program.isHeadCoach !== false
+  );
 
   // Listen to Firebase Auth state
   useEffect(() => {
@@ -103,20 +111,31 @@ export const AcademyDatabaseModal: React.FC<AcademyDatabaseModalProps> = ({
     const fallbackEmail = user?.email || 'contact@smartpeindia.app';
 
     if (existing) {
+      const emails = Array.isArray(existing.coachEmails) ? existing.coachEmails : [];
+      const names = Array.isArray(existing.coachNames) ? existing.coachNames : [];
+      const fallbackTeachers: AcademyTeacher[] = emails.length > 0
+        ? emails.map((email, idx) => ({
+            name: names[idx] || 'Coach',
+            email,
+            sport: 'All Sports',
+            role: idx === 0 ? 'Lead Coach' : 'Specialist Coach'
+          }))
+        : names.map((name, idx) => ({
+            name,
+            email: '',
+            sport: 'All Sports',
+            role: idx === 0 ? 'Lead Coach' : 'Specialist Coach'
+          }));
+
       setProgram(existing);
       setAcademyName(existing.programName || '');
-      setAdminEmail(existing.adminEmail || existing.coachEmails[0] || fallbackEmail);
+      setAdminEmail(existing.adminEmail || emails[0] || fallbackEmail);
       setHeadCoachName(existing.headCoachName || 'Head Coach');
       setSelectedSports(existing.sportsOffered && existing.sportsOffered.length > 0 ? existing.sportsOffered : [existing.sport || 'football']);
       setContactNumber(existing.contactNumber || '');
       setLocation(existing.location || '');
       setLogoUrl(existing.logoUrl || '');
-      setTeachers(existing.teachersList || existing.coachEmails.map((email, idx) => ({
-        name: existing.coachNames[idx] || 'Coach',
-        email,
-        sport: 'All Sports',
-        role: idx === 0 ? 'Lead Coach' : 'Specialist Coach'
-      })));
+      setTeachers(existing.teachersList || fallbackTeachers);
     } else {
       setAcademyName('SmartPE Sports Academy');
       setAdminEmail(fallbackEmail);
@@ -168,9 +187,12 @@ export const AcademyDatabaseModal: React.FC<AcademyDatabaseModalProps> = ({
     try {
       if (authMode === 'register') {
         const res = await createUserWithEmailAndPassword(auth, authEmail.trim(), authPassword);
+        if (!res.user.emailVerified) {
+          sendEmailVerification(res.user).catch(() => {});
+        }
         setCurrentUser(res.user);
         setAdminEmail(res.user.email || '');
-        showToast('Firebase account registered successfully! Creating academy...', 'success');
+        showToast('Account registered! Verify your email via the link sent to your inbox to enable cloud sync.', 'success');
       } else {
         const res = await signInWithEmailAndPassword(auth, authEmail.trim(), authPassword);
         setCurrentUser(res.user);
@@ -228,6 +250,11 @@ export const AcademyDatabaseModal: React.FC<AcademyDatabaseModalProps> = ({
       return;
     }
 
+    if (program?.id && !isHeadCoach) {
+      showToast('Only the Lead Coach can modify academy settings.', 'error');
+      return;
+    }
+
     setIsSaving(true);
     try {
       if (program?.id) {
@@ -241,8 +268,7 @@ export const AcademyDatabaseModal: React.FC<AcademyDatabaseModalProps> = ({
           contactNumber: contactNumber.trim(),
           location: location.trim(),
           logoUrl: logoUrl.trim(),
-          teachersList: teachers,
-          isCloudSynced: true
+          teachersList: teachers
         });
         setProgram(updated);
         showToast('Academy Database updated & synchronized with Firebase!', 'success');
@@ -263,8 +289,9 @@ export const AcademyDatabaseModal: React.FC<AcademyDatabaseModalProps> = ({
         setProgram(created);
         showToast('Academy Database created & registered in Firebase cloud!', 'success');
 
-        // Automatically trigger Brevo welcome email in background
-        if (adminEmail.trim() && adminEmail.includes('@')) {
+        // Trigger welcome email only for the signed-in user's own email address
+        const signedInEmail = (auth.currentUser?.email || '').trim().toLowerCase();
+        if (adminEmail.trim() && adminEmail.trim().toLowerCase() === signedInEmail) {
           sendAutomatedWelcomeEmail(
             adminEmail.trim(),
             headCoachName.trim() || 'Head Coach',
@@ -284,6 +311,10 @@ export const AcademyDatabaseModal: React.FC<AcademyDatabaseModalProps> = ({
 
   const handleAddTeacher = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (program?.id && !isHeadCoach) {
+      showToast('Only the Lead Coach can modify the academy roster.', 'error');
+      return;
+    }
     if (!colleagueEmail.trim()) {
       showToast('Please enter teacher/coach email', 'error');
       return;
@@ -307,71 +338,118 @@ export const AcademyDatabaseModal: React.FC<AcademyDatabaseModalProps> = ({
     };
 
     const updatedTeachers = [...teachers, newTeacher];
-    setTeachers(updatedTeachers);
 
-    // If program exists, sync immediately
+    // If program exists, persist to cloud before updating local state
     if (program?.id) {
       setIsAddingColleague(true);
       try {
         await academicCoachingCloudService.addColleagueCoach(program.id, email, name);
-        await academicCoachingCloudService.updateAcademicProgram(program.id, {
+        const updatedProg = await academicCoachingCloudService.updateAcademicProgram(program.id, {
           teachersList: updatedTeachers
         });
+        setProgram(updatedProg);
+        setTeachers(updatedTeachers);
+        setColleagueEmail('');
+        setColleagueName('');
         showToast(`Teacher/Coach ${name} added successfully!`, 'success');
 
-        // Automatically trigger Brevo welcome email for newly invited coach
+        // Dispatch invite email via workspace-verified invite endpoint
         if (email.includes('@')) {
-          sendAutomatedWelcomeEmail(
-            email,
-            name,
-            program.programName || 'Smart PE Coaching Academy'
-          ).catch(e => console.debug('[Email] Coach invite email note:', e));
+          sendTeacherInviteEmail({
+            toEmail: email,
+            recipientName: name,
+            schoolName: program.programName || 'Smart PE Coaching Academy',
+            inviterName: headCoachName.trim() || auth.currentUser?.displayName || 'Head Coach',
+            role: colleagueRole || 'coach',
+            programId: program.id
+          }).catch(() => {});
         }
 
         onDatabaseUpdated?.();
       } catch (err: any) {
-        console.warn('Teacher cloud sync warning:', err);
+        showToast(err?.message || 'Failed to add teacher/coach to cloud roster', 'error');
       } finally {
         setIsAddingColleague(false);
       }
     } else {
+      setTeachers(updatedTeachers);
+      setColleagueEmail('');
+      setColleagueName('');
       showToast(`Teacher ${name} added to roster. Save Academy to persist!`, 'info');
     }
-
-    setColleagueEmail('');
-    setColleagueName('');
   };
 
   const handleRemoveTeacher = (email: string) => {
+    if (program?.id && !isHeadCoach) {
+      showToast('Only the Lead Coach can remove coaches from the roster.', 'error');
+      return;
+    }
     toast.confirm(`Remove teacher ${email} from this academy?`, async () => {
       const updated = teachers.filter(t => t.email.toLowerCase() !== email.toLowerCase());
-      setTeachers(updated);
       if (program?.id) {
         try {
           await academicCoachingCloudService.removeColleagueCoach(program.id, email);
-          await academicCoachingCloudService.updateAcademicProgram(program.id, {
+          const updatedProg = await academicCoachingCloudService.updateAcademicProgram(program.id, {
             teachersList: updated
           });
+          setProgram(updatedProg);
+          setTeachers(updated);
           showToast(`Teacher ${email} removed`, 'info');
           onDatabaseUpdated?.();
-        } catch (err) {
-          showToast('Failed to remove teacher from cloud', 'error');
+        } catch (err: any) {
+          showToast(err?.message || 'Failed to remove teacher from cloud', 'error');
         }
+      } else {
+        setTeachers(updated);
       }
     });
   };
 
   const handleCopyInviteCode = async () => {
-    if (program?.inviteCode) {
+    if (program?.inviteCode && program?.inviteStatus !== 'revoked') {
       const ok = await safeCopyToClipboard(program.inviteCode);
       if (ok) {
         setCopiedCode(true);
-        showToast(`Invite Code ${program.inviteCode} copied to clipboard!`, 'success');
+        showToast('Invite code copied to clipboard!', 'success');
         setTimeout(() => setCopiedCode(false), 2500);
       } else {
         showToast('Could not copy invite code automatically', 'error');
       }
     }
+  };
+
+  const runInviteAction = async (action: 'regenerate' | 'revoke') => {
+    if (!program?.id || !isHeadCoach) return;
+    setIsManagingInvite(true);
+    try {
+      const updated = await academicCoachingCloudService.manageInviteCode(program.id, action);
+      setProgram(updated);
+      onDatabaseUpdated?.();
+      showToast(
+        action === 'revoke'
+          ? 'Invite code revoked. New joins are now blocked until you generate a new code.'
+          : 'New invite code generated! Previous invite code is now inactive.',
+        'success'
+      );
+    } catch (err: any) {
+      showToast(err?.message || `Failed to ${action} invite code`, 'error');
+    } finally {
+      setIsManagingInvite(false);
+    }
+  };
+
+  const handleManageInvite = (action: 'regenerate' | 'revoke') => {
+    if (!program?.id || !isHeadCoach) return;
+    if (action === 'revoke') {
+      toast.confirm(
+        'Revoke the current invite code? Existing coaches stay connected, and new coaches cannot join until you regenerate a code.',
+        () => {
+          void runInviteAction('revoke');
+        }
+      );
+      return;
+    }
+    void runInviteAction('regenerate');
   };
 
   const athletesCount = academyService.getPlayers().length;
@@ -427,8 +505,12 @@ export const AcademyDatabaseModal: React.FC<AcademyDatabaseModalProps> = ({
               )}
             </div>
             {currentUser && (
-              <span className="text-[10px] font-black uppercase bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded">
-                Verified Admin
+              <span className={`text-[10px] font-black uppercase px-2 py-0.5 rounded ${
+                currentUser.emailVerified
+                  ? 'bg-emerald-100 text-emerald-800'
+                  : 'bg-amber-100 text-amber-800'
+              }`}>
+                {currentUser.emailVerified ? 'Verified Account' : 'Email Verification Pending'}
               </span>
             )}
           </div>
@@ -578,6 +660,11 @@ export const AcademyDatabaseModal: React.FC<AcademyDatabaseModalProps> = ({
             {/* Tab 1: Academy Details & Custom Logo Form */}
             {activeTab === 'details' && (
               <form onSubmit={handleSaveAcademy} className="space-y-4 overflow-y-auto pr-1">
+                {program?.id && !isHeadCoach && (
+                  <div className="p-3 bg-amber-50 border border-amber-300 rounded-xl text-xs font-bold text-amber-900">
+                    Only the Lead Coach can modify academy settings, roster, or invitation codes.
+                  </div>
+                )}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-[11px] font-black uppercase tracking-wider text-slate-700 mb-1">
@@ -753,7 +840,7 @@ export const AcademyDatabaseModal: React.FC<AcademyDatabaseModalProps> = ({
                 <div className="pt-2">
                   <button
                     type="submit"
-                    disabled={isSaving}
+                    disabled={isSaving || (Boolean(program?.id) && !isHeadCoach)}
                     className="w-full py-3 bg-amber-500 hover:bg-amber-400 disabled:bg-slate-300 text-slate-950 font-black rounded-xl text-xs uppercase tracking-wider transition shadow-md flex items-center justify-center space-x-2 active:scale-98"
                   >
                     {isSaving ? (
@@ -764,7 +851,7 @@ export const AcademyDatabaseModal: React.FC<AcademyDatabaseModalProps> = ({
                     ) : (
                       <>
                         <Database size={15} />
-                        <span>Save Academy Database to Firebase</span>
+                        <span>{program?.id && !isHeadCoach ? 'Lead Coach Only' : 'Save Academy Database to Firebase'}</span>
                       </>
                     )}
                   </button>
@@ -775,41 +862,100 @@ export const AcademyDatabaseModal: React.FC<AcademyDatabaseModalProps> = ({
             {/* Tab 2: Teachers & Coaches Management */}
             {activeTab === 'colleagues' && (
               <div className="space-y-4 overflow-y-auto pr-1">
+                {program?.id && !isHeadCoach && (
+                  <div className="p-3 bg-amber-50 border border-amber-300 rounded-xl text-xs font-bold text-amber-900">
+                    Only the Lead Coach can modify academy settings, roster, or invitation codes.
+                  </div>
+                )}
                 
                 {/* Invite Code Box */}
-                <div className="p-4 bg-amber-50 border-2 border-amber-300 rounded-2xl flex items-center justify-between gap-3">
+                <div className="p-4 bg-amber-50 border-2 border-amber-300 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
-                    <span className="text-[10px] font-black uppercase tracking-wider text-amber-900">
-                      Academy Coach / Teacher Invite Code
-                    </span>
-                    <p className="text-lg font-black font-mono tracking-wider text-slate-900">
-                      {program?.inviteCode || 'CP-SETUP'}
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-[10px] font-black uppercase tracking-wider text-amber-900">
+                        Academy Coach / Teacher Invite Code
+                      </span>
+                      {program?.id && (
+                        <span className={`px-2 py-0.5 rounded text-[10px] font-black uppercase ${
+                          program.inviteStatus === 'revoked' || !program.inviteCode
+                            ? 'bg-rose-100 text-rose-800'
+                            : 'bg-emerald-100 text-emerald-800'
+                        }`}>
+                          {program.inviteStatus === 'revoked' || !program.inviteCode ? 'Revoked' : 'Active'}
+                        </span>
+                      )}
+                      {program?.inviteExpiresAt && program.inviteStatus !== 'revoked' && (
+                        <span className="text-[10px] font-bold text-amber-800">
+                          Expires {new Date(program.inviteExpiresAt).toLocaleDateString()}
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-lg font-black font-mono tracking-wider text-slate-900 mt-0.5">
+                      {!isHeadCoach
+                        ? 'ACTIVE COHORT MEMBER'
+                        : program?.inviteStatus === 'revoked' || (program?.id && !program?.inviteCode)
+                        ? 'INVITE REVOKED'
+                        : program?.inviteCode || 'CP-SETUP'}
                     </p>
                     <p className="text-[11px] text-amber-800 font-medium">
-                      Colleague coaches and teachers can enter this code in the Coaching Hub to join and assess their game squads.
+                      {!isHeadCoach
+                        ? 'Invitation codes are managed by your Lead Coach.'
+                        : 'Colleague coaches and teachers can enter this code in the Coaching Hub to join and assess their game squads.'}
                     </p>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={handleCopyInviteCode}
-                    className="px-3.5 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-black uppercase tracking-wider transition flex items-center space-x-1.5 shadow-sm"
-                  >
-                    {copiedCode ? (
-                      <>
-                        <Check size={14} className="text-emerald-400" />
-                        <span>Copied!</span>
-                      </>
-                    ) : (
-                      <>
-                        <Copy size={14} />
-                        <span>Copy Code</span>
-                      </>
-                    )}
-                  </button>
+                  {isHeadCoach && (
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={handleCopyInviteCode}
+                        disabled={!program?.inviteCode || program?.inviteStatus === 'revoked' || isManagingInvite}
+                        className="px-3 py-2 bg-slate-900 hover:bg-slate-800 disabled:bg-slate-300 text-white rounded-xl text-xs font-black uppercase tracking-wider transition flex items-center space-x-1.5 shadow-sm"
+                      >
+                        {copiedCode ? (
+                          <>
+                            <Check size={14} className="text-emerald-400" />
+                            <span>Copied!</span>
+                          </>
+                        ) : (
+                          <>
+                            <Copy size={14} />
+                            <span>Copy</span>
+                          </>
+                        )}
+                      </button>
+
+                      {program?.id && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => handleManageInvite('regenerate')}
+                            disabled={isManagingInvite}
+                            className="px-3 py-2 bg-white hover:bg-slate-100 disabled:opacity-50 text-slate-900 border-2 border-slate-900 rounded-xl text-xs font-black uppercase tracking-wider transition flex items-center space-x-1.5"
+                          >
+                            <RefreshCw size={13} className={isManagingInvite ? 'animate-spin' : ''} />
+                            <span>{program.inviteStatus === 'revoked' || !program.inviteCode ? 'Generate New' : 'Regenerate'}</span>
+                          </button>
+
+                          {program.inviteStatus !== 'revoked' && Boolean(program.inviteCode) && (
+                            <button
+                              type="button"
+                              onClick={() => handleManageInvite('revoke')}
+                              disabled={isManagingInvite}
+                              className="px-3 py-2 bg-rose-100 hover:bg-rose-200 disabled:opacity-50 text-rose-800 rounded-xl text-xs font-black uppercase tracking-wider transition flex items-center space-x-1.5"
+                            >
+                              <Lock size={13} />
+                              <span>Revoke</span>
+                            </button>
+                          )}
+                        </>
+                      )}
+                    </div>
+                  )}
                 </div>
 
                 {/* Direct Add Teacher Form */}
+                {isHeadCoach && (
                 <form onSubmit={handleAddTeacher} className="p-4 bg-slate-50 border-2 border-slate-900 rounded-2xl space-y-3">
                   <div className="flex items-center space-x-2">
                     <UserPlus size={16} className="text-amber-600" />
@@ -889,6 +1035,7 @@ export const AcademyDatabaseModal: React.FC<AcademyDatabaseModalProps> = ({
                     )}
                   </button>
                 </form>
+                )}
 
                 {/* Teachers & Coaches List */}
                 <div>
@@ -897,10 +1044,10 @@ export const AcademyDatabaseModal: React.FC<AcademyDatabaseModalProps> = ({
                   </h4>
                   <div className="space-y-2 max-h-48 overflow-y-auto">
                     {teachers.map((t, idx) => {
-                      const isHead = idx === 0 || t.email.toLowerCase() === adminEmail.toLowerCase();
+                      const isHead = idx === 0 || (Boolean(t.email) && t.email.toLowerCase() === adminEmail.toLowerCase());
                       return (
                         <div
-                          key={t.email}
+                          key={t.email || `${t.name}-${idx}`}
                           className="p-3 bg-white border border-slate-200 rounded-xl flex items-center justify-between shadow-xs"
                         >
                           <div className="flex items-center space-x-2.5">
@@ -919,11 +1066,11 @@ export const AcademyDatabaseModal: React.FC<AcademyDatabaseModalProps> = ({
                                   </span>
                                 )}
                               </div>
-                              <span className="text-[11px] text-slate-500 font-mono">{t.email}</span>
+                              <span className="text-[11px] text-slate-500 font-mono">{t.email || 'Cohort Member'}</span>
                             </div>
                           </div>
 
-                          {!isHead && (
+                          {isHeadCoach && !isHead && t.email && (
                             <button
                               type="button"
                               onClick={() => handleRemoveTeacher(t.email)}

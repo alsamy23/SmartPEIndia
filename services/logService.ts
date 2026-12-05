@@ -2,13 +2,13 @@
 import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
 import { db, auth } from './firebase';
 import { reportIncident, isBenignError } from './telemetryService';
+import { redactFreeTextPII, sanitizePageUrl, sanitizeTelemetryDetails } from '../utils/privacyRedaction';
 
 export interface AppErrorLog {
   message: string;
   stack?: string;
   componentStack?: string;
   userId?: string;
-  userEmail?: string;
   platform: string;
   url: string;
   timestamp: any;
@@ -17,39 +17,45 @@ export interface AppErrorLog {
 
 export const logError = async (error: any, type: AppErrorLog['type'] = 'error', extraInfo?: any) => {
   try {
-    const msg = error instanceof Error ? error.message : String(error);
-    const stack = error instanceof Error ? error.stack : undefined;
+    const rawMsg = error instanceof Error ? error.message : String(error);
+    const rawStack = error instanceof Error ? error.stack : undefined;
 
     // Filter out common dev/environment noise (e.g. Vite HMR WebSocket closes, AbortController, ResizeObserver)
-    if (isBenignError(msg, stack || extraInfo)) {
+    if (isBenignError(rawMsg, rawStack || extraInfo)) {
       return;
     }
+
+    const msg = redactFreeTextPII(rawMsg).slice(0, 500);
+    const safeStack = rawStack ? redactFreeTextPII(rawStack).slice(0, 2000) : undefined;
+    const safeComponentStack = typeof extraInfo?.componentStack === 'string'
+      ? redactFreeTextPII(extraInfo.componentStack).slice(0, 1500)
+      : undefined;
+    const safeUrl = sanitizePageUrl(typeof window !== 'undefined' ? window.location.href : undefined) || '/';
 
     const user = auth.currentUser;
     const log: AppErrorLog = {
       message: msg,
-      stack: error instanceof Error ? error.stack : undefined,
-      componentStack: extraInfo?.componentStack,
+      stack: safeStack,
+      componentStack: safeComponentStack,
       userId: user?.uid,
-      userEmail: user?.email || undefined,
-      platform: navigator.userAgent,
-      url: window.location.href,
+      platform: 'web',
+      url: safeUrl,
       timestamp: serverTimestamp(),
       type
     };
 
     // Log to console as well for dev visibility
     console.group(`🔴 Remote Log [${type}]`);
-    console.error(error);
+    console.error(msg);
     console.groupEnd();
 
-    // Forward to server telemetry (works for guest visitors too & alerts admin)
+    // Forward sanitized metadata to server telemetry (excludes raw emails/UA/query strings)
     reportIncident({
-      category: type === 'react_error' ? 'CRITICAL_RUNTIME_ERROR' : 'CRITICAL_RUNTIME_ERROR',
+      category: 'CRITICAL_RUNTIME_ERROR',
       title: `Client Error [${type}]: ${msg.slice(0, 60)}`,
       message: msg,
       module: 'Client UI',
-      details: { stack: log.stack, componentStack: log.componentStack }
+      details: sanitizeTelemetryDetails({ stack: safeStack, componentStack: safeComponentStack })
     }).catch(() => {});
 
     if (user) {

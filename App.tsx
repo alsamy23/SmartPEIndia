@@ -98,6 +98,9 @@ import { toast, SHOW_TOAST_EVENT, SHOW_CONFIRM_EVENT, ToastConfig, ConfirmConfig
 import { userActivityService } from './services/userActivityService.ts';
 import { isBrandSuperAdmin } from './types.ts';
 
+const isVerifiedSuperAdminUser = (u?: FirebaseUser | null): boolean =>
+  Boolean(u && u.emailVerified === true && isBrandSuperAdmin(u.email));
+
 type Tab = 'dashboard' | 'super-admin-dashboard' | 'cbse-physical-education' | 'khelo-india-fitness-assessment' | 'ai-pe-lesson-planner' | 'physical-education-assessment' | 'planner' | 'yearly' | 'weekly-planner' | 'skillmastery' | 'workload-planner' | 'compliance' | 'tools' | 'theory' | 'khelo' | 'rules' | 'fitness' | 'cbse-practical' | 'physical-development' | 'coaching-assessment' | 'coaching-academy' | 'testpaper' | 'tournament-fixtures' | 'parentletters' | 'widgets' | 'school-results' | 'school-students' | 'school-teams' | 'school-overview' | 'school-admin' | 'skill-analysis' | 'logs' | 'fitness-reports' | 'about' | 'contact' | 'privacy' | 'principal-dashboard' | 'department-office' | 'brand-welcome' | 'subscription-plans';
 
 const TAB_ROUTES: Record<Tab, string> = {
@@ -327,7 +330,7 @@ const navigation = [
       { id: 'compliance', name: 'State Compliance', icon: ShieldCheck, subtitle: 'CBSE and NEP 2020 alignment.' },
       { id: 'tools', name: 'AI Tool Center', icon: Wrench, subtitle: 'AI tools that save you time daily.' },
       { id: 'school-admin', name: 'School Settings', icon: Shield, protected: true, subtitle: 'Manage school profile, logo branding, and add/remove teachers.' },
-      { id: 'logs', name: 'System Logs', icon: Terminal, protected: true, subtitle: 'Monitor real-time error reports.' },
+      { id: 'logs', name: 'System Logs', icon: Terminal, protected: true, superAdminOnly: true, subtitle: 'Monitor real-time error reports.' },
     ]
   },
 
@@ -531,7 +534,7 @@ const Sidebar: React.FC<SidebarProps> = React.memo(({
         {navigation.map((item, idx) => {
           if ('section' in item && item.items) {
             const visibleItems = item.items.filter(
-              (subItem: any) => !subItem.superAdminOnly || isBrandSuperAdmin(user?.email)
+              (subItem: any) => !subItem.superAdminOnly || isVerifiedSuperAdminUser(user)
             );
             if (visibleItems.length === 0) return null;
             return (
@@ -737,7 +740,7 @@ const StickyHeader: React.FC<StickyHeaderProps> = React.memo(({
         )}
 
         {/* Super Admin Quick Access to Complete Command Center */}
-        {user && isBrandSuperAdmin(user.email) && (
+        {isVerifiedSuperAdminUser(user) && (
           <button
             type="button"
             onClick={() => handleTabChange('super-admin-dashboard')}
@@ -953,7 +956,7 @@ const App: React.FC = () => {
         userActivityService.ensureUserProfileAndSession(currentUser).catch(() => {});
 
         let landedOnSuperAdmin = false;
-        if (isBrandSuperAdmin(currentUser.email)) {
+        if (isVerifiedSuperAdminUser(currentUser)) {
           if (sessionStorage.getItem('smartpe_superadmin_landed') !== currentUser.uid) {
             sessionStorage.setItem('smartpe_superadmin_landed', currentUser.uid);
             const currentPath = window.location.pathname.replace(/^\/+/, '').replace(/\/+$/, '').toLowerCase();
@@ -1083,8 +1086,8 @@ const App: React.FC = () => {
       
       if (data.status === 'ok') {
         setApiStatus('ok');
-        setAiProviders({ gemini: data.hasGemini, groq: data.hasGroq });
-        setApiSource(data.hasGemini ? 'Gemini' : 'Groq');
+        setAiProviders({ gemini: Boolean(data.hasGemini), groq: false });
+        setApiSource(data.hasGemini ? 'Gemini' : '');
         setDebugInfo(data);
       } else if (data.status === 'error' && (data.message?.toLowerCase().includes('429') || data.message?.toLowerCase().includes('quota'))) {
         setApiStatus('quota');
@@ -1141,21 +1144,34 @@ const App: React.FC = () => {
   }, [checkApiStatus]);
 
   const handleTestConnection = useCallback(async () => {
+    if (!isVerifiedSuperAdminUser(auth.currentUser)) {
+      toast.error('AI diagnostic testing is restricted to verified Super Administrators.');
+      return;
+    }
     setIsTesting(true);
     setGlobalError(null);
     try {
-      const response = await fetch('/api/ai/test');
+      const headers: Record<string, string> = {};
+      if (auth.currentUser) {
+        try {
+          const idToken = await auth.currentUser.getIdToken();
+          headers['Authorization'] = `Bearer ${idToken}`;
+        } catch {
+          // Handled by server auth check
+        }
+      }
+      const response = await fetch('/api/ai/test', { headers });
       const text = await response.text();
       
       const contentType = response.headers.get("content-type");
       if (!contentType || !contentType.includes("application/json")) {
-        throw new Error(`Server returned non-JSON response: ${text.substring(0, 50)}...`);
+        throw new Error(`Server returned non-JSON response`);
       }
 
       if (!text) throw new Error("Empty response from server");
       
       const data = JSON.parse(text);
-      if (data.message) {
+      if (response.ok && data.message) {
         toast.success("AI Connected: " + data.message);
         checkApiStatus().catch(console.error);
       } else {
@@ -1267,7 +1283,7 @@ const App: React.FC = () => {
     switch (activeTab) {
       case 'dashboard': return <Dashboard apiStatus={apiStatus} debugInfo={debugInfo} onTestConnection={handleTestConnection} isTesting={isTesting} onNavigate={handleTabChange} />;
       case 'super-admin-dashboard':
-        if (isBrandSuperAdmin(user?.email)) {
+        if (isVerifiedSuperAdminUser(user)) {
           return <SuperAdminDashboard onNavigate={handleTabChange} />;
         }
         return <Dashboard apiStatus={apiStatus} debugInfo={debugInfo} onTestConnection={handleTestConnection} isTesting={isTesting} onNavigate={handleTabChange} />;
@@ -1296,7 +1312,11 @@ const App: React.FC = () => {
       case 'school-students': return <StudentManagement onNavigate={handleTabChange} onSelectStudent={(id) => { setSelectedReportStudentId(id); handleTabChange('fitness-reports'); }} highlightStudentId={highlightStudentId} />;
       case 'school-teams': return <TeamManagement />;
       case 'school-admin': return <SchoolAdmin />;
-      case 'logs': return <AdminLogs />;
+      case 'logs':
+        if (isVerifiedSuperAdminUser(user)) {
+          return <AdminLogs />;
+        }
+        return <Dashboard apiStatus={apiStatus} debugInfo={debugInfo} onTestConnection={handleTestConnection} isTesting={isTesting} onNavigate={handleTabChange} />;
       case 'fitness-reports': return <FitnessReports initialStudentId={selectedReportStudentId || undefined} />;
       case 'testpaper': return <TestPaperGenerator />;
       case 'tournament-fixtures': return <TournamentMaker />;
@@ -1304,7 +1324,7 @@ const App: React.FC = () => {
       case 'widgets': return <ClassroomWidgets />;
       case 'skill-analysis': return <SkillAnalysis />;
       case 'brand-welcome':
-        if (isBrandSuperAdmin(user?.email)) {
+        if (isVerifiedSuperAdminUser(user)) {
           return <BrandWelcomeHub userEmail={user?.email} userName={user?.displayName} schoolName={schoolBranding.schoolName} onNavigateToPlans={() => handleTabChange('subscription-plans')} />;
         }
         return <Dashboard apiStatus={apiStatus} debugInfo={debugInfo} onTestConnection={handleTestConnection} isTesting={isTesting} onNavigate={handleTabChange} />;

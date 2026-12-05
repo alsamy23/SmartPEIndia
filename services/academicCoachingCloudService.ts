@@ -38,6 +38,12 @@ export interface AcademicCoachingProgram {
   coachUids: string[];
   teachersList?: AcademyTeacher[];
   inviteCode: string;
+  inviteStatus?: 'active' | 'revoked';
+  inviteExpiresAt?: string;
+  inviteRevokedAt?: string | null;
+  inviteUpdatedAt?: string;
+  isHeadCoach?: boolean;
+  pendingCloudSync?: boolean;
   trialExpiresAt: string;
   createdAt: string;
   isCloudSynced: boolean;
@@ -86,12 +92,21 @@ export const academicCoachingCloudService = {
   },
 
   /**
-   * Generates a clean 6-character group invite code (e.g. CP-942)
+   * Generates a cryptographically random group invite code (e.g. CP-7K9M2P4Q)
    */
   generateInviteCode(): string {
     const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
     let code = 'CP-';
-    for (let i = 0; i < 4; i++) {
+    const webCrypto = typeof globalThis !== 'undefined' ? (globalThis as any).crypto : undefined;
+    if (webCrypto && typeof webCrypto.getRandomValues === 'function') {
+      const buf = new Uint32Array(8);
+      webCrypto.getRandomValues(buf);
+      for (let i = 0; i < 8; i++) {
+        code += chars.charAt(buf[i] % chars.length);
+      }
+      return code;
+    }
+    for (let i = 0; i < 8; i++) {
       code += chars.charAt(Math.floor(Math.random() * chars.length));
     }
     return code;
@@ -143,31 +158,63 @@ export const academicCoachingCloudService = {
           const progSnap = await getDoc(doc(db, 'academic_programs', uData.academyId));
           if (progSnap.exists()) {
             const prog = progSnap.data() as AcademicCoachingProgram;
-            // Ensure this user's UID and email/name are linked in the program document
-            let updated = false;
-            const updates: any = {};
-            if (userUid && !prog.coachUids?.includes(userUid)) {
-              updates.coachUids = arrayUnion(userUid);
-              prog.coachUids = [...(prog.coachUids || []), userUid];
-              updated = true;
+            // Only the Head Coach has permission to update academic_programs arrays
+            if (prog.headCoachId === userUid && user.emailVerified) {
+              const updates: any = {};
+              const nextUids = [...(prog.coachUids || [])];
+              const nextEmails = [...(prog.coachEmails || [])];
+              const nextNames = [...(prog.coachNames || [])];
+              let needsUpdate = false;
+
+              if (userUid && !nextUids.includes(userUid) && nextUids.length < 3) {
+                updates.coachUids = arrayUnion(userUid);
+                nextUids.push(userUid);
+                needsUpdate = true;
+              }
+              if (userEmail && !nextEmails.includes(userEmail) && nextEmails.length < 5) {
+                updates.coachEmails = arrayUnion(userEmail);
+                nextEmails.push(userEmail);
+                needsUpdate = true;
+              }
+              if (userDisplayName && !nextNames.includes(userDisplayName) && nextNames.length < 5) {
+                updates.coachNames = arrayUnion(userDisplayName);
+                nextNames.push(userDisplayName);
+                needsUpdate = true;
+              }
+              if (needsUpdate) {
+                try {
+                  await updateDoc(progSnap.ref, updates);
+                  prog.coachUids = nextUids;
+                  prog.coachEmails = nextEmails;
+                  prog.coachNames = nextNames;
+                } catch (e) {
+                  console.warn('Could not sync head coach profile arrays:', e);
+                }
+              }
             }
-            if (userEmail && !prog.coachEmails?.includes(userEmail)) {
-              updates.coachEmails = arrayUnion(userEmail);
-              prog.coachEmails = [...(prog.coachEmails || []), userEmail];
-              updated = true;
-            }
-            if (userDisplayName && !prog.coachNames?.includes(userDisplayName)) {
-              updates.coachNames = arrayUnion(userDisplayName);
-              prog.coachNames = [...(prog.coachNames || []), userDisplayName];
-              updated = true;
-            }
-            if (updated) {
-              try {
-                await updateDoc(progSnap.ref, updates);
-              } catch (e) {}
-            }
+            prog.isHeadCoach = prog.headCoachId === userUid;
             this.setLocalProgram(prog);
             return prog;
+          } else if (user.emailVerified) {
+            // Complete deferred cloud upload if academy was created before email verification
+            const localProg = this.getLocalProgram();
+            if (localProg && localProg.id === uData.academyId && localProg.headCoachId === userUid) {
+              const syncedProg: AcademicCoachingProgram = {
+                ...localProg,
+                inviteStatus: localProg.inviteStatus || 'active',
+                inviteExpiresAt: localProg.inviteExpiresAt || localProg.trialExpiresAt,
+                isCloudSynced: true,
+                pendingCloudSync: false,
+                isHeadCoach: true
+              };
+              try {
+                await setDoc(doc(db, 'academic_programs', syncedProg.id), syncedProg);
+                this.setLocalProgram(syncedProg);
+                return syncedProg;
+              } catch (syncErr) {
+                console.warn('Deferred academy cloud sync failed:', syncErr);
+              }
+            }
           }
         }
       }
@@ -176,7 +223,7 @@ export const academicCoachingCloudService = {
       const qHead = query(collection(db, 'academic_programs'), where('headCoachId', '==', userUid));
       let snap = await getDocs(qHead);
       if (!snap.empty) {
-        const prog = snap.docs[0].data() as AcademicCoachingProgram;
+        const prog = { ...(snap.docs[0].data() as AcademicCoachingProgram), isHeadCoach: true };
         this.setLocalProgram(prog);
         return prog;
       }
@@ -185,7 +232,8 @@ export const academicCoachingCloudService = {
       const qUids = query(collection(db, 'academic_programs'), where('coachUids', 'array-contains', userUid));
       snap = await getDocs(qUids);
       if (!snap.empty) {
-        const prog = snap.docs[0].data() as AcademicCoachingProgram;
+        const raw = snap.docs[0].data() as AcademicCoachingProgram;
+        const prog = { ...raw, isHeadCoach: raw.headCoachId === userUid };
         this.setLocalProgram(prog);
         return prog;
       }
@@ -197,22 +245,9 @@ export const academicCoachingCloudService = {
         if (!snap.empty) {
           const progDoc = snap.docs[0];
           const prog = progDoc.data() as AcademicCoachingProgram;
-          
-          // Auto-link this user's UID and name to the program
-          if (!prog.coachUids.includes(userUid)) {
-            try {
-              await updateDoc(progDoc.ref, {
-                coachUids: arrayUnion(userUid),
-                coachNames: arrayUnion(userDisplayName)
-              });
-              prog.coachUids.push(userUid);
-              prog.coachNames.push(userDisplayName);
-            } catch (e) {
-              console.warn('Could not auto-link coach UID:', e);
-            }
-          }
+          prog.isHeadCoach = prog.headCoachId === userUid;
 
-          // Also link to users collection profile
+          // Link to users collection profile (without violating academic_programs head-coach-only rules)
           try {
             await setDoc(doc(db, 'users', userUid), {
               academyId: prog.id,
@@ -292,6 +327,8 @@ export const academicCoachingCloudService = {
       ...(params.teachersList?.map(t => t.name.trim()) || [])
     ]));
 
+    const canSyncNow = Boolean(user && user.emailVerified);
+
     const program: AcademicCoachingProgram = {
       id: programId,
       programName: params.programName.trim() || `${cleanCoachName}'s Sports Academy`,
@@ -307,9 +344,14 @@ export const academicCoachingCloudService = {
       coachUids: [coachUid],
       teachersList: initialTeachers,
       inviteCode,
+      inviteStatus: 'active',
+      inviteExpiresAt: trialExpiresAt,
+      inviteUpdatedAt: now.toISOString(),
       trialExpiresAt,
       createdAt: now.toISOString(),
-      isCloudSynced: true,
+      isCloudSynced: canSyncNow,
+      pendingCloudSync: Boolean(user && !user.emailVerified),
+      isHeadCoach: true,
       contactNumber: params.contactNumber || '',
       location: params.location || ''
     };
@@ -317,12 +359,17 @@ export const academicCoachingCloudService = {
     // Save locally immediately
     this.setLocalProgram(program);
 
-    // Save to Firestore
-    try {
-      await setDoc(doc(db, 'academic_programs', programId), program);
-    } catch (err) {
-      console.warn('Firestore offline or failed to save academic program, relying on local backup:', err);
-      logError(err, 'error', { action: 'registerAcademicProgram', programId });
+    // Save to Firestore only if signed in with a verified email (otherwise wait for verification sync)
+    if (canSyncNow) {
+      try {
+        await setDoc(doc(db, 'academic_programs', programId), program);
+      } catch (err) {
+        console.warn('Firestore offline or failed to save academic program, relying on local backup:', err);
+        program.isCloudSynced = false;
+        program.pendingCloudSync = true;
+        this.setLocalProgram(program);
+        logError(err, 'error', { action: 'registerAcademicProgram', programId });
+      }
     }
 
     return program;
@@ -335,57 +382,82 @@ export const academicCoachingCloudService = {
     programId: string,
     updates: Partial<AcademicCoachingProgram>
   ): Promise<AcademicCoachingProgram> {
+    const user = auth.currentUser;
     const current = this.getLocalProgram();
+
+    if (user) {
+      if (!user.emailVerified) {
+        throw new Error('Please verify your email address before saving academy changes to the cloud.');
+      }
+      if ((current?.headCoachId && current.headCoachId !== user.uid) || current?.isHeadCoach === false) {
+        throw new Error('Only the Lead Coach can modify academy settings or rosters.');
+      }
+    }
+
     const updated: AcademicCoachingProgram = {
       ...(current || {
         id: programId,
         programName: 'Sports Academy',
         programType: 'after_school_academy',
         sport: 'football',
-        headCoachId: auth.currentUser?.uid || 'coach',
+        headCoachId: user?.uid || 'coach',
         headCoachName: 'Head Coach',
         coachEmails: [],
         coachNames: [],
         coachUids: [],
         inviteCode: this.generateInviteCode(),
+        inviteStatus: 'active',
         trialExpiresAt: new Date(Date.now() + 5 * 86400000).toISOString(),
         createdAt: new Date().toISOString(),
-        isCloudSynced: true
+        isCloudSynced: Boolean(user)
       }),
       ...updates,
       id: programId
     };
 
-    this.setLocalProgram(updated);
+    if (user) {
+      // Never allow client updates to extend trialExpiresAt or reassign headCoachId
+      const safeUpdates: Record<string, any> = { ...updates };
+      delete safeUpdates.trialExpiresAt;
+      delete safeUpdates.headCoachId;
+      delete safeUpdates.createdAt;
+      delete safeUpdates.id;
 
-    try {
-      await updateDoc(doc(db, 'academic_programs', programId), updates);
-    } catch (err) {
-      console.warn('Could not update academic program in Firestore:', err);
+      await updateDoc(doc(db, 'academic_programs', programId), safeUpdates);
     }
 
+    this.setLocalProgram(updated);
     return updated;
   },
 
   /**
-   * Directly adds a colleague coach by email to the Academy Database
+   * Directly adds a colleague coach by email to the Academy Database (Head Coach only)
    */
   async addColleagueCoach(
     programId: string,
     colleagueEmail: string,
     colleagueName?: string
   ): Promise<AcademicCoachingProgram> {
+    const user = auth.currentUser;
     const email = colleagueEmail.trim().toLowerCase();
     const name = colleagueName?.trim() || email.split('@')[0] || 'Colleague Coach';
     const current = this.getLocalProgram();
 
     if (!current) throw new Error('No active academy database found.');
-    if (current.coachEmails.map(e => e.toLowerCase()).includes(email)) {
+    if (user) {
+      if (!user.emailVerified) {
+        throw new Error('Please verify your email address before adding coaches.');
+      }
+      if ((current.headCoachId && current.headCoachId !== user.uid) || current.isHeadCoach === false) {
+        throw new Error('Only the Lead Coach can add coaches to the academy roster.');
+      }
+    }
+    if ((current.coachEmails || []).map(e => e.toLowerCase()).includes(email)) {
       throw new Error(`Coach with email ${email} is already registered in this academy.`);
     }
 
-    const updatedEmails = [...current.coachEmails, email];
-    const updatedNames = [...current.coachNames, name];
+    const updatedEmails = [...(current.coachEmails || []), email];
+    const updatedNames = [...(current.coachNames || []), name];
 
     const updatedProg: AcademicCoachingProgram = {
       ...current,
@@ -393,32 +465,38 @@ export const academicCoachingCloudService = {
       coachNames: updatedNames
     };
 
-    this.setLocalProgram(updatedProg);
-
-    try {
+    if (user) {
       await updateDoc(doc(db, 'academic_programs', programId), {
         coachEmails: arrayUnion(email),
         coachNames: arrayUnion(name)
       });
-    } catch (err) {
-      console.warn('Firestore addColleagueCoach warning:', err);
     }
 
+    this.setLocalProgram(updatedProg);
     return updatedProg;
   },
 
   /**
-   * Removes a colleague coach from the Academy Database
+   * Removes a colleague coach from the Academy Database (Head Coach only)
    */
   async removeColleagueCoach(
     programId: string,
     colleagueEmail: string
   ): Promise<AcademicCoachingProgram> {
+    const user = auth.currentUser;
     const email = colleagueEmail.trim().toLowerCase();
     const current = this.getLocalProgram();
     if (!current) throw new Error('No active academy database found.');
+    if (user) {
+      if (!user.emailVerified) {
+        throw new Error('Please verify your email address before removing coaches.');
+      }
+      if ((current.headCoachId && current.headCoachId !== user.uid) || current.isHeadCoach === false) {
+        throw new Error('Only the Lead Coach can remove coaches from the academy roster.');
+      }
+    }
 
-    const idx = current.coachEmails.findIndex(e => e.toLowerCase() === email);
+    const idx = (current.coachEmails || []).findIndex(e => e.toLowerCase() === email);
     if (idx === -1) return current;
 
     const updatedEmails = current.coachEmails.filter((_, i) => i !== idx);
@@ -430,22 +508,86 @@ export const academicCoachingCloudService = {
       coachNames: updatedNames
     };
 
-    this.setLocalProgram(updatedProg);
-
-    try {
+    if (user) {
       await updateDoc(doc(db, 'academic_programs', programId), {
         coachEmails: updatedEmails,
         coachNames: updatedNames
       });
-    } catch (err) {
-      console.warn('Firestore removeColleagueCoach warning:', err);
     }
 
+    this.setLocalProgram(updatedProg);
     return updatedProg;
   },
 
   /**
-   * Allows 1 or 2 colleague teachers to join a group using the 6-character Invite Code
+   * Regenerates or revokes the academy invitation code (Head Coach only)
+   */
+  async manageInviteCode(
+    programId: string,
+    action: 'regenerate' | 'revoke'
+  ): Promise<AcademicCoachingProgram> {
+    const user = auth.currentUser;
+    const current = this.getLocalProgram();
+    if (!user) {
+      throw new Error('You must be signed in to manage academy invitation codes.');
+    }
+    if (!user.emailVerified) {
+      throw new Error('Please verify your email address before managing invitation codes.');
+    }
+    if ((current?.headCoachId && current.headCoachId !== user.uid) || current?.isHeadCoach === false) {
+      throw new Error('Only the Lead Coach can manage invitation codes.');
+    }
+
+    const token = await user.getIdToken();
+    const res = await fetch('/api/academy/invite/manage', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token}`
+      },
+      body: JSON.stringify({ programId, action })
+    });
+
+    if (res.status === 503) {
+      // Fallback to verified headCoachId Firestore client update when Admin IAM is not provisioned
+      const nowIso = new Date().toISOString();
+      const expiryIso = new Date(Date.now() + 5 * 24 * 60 * 60 * 1000).toISOString();
+      const nextFields =
+        action === 'revoke'
+          ? { inviteCode: '', inviteStatus: 'revoked' as const, inviteRevokedAt: nowIso, inviteUpdatedAt: nowIso }
+          : {
+              inviteCode: this.generateInviteCode(),
+              inviteStatus: 'active' as const,
+              inviteExpiresAt: expiryIso,
+              inviteRevokedAt: null,
+              inviteUpdatedAt: nowIso
+            };
+
+      await updateDoc(doc(db, 'academic_programs', programId), nextFields);
+      const updated = { ...(current || ({ id: programId } as AcademicCoachingProgram)), ...nextFields };
+      this.setLocalProgram(updated);
+      return updated;
+    }
+
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.success) {
+      throw new Error(data.error || 'Failed to update invitation code.');
+    }
+
+    const updated: AcademicCoachingProgram = {
+      ...(current || ({ id: programId } as AcademicCoachingProgram)),
+      inviteCode: data.inviteCode ?? '',
+      inviteStatus: data.inviteStatus || (action === 'revoke' ? 'revoked' : 'active'),
+      inviteExpiresAt: data.inviteExpiresAt || current?.inviteExpiresAt,
+      inviteRevokedAt: data.inviteRevokedAt ?? null,
+      inviteUpdatedAt: new Date().toISOString()
+    };
+    this.setLocalProgram(updated);
+    return updated;
+  },
+
+  /**
+   * Allows 1 or 2 colleague teachers to join a group using an active Invite Code
    */
   async joinProgramWithInviteCode(
     inviteCode: string,
@@ -453,37 +595,44 @@ export const academicCoachingCloudService = {
   ): Promise<AcademicCoachingProgram> {
     const cleanCode = inviteCode.trim().toUpperCase();
     const user = auth.currentUser;
-    const coachUid = user?.uid || `coach_${Date.now()}`;
-    const coachEmail = user?.email || 'assistant@academic.smartpe.in';
+    if (!user) {
+      throw new Error("You must be signed in to join an academy program.");
+    }
     const cleanCoachName = coachName.trim() || 'Co-Coach';
 
     try {
-      const q = query(collection(db, 'academic_programs'), where('inviteCode', '==', cleanCode));
-      const snap = await getDocs(q);
-
-      if (snap.empty) {
-        throw new Error(`Invalid Invite Code "${cleanCode}". Please verify with your lead coach.`);
+      const token = await user.getIdToken();
+      const res = await fetch("/api/academy/join", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${token}`
+        },
+        body: JSON.stringify({ inviteCode: cleanCode, coachName: cleanCoachName })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || data.message || "Failed to join coaching group.");
       }
 
-      const programDoc = snap.docs[0];
-      const programData = programDoc.data() as AcademicCoachingProgram;
-
-      // Ensure coach limit (Single coach or 1-2 teachers in group = max 3 coaches)
-      if (!programData.coachUids.includes(coachUid)) {
-        if (programData.coachUids.length >= 3) {
-          throw new Error('This coaching group has reached its maximum cohort limit of 3 coaches for the 5-day academic pass.');
-        }
-
-        await updateDoc(programDoc.ref, {
-          coachUids: arrayUnion(coachUid),
-          coachNames: arrayUnion(cleanCoachName),
-          coachEmails: arrayUnion(coachEmail.toLowerCase())
-        });
-
-        programData.coachUids.push(coachUid);
-        programData.coachNames.push(cleanCoachName);
-        programData.coachEmails.push(coachEmail.toLowerCase());
-      }
+      const rawProgram = data.program || {};
+      const programData: AcademicCoachingProgram = {
+        id: rawProgram.id,
+        programName: rawProgram.programName || 'Sports Coaching Academy',
+        programType: rawProgram.programType || 'after_school_academy',
+        sport: rawProgram.sport || 'football',
+        headCoachId: rawProgram.headCoachId || '',
+        headCoachName: rawProgram.headCoachName || (Array.isArray(rawProgram.coachNames) ? rawProgram.coachNames[0] : 'Head Coach'),
+        coachEmails: Array.isArray(rawProgram.coachEmails) ? rawProgram.coachEmails : [],
+        coachNames: Array.isArray(rawProgram.coachNames) ? rawProgram.coachNames : [],
+        coachUids: Array.isArray(rawProgram.coachUids) ? rawProgram.coachUids : [],
+        inviteCode: rawProgram.inviteCode || '',
+        inviteStatus: rawProgram.inviteStatus || 'active',
+        isHeadCoach: Boolean(rawProgram.isHeadCoach),
+        trialExpiresAt: rawProgram.trialExpiresAt || new Date(Date.now() + 5 * 86400000).toISOString(),
+        createdAt: rawProgram.createdAt || new Date().toISOString(),
+        isCloudSynced: true
+      };
 
       // Update user document if authenticated
       if (user?.uid) {
@@ -494,7 +643,7 @@ export const academicCoachingCloudService = {
             workspaceType: 'academy',
             activeWorkspace: 'academy',
             displayName: cleanCoachName,
-            email: coachEmail,
+            email: user.email || '',
             updatedAt: new Date().toISOString()
           }, { merge: true });
         } catch (e) {}
@@ -502,7 +651,6 @@ export const academicCoachingCloudService = {
 
       this.setLocalProgram(programData);
 
-      // Preload athletes and assessments for this program
       try {
         await Promise.all([
           this.fetchCloudAthletes(programData.id),

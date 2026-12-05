@@ -57,6 +57,15 @@ function parseSender(fromEmailString?: string): { name: string; email: string } 
 /**
  * Generate high-converting, responsive HTML email template for newly registered educators and coaches
  */
+function escapeHtml(value: unknown): string {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
 function buildPersonalizedWelcomeEmail(
   name: string,
   email: string,
@@ -80,13 +89,21 @@ function buildPersonalizedWelcomeEmail(
     ? `Welcome to ${appName}, Coach ${safeName} — Your Sports Academy Workspace is Ready! 🏆`
     : `Welcome to ${appName}, ${safeName} — Your 1-Year Free Founding Pass is Active! 🏆`;
 
+  const htmlAppName = escapeHtml(appName);
+  const htmlSafeName = escapeHtml(safeName);
+  const htmlInstitutionContext = escapeHtml(institutionContext);
+  const htmlSubject = escapeHtml(subject);
+  const safeHrefUrl = /^https?:\/\//i.test(appUrl) ? appUrl : "https://smartpeindia.app";
+  const htmlAppUrl = escapeHtml(safeHrefUrl);
+  const htmlAppHost = escapeHtml(safeHrefUrl.replace(/^https?:\/\//, ""));
+
   const html = `<!DOCTYPE html>
 <html lang="en" xmlns="http://www.w3.org/1999/xhtml">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta http-equiv="X-UA-Compatible" content="IE=edge">
-  <title>${subject}</title>
+  <title>${htmlSubject}</title>
   <style>
     body {
       margin: 0;
@@ -140,7 +157,7 @@ function buildPersonalizedWelcomeEmail(
             <!-- Header Banner -->
             <div class="header">
               <div class="badge">1-Year Free Founding Pass Active</div>
-              <h1 class="brand-title">${appName}</h1>
+              <h1 class="brand-title">${htmlAppName}</h1>
               <p class="brand-slogan">Plan Smarter. Teach Better.</p>
               <p class="brand-subtitle">India's Dedicated Digital Platform for Physical Education & Sports Departments</p>
             </div>
@@ -148,10 +165,10 @@ function buildPersonalizedWelcomeEmail(
             <!-- Main Content Area -->
             <div class="content">
               <!-- Personalized Greeting -->
-              <p class="greeting">Dear ${safeName},</p>
+              <p class="greeting">Dear ${htmlSafeName},</p>
               
               <p class="intro-p">
-                Welcome to <strong>${appName}</strong>${institutionContext}! Your account has been registered successfully. We are excited to support you with modern tools built specifically for Physical Education teachers, HODs, and sports coaches across India.
+                Welcome to <strong>${htmlAppName}</strong>${htmlInstitutionContext}! Your account has been registered successfully. We are excited to support you with modern tools built specifically for Physical Education teachers, HODs, and sports coaches across India.
               </p>
 
               <!-- Highlight Pass Activation Card -->
@@ -230,12 +247,12 @@ function buildPersonalizedWelcomeEmail(
                 <div class="checklist-title">🚀 3 Quick Steps to Get Started:</div>
                 <div class="checklist-item"><strong>1.</strong> Click the button below to launch your SmartPE workspace.</div>
                 <div class="checklist-item"><strong>2.</strong> Create your first AI lesson plan or record a student fitness assessment.</div>
-                <div class="checklist-item"><strong>3.</strong> Bookmark <a href="${appUrl}" style="color: #15803d; font-weight: bold;">${appUrl.replace(/^https?:\/\//, "")}</a> on your phone or computer for instant daily access.</div>
+                <div class="checklist-item"><strong>3.</strong> Bookmark <a href="${htmlAppUrl}" style="color: #15803d; font-weight: bold;">${htmlAppHost}</a> on your phone or computer for instant daily access.</div>
               </div>
 
               <!-- Primary CTA -->
               <div class="cta-container">
-                <a href="${appUrl}" class="cta-btn">Launch Your SmartPE Workspace →</a>
+                <a href="${htmlAppUrl}" class="cta-btn">Launch Your SmartPE Workspace →</a>
               </div>
 
               <!-- Founder Signature Note -->
@@ -247,26 +264,26 @@ function buildPersonalizedWelcomeEmail(
                   Reach out directly to us at <a href="mailto:contact@smartpeindia.app" style="color: #0D2B52; font-weight: bold;">contact@smartpeindia.app</a>. We are here to help make your physical education program run smoothly and efficiently.
                 </p>
                 <p class="founder-name">SmartPE India Team</p>
-                <p class="founder-title">PE Digital Platform for Indian Schools • ${appUrl.replace(/^https?:\/\//, "")}</p>
+                <p class="founder-title">PE Digital Platform for Indian Schools • ${htmlAppHost}</p>
               </div>
             </div>
 
             <!-- Footer -->
             <div class="footer">
-              <p style="margin: 0 0 6px 0; font-weight: 800; color: #ffffff; font-size: 14px;">${appName}</p>
+              <p style="margin: 0 0 6px 0; font-weight: 800; color: #ffffff; font-size: 14px;">${htmlAppName}</p>
               <p style="margin: 0 0 10px 0; color: #94a3b8;">
                 Built for Indian Schools, Physical Education Teachers, and Sports Departments.
               </p>
               <div class="footer-links">
-                <a href="${appUrl}">Portal Home</a> •
-                <a href="${appUrl}/cbse-physical-education">CBSE PE</a> •
-                <a href="${appUrl}/khelo-india-fitness-assessment">Khelo India</a> •
-                <a href="${appUrl}/ai-pe-lesson-planner">AI Lesson Planner</a> •
-                <a href="${appUrl}/#privacy">Privacy Policy</a> •
+                <a href="${htmlAppUrl}">Portal Home</a> •
+                <a href="${htmlAppUrl}/cbse-physical-education">CBSE PE</a> •
+                <a href="${htmlAppUrl}/khelo-india-fitness-assessment">Khelo India</a> •
+                <a href="${htmlAppUrl}/ai-pe-lesson-planner">AI Lesson Planner</a> •
+                <a href="${htmlAppUrl}/#privacy">Privacy Policy</a> •
                 <a href="mailto:contact@smartpeindia.app">Contact Support</a>
               </div>
               <p style="margin: 0; font-size: 11px; color: #64748b;">
-                © ${new Date().getFullYear()} ${appName}. All rights reserved. You received this email because your account was registered on ${appUrl.replace(/^https?:\/\//, "")}.
+                © ${new Date().getFullYear()} ${htmlAppName}. All rights reserved. You received this email because your account was registered on ${htmlAppHost}.
               </p>
             </div>
           </div>

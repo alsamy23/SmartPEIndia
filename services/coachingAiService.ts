@@ -1,5 +1,6 @@
 import { callAIBase } from './geminiService';
-import { CoachingSportId, PlayerProfileData, PlayerAssessmentRecord, SPORT_TEMPLATES } from './academyService';
+import { CoachingSportId, PlayerProfileData, SPORT_TEMPLATES } from './academyService';
+import { redactFreeTextPII } from '../utils/privacyRedaction';
 
 export interface AiCoachingRecommendationResult {
   summary: string;
@@ -32,16 +33,21 @@ export async function generateAiCoachingRecommendations(
     return `- ${skillName} (${cat}): ${rating}/5`;
   }).join('\n');
 
+  // Redact direct personal identifiers from free-text goals and observations before prompt submission
+  // (reduces PII exposure; does not guarantee formal anonymisation).
+  const safePlayerGoals = redactFreeTextPII(player.playerGoals, player.name).trim();
+  const safeCoachObservation = redactFreeTextPII(coachObservation, player.name).trim();
+
   const prompt = `You are a professional youth sports development director and master academy coach for SmartPE India.
 Analyze the following player assessment and generate constructive, positive, coach-centered development suggestions.
 
-PLAYER DETAILS (Anonymized for Youth Privacy):
+PLAYER DETAILS (Redacted Free Text — Direct Identifiers Excluded; Not Guaranteed Formally Anonymous):
 - Athlete: Student Athlete (Age: ${player.age} | Gender: ${player.gender})
 - Sport: ${template.name}
 - Playing Position / Role: ${position}
 - Assessment Cycle: ${assessmentType}
-- Player's Personal Goals: ${player.playerGoals || 'General improvement'}
-- Coach Initial Observations: ${coachObservation || 'Standard developmental session evaluation'}
+- Player's Personal Goals: ${safePlayerGoals || 'General improvement'}
+- Coach Initial Observations: ${safeCoachObservation || 'Standard developmental session evaluation'}
 
 ASSESSMENT RATINGS (1-5 Coaching Scale: 1=Beginning, 2=Developing, 3=Emerging Competence, 4=Proficient, 5=Advanced):
 ${skillSummaryList}

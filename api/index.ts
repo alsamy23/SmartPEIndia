@@ -1,26 +1,29 @@
 import express from "express";
+import crypto from "crypto";
 import { GoogleGenAI } from "@google/genai";
-import * as genAiPackage from "@google/genai";
-const ThinkingLevel = (genAiPackage as any).ThinkingLevel;
-import Groq from "groq-sdk";
 import "dotenv/config";
 import path from "path";
 import { fileURLToPath } from "url";
+import { initializeApp, getApps, getApp } from "firebase-admin/app";
+import { getAuth, type DecodedIdToken } from "firebase-admin/auth";
+import { getFirestore } from "firebase-admin/firestore";
 import firebaseConfig from "../firebase-applet-config.json" with { type: "json" };
 import { 
   getEmailConfig, 
   checkBrevoStatus,
   buildCorporateWelcomeEmail, 
   buildCorporateFeatureEmail, 
-  buildLessonPlannerNurtureEmail,
-  buildFitnessTestsNurtureEmail,
-  buildTeacherInviteEmail,
-  buildBillingInvoiceRequestEmail,
   getNurtureEmailTemplate,
   dispatchEmail,
   buildAdminIncidentAlertEmail,
+  buildTeacherInviteEmail,
+  buildBillingInvoiceRequestEmail,
+  isValidEmailAddress,
+  escapeHtml,
+  isSafeHttpsUrl,
   type IncidentEmailData
 } from "./email.js";
+import { redactFreeTextPII, redactPromptContents, sanitizePageUrl, sanitizeTelemetryDetails } from "../utils/privacyRedaction.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -47,24 +50,29 @@ app.use((req, res, next) => {
 app.use(express.json({ limit: "2mb" }));
 app.use(express.urlencoded({ extended: true, limit: "2mb" }));
 
-function getClientIp(req: express.Request): string {
-  const forwarded = req.headers["x-forwarded-for"];
-  const rawIp = Array.isArray(forwarded)
-    ? forwarded[0]
-    : typeof forwarded === "string"
-      ? forwarded.split(",")[0]
-      : req.ip || req.socket?.remoteAddress || "unknown";
+// Security Note: Never trust raw client-supplied leftmost X-Forwarded-For headers.
+// With app.set("trust proxy", 1), Express populates req.ip from the trusted reverse proxy hop
+// (Vercel / Cloud Run single proxy edge), falling back safely to socket.remoteAddress.
+export function getClientIp(req: express.Request): string {
+  const rawIp = req.ip || req.socket?.remoteAddress || "unknown";
   return String(rawIp || "unknown").trim().replace(/^::ffff:/, "");
 }
 
-// Rate Limiting Storage (In-memory, clean interval every 5 mins)
+// In-Memory Per-Instance Rate Limiting & Dedup Storage
+// Limitation: In multi-instance serverless environments (e.g., Vercel), limits apply per warm
+// instance rather than globally across instances. Explicit caps + expiry pruning prevent
+// unbounded memory growth.
+export const MAX_RATE_LIMIT_BUCKETS = 5000;
+export const MAX_RECENT_ALERT_ENTRIES = 1000;
+const ALERT_DEDUP_WINDOW_MS = 2 * 60 * 1000;
+
 interface RateLimitBucket {
   count: number;
   resetAt: number;
 }
-const rateLimits = new Map<string, RateLimitBucket>();
+export const rateLimits = new Map<string, RateLimitBucket>();
 
-setInterval(() => {
+const rateLimitCleanupTimer = setInterval(() => {
   const now = Date.now();
   for (const [key, bucket] of rateLimits.entries()) {
     if (bucket.resetAt <= now) {
@@ -72,137 +80,343 @@ setInterval(() => {
     }
   }
 }, 5 * 60 * 1000);
+rateLimitCleanupTimer.unref?.();
 
-function checkRateLimit(key: string, maxRequests: number, windowMs: number): { allowed: boolean; retryAfter?: number } {
-  const now = Date.now();
-  let bucket = rateLimits.get(key);
-  if (!bucket || bucket.resetAt <= now) {
-    bucket = { count: 1, resetAt: now + windowMs };
-    rateLimits.set(key, bucket);
+export function checkRateLimit(
+  key: string,
+  maxRequests: number,
+  windowMs: number,
+  now = Date.now()
+): { allowed: boolean; retryAfter?: number } {
+  const existing = rateLimits.get(key);
+  if (existing && existing.resetAt > now) {
+    existing.count++;
+    // Refresh insertion position to keep active keys out of FIFO eviction
+    rateLimits.delete(key);
+    rateLimits.set(key, existing);
+    if (existing.count > maxRequests) {
+      const retryAfter = Math.max(1, Math.ceil((existing.resetAt - now) / 1000));
+      return { allowed: false, retryAfter };
+    }
     return { allowed: true };
   }
 
-  bucket.count++;
-  if (bucket.count > maxRequests) {
-    const retryAfter = Math.ceil((bucket.resetAt - now) / 1000);
-    return { allowed: false, retryAfter };
+  if (existing) {
+    rateLimits.delete(key);
   }
+
+  if (rateLimits.size >= MAX_RATE_LIMIT_BUCKETS) {
+    for (const [k, b] of rateLimits.entries()) {
+      if (b.resetAt <= now) {
+        rateLimits.delete(k);
+      }
+    }
+    while (rateLimits.size >= MAX_RATE_LIMIT_BUCKETS) {
+      const oldestKey = rateLimits.keys().next().value;
+      if (oldestKey === undefined) break;
+      rateLimits.delete(oldestKey);
+    }
+  }
+
+  rateLimits.set(key, { count: 1, resetAt: now + windowMs });
   return { allowed: true };
 }
 
-// Token Verification Cache
-interface VerifiedTokenPayload {
+function applyRateLimit(
+  res: express.Response,
+  key: string,
+  maxRequests: number,
+  windowMs: number,
+  errorMessage: string
+): boolean {
+  const rl = checkRateLimit(key, maxRequests, windowMs);
+  if (!rl.allowed) {
+    res.setHeader("Retry-After", String(rl.retryAfter || Math.ceil(windowMs / 1000)));
+    res.status(429).json({
+      success: false,
+      error: errorMessage,
+      retryAfter: rl.retryAfter
+    });
+    return false;
+  }
+  return true;
+}
+
+// =========================================================================
+// Firebase Admin SDK Initialisation & Cryptographic ID Token Verification
+// =========================================================================
+// NOTE (Option A): Uses cryptographic signature/claims verification via
+// getAuth().verifyIdToken(idToken) WITHOUT checkRevoked=true, because the
+// Express/Vercel runtime does not carry GCP IAM credentials
+// (roles/firebaseauth.viewer). Live token revocation / disabled-user checks
+// are therefore not enabled in this step.
+if (!firebaseConfig?.projectId) {
+  throw new Error("Missing Firebase projectId in firebase-applet-config.json");
+}
+
+const firebaseAdminApp = getApps().length
+  ? getApp()
+  : initializeApp({
+      projectId: firebaseConfig.projectId
+    });
+
+const firebaseAdminAuth = getAuth(firebaseAdminApp);
+
+export interface VerifiedTokenPayload {
   uid: string;
   email?: string;
-  expiresAt: number;
+  emailVerified: boolean;
 }
-const tokenCache = new Map<string, VerifiedTokenPayload>();
 
-async function verifyFirebaseIdToken(token: string): Promise<VerifiedTokenPayload | null> {
-  if (!token || typeof token !== "string") return null;
+type TokenVerificationResult =
+  | { ok: true; payload: VerifiedTokenPayload }
+  | { ok: false; status: 401 | 503; error: string; message: string };
 
-  // Check in-memory cache
-  const cached = tokenCache.get(token);
-  if (cached && cached.expiresAt > Date.now()) {
-    return cached;
+const EXPECTED_ISSUER = `https://securetoken.google.com/${firebaseConfig.projectId}`;
+
+function isValidJwtStructure(token: string): boolean {
+  if (!token || typeof token !== "string") return false;
+  const parts = token.split(".");
+  return parts.length === 3 && parts.every((part) => part.length > 0 && /^[A-Za-z0-9_-]+$/.test(part));
+}
+
+function classifyVerificationError(err: any): { status: 401 | 503; error: string; message: string } {
+  const code = typeof err?.code === "string" ? err.code : "";
+  const rawMsg = typeof err?.message === "string" ? err.message : "";
+  const lowerMsg = rawMsg.toLowerCase();
+
+  // Check infrastructure / Google public certificate fetch failures FIRST,
+  // because firebase-admin wraps cert-fetch callback errors as auth/argument-error.
+  if (
+    code === "auth/internal-error" ||
+    code === "auth/invalid-credential" ||
+    lowerMsg.includes("error fetching public keys") ||
+    lowerMsg.includes("error fetching json web keys") ||
+    lowerMsg.includes("econnreset") ||
+    lowerMsg.includes("etimedout") ||
+    lowerMsg.includes("enotfound") ||
+    lowerMsg.includes("econnrefused") ||
+    lowerMsg.includes("socket hang up") ||
+    lowerMsg.includes("network error")
+  ) {
+    console.error("Firebase ID token verification infrastructure error:", code || "unknown_error");
+    return {
+      status: 503,
+      error: "Authentication service unavailable",
+      message: "Unable to verify authentication session right now. Please try again shortly."
+    };
+  }
+
+  if (code === "auth/id-token-expired" || lowerMsg.includes("expired")) {
+    return {
+      status: 401,
+      error: "Invalid or expired session",
+      message: "Your session has expired. Please sign in again."
+    };
+  }
+
+  if (code === "auth/id-token-revoked" || code === "auth/user-disabled") {
+    return {
+      status: 401,
+      error: "Invalid or expired session",
+      message: "Your session is no longer valid. Please sign in again."
+    };
+  }
+
+  if (
+    code === "auth/argument-error" ||
+    code === "auth/invalid-id-token" ||
+    lowerMsg.includes("signature") ||
+    lowerMsg.includes("audience") ||
+    lowerMsg.includes("aud") ||
+    lowerMsg.includes("issuer") ||
+    lowerMsg.includes("iss") ||
+    lowerMsg.includes("malformed") ||
+    lowerMsg.includes("decoding") ||
+    lowerMsg.includes("firebase id token")
+  ) {
+    return {
+      status: 401,
+      error: "Invalid or expired session",
+      message: "Invalid authentication token. Please sign in again."
+    };
+  }
+
+  // Fallback: treat unknown non-token verification errors as verification infrastructure failure
+  console.error("Firebase ID token verification infrastructure error:", code || "unknown_error");
+  return {
+    status: 503,
+    error: "Authentication service unavailable",
+    message: "Unable to verify authentication session right now. Please try again shortly."
+  };
+}
+
+async function verifyFirebaseIdToken(token: string): Promise<TokenVerificationResult> {
+  if (!isValidJwtStructure(token)) {
+    return {
+      ok: false,
+      status: 401,
+      error: "Invalid or expired session",
+      message: "Malformed authentication token. Please sign in again."
+    };
   }
 
   try {
-    // Validate via Google Identity Toolkit
-    const apiKey = firebaseConfig.apiKey;
-    const url = `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${apiKey}`;
-    const res = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ idToken: token })
-    });
+    const decoded: DecodedIdToken = await firebaseAdminAuth.verifyIdToken(token);
 
-    if (!res.ok) {
-      return null;
+    if (
+      !decoded ||
+      typeof decoded.uid !== "string" ||
+      decoded.uid.length === 0 ||
+      decoded.aud !== firebaseConfig.projectId ||
+      decoded.iss !== EXPECTED_ISSUER
+    ) {
+      return {
+        ok: false,
+        status: 401,
+        error: "Invalid or expired session",
+        message: "Invalid authentication token claims. Please sign in again."
+      };
     }
 
-    const data = await res.json();
-    const user = data.users?.[0];
-    if (!user || !user.localId) {
-      return null;
-    }
+    const normalizedEmail =
+      typeof decoded.email === "string" && decoded.email.trim().length > 0
+        ? decoded.email.trim().toLowerCase()
+        : undefined;
 
-    const payload: VerifiedTokenPayload = {
-      uid: user.localId,
-      email: user.email,
-      expiresAt: Date.now() + 10 * 60 * 1000 // Cache for 10 minutes
+    return {
+      ok: true,
+      payload: {
+        uid: decoded.uid,
+        email: normalizedEmail,
+        emailVerified: decoded.email_verified === true
+      }
     };
-    tokenCache.set(token, payload);
-    return payload;
-  } catch (err) {
-    console.error("Token verification error:", err);
-    return null;
+  } catch (err: any) {
+    return {
+      ok: false,
+      ...classifyVerificationError(err)
+    };
   }
 }
 
+function extractBearerToken(authHeader: unknown): { present: boolean; token?: string } {
+  if (typeof authHeader !== "string" || authHeader.trim().length === 0) {
+    return { present: false };
+  }
+  const match = /^Bearer\s+(\S+)$/.exec(authHeader.trim());
+  if (!match) {
+    return { present: true, token: "" };
+  }
+  return { present: true, token: match[1] };
+}
+
 // Authentication Middleware
-interface AuthenticatedRequest extends express.Request {
+export interface AuthenticatedRequest extends express.Request {
   user?: VerifiedTokenPayload;
+  authToken?: string;
 }
 
 const optionalAuth = async (req: AuthenticatedRequest, res: express.Response, next: express.NextFunction) => {
-  const authHeader = req.headers.authorization;
-  if (authHeader && authHeader.startsWith("Bearer ")) {
-    const token = authHeader.split("Bearer ")[1]?.trim();
-    if (token) {
-      try {
-        const verified = await verifyFirebaseIdToken(token);
-        if (verified) {
-          req.user = verified;
-        }
-      } catch (err) {
-        // Non-blocking for AI generation proxy
+  const { present, token } = extractBearerToken(req.headers.authorization);
+  if (present && token) {
+    try {
+      const result = await verifyFirebaseIdToken(token);
+      if (result.ok) {
+        req.user = result.payload;
+        req.authToken = token;
       }
+    } catch {
+      // Non-blocking for optional auth routes
     }
   }
   next();
 };
 
 const requireAuth = async (req: AuthenticatedRequest, res: express.Response, next: express.NextFunction) => {
-  const authHeader = req.headers.authorization;
-  if (!authHeader || !authHeader.startsWith("Bearer ")) {
-    return res.status(401).json({ 
-      error: "Authentication required", 
-      message: "Please sign in to access this SmartPE service." 
+  const { present, token } = extractBearerToken(req.headers.authorization);
+  if (!present) {
+    return res.status(401).json({
+      error: "Authentication required",
+      message: "Please sign in to access this SmartPE service."
     });
   }
 
-  const token = authHeader.split("Bearer ")[1]?.trim();
-  const verified = await verifyFirebaseIdToken(token);
-  if (!verified) {
-    return res.status(401).json({ 
-      error: "Invalid or expired session", 
-      message: "Your session has expired. Please refresh the page and sign in again." 
+  if (!token) {
+    return res.status(401).json({
+      error: "Invalid or expired session",
+      message: "Malformed Authorization header. Please sign in again."
     });
   }
 
-  req.user = verified;
+  const result = await verifyFirebaseIdToken(token);
+  if (!result.ok) {
+    return res.status(result.status).json({
+      error: result.error,
+      message: result.message
+    });
+  }
+
+  req.user = result.payload;
+  req.authToken = token;
   next();
 };
 
-const SUPER_ADMIN_EMAILS = [
+const SUPER_ADMIN_EMAILS = new Set([
   "alsamy36@gmail.com",
   "admin@smartpeindia.app",
   "contact@smartpeindia.app",
   "info@smartpeindia.app"
-];
+]);
+
+function isVerifiedSuperAdminUser(user?: VerifiedTokenPayload): boolean {
+  if (!user || user.emailVerified !== true || !user.email) return false;
+  return SUPER_ADMIN_EMAILS.has(user.email.trim().toLowerCase());
+}
 
 const requireAdmin = async (req: AuthenticatedRequest, res: express.Response, next: express.NextFunction) => {
-  await requireAuth(req, res, () => {
-    const userEmail = req.user?.email?.toLowerCase();
-    if (!userEmail || !SUPER_ADMIN_EMAILS.includes(userEmail)) {
-      return res.status(403).json({ 
-        error: "Forbidden", 
-        message: "You do not have administrative privileges to execute this operation." 
-      });
-    }
-    next();
-  });
+  const { present, token } = extractBearerToken(req.headers.authorization);
+  if (!present) {
+    return res.status(401).json({
+      error: "Authentication required",
+      message: "Please sign in to access this SmartPE service."
+    });
+  }
+
+  if (!token) {
+    return res.status(401).json({
+      error: "Invalid or expired session",
+      message: "Malformed Authorization header. Please sign in again."
+    });
+  }
+
+  const result = await verifyFirebaseIdToken(token);
+  if (!result.ok) {
+    return res.status(result.status).json({
+      error: result.error,
+      message: result.message
+    });
+  }
+
+  req.user = result.payload;
+  req.authToken = token;
+
+  if (req.user.emailVerified !== true) {
+    return res.status(403).json({
+      error: "Forbidden",
+      message: "A verified email address is required for administrator privileges."
+    });
+  }
+
+  const normalizedEmail = req.user.email ? req.user.email.trim().toLowerCase() : "";
+  if (!normalizedEmail || !SUPER_ADMIN_EMAILS.has(normalizedEmail)) {
+    return res.status(403).json({
+      error: "Forbidden",
+      message: "You do not have administrative privileges to execute this operation."
+    });
+  }
+
+  next();
 };
 
 // Secure AI Secret Lookup (Strict Server-Side Only; Never use VITE_* fallbacks)
@@ -240,61 +454,338 @@ const getGeminiKeys = (): string[] => {
   return keys;
 };
 
-const getOpenRouterKeys = (): string[] => {
-  const keys: string[] = [];
-  const primaryNames = ["OPENROUTER_API_KEY"];
-  for (const name of primaryNames) {
-    const val = process.env[name];
-    if (val && val.trim() !== "" && val !== "undefined" && val !== "null") {
-      const clean = val.trim().replace(/^["']|["']$/g, '');
-      if (!keys.includes(clean)) keys.push(clean);
-    }
-  }
-  const maybeSkOrNames = ["GEMINI_API_KEY", "GOOGLE_API_KEY", "API_KEY"];
-  for (const name of maybeSkOrNames) {
-    const val = process.env[name];
-    if (val && val.trim().replace(/^["']|["']$/g, '').startsWith("sk-or-")) {
-      const clean = val.trim().replace(/^["']|["']$/g, '');
-      if (!keys.includes(clean)) keys.push(clean);
-    }
-  }
-  for (let i = 1; i <= 20; i++) {
-    const val = process.env[`GEMINI_KEY_${i}`];
-    if (val && val.trim().replace(/^["']|["']$/g, '').startsWith("sk-or-")) {
-      const clean = val.trim().replace(/^["']|["']$/g, '');
-      if (!keys.includes(clean)) keys.push(clean);
-    }
-  }
-  return keys;
-};
+function isApprovedAdminAlertEmail(email: string): boolean {
+  const normalized = email.trim().toLowerCase();
+  if (SUPER_ADMIN_EMAILS.has(normalized)) return true;
+  const envAlert = (process.env.ADMIN_ALERT_EMAIL || "").trim().toLowerCase();
+  return Boolean(envAlert && normalized === envAlert);
+}
 
-const getGroqKey = () => {
-  const directKey = process.env.GROQ_API_KEY;
-  if (directKey && directKey.trim() !== "" && directKey !== "undefined" && directKey !== "null") {
-    return directKey.trim().replace(/^["']|["']$/g, '');
+function timingSafeSecretMatch(provided: unknown, expected: string): boolean {
+  if (typeof provided !== "string" || !provided || !expected) return false;
+  const a = Buffer.from(provided.trim(), "utf8");
+  const b = Buffer.from(expected.trim(), "utf8");
+  if (a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const proto = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null;
+}
+
+const VALID_DOC_ID_REGEX = /^[A-Za-z0-9_-]{1,160}$/;
+
+function decodeFirestoreValue(val: any): any {
+  if (!val || typeof val !== "object") return undefined;
+  if ("stringValue" in val) return val.stringValue;
+  if ("booleanValue" in val) return Boolean(val.booleanValue);
+  if ("integerValue" in val) return Number(val.integerValue);
+  if ("doubleValue" in val) return Number(val.doubleValue);
+  if ("nullValue" in val) return null;
+  if ("arrayValue" in val) {
+    const values = Array.isArray(val.arrayValue?.values) ? val.arrayValue.values : [];
+    return values.map((v: any) => decodeFirestoreValue(v));
   }
-  for (let i = 1; i <= 20; i++) {
-    const val = process.env[`GEMINI_KEY_${i}`];
-    if (val && val.trim().replace(/^["']|["']$/g, '').startsWith("gsk_")) {
-      return val.trim().replace(/^["']|["']$/g, '');
+  if ("mapValue" in val) {
+    const fields = val.mapValue?.fields || {};
+    const obj: Record<string, any> = {};
+    for (const [k, v] of Object.entries(fields)) {
+      obj[k] = decodeFirestoreValue(v);
     }
+    return obj;
   }
-  return null;
+  return undefined;
+}
+
+function decodeFirestoreDocument(doc: any): Record<string, any> | null {
+  if (!doc || typeof doc !== "object" || !doc.fields || typeof doc.fields !== "object") {
+    return null;
+  }
+  const decoded: Record<string, any> = {};
+  for (const [key, value] of Object.entries(doc.fields)) {
+    decoded[key] = decodeFirestoreValue(value);
+  }
+  return decoded;
+}
+
+const FIRESTORE_DOCUMENTS_BASE =
+  `https://firestore.googleapis.com/v1/projects/${firebaseConfig.projectId}/databases/${firebaseConfig.firestoreDatabaseId || "(default)"}/documents`;
+
+async function fetchFirestoreDocWithToken(
+  docPath: string,
+  idToken: string
+): Promise<{ status: "ok"; data: Record<string, any> } | { status: "not_found" } | { status: "forbidden" } | { status: "unavailable" }> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 5000);
+  try {
+    const res = await fetch(`${FIRESTORE_DOCUMENTS_BASE}/${docPath}`, {
+      method: "GET",
+      headers: { Authorization: `Bearer ${idToken}` },
+      signal: controller.signal
+    });
+    if (res.status === 404) return { status: "not_found" };
+    if (res.status === 401 || res.status === 403) return { status: "forbidden" };
+    if (!res.ok) return { status: "unavailable" };
+    const body = await res.json().catch(() => null);
+    const decoded = decodeFirestoreDocument(body);
+    return decoded ? { status: "ok", data: decoded } : { status: "not_found" };
+  } catch {
+    return { status: "unavailable" };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function queryPendingSchoolMemberWithToken(
+  schoolId: string,
+  normalizedEmail: string,
+  idToken: string
+): Promise<{ status: "found"; role?: string } | { status: "not_found" } | { status: "forbidden" } | { status: "unavailable" }> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 5000);
+  try {
+    const res = await fetch(`${FIRESTORE_DOCUMENTS_BASE}:runQuery`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${idToken}`,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        structuredQuery: {
+          from: [{ collectionId: "schoolMembers" }],
+          where: {
+            compositeFilter: {
+              op: "AND",
+              filters: [
+                {
+                  fieldFilter: {
+                    field: { fieldPath: "schoolId" },
+                    op: "EQUAL",
+                    value: { stringValue: schoolId }
+                  }
+                },
+                {
+                  fieldFilter: {
+                    field: { fieldPath: "email" },
+                    op: "EQUAL",
+                    value: { stringValue: normalizedEmail }
+                  }
+                }
+              ]
+            }
+          },
+          limit: 5
+        }
+      }),
+      signal: controller.signal
+    });
+    if (res.status === 401 || res.status === 403) return { status: "forbidden" };
+    if (!res.ok) return { status: "unavailable" };
+    const rows = await res.json().catch(() => null);
+    if (!Array.isArray(rows)) return { status: "not_found" };
+    for (const row of rows) {
+      const doc = decodeFirestoreDocument(row?.document);
+      if (
+        doc &&
+        doc.schoolId === schoolId &&
+        typeof doc.email === "string" &&
+        doc.email.trim().toLowerCase() === normalizedEmail
+      ) {
+        return { status: "found", role: typeof doc.role === "string" ? doc.role : undefined };
+      }
+    }
+    return { status: "not_found" };
+  } catch {
+    return { status: "unavailable" };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export interface WorkspaceInviteCheckParams {
+  user: VerifiedTokenPayload;
+  idToken?: string;
+  targetEmail: string;
+  schoolId?: string;
+  programId?: string;
+  inviteDocId?: string;
+}
+
+export type WorkspaceInviteCheckResult =
+  | { authorized: true }
+  | { authorized: false; status: 400 | 403 | 503; error: string };
+
+async function defaultVerifyWorkspaceInviteAuthorization(
+  params: WorkspaceInviteCheckParams
+): Promise<WorkspaceInviteCheckResult> {
+  const { user, idToken, targetEmail, schoolId, programId, inviteDocId } = params;
+  const normalizedTarget = targetEmail.trim().toLowerCase();
+
+  if (user.emailVerified !== true) {
+    return {
+      authorized: false,
+      status: 403,
+      error: "A verified email address is required to send workspace invitations."
+    };
+  }
+
+  if (isVerifiedSuperAdminUser(user)) {
+    return { authorized: true };
+  }
+
+  const cleanSchoolId = typeof schoolId === "string" ? schoolId.trim() : "";
+  const cleanProgramId = typeof programId === "string" ? programId.trim() : "";
+  const cleanInviteDocId = typeof inviteDocId === "string" ? inviteDocId.trim() : "";
+
+  if (!cleanSchoolId && !cleanProgramId) {
+    return {
+      authorized: false,
+      status: 403,
+      error: "Workspace membership verification (schoolId or programId) is required to send invitations."
+    };
+  }
+
+  if (!idToken) {
+    return {
+      authorized: false,
+      status: 403,
+      error: "Missing session token for workspace verification."
+    };
+  }
+
+  if (cleanSchoolId) {
+    if (!VALID_DOC_ID_REGEX.test(cleanSchoolId) || cleanSchoolId.startsWith("personal_")) {
+      return {
+        authorized: false,
+        status: 403,
+        error: "Invalid or unauthorized school workspace for multi-teacher invitations."
+      };
+    }
+
+    const schoolRes = await fetchFirestoreDocWithToken(`schools/${encodeURIComponent(cleanSchoolId)}`, idToken);
+    if (schoolRes.status === "unavailable") {
+      return {
+        authorized: false,
+        status: 503,
+        error: "Unable to verify school workspace authorization right now."
+      };
+    }
+
+    let isSchoolAdminCaller = schoolRes.status === "ok" && schoolRes.data.adminId === user.uid;
+    if (!isSchoolAdminCaller) {
+      const callerMemberRes = await fetchFirestoreDocWithToken(`schoolMembers/${encodeURIComponent(user.uid)}`, idToken);
+      if (callerMemberRes.status === "unavailable") {
+        return {
+          authorized: false,
+          status: 503,
+          error: "Unable to verify school administrator role right now."
+        };
+      }
+      if (
+        callerMemberRes.status === "ok" &&
+        callerMemberRes.data.schoolId === cleanSchoolId &&
+        callerMemberRes.data.role === "admin"
+      ) {
+        isSchoolAdminCaller = true;
+      }
+    }
+
+    if (!isSchoolAdminCaller) {
+      return {
+        authorized: false,
+        status: 403,
+        error: "Only school administrators may send faculty invitations for this school."
+      };
+    }
+
+    // Verify the recipient was legitimately added to the school's schoolMembers roster
+    if (cleanInviteDocId) {
+      if (!VALID_DOC_ID_REGEX.test(cleanInviteDocId)) {
+        return { authorized: false, status: 400, error: "Invalid invite document identifier." };
+      }
+      const inviteDocRes = await fetchFirestoreDocWithToken(
+        `schoolMembers/${encodeURIComponent(cleanInviteDocId)}`,
+        idToken
+      );
+      if (inviteDocRes.status === "unavailable") {
+        return { authorized: false, status: 503, error: "Unable to verify school faculty roster right now." };
+      }
+      if (
+        inviteDocRes.status === "ok" &&
+        inviteDocRes.data.schoolId === cleanSchoolId &&
+        typeof inviteDocRes.data.email === "string" &&
+        inviteDocRes.data.email.trim().toLowerCase() === normalizedTarget
+      ) {
+        return { authorized: true };
+      }
+    }
+
+    const rosterQuery = await queryPendingSchoolMemberWithToken(cleanSchoolId, normalizedTarget, idToken);
+    if (rosterQuery.status === "unavailable") {
+      return { authorized: false, status: 503, error: "Unable to verify school faculty roster right now." };
+    }
+    if (rosterQuery.status === "found") {
+      return { authorized: true };
+    }
+
+    return {
+      authorized: false,
+      status: 403,
+      error: "Recipient must be added to your school's faculty roster before sending an email invitation."
+    };
+  }
+
+  // Coaching Academy workspace invite verification
+  if (!VALID_DOC_ID_REGEX.test(cleanProgramId)) {
+    return { authorized: false, status: 403, error: "Invalid coaching program identifier." };
+  }
+
+  const progRes = await fetchFirestoreDocWithToken(`academic_programs/${encodeURIComponent(cleanProgramId)}`, idToken);
+  if (progRes.status === "unavailable") {
+    return { authorized: false, status: 503, error: "Unable to verify coaching academy authorization right now." };
+  }
+  if (progRes.status !== "ok") {
+    return { authorized: false, status: 403, error: "You do not have permission to invite coaches for this academy." };
+  }
+
+  const prog = progRes.data;
+  const coachUids = Array.isArray(prog.coachUids) ? prog.coachUids : [];
+  const isAuthorizedCoach = prog.headCoachId === user.uid || coachUids.includes(user.uid);
+  if (!isAuthorizedCoach) {
+    return { authorized: false, status: 403, error: "Only academy head coaches or roster coaches may invite colleagues." };
+  }
+
+  const coachEmails = Array.isArray(prog.coachEmails)
+    ? prog.coachEmails.map((e: unknown) => String(e || "").trim().toLowerCase())
+    : [];
+  const teachersList = Array.isArray(prog.teachersList) ? prog.teachersList : [];
+  const targetInRoster =
+    coachEmails.includes(normalizedTarget) ||
+    teachersList.some((t: any) => String(t?.email || "").trim().toLowerCase() === normalizedTarget);
+
+  if (!targetInRoster) {
+    return {
+      authorized: false,
+      status: 403,
+      error: "Recipient must be added to the academy coach roster before dispatching an invitation."
+    };
+  }
+
+  return { authorized: true };
+}
+
+export const workspaceInviteVerifier = {
+  verify: defaultVerifyWorkspaceInviteAuthorization
 };
 
 const getAI = () => {
   const geminiKeys = getGeminiKeys();
-  const groqKey = getGroqKey();
-  const openRouterKeys = getOpenRouterKeys();
-  
-  return { 
+
+  return {
     hasGemini: geminiKeys.length > 0,
-    hasGroq: !!groqKey,
-    hasOpenRouter: openRouterKeys.length > 0,
-    geminiCount: geminiKeys.length,
-    groqConfigured: !!groqKey,
-    openRouterCount: openRouterKeys.length,
-    env: process.env.NODE_ENV
+    geminiCount: geminiKeys.length
   };
 };
 
@@ -316,10 +807,9 @@ apiRouter.get("/health", (req, res) => {
     const status = getAI();
     const emailStatus = getEmailConfig();
     res.json({ 
-      status: (status.hasGemini || status.hasGroq || status.hasOpenRouter) ? "ok" : "missing",
+      status: status.hasGemini ? "ok" : "missing",
       emailConfigured: emailStatus.configured,
-      emailProvider: emailStatus.provider,
-      ...status
+      hasGemini: status.hasGemini
     });
   } catch (err: any) {
     console.error("Health check error:", err);
@@ -327,8 +817,11 @@ apiRouter.get("/health", (req, res) => {
   }
 });
 
-// Check transactional email service configuration
-apiRouter.get("/email/status", (req, res) => {
+// Check transactional email service configuration (Admin Only)
+apiRouter.get("/email/status", requireAdmin, (req: AuthenticatedRequest, res) => {
+  if (!applyRateLimit(res, `email_status_${req.user!.uid}`, 60, 60 * 1000, "Too many status requests.")) {
+    return;
+  }
   try {
     const config = getEmailConfig();
     res.json(config);
@@ -338,36 +831,55 @@ apiRouter.get("/email/status", (req, res) => {
   }
 });
 
-// Check Brevo specific live account & sender verification status
-apiRouter.get("/email/brevo/status", async (req, res) => {
+// Check Brevo specific live account & sender verification status (Admin Only)
+apiRouter.get("/email/brevo/status", requireAdmin, async (req: AuthenticatedRequest, res) => {
+  if (!applyRateLimit(res, `email_brevo_status_${req.user!.uid}`, 30, 60 * 1000, "Too many Brevo status requests.")) {
+    return;
+  }
   try {
     const status = await checkBrevoStatus();
     res.json(status);
   } catch (err: any) {
-    console.warn("Brevo status inspection warning:", err.message);
+    console.warn("Brevo status inspection warning:", err?.message || "unknown");
     res.status(500).json({ 
       configured: false, 
       connected: false, 
       apiKeyFound: false, 
       fromEmail: "noreply@smartpeindia.app",
       senderVerified: false, 
-      error: err.message || "Failed to inspect Brevo status" 
+      error: "Failed to inspect Brevo status" 
     });
   }
 });
 
-// Send a test email via active provider (Brevo / SMTP / Resend)
-apiRouter.post("/email/test", async (req, res) => {
+// Send a test email via active provider (Admin Only, restricted recipient allowlist)
+apiRouter.post("/email/test", requireAdmin, async (req: AuthenticatedRequest, res) => {
+  if (!applyRateLimit(res, `email_test_${req.user!.uid}`, 10, 60 * 1000, "Too many test email requests.")) {
+    return;
+  }
   try {
-    const { toEmail } = req.body;
-    const targetEmail = toEmail || process.env.ADMIN_ALERT_EMAIL || "contact@smartpeindia.app";
+    const { toEmail } = req.body || {};
+    const defaultTarget = req.user?.email || process.env.ADMIN_ALERT_EMAIL || "contact@smartpeindia.app";
+    const targetEmail = (toEmail !== undefined && toEmail !== null && String(toEmail).trim() !== "")
+      ? String(toEmail).trim()
+      : defaultTarget;
 
-    if (!targetEmail || typeof targetEmail !== "string" || !targetEmail.includes("@")) {
+    if (!isValidEmailAddress(targetEmail)) {
       return res.status(400).json({ success: false, error: "Valid recipient email address is required" });
     }
 
+    const normalizedTarget = targetEmail.toLowerCase();
+    const isSelfAdmin = req.user?.email && normalizedTarget === req.user.email.toLowerCase();
+    if (!isSelfAdmin && !isApprovedAdminAlertEmail(normalizedTarget)) {
+      return res.status(403).json({
+        success: false,
+        error: "Test emails may only be sent to verified platform administrator addresses."
+      });
+    }
+
     const config = getEmailConfig();
-    const testSubject = `Smart PE India - Brevo Email Configuration Test 🚀`;
+    const testSubject = `Smart PE India - Brevo Email Configuration Test`;
+    const sentAtUtc = new Date().toUTCString();
     const testHtml = `
       <!DOCTYPE html>
       <html>
@@ -379,29 +891,24 @@ apiRouter.post("/email/test", async (req, res) => {
           </div>
           <div style="padding: 28px 24px; color: #334155; line-height: 1.6;">
             <div style="display: inline-block; background-color: #dcfce7; color: #15803d; font-weight: 800; font-size: 12px; padding: 4px 12px; border-radius: 9999px; text-transform: uppercase; margin-bottom: 16px;">
-              ✓ Brevo Connection Successful
+              Brevo Connection Successful
             </div>
             <h2 style="color: #0D2B52; font-size: 18px; margin: 0 0 12px 0;">Your Brevo Transactional Email is Active!</h2>
             <p style="margin: 0 0 16px 0; font-size: 14px;">
-              Congratulations! Your Smart PE India portal is now integrated with Brevo. Transactional emails, 1-Year Free Founding Educator passes, and automated nurture sequences will be delivered seamlessly.
+              Your Smart PE India portal email integration is configured and verified.
             </p>
             <div style="background-color: #f1f5f9; border-radius: 10px; padding: 14px 16px; margin: 20px 0; font-size: 13px;">
-              <p style="margin: 3px 0;"><strong>Active Provider:</strong> ${config.provider.toUpperCase()}</p>
-              <p style="margin: 3px 0;"><strong>Sender Address:</strong> ${config.fromEmail}</p>
-              <p style="margin: 3px 0;"><strong>Delivered To:</strong> ${targetEmail}</p>
-              <p style="margin: 3px 0;"><strong>Sent At:</strong> ${new Date().toUTCString()}</p>
+              <p style="margin: 3px 0;"><strong>Active Provider:</strong> ${escapeHtml(config.provider.toUpperCase())}</p>
+              <p style="margin: 3px 0;"><strong>Sender Address:</strong> ${escapeHtml(config.fromEmail)}</p>
+              <p style="margin: 3px 0;"><strong>Delivered To:</strong> ${escapeHtml(targetEmail)}</p>
+              <p style="margin: 3px 0;"><strong>Sent At:</strong> ${escapeHtml(sentAtUtc)}</p>
             </div>
-            <p style="font-size: 13px; color: #64748b; margin-top: 24px; border-top: 1px solid #f1f5f9; padding-top: 16px;">
-              Best regards,<br>
-              <strong>Lurtha Samy (L. Samy)</strong><br>
-              Founder • Smart PE India (<a href="https://smartpeindia.app" style="color: #0D2B52;">smartpeindia.app</a>)
-            </p>
           </div>
         </div>
       </body>
       </html>
     `;
-    const testText = `Smart PE India - Brevo Email Configuration Test\n\nYour Brevo transactional email integration is operational!\n\nProvider: ${config.provider}\nSender: ${config.fromEmail}\nRecipient: ${targetEmail}\nTimestamp: ${new Date().toISOString()}`;
+    const testText = `Smart PE India - Email Configuration Test\n\nProvider: ${config.provider}\nSender: ${config.fromEmail}\nRecipient: ${targetEmail}\nTimestamp: ${new Date().toISOString()}`;
 
     const result = await dispatchEmail(targetEmail, testSubject, testHtml, testText);
 
@@ -417,8 +924,8 @@ apiRouter.post("/email/test", async (req, res) => {
       }
     });
   } catch (error: any) {
-    console.warn("Test email dispatch warning:", error.message);
-    res.status(500).json({ success: false, error: error.message || "Failed to dispatch test email" });
+    console.warn("Test email dispatch warning:", error?.message || "unknown");
+    res.status(500).json({ success: false, error: "Failed to dispatch test email" });
   }
 });
 
@@ -437,33 +944,82 @@ const telemetryConfig: TelemetryConfig = {
   emailAlertsEnabled: true
 };
 
-const storedIncidents: IncidentEmailData[] = [];
-const recentAlertTimestamps = new Map<string, number>();
+const ALLOWED_INCIDENT_CATEGORIES = new Set([
+  "AI_GENERATION_FAILED",
+  "AUTH_LOGIN_FAILED",
+  "FITNESS_TEST_FAILED",
+  "TOURNAMENT_CHECKIN_FAILED",
+  "CRITICAL_RUNTIME_ERROR",
+  "USER_FEEDBACK",
+  "SYSTEM_INCIDENT"
+]);
 
-// POST /api/telemetry/incident - Ingest error from visitor/user, alert via Email & generate WhatsApp link
-apiRouter.post("/telemetry/incident", async (req, res) => {
+const storedIncidents: IncidentEmailData[] = [];
+export const recentAlertTimestamps = new Map<string, number>();
+
+export function shouldThrottleAlert(dedupKey: string, now = Date.now()): boolean {
+  const lastAlertTime = recentAlertTimestamps.get(dedupKey) || 0;
+  if (now - lastAlertTime <= ALERT_DEDUP_WINDOW_MS) {
+    return true;
+  }
+  for (const [key, ts] of recentAlertTimestamps.entries()) {
+    if (now - ts > ALERT_DEDUP_WINDOW_MS) {
+      recentAlertTimestamps.delete(key);
+    }
+  }
+  while (recentAlertTimestamps.size >= MAX_RECENT_ALERT_ENTRIES) {
+    const oldestKey = recentAlertTimestamps.keys().next().value;
+    if (oldestKey === undefined) break;
+    recentAlertTimestamps.delete(oldestKey);
+  }
+  recentAlertTimestamps.delete(dedupKey);
+  recentAlertTimestamps.set(dedupKey, now);
+  return false;
+}
+
+// POST /api/telemetry/incident - Rate-limited, input-validated, PII-redacted incident ingestion
+apiRouter.post("/telemetry/incident", optionalAuth, async (req: AuthenticatedRequest, res) => {
   try {
-    const ip = req.ip || "unknown";
-    const rl = checkRateLimit(`telemetry_${ip}`, 50, 60 * 1000);
+    const clientIp = getClientIp(req);
+    const rateKey = req.user?.uid ? `telemetry_u_${req.user.uid}` : `telemetry_ip_${clientIp}`;
+    const maxPerMinute = req.user?.uid ? 30 : 15;
+    const rl = checkRateLimit(rateKey, maxPerMinute, 60 * 1000);
     if (!rl.allowed) {
+      res.setHeader("Retry-After", String(rl.retryAfter || 60));
       return res.status(429).json({ error: "Rate limit exceeded for telemetry" });
+    }
+
+    if (!req.body || typeof req.body !== "object" || Array.isArray(req.body)) {
+      return res.status(400).json({ success: false, error: "Invalid telemetry payload." });
     }
 
     const {
       category = "SYSTEM_INCIDENT",
       title = "Unexpected Error",
-      message = "No message provided",
+      message = "",
       module = "General",
       details,
       userContext = {},
-      userContact,
       userNote
     } = req.body;
+
+    if (typeof category !== "string" || !ALLOWED_INCIDENT_CATEGORIES.has(category)) {
+      return res.status(400).json({ success: false, error: "Invalid incident category." });
+    }
+    if (typeof title !== "string" || typeof module !== "string") {
+      return res.status(400).json({ success: false, error: "Invalid incident title or module." });
+    }
+    if (typeof message !== "string" || (!message.trim() && !title.trim())) {
+      return res.status(400).json({ success: false, error: "Incident message is required." });
+    }
+    if (userNote !== undefined && typeof userNote !== "string") {
+      return res.status(400).json({ success: false, error: "Invalid feedback note." });
+    }
 
     const incidentId = "inc_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     const timestamp = new Date().toISOString();
 
-    // Filter out benign / transient dev environment noise (e.g. Vite HMR WebSocket disconnects in iframe/proxy)
+    // Filter out benign / transient dev environment noise
     const combinedErrorText = `${category} ${title} ${message} ${typeof details === 'object' ? JSON.stringify(details) : String(details || '')}`.toLowerCase();
     const isBenign = [
       'websocket',
@@ -485,16 +1041,27 @@ apiRouter.post("/telemetry/incident", async (req, res) => {
       });
     }
 
+    const sanitizedTitle = redactFreeTextPII(title.trim()).slice(0, 140) || "Unexpected Error";
+    const sanitizedMessage = redactFreeTextPII(message.trim()).slice(0, 500) || "No message provided";
+    const sanitizedModule = redactFreeTextPII(module.trim()).slice(0, 80) || "General";
+    const sanitizedNote = typeof userNote === "string" ? redactFreeTextPII(userNote.trim()).slice(0, 500) : undefined;
+    const sanitizedDetails = sanitizeTelemetryDetails(details);
+    const sanitizedPageUrl = sanitizePageUrl((userContext as any)?.pageUrl);
+
+    // Strip all sensitive user context (email, uid, userAgent, contact)
     const incidentData: IncidentEmailData = {
       incidentId,
       category,
-      title,
-      message,
-      module,
-      details,
-      userContext,
-      userContact,
-      userNote,
+      title: sanitizedTitle,
+      message: sanitizedMessage,
+      module: sanitizedModule,
+      details: sanitizedDetails,
+      userContext: {
+        role: req.user?.uid ? "Authenticated User" : "Guest Visitor",
+        isGuest: !req.user?.uid,
+        pageUrl: sanitizedPageUrl
+      },
+      userNote: sanitizedNote,
       timestamp
     };
 
@@ -504,28 +1071,25 @@ apiRouter.post("/telemetry/incident", async (req, res) => {
       storedIncidents.pop();
     }
 
-    // Build WhatsApp Intimation Link
+    // Build sanitized WhatsApp Intimation Link (no reporter email/contact/prompt data)
     const cleanPhone = telemetryConfig.adminWhatsAppNumber.replace(/[^0-9]/g, "");
-    const waText = `🚨 *SmartPE Alert: ${category}*\n\n` +
-      `*Module:* ${module}\n` +
-      `*Issue:* ${title}\n` +
-      `*Error:* ${message ? String(message).slice(0, 140) : "Unknown error"}\n` +
-      `*Reporter:* ${userContext?.email || userContact || "Guest Visitor"}\n` +
-      `*Time:* ${new Date().toLocaleTimeString()} IST\n\n` +
-      `*AI Studio Prompt:* "In SmartPE India, fix error: ${category} in ${module}: ${message ? String(message).slice(0, 90) : ""}"`;
+    const waText = `*SmartPE Alert: ${category}*\n\n` +
+      `*Module:* ${sanitizedModule}\n` +
+      `*Issue:* ${sanitizedTitle}\n` +
+      `*Error:* ${sanitizedMessage.slice(0, 140)}\n` +
+      `*Session:* ${req.user?.uid ? "Authenticated User" : "Guest Visitor"}\n` +
+      `*Time:* ${new Date().toLocaleTimeString()} IST`;
     const whatsappAlertUrl = `https://api.whatsapp.com/send?phone=${cleanPhone}&text=${encodeURIComponent(waText)}`;
 
     // Email alert with 2-minute deduplication throttle to prevent email flood
     let emailDispatched = false;
     let emailMessage = "Email alerts disabled";
 
-    if (telemetryConfig.emailAlertsEnabled && telemetryConfig.adminAlertEmail) {
-      const dedupKey = `${category}:${module}:${message ? String(message).slice(0, 60) : ""}`;
-      const lastAlertTime = recentAlertTimestamps.get(dedupKey) || 0;
+    if (telemetryConfig.emailAlertsEnabled && telemetryConfig.adminAlertEmail && isApprovedAdminAlertEmail(telemetryConfig.adminAlertEmail)) {
+      const dedupKey = `${category}:${sanitizedModule}:${sanitizedMessage.slice(0, 60)}`;
       const now = Date.now();
 
-      if (now - lastAlertTime > 2 * 60 * 1000) {
-        recentAlertTimestamps.set(dedupKey, now);
+      if (!shouldThrottleAlert(dedupKey, now)) {
         try {
           const emailTpl = buildAdminIncidentAlertEmail(incidentData);
           const dispatchRes = await dispatchEmail(
@@ -537,8 +1101,8 @@ apiRouter.post("/telemetry/incident", async (req, res) => {
           emailDispatched = dispatchRes.success;
           emailMessage = dispatchRes.message;
         } catch (emailErr: any) {
-          console.warn("Failed to dispatch incident email alert:", emailErr);
-          emailMessage = emailErr.message;
+          console.warn("Failed to dispatch incident email alert:", emailErr?.message || "unknown");
+          emailMessage = "Alert delivery failed";
         }
       } else {
         emailMessage = "Throttled (similar alert sent within last 2 minutes)";
@@ -554,13 +1118,16 @@ apiRouter.post("/telemetry/incident", async (req, res) => {
       timestamp
     });
   } catch (err: any) {
-    console.error("Telemetry ingestion error:", err);
-    res.status(500).json({ success: false, error: err.message || "Failed to ingest telemetry" });
+    console.error("Telemetry ingestion error:", err?.message || err);
+    res.status(500).json({ success: false, error: "Failed to ingest telemetry" });
   }
 });
 
-// GET /api/telemetry/incidents - Retrieve captured incidents for System Health dashboard
-apiRouter.get("/telemetry/incidents", (req, res) => {
+// GET /api/telemetry/incidents - Retrieve captured incidents for System Health dashboard (Admin Only)
+apiRouter.get("/telemetry/incidents", requireAdmin, (req: AuthenticatedRequest, res) => {
+  if (!applyRateLimit(res, `telemetry_list_${req.user!.uid}`, 60, 60 * 1000, "Rate limit exceeded.")) {
+    return;
+  }
   try {
     const stats = {
       total: storedIncidents.length,
@@ -568,7 +1135,7 @@ apiRouter.get("/telemetry/incidents", (req, res) => {
       auth: storedIncidents.filter(i => i.category === 'AUTH_LOGIN_FAILED').length,
       fitness: storedIncidents.filter(i => i.category === 'FITNESS_TEST_FAILED').length,
       tournament: storedIncidents.filter(i => i.category === 'TOURNAMENT_CHECKIN_FAILED').length,
-      userReports: storedIncidents.filter(i => !!i.userNote || !!i.userContact).length
+      userReports: storedIncidents.filter(i => !!i.userNote || i.category === 'USER_FEEDBACK').length
     };
     res.json({ success: true, incidents: storedIncidents, stats });
   } catch (err: any) {
@@ -576,8 +1143,11 @@ apiRouter.get("/telemetry/incidents", (req, res) => {
   }
 });
 
-// DELETE /api/telemetry/incidents - Clear captured incident logs
-apiRouter.delete("/telemetry/incidents", (req, res) => {
+// DELETE /api/telemetry/incidents - Clear captured incident logs (Admin Only)
+apiRouter.delete("/telemetry/incidents", requireAdmin, (req: AuthenticatedRequest, res) => {
+  if (!applyRateLimit(res, `telemetry_clear_${req.user!.uid}`, 20, 60 * 1000, "Rate limit exceeded.")) {
+    return;
+  }
   try {
     storedIncidents.length = 0;
     res.json({ success: true, message: "Incident logs cleared" });
@@ -586,25 +1156,50 @@ apiRouter.delete("/telemetry/incidents", (req, res) => {
   }
 });
 
-// GET /api/telemetry/config - Read alert config
-apiRouter.get("/telemetry/config", (req, res) => {
+// GET /api/telemetry/config - Read alert config (Admin Only)
+apiRouter.get("/telemetry/config", requireAdmin, (req: AuthenticatedRequest, res) => {
+  if (!applyRateLimit(res, `telemetry_cfg_get_${req.user!.uid}`, 60, 60 * 1000, "Rate limit exceeded.")) {
+    return;
+  }
   res.json({
     success: true,
     config: telemetryConfig
   });
 });
 
-// POST /api/telemetry/config - Update alert config
-apiRouter.post("/telemetry/config", (req, res) => {
+// POST /api/telemetry/config - Update alert config (Admin Only + recipient allowlist)
+apiRouter.post("/telemetry/config", requireAdmin, (req: AuthenticatedRequest, res) => {
+  if (!applyRateLimit(res, `telemetry_cfg_post_${req.user!.uid}`, 20, 60 * 1000, "Rate limit exceeded.")) {
+    return;
+  }
   try {
-    const { adminAlertEmail, adminWhatsAppNumber, emailAlertsEnabled } = req.body;
-    if (adminAlertEmail && typeof adminAlertEmail === 'string') {
-      telemetryConfig.adminAlertEmail = adminAlertEmail.trim();
+    const { adminAlertEmail, adminWhatsAppNumber, emailAlertsEnabled } = req.body || {};
+    if (adminAlertEmail !== undefined) {
+      if (!isValidEmailAddress(adminAlertEmail)) {
+        return res.status(400).json({ success: false, error: "Valid adminAlertEmail is required." });
+      }
+      if (!isApprovedAdminAlertEmail(adminAlertEmail)) {
+        return res.status(403).json({
+          success: false,
+          error: "Alert email must be a verified platform administrator address."
+        });
+      }
+      telemetryConfig.adminAlertEmail = adminAlertEmail.trim().toLowerCase();
     }
-    if (adminWhatsAppNumber && typeof adminWhatsAppNumber === 'string') {
-      telemetryConfig.adminWhatsAppNumber = adminWhatsAppNumber.replace(/[^0-9]/g, "");
+    if (adminWhatsAppNumber !== undefined) {
+      if (typeof adminWhatsAppNumber !== 'string') {
+        return res.status(400).json({ success: false, error: "Invalid WhatsApp number format." });
+      }
+      const digits = adminWhatsAppNumber.replace(/[^0-9]/g, "");
+      if (digits.length < 10 || digits.length > 15) {
+        return res.status(400).json({ success: false, error: "WhatsApp number must contain 10 to 15 digits." });
+      }
+      telemetryConfig.adminWhatsAppNumber = digits;
     }
-    if (typeof emailAlertsEnabled === 'boolean') {
+    if (emailAlertsEnabled !== undefined) {
+      if (typeof emailAlertsEnabled !== 'boolean') {
+        return res.status(400).json({ success: false, error: "emailAlertsEnabled must be a boolean." });
+      }
       telemetryConfig.emailAlertsEnabled = emailAlertsEnabled;
     }
     res.json({ success: true, config: telemetryConfig });
@@ -613,26 +1208,51 @@ apiRouter.post("/telemetry/config", (req, res) => {
   }
 });
 
-// POST /api/telemetry/test-alert - Trigger verification test alert
-apiRouter.post("/telemetry/test-alert", async (req, res) => {
+// POST /api/telemetry/test-alert - Trigger verification test alert (Admin Only + recipient allowlist)
+apiRouter.post("/telemetry/test-alert", requireAdmin, async (req: AuthenticatedRequest, res) => {
+  if (!applyRateLimit(res, `telemetry_test_alert_${req.user!.uid}`, 10, 60 * 1000, "Too many test alert requests.")) {
+    return;
+  }
   try {
-    const { targetEmail, targetPhone } = req.body;
-    const emailToUse = targetEmail || telemetryConfig.adminAlertEmail;
-    const phoneToUse = (targetPhone || telemetryConfig.adminWhatsAppNumber).replace(/[^0-9]/g, "");
+    const { targetEmail, targetPhone } = req.body || {};
+    const emailToUse = (targetEmail !== undefined && targetEmail !== null && String(targetEmail).trim() !== "")
+      ? String(targetEmail).trim()
+      : telemetryConfig.adminAlertEmail;
+
+    if (!isValidEmailAddress(emailToUse)) {
+      return res.status(400).json({ success: false, error: "Valid targetEmail is required." });
+    }
+
+    const normalizedTarget = emailToUse.toLowerCase();
+    const isSelfAdmin = req.user?.email && normalizedTarget === req.user.email.toLowerCase();
+    if (!isSelfAdmin && !isApprovedAdminAlertEmail(normalizedTarget)) {
+      return res.status(403).json({
+        success: false,
+        error: "Alert tests may only be sent to verified platform administrator addresses."
+      });
+    }
+
+    let phoneToUse = telemetryConfig.adminWhatsAppNumber.replace(/[^0-9]/g, "");
+    if (targetPhone !== undefined && targetPhone !== null && String(targetPhone).trim() !== "") {
+      const digits = String(targetPhone).replace(/[^0-9]/g, "");
+      if (digits.length < 10 || digits.length > 15) {
+        return res.status(400).json({ success: false, error: "targetPhone must contain 10 to 15 digits." });
+      }
+      phoneToUse = digits;
+    }
 
     const testIncident: IncidentEmailData = {
       incidentId: "test_" + Date.now().toString(36),
       category: "AI_GENERATION_FAILED",
-      title: "Test Alert: API Quota / Model Verification",
+      title: "Test Alert: Telemetry Verification",
       message: "This is a simulated verification alert to ensure your email & WhatsApp notifications are functioning properly.",
       module: "AI PE Lesson Planner & Telemetry Hub",
       details: {
         testMode: true,
-        testedBy: "Admin Health Dashboard",
+        testedBy: "Platform Administrator",
         serverTime: new Date().toISOString()
       },
       userContext: {
-        email: emailToUse,
         role: "System Administrator",
         isGuest: false,
         pageUrl: "https://smartpeindia.app/#logs"
@@ -643,11 +1263,10 @@ apiRouter.post("/telemetry/test-alert", async (req, res) => {
     const emailTpl = buildAdminIncidentAlertEmail(testIncident);
     const emailRes = await dispatchEmail(emailToUse, emailTpl.subject, emailTpl.html, emailTpl.text);
 
-    const waText = `🚨 *SmartPE Test Alert: Notifications Working!*\n\n` +
+    const waText = `*SmartPE Test Alert: Notifications Working!*\n\n` +
       `*System Status:* Active & Ready\n` +
-      `*Alert Email:* ${emailToUse}\n` +
       `*Time:* ${new Date().toLocaleTimeString()} IST\n\n` +
-      `If you received this message, your SmartPE incident intimation is configured correctly!`;
+      `Your SmartPE incident notification channel is configured correctly.`;
     const whatsappAlertUrl = `https://api.whatsapp.com/send?phone=${phoneToUse}&text=${encodeURIComponent(waText)}`;
 
     res.json({
@@ -658,28 +1277,49 @@ apiRouter.post("/telemetry/test-alert", async (req, res) => {
       recipientPhone: phoneToUse
     });
   } catch (err: any) {
-    res.status(500).json({ success: false, error: err.message || "Failed to trigger test alert" });
+    res.status(500).json({ success: false, error: "Failed to trigger test alert" });
   }
 });
 
-// Automated Corporate Welcome Email endpoint (Protected with rate-limiting & auth)
+// Automated Corporate Welcome Email endpoint
+// Security: Non-admin callers may only trigger welcome emails for their own Firebase Auth email address.
+// Verified platform super admins may send via the internal Brand Welcome Hub.
 apiRouter.post("/email/welcome", requireAuth, async (req: AuthenticatedRequest, res) => {
+  if (!applyRateLimit(res, `email_welcome_${req.user!.uid}`, 5, 60 * 1000, "Too many welcome email requests. Please try again in a minute.")) {
+    return;
+  }
   try {
-    const userKey = req.user?.uid || req.ip || "anon";
-    const rl = checkRateLimit(`email_welcome_${userKey}`, 10, 60 * 1000);
-    if (!rl.allowed) {
-      return res.status(429).json({ success: false, error: "Too many email requests. Please try again in a minute." });
+    if (!isPlainObject(req.body)) {
+      return res.status(400).json({ success: false, error: "Invalid JSON request body." });
     }
 
     const { toEmail, email, recipientName, displayName, name, schoolName, uid } = req.body;
-    const targetEmail = toEmail || email;
+    const rawTarget = toEmail || email;
     const targetName = recipientName || displayName || name || "";
 
-    if (!targetEmail || typeof targetEmail !== "string" || !targetEmail.includes("@")) {
+    if (!isValidEmailAddress(rawTarget)) {
       return res.status(400).json({ success: false, error: "Valid recipient email address is required" });
     }
+    if (typeof targetName !== "string" || targetName.length > 120) {
+      return res.status(400).json({ success: false, error: "Invalid recipientName parameter." });
+    }
+    if (schoolName !== undefined && (typeof schoolName !== "string" || schoolName.length > 160)) {
+      return res.status(400).json({ success: false, error: "Invalid schoolName parameter." });
+    }
 
-    const { subject, html, text } = buildCorporateWelcomeEmail(targetName, schoolName);
+    const targetEmail = rawTarget.trim();
+    const normalizedTarget = targetEmail.toLowerCase();
+    const callerEmail = (req.user?.email || "").trim().toLowerCase();
+    const isSuperAdmin = isVerifiedSuperAdminUser(req.user);
+
+    if (!isSuperAdmin && (!callerEmail || normalizedTarget !== callerEmail)) {
+      return res.status(403).json({
+        success: false,
+        error: "You may only trigger a welcome email to your own registered email address."
+      });
+    }
+
+    const { subject, html, text } = buildCorporateWelcomeEmail(targetName, typeof schoolName === "string" ? schoolName : undefined);
     const result = await dispatchEmail(targetEmail, subject, html, text);
 
     res.json({
@@ -687,37 +1327,44 @@ apiRouter.post("/email/welcome", requireAuth, async (req: AuthenticatedRequest, 
       message: result.message,
       provider: result.provider,
       recipient: targetEmail,
-      uid: uid || null
+      uid: typeof uid === "string" ? uid : null
     });
   } catch (error: any) {
-    console.error("Welcome email error:", error);
+    console.error("Welcome email error:", error?.message || "unknown");
     res.status(500).json({ success: false, error: "Failed to dispatch welcome email" });
   }
 });
 
-// Trigger a specific step of the 3-part nurture sequence (Step 1, 2, or 3)
-apiRouter.post("/email/nurture/trigger", requireAuth, async (req: AuthenticatedRequest, res) => {
+// Trigger a specific step of the 3-part nurture sequence (Step 1, 2, or 3) — Platform Super Admin Only
+apiRouter.post("/email/nurture/trigger", requireAdmin, async (req: AuthenticatedRequest, res) => {
+  if (!applyRateLimit(res, `email_nurture_${req.user!.uid}`, 15, 60 * 1000, "Rate limit exceeded. Please wait a moment.")) {
+    return;
+  }
   try {
-    const userKey = req.user?.uid || req.ip || "anon";
-    const rl = checkRateLimit(`email_nurture_${userKey}`, 10, 60 * 1000);
-    if (!rl.allowed) {
-      return res.status(429).json({ success: false, error: "Rate limit exceeded. Please wait a moment." });
+    if (!isPlainObject(req.body)) {
+      return res.status(400).json({ success: false, error: "Invalid JSON request body." });
     }
 
     const { toEmail, email, step = 1, recipientName, displayName, name, schoolName } = req.body;
-    const targetEmail = toEmail || email;
+    const rawTarget = toEmail || email;
     const targetName = recipientName || displayName || name || "Physical Education Educator";
     const stepNum = Number(step) as (1 | 2 | 3);
 
-    if (!targetEmail || typeof targetEmail !== "string" || !targetEmail.includes("@")) {
+    if (!isValidEmailAddress(rawTarget)) {
       return res.status(400).json({ success: false, error: "Valid recipient email address is required" });
     }
-
     if (![1, 2, 3].includes(stepNum)) {
       return res.status(400).json({ success: false, error: "Step must be 1 (Welcome), 2 (Lesson Planner), or 3 (Fitness Tests)" });
     }
+    if (typeof targetName !== "string" || targetName.length > 120) {
+      return res.status(400).json({ success: false, error: "Invalid recipientName parameter." });
+    }
+    if (schoolName !== undefined && (typeof schoolName !== "string" || schoolName.length > 160)) {
+      return res.status(400).json({ success: false, error: "Invalid schoolName parameter." });
+    }
 
-    const template = getNurtureEmailTemplate(stepNum, targetName, schoolName);
+    const targetEmail = rawTarget.trim();
+    const template = getNurtureEmailTemplate(stepNum, targetName, typeof schoolName === "string" ? schoolName : undefined);
     const result = await dispatchEmail(targetEmail, template.subject, template.html, template.text);
 
     res.json({
@@ -730,66 +1377,117 @@ apiRouter.post("/email/nurture/trigger", requireAuth, async (req: AuthenticatedR
       recipient: targetEmail
     });
   } catch (error: any) {
-    console.error("Nurture trigger error:", error);
+    console.error("Nurture trigger error:", error?.message || "unknown");
     res.status(500).json({ success: false, error: "Failed to trigger nurture email" });
   }
 });
 
-// Automated Teacher Invite Email endpoint
+// Automated Teacher / Coach Invite Email endpoint
+// Security: Requires verified email + verified school-admin / academy-coach membership AND
+// target presence in the corresponding Firestore schoolMembers or academic_programs roster.
 apiRouter.post("/email/invite", requireAuth, async (req: AuthenticatedRequest, res) => {
+  if (!applyRateLimit(res, `email_invite_${req.user!.uid}`, 15, 60 * 1000, "Too many invite requests. Please wait a minute.")) {
+    return;
+  }
   try {
-    const userKey = req.user?.uid || req.ip || "anon";
-    const rl = checkRateLimit(`email_invite_${userKey}`, 20, 60 * 1000);
-    if (!rl.allowed) {
-      return res.status(429).json({ success: false, error: "Too many invite requests. Please wait a minute." });
+    if (!isPlainObject(req.body)) {
+      return res.status(400).json({ success: false, error: "Invalid JSON request body." });
     }
 
-    const { toEmail, recipientName, schoolName, inviterName, role } = req.body;
-    if (!toEmail || typeof toEmail !== "string" || !toEmail.includes("@")) {
+    const { toEmail, recipientName, schoolName, inviterName, role, schoolId, programId, inviteDocId } = req.body;
+    if (!isValidEmailAddress(toEmail)) {
       return res.status(400).json({ success: false, error: "Valid teacher email address is required" });
+    }
+    if (recipientName !== undefined && (typeof recipientName !== "string" || recipientName.length > 120)) {
+      return res.status(400).json({ success: false, error: "Invalid recipientName parameter." });
+    }
+    if (schoolName !== undefined && (typeof schoolName !== "string" || schoolName.length > 160)) {
+      return res.status(400).json({ success: false, error: "Invalid schoolName parameter." });
+    }
+    if (inviterName !== undefined && (typeof inviterName !== "string" || inviterName.length > 120)) {
+      return res.status(400).json({ success: false, error: "Invalid inviterName parameter." });
+    }
+    if (role !== undefined && (typeof role !== "string" || role.length > 40)) {
+      return res.status(400).json({ success: false, error: "Invalid role parameter." });
+    }
+
+    const targetEmail = toEmail.trim();
+    const authz = await workspaceInviteVerifier.verify({
+      user: req.user!,
+      idToken: req.authToken,
+      targetEmail,
+      schoolId: typeof schoolId === "string" ? schoolId : undefined,
+      programId: typeof programId === "string" ? programId : undefined,
+      inviteDocId: typeof inviteDocId === "string" ? inviteDocId : undefined
+    });
+
+    if (!authz.authorized) {
+      return res.status(authz.status).json({
+        success: false,
+        error: authz.error
+      });
     }
 
     const { subject, html, text } = buildTeacherInviteEmail(
-      recipientName || "Physical Education Educator",
-      schoolName || "SmartPE Partner School",
-      inviterName || req.user?.email || "School Administrator",
-      role || "teacher"
+      (typeof recipientName === "string" ? recipientName : "") || "Physical Education Educator",
+      (typeof schoolName === "string" ? schoolName : "") || "SmartPE Partner School",
+      (typeof inviterName === "string" ? inviterName : "") || req.user?.email || "School Administrator",
+      (typeof role === "string" ? role : "") || "teacher"
     );
-    const result = await dispatchEmail(toEmail.trim(), subject, html, text);
+    const result = await dispatchEmail(targetEmail, subject, html, text);
 
     res.json({
       success: result.success,
       message: result.message,
       provider: result.provider,
-      recipient: toEmail.trim()
+      recipient: targetEmail
     });
   } catch (error: any) {
-    console.error("Teacher invite email error:", error);
+    console.error("Teacher invite email error:", error?.message || "unknown");
     res.status(500).json({ success: false, error: "Failed to dispatch teacher invite email" });
   }
 });
 
 // School Plan & Invoice Request endpoint
 apiRouter.post("/billing/invoice-request", optionalAuth, async (req: AuthenticatedRequest, res) => {
+  const ipKey = req.user?.uid ? `u_${req.user.uid}` : `ip_${getClientIp(req)}`;
+  if (!applyRateLimit(res, `billing_invoice_${ipKey}`, 10, 5 * 60 * 1000, "Too many invoice requests. Please try again shortly.")) {
+    return;
+  }
   try {
-    const ipKey = req.user?.uid || req.ip || "anon";
-    const rl = checkRateLimit(`billing_invoice_${ipKey}`, 10, 5 * 60 * 1000);
-    if (!rl.allowed) {
-      return res.status(429).json({ success: false, error: "Too many invoice requests. Please try again shortly." });
+    if (!isPlainObject(req.body)) {
+      return res.status(400).json({ success: false, error: "Invalid JSON request body." });
     }
 
     const { planName, billingCycle, schoolName, phone, contactEmail } = req.body;
-    if (!planName || !schoolName || !phone) {
-      return res.status(400).json({ success: false, error: "Plan name, school name, and contact phone are required." });
+    if (
+      typeof planName !== "string" || !planName.trim() || planName.length > 80 ||
+      typeof schoolName !== "string" || !schoolName.trim() || schoolName.length > 160 ||
+      typeof phone !== "string" || !phone.trim() || phone.length > 32
+    ) {
+      return res.status(400).json({ success: false, error: "Valid plan name, school name, and contact phone are required." });
+    }
+    if (billingCycle !== undefined && (typeof billingCycle !== "string" || billingCycle.length > 32)) {
+      return res.status(400).json({ success: false, error: "Invalid billing cycle." });
+    }
+    const cleanContactEmail = contactEmail !== undefined && contactEmail !== null && String(contactEmail).trim() !== ""
+      ? String(contactEmail).trim()
+      : undefined;
+    if (cleanContactEmail !== undefined && !isValidEmailAddress(cleanContactEmail)) {
+      return res.status(400).json({ success: false, error: "Valid contactEmail address is required." });
     }
 
-    const adminEmail = process.env.ADMIN_ALERT_EMAIL || "contact@smartpeindia.app";
+    const adminEmail = (process.env.ADMIN_ALERT_EMAIL || "contact@smartpeindia.app").trim().toLowerCase();
+    if (!isValidEmailAddress(adminEmail) || !isApprovedAdminAlertEmail(adminEmail)) {
+      return res.status(500).json({ success: false, error: "Billing notification recipient is not configured." });
+    }
+
     const tpl = buildBillingInvoiceRequestEmail({
-      planName: String(planName).trim(),
-      billingCycle: String(billingCycle || "annual").trim(),
-      schoolName: String(schoolName).trim(),
-      phone: String(phone).trim(),
-      contactEmail: contactEmail ? String(contactEmail).trim() : req.user?.email
+      planName: planName.trim(),
+      billingCycle: (typeof billingCycle === "string" ? billingCycle : "annual").trim(),
+      schoolName: schoolName.trim(),
+      phone: phone.trim(),
+      contactEmail: cleanContactEmail || req.user?.email
     });
 
     const result = await dispatchEmail(adminEmail, tpl.subject, tpl.html, tpl.text);
@@ -801,21 +1499,39 @@ apiRouter.post("/billing/invoice-request", optionalAuth, async (req: Authenticat
       provider: result.provider
     });
   } catch (error: any) {
-    console.error("Invoice request error:", error);
+    console.error("Invoice request error:", error?.message || "unknown");
     res.status(500).json({ success: false, error: "Failed to process invoice request." });
   }
 });
 
-// Automated Registration Date Evaluator (supports Firebase Bearer auth OR scheduled x-cron-secret)
+// Automated Registration Date Evaluator (supports verified Firebase Bearer auth OR valid x-cron-secret)
 apiRouter.post("/email/nurture/evaluate", async (req: AuthenticatedRequest, res, next) => {
-  const cronSecret = process.env.CRON_SECRET?.trim();
-  const headerSecret = String(req.headers["x-cron-secret"] || "").trim();
-  if (cronSecret && headerSecret && cronSecret === headerSecret) {
+  const cronSecret = (process.env.CRON_SECRET || "").trim();
+  const rawHeaderSecret = req.headers["x-cron-secret"];
+  if (rawHeaderSecret !== undefined) {
+    const headerSecret = typeof rawHeaderSecret === "string" ? rawHeaderSecret.trim() : "";
+    if (!cronSecret) {
+      return res.status(503).json({ success: false, error: "Scheduled nurture service is not configured." });
+    }
+    if (!timingSafeSecretMatch(headerSecret, cronSecret)) {
+      return res.status(403).json({ success: false, error: "Unauthorized scheduled request." });
+    }
+    (req as any).isCronAuthorized = true;
     return next();
   }
   return requireAuth(req, res, next);
 }, async (req: AuthenticatedRequest, res) => {
+  const isCron = Boolean((req as any).isCronAuthorized);
+  const rlKey = isCron ? `email_nurture_eval_cron_${getClientIp(req)}` : `email_nurture_eval_${req.user!.uid}`;
+  if (!applyRateLimit(res, rlKey, 20, 60 * 1000, "Too many nurture evaluation requests.")) {
+    return;
+  }
+
   try {
+    if (!isPlainObject(req.body)) {
+      return res.status(400).json({ success: false, error: "Invalid JSON request body." });
+    }
+
     const { 
       toEmail, 
       email, 
@@ -838,15 +1554,40 @@ apiRouter.post("/email/nurture/evaluate", async (req: AuthenticatedRequest, res,
       });
     }
 
-    const targetEmail = toEmail || email;
+    const rawTarget = toEmail || email;
     const targetName = recipientName || displayName || name || "Physical Education Educator";
 
-    if (!targetEmail || typeof targetEmail !== "string" || !targetEmail.includes("@")) {
+    if (!isValidEmailAddress(rawTarget)) {
       return res.status(400).json({ success: false, error: "Valid email address is required" });
+    }
+    if (typeof targetName !== "string" || targetName.length > 120) {
+      return res.status(400).json({ success: false, error: "Invalid recipientName parameter." });
+    }
+    if (schoolName !== undefined && (typeof schoolName !== "string" || schoolName.length > 160)) {
+      return res.status(400).json({ success: false, error: "Invalid schoolName parameter." });
+    }
+
+    const targetEmail = rawTarget.trim();
+    const normalizedTarget = targetEmail.toLowerCase();
+
+    if (!isCron) {
+      const isSuperAdmin = isVerifiedSuperAdminUser(req.user);
+      const callerEmail = (req.user?.email || "").trim().toLowerCase();
+      if (!isSuperAdmin) {
+        if (req.user?.emailVerified !== true || !callerEmail || normalizedTarget !== callerEmail) {
+          return res.status(403).json({
+            success: false,
+            error: "Educators may only evaluate onboarding emails for their own verified email address."
+          });
+        }
+      }
     }
 
     const now = new Date();
-    const regDate = createdAt ? new Date(createdAt) : new Date();
+    const regDate = createdAt ? new Date(String(createdAt)) : new Date();
+    if (Number.isNaN(regDate.getTime())) {
+      return res.status(400).json({ success: false, error: "Invalid createdAt timestamp." });
+    }
     const daysSinceRegistration = Math.max(0, Math.floor((now.getTime() - regDate.getTime()) / (1000 * 60 * 60 * 24)));
 
     let dueStep: 1 | 2 | 3 | null = null;
@@ -877,7 +1618,7 @@ apiRouter.post("/email/nurture/evaluate", async (req: AuthenticatedRequest, res,
       });
     }
 
-    const template = getNurtureEmailTemplate(dueStep, targetName, schoolName);
+    const template = getNurtureEmailTemplate(dueStep, targetName, typeof schoolName === "string" ? schoolName : undefined);
     const result = await dispatchEmail(targetEmail, template.subject, template.html, template.text);
 
     const nowIso = new Date().toISOString();
@@ -903,17 +1644,20 @@ apiRouter.post("/email/nurture/evaluate", async (req: AuthenticatedRequest, res,
       updatedStatus: result.success ? updatedStatus : undefined
     });
   } catch (error: any) {
-    console.error("Nurture evaluation error:", error);
+    console.error("Nurture evaluation error:", error?.message || error);
     res.status(500).json({ success: false, error: "Failed to evaluate nurture sequence" });
   }
 });
 
-// Preview HTML for nurture steps
-apiRouter.get("/email/nurture/preview", (req, res) => {
+// Preview HTML for nurture steps (Admin Only)
+apiRouter.get("/email/nurture/preview", requireAdmin, (req: AuthenticatedRequest, res) => {
+  if (!applyRateLimit(res, `email_nurture_preview_${req.user!.uid}`, 60, 60 * 1000, "Rate limit exceeded.")) {
+    return;
+  }
   try {
     const step = Number(req.query.step || 1) as (1 | 2 | 3);
-    const name = String(req.query.name || "Physical Education Educator");
-    const school = String(req.query.school || "Smart PE Partner School");
+    const name = String(req.query.name || "Physical Education Educator").slice(0, 120);
+    const school = String(req.query.school || "Smart PE Partner School").slice(0, 160);
 
     const template = getNurtureEmailTemplate([1, 2, 3].includes(step) ? step : 1, name, school);
     res.json({
@@ -925,64 +1669,108 @@ apiRouter.get("/email/nurture/preview", (req, res) => {
       text: template.text
     });
   } catch (err: any) {
-    console.error("Nurture preview error:", err);
+    console.error("Nurture preview error:", err?.message || err);
     res.status(500).json({ error: "Failed to generate preview" });
   }
 });
 
-// Dedicated Auth User Created Webhook (Protected by secret signature)
+// Dedicated Auth User Created Webhook (Fails closed if WEBHOOK_SECRET is missing)
 apiRouter.post("/webhooks/auth-user-created", async (req, res) => {
   try {
-    const secret = req.headers["x-webhook-secret"] || req.query.secret;
-    const expectedSecret = process.env.WEBHOOK_SECRET;
+    const clientIp = getClientIp(req);
+    const rl = checkRateLimit(`webhook_auth_${clientIp}`, 20, 60 * 1000);
+    if (!rl.allowed) {
+      res.setHeader("Retry-After", String(rl.retryAfter || 60));
+      return res.status(429).json({ success: false, error: "Rate limit exceeded" });
+    }
 
-    // If WEBHOOK_SECRET is configured, strictly enforce it
-    if (expectedSecret && secret !== expectedSecret) {
+    const expectedSecret = (process.env.WEBHOOK_SECRET || "").trim();
+    if (!expectedSecret) {
+      return res.status(503).json({ success: false, error: "Webhook service is not configured." });
+    }
+
+    const headerSecret = typeof req.headers["x-webhook-secret"] === "string"
+      ? req.headers["x-webhook-secret"]
+      : "";
+    if (!timingSafeSecretMatch(headerSecret, expectedSecret)) {
       return res.status(403).json({ success: false, error: "Unauthorized webhook request" });
     }
 
-    const { email, toEmail, displayName, recipientName, uid, schoolName } = req.body;
+    const { email, toEmail, displayName, recipientName, uid, schoolName } = req.body || {};
     const targetEmail = email || toEmail;
     const targetName = displayName || recipientName || "";
 
-    if (!targetEmail) {
-      return res.status(400).json({ success: false, error: "User email is required" });
+    if (!isValidEmailAddress(targetEmail)) {
+      return res.status(400).json({ success: false, error: "Valid user email is required" });
     }
 
     const { subject, html, text } = buildCorporateWelcomeEmail(targetName, schoolName);
-    const result = await dispatchEmail(targetEmail, subject, html, text);
+    const result = await dispatchEmail(targetEmail.trim(), subject, html, text);
 
     res.json({
       success: result.success,
       message: `Auth user creation welcome email handled: ${result.message}`,
       provider: result.provider,
-      uid
+      uid: typeof uid === "string" ? uid : undefined
     });
   } catch (error: any) {
-    console.error("Auth webhook error:", error);
+    console.error("Auth webhook error:", error?.message || error);
     res.status(500).json({ success: false, error: "Webhook processing failed" });
   }
 });
 
+export const MAX_ANNOUNCEMENT_RECIPIENTS = 100;
+
 // Corporate Feature Update & Announcement email endpoint (Admin Only)
 apiRouter.post("/email/announcement", requireAdmin, async (req: AuthenticatedRequest, res) => {
+  if (!applyRateLimit(res, `email_announcement_${req.user!.uid}`, 10, 15 * 60 * 1000, "Too many announcement dispatches. Please try again later.")) {
+    return;
+  }
   try {
+    if (!isPlainObject(req.body)) {
+      return res.status(400).json({ success: false, error: "Invalid JSON request body." });
+    }
+
     const { toEmails, featureTitle, featureDescription, actionUrl } = req.body;
 
     if (!Array.isArray(toEmails) || toEmails.length === 0) {
       return res.status(400).json({ success: false, error: "Recipient emails list is required" });
     }
-
-    if (!featureTitle || !featureDescription) {
-      return res.status(400).json({ success: false, error: "Feature title and description are required" });
+    if (toEmails.length > MAX_ANNOUNCEMENT_RECIPIENTS) {
+      return res.status(400).json({
+        success: false,
+        error: `Announcement batch cannot exceed ${MAX_ANNOUNCEMENT_RECIPIENTS} recipients per request.`
+      });
     }
 
-    const { subject, html, text } = buildCorporateFeatureEmail(featureTitle, featureDescription, actionUrl);
+    const normalizedEmails: string[] = [];
+    const seen = new Set<string>();
+    for (const raw of toEmails) {
+      if (!isValidEmailAddress(raw)) {
+        return res.status(400).json({ success: false, error: "All recipient entries must be valid email addresses." });
+      }
+      const clean = raw.trim().toLowerCase();
+      if (!seen.has(clean)) {
+        seen.add(clean);
+        normalizedEmails.push(clean);
+      }
+    }
+
+    if (typeof featureTitle !== "string" || !featureTitle.trim() || featureTitle.length > 160) {
+      return res.status(400).json({ success: false, error: "Valid feature title (under 160 characters) is required" });
+    }
+    if (typeof featureDescription !== "string" || !featureDescription.trim() || featureDescription.length > 4000) {
+      return res.status(400).json({ success: false, error: "Valid feature description (under 4,000 characters) is required" });
+    }
+    if (actionUrl !== undefined && actionUrl !== null && String(actionUrl).trim() !== "" && !isSafeHttpsUrl(actionUrl)) {
+      return res.status(400).json({ success: false, error: "Action URL must be a valid https:// URL." });
+    }
+
+    const safeActionUrl = actionUrl && String(actionUrl).trim() ? String(actionUrl).trim() : "https://smartpeindia.app";
+    const { subject, html, text } = buildCorporateFeatureEmail(featureTitle.trim(), featureDescription.trim(), safeActionUrl);
 
     let sentCount = 0;
-    const sanitizedEmails = [...new Set(toEmails.filter(e => typeof e === "string" && e.includes("@")))];
-
-    for (const email of sanitizedEmails) {
+    for (const email of normalizedEmails) {
       const resSend = await dispatchEmail(email, subject, html, text);
       if (resSend.success) sentCount++;
     }
@@ -990,34 +1778,14 @@ apiRouter.post("/email/announcement", requireAdmin, async (req: AuthenticatedReq
     res.json({
       success: true,
       sentCount,
-      totalRequested: sanitizedEmails.length,
+      totalRequested: normalizedEmails.length,
       message: `Dispatched feature announcement to ${sentCount} recipient(s).`
     });
   } catch (error: any) {
-    console.error("Announcement email error:", error);
+    console.error("Announcement email error:", error?.message || "unknown");
     res.status(500).json({ success: false, error: "Failed to dispatch announcement" });
   }
 });
-
-// Helper to extract compact JSON schema instructions for fallback providers (Groq / OpenRouter)
-function summarizeSchemaForPrompt(schema: any, depth = 0): string {
-  if (!schema || typeof schema !== "object" || depth > 4) return "any";
-  const t = String(schema.type || "").toUpperCase();
-  if (t === "ARRAY") {
-    return `[${summarizeSchemaForPrompt(schema.items, depth + 1)}]`;
-  }
-  if (t === "OBJECT" && schema.properties && typeof schema.properties === "object") {
-    const entries = Object.entries(schema.properties).map(([k, v]: [string, any]) => {
-      const valDesc = summarizeSchemaForPrompt(v, depth + 1);
-      return `"${k}": ${valDesc}`;
-    });
-    return `{ ${entries.join(", ")} }`;
-  }
-  if (t === "STRING") return schema.description ? `"string (${String(schema.description).slice(0, 60)})"` : `"string"`;
-  if (t === "NUMBER" || t === "INTEGER") return "number";
-  if (t === "BOOLEAN") return "boolean";
-  return "string";
-}
 
 function extractPromptText(contents: any): string {
   if (typeof contents === "string") return contents;
@@ -1039,8 +1807,135 @@ function extractPromptText(contents: any): string {
   return "";
 }
 
-// AI Diagnostic / Test Route
-apiRouter.get("/ai/test", async (req, res) => {
+const ALLOWED_RESPONSE_MIME_TYPES = new Set(["text/plain", "application/json"]);
+const ALLOWED_THINKING_LEVELS = new Set(["MINIMAL", "LOW", "MEDIUM", "HIGH"]);
+
+export function sanitizeGenerateConfig(
+  rawConfig: unknown
+): { ok: true; config: Record<string, any> } | { ok: false; error: string } {
+  if (rawConfig === undefined || rawConfig === null) {
+    return { ok: true, config: {} };
+  }
+  if (!isPlainObject(rawConfig)) {
+    return { ok: false, error: "Invalid AI configuration payload." };
+  }
+
+  const clean: Record<string, any> = {};
+
+  if (rawConfig.systemInstruction !== undefined) {
+    if (typeof rawConfig.systemInstruction !== "string" || rawConfig.systemInstruction.length > 8000) {
+      return { ok: false, error: "System instruction must be a string under 8,000 characters." };
+    }
+    clean.systemInstruction = redactFreeTextPII(rawConfig.systemInstruction);
+  }
+
+  if (rawConfig.temperature !== undefined) {
+    if (typeof rawConfig.temperature !== "number" || !Number.isFinite(rawConfig.temperature) || rawConfig.temperature < 0 || rawConfig.temperature > 2) {
+      return { ok: false, error: "Invalid temperature value." };
+    }
+    clean.temperature = rawConfig.temperature;
+  }
+
+  if (rawConfig.topP !== undefined) {
+    if (typeof rawConfig.topP !== "number" || !Number.isFinite(rawConfig.topP) || rawConfig.topP < 0 || rawConfig.topP > 1) {
+      return { ok: false, error: "Invalid topP value." };
+    }
+    clean.topP = rawConfig.topP;
+  }
+
+  if (rawConfig.topK !== undefined) {
+    if (typeof rawConfig.topK !== "number" || !Number.isInteger(rawConfig.topK) || rawConfig.topK < 1 || rawConfig.topK > 100) {
+      return { ok: false, error: "Invalid topK value." };
+    }
+    clean.topK = rawConfig.topK;
+  }
+
+  if (rawConfig.maxOutputTokens !== undefined) {
+    if (typeof rawConfig.maxOutputTokens !== "number" || !Number.isInteger(rawConfig.maxOutputTokens) || rawConfig.maxOutputTokens < 1 || rawConfig.maxOutputTokens > 16384) {
+      return { ok: false, error: "Invalid maxOutputTokens value." };
+    }
+    clean.maxOutputTokens = rawConfig.maxOutputTokens;
+  }
+
+  if (rawConfig.candidateCount !== undefined) {
+    if (typeof rawConfig.candidateCount !== "number" || rawConfig.candidateCount !== 1) {
+      return { ok: false, error: "Invalid candidateCount value." };
+    }
+    clean.candidateCount = 1;
+  }
+
+  if (rawConfig.stopSequences !== undefined) {
+    if (
+      !Array.isArray(rawConfig.stopSequences) ||
+      rawConfig.stopSequences.length > 5 ||
+      rawConfig.stopSequences.some((s: unknown) => typeof s !== "string" || s.length > 64)
+    ) {
+      return { ok: false, error: "Invalid stopSequences list." };
+    }
+    clean.stopSequences = [...rawConfig.stopSequences];
+  }
+
+  if (rawConfig.responseMimeType !== undefined) {
+    if (typeof rawConfig.responseMimeType !== "string" || !ALLOWED_RESPONSE_MIME_TYPES.has(rawConfig.responseMimeType)) {
+      return { ok: false, error: "Unsupported responseMimeType." };
+    }
+    clean.responseMimeType = rawConfig.responseMimeType;
+  }
+
+  if (rawConfig.responseSchema !== undefined) {
+    if (!isPlainObject(rawConfig.responseSchema)) {
+      return { ok: false, error: "Invalid responseSchema object." };
+    }
+    let schemaStr = "";
+    try {
+      schemaStr = JSON.stringify(rawConfig.responseSchema);
+    } catch {
+      return { ok: false, error: "Malformed responseSchema object." };
+    }
+    if (schemaStr.length > 16384) {
+      return { ok: false, error: "responseSchema exceeds maximum allowed size." };
+    }
+    clean.responseSchema = rawConfig.responseSchema;
+  }
+
+  if (rawConfig.thinkingConfig !== undefined) {
+    if (!isPlainObject(rawConfig.thinkingConfig)) {
+      return { ok: false, error: "Invalid thinkingConfig object." };
+    }
+    const thinking: Record<string, any> = {};
+    if (rawConfig.thinkingConfig.thinkingLevel !== undefined) {
+      if (
+        typeof rawConfig.thinkingConfig.thinkingLevel !== "string" ||
+        !ALLOWED_THINKING_LEVELS.has(rawConfig.thinkingConfig.thinkingLevel)
+      ) {
+        return { ok: false, error: "Invalid thinkingLevel." };
+      }
+      thinking.thinkingLevel = rawConfig.thinkingConfig.thinkingLevel;
+    }
+    if (rawConfig.thinkingConfig.thinkingBudget !== undefined) {
+      if (
+        typeof rawConfig.thinkingConfig.thinkingBudget !== "number" ||
+        !Number.isInteger(rawConfig.thinkingConfig.thinkingBudget) ||
+        rawConfig.thinkingConfig.thinkingBudget < 0 ||
+        rawConfig.thinkingConfig.thinkingBudget > 24576
+      ) {
+        return { ok: false, error: "Invalid thinkingBudget." };
+      }
+      thinking.thinkingBudget = rawConfig.thinkingConfig.thinkingBudget;
+    }
+    if (Object.keys(thinking).length > 0) {
+      clean.thinkingConfig = thinking;
+    }
+  }
+
+  return { ok: true, config: clean };
+}
+
+// AI Diagnostic / Test Route (Admin Only, Approved Gemini Provider Only)
+apiRouter.get("/ai/test", requireAdmin, async (req: AuthenticatedRequest, res) => {
+  if (!applyRateLimit(res, `ai_test_${req.user!.uid}`, 15, 60 * 1000, "Too many AI diagnostic requests.")) {
+    return;
+  }
   try {
     const geminiKeys = getGeminiKeys();
     for (const key of geminiKeys) {
@@ -1057,8 +1952,8 @@ apiRouter.get("/ai/test", async (req, res) => {
           });
           return res.json({ message: response.text, provider: "gemini", model: tModel });
         } catch (mErr: any) {
-          const msg = String(mErr?.message || mErr || "");
-          console.warn(`[AI Test] Gemini ${tModel} failed:`, msg.slice(0, 200));
+          const msg = String(mErr?.message || "");
+          console.warn(`[AI Test] Gemini ${tModel} failed`);
           if (msg.includes("API_KEY_INVALID") || msg.toLowerCase().includes("api key not valid")) {
             break;
           }
@@ -1067,68 +1962,18 @@ apiRouter.get("/ai/test", async (req, res) => {
       }
     }
 
-    const groqKey = getGroqKey();
-    if (groqKey) {
-      const groq = new Groq({ apiKey: groqKey });
-      const testModels = ["llama-3.3-70b-versatile", "llama-3.1-8b-instant"];
-      for (const tModel of testModels) {
-        try {
-          const completion = await groq.chat.completions.create({
-            messages: [{ role: "user", content: "Say 'Groq Connection Successful'" }],
-            model: tModel
-          });
-          return res.json({ message: completion.choices[0]?.message?.content, provider: "groq", model: tModel });
-        } catch (err: any) {
-          console.warn(`[AI Test] Groq ${tModel} failed:`, err?.message);
-          continue;
-        }
-      }
-    }
-
-    const openRouterKeys = getOpenRouterKeys();
-    for (const orKey of openRouterKeys) {
-      for (const orModel of ["meta-llama/llama-3.3-70b-instruct:free", "openrouter/free"]) {
-        try {
-          const orRes = await fetch("https://openrouter.ai/api/v1/chat/completions", {
-            method: "POST",
-            headers: {
-              "Authorization": `Bearer ${orKey}`,
-              "Content-Type": "application/json",
-              "HTTP-Referer": "https://smartpeindia.app",
-              "X-Title": "SmartPE India"
-            },
-            body: JSON.stringify({
-              model: orModel,
-              messages: [{ role: "user", content: "Say 'OpenRouter Connection Successful'" }]
-            })
-          });
-          if (orRes.ok) {
-            const orData: any = await orRes.json();
-            const txt = orData?.choices?.[0]?.message?.content;
-            if (txt) return res.json({ message: txt, provider: "openrouter", model: orModel });
-          }
-        } catch {
-          continue;
-        }
-      }
-    }
-
-    res.status(503).json({ error: "No working AI provider keys succeeded on the server." });
+    res.status(503).json({ error: "No working Gemini AI keys succeeded on the server." });
   } catch (error: any) {
-    console.error("AI test error:", error);
-    res.status(500).json({ error: error.message || "AI test diagnostics failed" });
+    console.error("AI test error:", error?.message || "unknown");
+    res.status(500).json({ error: "AI test diagnostics failed" });
   }
 });
 
-// AI Generation Endpoint (Protected by Per-User/IP Rate Limiting, Input Validation & Multi-Provider Fallback)
-apiRouter.post("/ai/generate", optionalAuth, async (req: AuthenticatedRequest, res) => {
+// AI Generation Endpoint (Authenticated Users Only, Per-User Rate Limiting, Approved Gemini Provider Only)
+apiRouter.post("/ai/generate", requireAuth, async (req: AuthenticatedRequest, res) => {
   try {
-    const clientIp = getClientIp(req);
-    const isAuthenticatedUser = Boolean(req.user?.uid);
-    const userKey = isAuthenticatedUser ? `u:${req.user!.uid}` : `ip:${clientIp}`;
-    const maxPerMinute = isAuthenticatedUser ? 45 : 25;
-
-    const rl = checkRateLimit(`ai_generate_${userKey}`, maxPerMinute, 60 * 1000);
+    const userKey = `u:${req.user!.uid}`;
+    const rl = checkRateLimit(`ai_generate_${userKey}`, 45, 60 * 1000);
     if (!rl.allowed) {
       res.setHeader("Retry-After", String(rl.retryAfter || 60));
       return res.status(429).json({
@@ -1137,7 +1982,7 @@ apiRouter.post("/ai/generate", optionalAuth, async (req: AuthenticatedRequest, r
       });
     }
 
-    if (!req.body || typeof req.body !== "object") {
+    if (!isPlainObject(req.body)) {
       return res.status(400).json({ error: "Invalid JSON request body." });
     }
 
@@ -1164,13 +2009,13 @@ apiRouter.post("/ai/generate", optionalAuth, async (req: AuthenticatedRequest, r
           : "Prompt exceeds maximum allowed length (32,000 characters)."
       });
     }
-    if (config?.systemInstruction !== undefined) {
-      if (typeof config.systemInstruction !== "string" || config.systemInstruction.length > 8000) {
-        return res.status(400).json({
-          error: "System instruction must be a string under 8,000 characters."
-        });
-      }
+
+    const configValidation = sanitizeGenerateConfig(config);
+    if (!configValidation.ok) {
+      return res.status(400).json({ error: configValidation.error });
     }
+
+    const redactedContents = redactPromptContents(contents);
 
     const resolveModel = (modelName: string): string => {
       const m = (modelName || "").toLowerCase();
@@ -1186,275 +2031,130 @@ apiRouter.post("/ai/generate", optionalAuth, async (req: AuthenticatedRequest, r
       return "gemini-3.1-flash-lite";
     };
 
-    const resolvedModel = resolveModel(model);
+    const resolvedModel = resolveModel(typeof model === "string" ? model : "");
     const geminiKeys = getGeminiKeys();
-    const groqKey = getGroqKey();
-    const openRouterKeys = getOpenRouterKeys();
 
-    if (geminiKeys.length === 0 && !groqKey && openRouterKeys.length === 0) {
+    if (geminiKeys.length === 0) {
       return res.status(503).json({
         error: "AI service is temporarily unconfigured on this server.",
-        message: "Please configure GEMINI_API_KEY, GROQ_API_KEY, or OPENROUTER_API_KEY in the Environment Variables."
+        message: "Gemini AI service is not configured on the server."
       });
     }
 
     let lastError: any = null;
 
-    // 1. Try Gemini first (with key rotation, referrer header recovery, and multi-model fallback)
-    if (geminiKeys.length > 0) {
-      const keysToTry = [...geminiKeys];
-      const uniqueModels = [
-        ...new Set([
-          resolvedModel,
-          "gemini-2.5-flash",
-          "gemini-3.1-flash-lite",
-          "gemini-4-hydrogen"
-        ])
-      ];
+    // Gemini-only server pipeline (no undisclosed third-party fallbacks)
+    const keysToTry = [...geminiKeys];
+    const uniqueModels = [
+      ...new Set([
+        resolvedModel,
+        "gemini-2.5-flash",
+        "gemini-3.1-flash-lite",
+        "gemini-4-hydrogen"
+      ])
+    ];
 
-      for (const key of keysToTry) {
-        let customHeaders: Record<string, string> = { "User-Agent": "aistudio-build" };
+    for (const key of keysToTry) {
+      let customHeaders: Record<string, string> = { "User-Agent": "aistudio-build" };
 
-        for (const currentModel of uniqueModels) {
-          let stripThinking = false;
-          for (let attempt = 0; attempt < 2; attempt++) {
-            const perModelAbort = new AbortController();
-            const timeoutTimer = setTimeout(() => perModelAbort.abort(), 14000);
-            try {
-              const ai = new GoogleGenAI({
-                apiKey: key,
-                httpOptions: { headers: customHeaders }
-              });
+      for (const currentModel of uniqueModels) {
+        let stripThinking = false;
+        for (let attempt = 0; attempt < 2; attempt++) {
+          const perModelAbort = new AbortController();
+          const timeoutTimer = setTimeout(() => perModelAbort.abort(), 14000);
+          try {
+            const ai = new GoogleGenAI({
+              apiKey: key,
+              httpOptions: { headers: customHeaders }
+            });
 
-              const formattedContents = Array.isArray(contents)
-                ? contents
-                : (typeof contents === "string" ? [{ role: "user", parts: [{ text: contents }] }] : [contents]);
+            const formattedContents = Array.isArray(redactedContents)
+              ? redactedContents
+              : (typeof redactedContents === "string"
+                  ? [{ role: "user", parts: [{ text: redactedContents }] }]
+                  : [redactedContents]);
 
-              const finalConfig = { ...(config || {}) };
-              const isSupportedModel = currentModel.includes("gemini-3");
+            const finalConfig: Record<string, any> = { ...configValidation.config };
+            const isSupportedModel = currentModel.includes("gemini-3");
 
-              if (stripThinking || !isSupportedModel) {
-                delete finalConfig.thinkingConfig;
-              } else if (isSupportedModel && !finalConfig.thinkingConfig) {
-                finalConfig.thinkingConfig = { thinkingLevel: "LOW" };
+            if (stripThinking || !isSupportedModel) {
+              delete finalConfig.thinkingConfig;
+            } else if (isSupportedModel && !finalConfig.thinkingConfig) {
+              finalConfig.thinkingConfig = { thinkingLevel: "LOW" };
+            }
+
+            const response = await ai.models.generateContent({
+              model: currentModel,
+              contents: formattedContents,
+              config: {
+                ...finalConfig,
+                abortSignal: perModelAbort.signal
               }
+            });
 
-              const response = await ai.models.generateContent({
-                model: currentModel,
-                contents: formattedContents,
-                config: {
-                  ...finalConfig,
-                  abortSignal: perModelAbort.signal
-                }
-              });
+            clearTimeout(timeoutTimer);
+            return res.json({
+              text: response.text,
+              provider: "gemini",
+              model: currentModel
+            });
+          } catch (modelErr: any) {
+            clearTimeout(timeoutTimer);
+            const msg = String(modelErr?.message || "");
+            const lowerMsg = msg.toLowerCase();
+            console.warn(`[AI Core] Gemini model=${currentModel} attempt=${attempt + 1} failed (${modelErr?.status || "error"})`);
+            lastError = modelErr;
 
-              clearTimeout(timeoutTimer);
-              return res.json({
-                text: response.text,
-                provider: "gemini",
-                model: currentModel
-              });
-            } catch (modelErr: any) {
-              clearTimeout(timeoutTimer);
-              const msg = String(modelErr?.message || modelErr || "");
-              const lowerMsg = msg.toLowerCase();
-              console.warn(`[AI Core] Gemini model=${currentModel} attempt=${attempt + 1} failed:`, msg.slice(0, 260));
-              lastError = modelErr;
+            const isReferrerBlocked =
+              msg.includes("API_KEY_HTTP_REFERRER_BLOCKED") ||
+              lowerMsg.includes("referer") ||
+              lowerMsg.includes("referrer");
+            if (isReferrerBlocked && !customHeaders["Referer"]) {
+              const originHeader =
+                (typeof req.headers.origin === "string" && req.headers.origin) ||
+                (typeof req.headers.referer === "string" && req.headers.referer) ||
+                "https://smartpeindia.app/";
+              customHeaders = { ...customHeaders, Referer: originHeader };
+              continue;
+            }
 
-              // Check key/credential/referrer failures FIRST (Note: Gemini returns status=INVALID_ARGUMENT with API_KEY_INVALID!)
-              const isReferrerBlocked =
-                msg.includes("API_KEY_HTTP_REFERRER_BLOCKED") ||
-                lowerMsg.includes("referer") ||
-                lowerMsg.includes("referrer");
-              if (isReferrerBlocked && !customHeaders["Referer"]) {
-                const originHeader =
-                  (typeof req.headers.origin === "string" && req.headers.origin) ||
-                  (typeof req.headers.referer === "string" && req.headers.referer) ||
-                  "https://smartpeindia.app/";
-                customHeaders = { ...customHeaders, Referer: originHeader };
-                continue;
-              }
-
-              const isBadKey =
-                msg.includes("API_KEY_INVALID") ||
-                lowerMsg.includes("api key not valid") ||
-                msg.includes("API_KEY_SERVICE_BLOCKED") ||
-                msg.includes("CONSUMER_SUSPENDED") ||
-                lowerMsg.includes("permission_denied") ||
-                lowerMsg.includes("api key expired");
-              if (isBadKey) {
-                // Skip remaining models for this broken key and immediately move to next key or fallback provider
-                stripThinking = false;
-                break;
-              }
-
-              // If model rejected thinkingConfig, retry once without thinkingConfig
-              if (!stripThinking && lowerMsg.includes("thinking")) {
-                stripThinking = true;
-                continue;
-              }
-
-              // Otherwise break retry loop for this model and move to next model
+            const isBadKey =
+              msg.includes("API_KEY_INVALID") ||
+              lowerMsg.includes("api key not valid") ||
+              msg.includes("API_KEY_SERVICE_BLOCKED") ||
+              msg.includes("CONSUMER_SUSPENDED") ||
+              lowerMsg.includes("permission_denied") ||
+              lowerMsg.includes("api key expired");
+            if (isBadKey) {
+              stripThinking = false;
               break;
             }
-          }
 
-          // If key itself was flagged bad on previous model, stop trying other models with same bad key
-          const lastMsg = String(lastError?.message || "").toLowerCase();
-          if (
-            lastMsg.includes("api_key_invalid") ||
-            lastMsg.includes("api key not valid") ||
-            lastMsg.includes("api_key_service_blocked") ||
-            lastMsg.includes("consumer_suspended") ||
-            lastMsg.includes("api key expired")
-          ) {
+            if (!stripThinking && lowerMsg.includes("thinking")) {
+              stripThinking = true;
+              continue;
+            }
+
             break;
           }
         }
-      }
-    }
 
-    const promptText = extractedPrompt || JSON.stringify(contents);
-    const isJson = config?.responseMimeType === "application/json";
-    const schemaSummary = isJson && config?.responseSchema ? summarizeSchemaForPrompt(config.responseSchema) : "";
-    const jsonSchemaHint = isJson
-      ? ` You must respond with strictly valid raw JSON only (no markdown code fences or commentary).${schemaSummary ? ` Required JSON structure: ${schemaSummary}` : ""}`
-      : "";
-    const systemPrompt = (config?.systemInstruction || "You are an expert AI physical education assistant.") + jsonSchemaHint;
-
-    // 2. Fallback to Groq if Gemini was exhausted
-    if (groqKey) {
-      try {
-        console.log("[AI Core] Falling back to Groq...");
-        const groq = new Groq({ apiKey: groqKey });
-
-        const groqModels = [
-          "llama-3.3-70b-versatile",
-          "openai/gpt-oss-120b",
-          "openai/gpt-oss-20b",
-          "llama-3.1-8b-instant"
-        ];
-
-        for (const gModel of groqModels) {
-          for (const useResponseFormat of (isJson ? [true, false] : [false])) {
-            try {
-              const completion = await groq.chat.completions.create({
-                messages: [
-                  { role: "system", content: systemPrompt },
-                  { role: "user", content: promptText }
-                ],
-                model: gModel,
-                ...(useResponseFormat ? { response_format: { type: "json_object" as const } } : {})
-              });
-
-              const outText = completion.choices[0]?.message?.content;
-              if (outText) {
-                return res.json({
-                  text: outText,
-                  provider: "groq",
-                  model: gModel
-                });
-              }
-            } catch (gErr: any) {
-              const gMsg = String(gErr?.message || gErr || "");
-              console.warn(`[AI Core] Groq model=${gModel} jsonMode=${useResponseFormat} failed:`, gMsg.slice(0, 200));
-              lastError = gErr;
-              if (gErr?.status === 401 || gMsg.toLowerCase().includes("invalid api key")) {
-                break;
-              }
-              if (useResponseFormat && gMsg.includes("400")) {
-                continue; // Retry without response_format
-              }
-              break;
-            }
-          }
-          if (lastError?.status === 401 || String(lastError?.message || "").toLowerCase().includes("invalid api key")) {
-            break;
-          }
-        }
-      } catch (groqErr) {
-        lastError = groqErr;
-        console.error("[AI Core] Groq fallback completely failed:", groqErr);
-      }
-    }
-
-    // 3. Fallback to OpenRouter if Gemini & Groq were exhausted
-    if (openRouterKeys.length > 0) {
-      const openRouterModels = [
-        "meta-llama/llama-3.3-70b-instruct:free",
-        "google/gemma-3-27b-it:free",
-        "mistralai/mistral-small-3.1-24b-instruct:free",
-        "qwen/qwen-2.5-72b-instruct:free",
-        "openrouter/free",
-        "google/gemini-2.5-flash",
-        "openai/gpt-4o-mini"
-      ];
-
-      for (const orKey of openRouterKeys) {
-        for (const orModel of openRouterModels) {
-          let keyInvalid = false;
-          for (const useResponseFormat of (isJson ? [true, false] : [false])) {
-            const orAbort = new AbortController();
-            const orTimer = setTimeout(() => orAbort.abort(), 16000);
-            try {
-              const orRes = await fetch("https://openrouter.ai/api/v1/chat/completions", {
-                method: "POST",
-                headers: {
-                  "Authorization": `Bearer ${orKey}`,
-                  "Content-Type": "application/json",
-                  "HTTP-Referer": "https://smartpeindia.app",
-                  "X-Title": "SmartPE India"
-                },
-                body: JSON.stringify({
-                  model: orModel,
-                  messages: [
-                    { role: "system", content: systemPrompt },
-                    { role: "user", content: promptText }
-                  ],
-                  ...(useResponseFormat ? { response_format: { type: "json_object" } } : {})
-                }),
-                signal: orAbort.signal
-              });
-              clearTimeout(orTimer);
-
-              if (!orRes.ok) {
-                const errText = await orRes.text().catch(() => "");
-                console.warn(`[AI Core] OpenRouter model=${orModel} status=${orRes.status}:`, errText.slice(0, 180));
-                lastError = new Error(`OpenRouter ${orRes.status}: ${errText.slice(0, 150)}`);
-                if (orRes.status === 401 || orRes.status === 403) {
-                  keyInvalid = true;
-                  break;
-                }
-                if (useResponseFormat && orRes.status === 400) {
-                  continue; // Retry without response_format
-                }
-                break;
-              }
-
-              const orData: any = await orRes.json();
-              const textOut = orData?.choices?.[0]?.message?.content;
-              if (textOut) {
-                return res.json({
-                  text: textOut,
-                  provider: "openrouter",
-                  model: orModel
-                });
-              }
-            } catch (orErr: any) {
-              clearTimeout(orTimer);
-              lastError = orErr;
-              console.warn(`[AI Core] OpenRouter model=${orModel} error:`, orErr?.message);
-              break;
-            }
-          }
-          if (keyInvalid) break;
+        const lastMsg = String(lastError?.message || "").toLowerCase();
+        if (
+          lastMsg.includes("api_key_invalid") ||
+          lastMsg.includes("api key not valid") ||
+          lastMsg.includes("api_key_service_blocked") ||
+          lastMsg.includes("consumer_suspended") ||
+          lastMsg.includes("api key expired")
+        ) {
+          break;
         }
       }
     }
 
-    console.error("[AI Core] All providers exhausted for /api/ai/generate:", lastError?.message || lastError);
+    console.error("[AI Core] Gemini pipeline exhausted for /api/ai/generate");
 
-    // Sanitize error outputs for production safety
+    // Sanitize error outputs (never leak prompts, student info, or credentials)
     let statusCode = 503;
     let errorMessage = "The AI service is temporarily unavailable on the server. Please try again shortly.";
     const errorStr = String(lastError?.message || "").toLowerCase();
@@ -1480,20 +2180,28 @@ apiRouter.post("/ai/generate", optionalAuth, async (req: AuthenticatedRequest, r
       message: errorMessage
     });
   } catch (globalError: any) {
-    console.error("Critical error in /ai/generate:", globalError);
+    console.error("Critical error in /ai/generate:", globalError?.message || "unknown");
     res.status(500).json({ error: "Internal server error during AI generation." });
   }
 });
 
-// Dedicated Audio Transcription Endpoint (Protected by User/IP Rate Limiting & Optional Auth)
-apiRouter.post("/ai/transcribe", express.json({ limit: "15mb" }), optionalAuth, async (req: AuthenticatedRequest, res) => {
-  try {
-    const clientIp = getClientIp(req);
-    const isAuthenticatedUser = Boolean(req.user?.uid);
-    const userKey = isAuthenticatedUser ? `u:${req.user!.uid}` : `ip:${clientIp}`;
-    const maxPerMinute = isAuthenticatedUser ? 20 : 10;
+const ALLOWED_AUDIO_MIME_TYPES = new Set([
+  "audio/webm",
+  "audio/ogg",
+  "audio/mp4",
+  "audio/mpeg",
+  "audio/mp3",
+  "audio/wav",
+  "audio/x-wav",
+  "audio/aac",
+  "audio/flac"
+]);
 
-    const rl = checkRateLimit(`ai_transcribe_${userKey}`, maxPerMinute, 60 * 1000);
+// Dedicated Audio Transcription Endpoint (Authenticated Users Only, Per-User Rate Limiting, Approved Audio MIME Only)
+apiRouter.post("/ai/transcribe", express.json({ limit: "15mb" }), requireAuth, async (req: AuthenticatedRequest, res) => {
+  try {
+    const userKey = `u:${req.user!.uid}`;
+    const rl = checkRateLimit(`ai_transcribe_${userKey}`, 20, 60 * 1000);
     if (!rl.allowed) {
       res.setHeader("Retry-After", String(rl.retryAfter || 60));
       return res.status(429).json({
@@ -1502,33 +2210,50 @@ apiRouter.post("/ai/transcribe", express.json({ limit: "15mb" }), optionalAuth, 
       });
     }
 
+    if (!req.body || typeof req.body !== "object" || Array.isArray(req.body)) {
+      return res.status(400).json({ error: "Invalid request body." });
+    }
+
+    const defaultTranscribePrompt = "Transcribe this physical education coaching audio recording accurately. Focus on sports terminology, referee rules, drills, and tactical feedback. Omit personal student identifiers if spoken.";
     const {
       audioBase64,
       mimeType = "audio/webm",
-      prompt = "Transcribe this audio recording verbatim and accurately. Keep sports terminology, referee rules, physical education vocabulary, player names, and tactical terms exact."
+      prompt = defaultTranscribePrompt
     } = req.body;
 
     if (!audioBase64 || typeof audioBase64 !== "string") {
       return res.status(400).json({ error: "Missing audioBase64 data in request body." });
     }
-    if (typeof prompt !== "string" || prompt.length > 4000) {
+    if (typeof mimeType !== "string") {
+      return res.status(400).json({ error: "Invalid audio MIME type." });
+    }
+    const normalizedMime = mimeType.split(";")[0].trim().toLowerCase();
+    if (!ALLOWED_AUDIO_MIME_TYPES.has(normalizedMime)) {
+      return res.status(400).json({ error: "Unsupported audio format." });
+    }
+    if (typeof prompt !== "string" || prompt.length > 1000) {
       return res.status(400).json({ error: "Transcription prompt exceeds maximum length." });
     }
 
-    // Protect against massive memory bloat (>10MB base64 string)
+    // Protect against massive memory bloat (>10MB decoded audio)
     if (audioBase64.length > 14 * 1024 * 1024) {
       return res.status(413).json({ error: "Audio recording exceeds maximum permitted length (10MB). Please record shorter voice notes." });
     }
 
-    const cleanBase64 = audioBase64.replace(/^data:[^;]+;base64,/, '');
+    const cleanBase64 = audioBase64.replace(/^data:[^;]+;base64,/, "").trim();
+    if (!cleanBase64 || !/^[A-Za-z0-9+/=\r\n]+$/.test(cleanBase64)) {
+      return res.status(400).json({ error: "Invalid audio base64 encoding." });
+    }
+
     const geminiKeys = getGeminiKeys();
     if (geminiKeys.length === 0) {
-      return res.status(500).json({ 
-        error: "No Gemini API keys configured for transcription.",
-        message: "Please configure GEMINI_API_KEY in the Environment Variables."
+      return res.status(503).json({ 
+        error: "Transcription AI service is not configured on this server.",
+        message: "Gemini AI service is not configured on the server."
       });
     }
 
+    const sanitizedPrompt = redactFreeTextPII(prompt.trim()).slice(0, 1000) || defaultTranscribePrompt;
     let lastError: any = null;
     const modelsToTry = ["gemini-3.5-transcribe", "gemini-3.8-flash", "gemini-3.1-flash-lite"];
 
@@ -1541,7 +2266,7 @@ apiRouter.post("/ai/transcribe", express.json({ limit: "15mb" }), optionalAuth, 
 
         const audioPart = {
           inlineData: {
-            mimeType: mimeType || "audio/webm",
+            mimeType: normalizedMime,
             data: cleanBase64,
           },
         };
@@ -1553,46 +2278,429 @@ apiRouter.post("/ai/transcribe", express.json({ limit: "15mb" }), optionalAuth, 
               contents: [
                 audioPart,
                 { 
-                  text: prompt || "Listen to this audio recording carefully and transcribe the spoken words verbatim. Keep all sports terms, referee rules, drill positions, player names, and numbers exact. Return ONLY the transcribed text. Do NOT add commentary, conversational replies, quotes, or pleasantries."
+                  text: sanitizedPrompt
                 }
               ],
               config: {
-                systemInstruction: "You are a professional Physical Education & Sports audio speech-to-text transcriber. Transcribe exactly what is spoken in the audio without adding conversational replies, pleasantries, or explanations. If no speech is detected, output nothing."
+                systemInstruction: "You are a Physical Education & Sports speech-to-text transcriber. Transcribe spoken coaching instructions, drills, referee rules, and sports concepts accurately without adding commentary or pleasantries. Do not extract or emphasize personal student identifiers. If no speech is detected, output nothing."
               }
             });
 
-            const transcription = response.text || "";
+            // Privacy Limitation: Raw binary audio uploaded cannot be scrubbed for spoken names/PII
+            // prior to reaching the transcription model; apply defense-in-depth redaction to output text.
+            const transcription = redactFreeTextPII((response.text || "").trim());
 
             return res.json({
-              text: transcription.trim(),
+              text: transcription,
               model: currentModel,
               provider: "gemini",
               success: true
             });
           } catch (modelErr: any) {
-            console.warn(`Model ${currentModel} transcription attempt failed:`, modelErr?.message);
+            console.warn(`Model ${currentModel} transcription attempt failed`);
             lastError = modelErr;
             continue;
           }
         }
       } catch (err: any) {
         lastError = err;
-        console.warn("Transcription error with current key:", err?.message);
+        console.warn("Transcription error with current key");
         continue;
       }
     }
 
-    console.error("Transcription exhausted all keys/models:", lastError?.message || lastError);
-    return res.status(500).json({ 
+    console.error("Transcription exhausted all keys/models");
+    const statusCode = String(lastError?.message || "").toLowerCase().includes("quota") ? 429 : 503;
+    return res.status(statusCode).json({ 
       error: "Audio transcription failed.", 
       message: "Could not transcribe audio at this time. Please try again."
     });
   } catch (error: any) {
-    console.error("Critical error in /ai/transcribe:", error);
+    console.error("Critical error in /ai/transcribe:", error?.message || "unknown");
     res.status(500).json({ 
       error: "Audio transcription failed.", 
       message: "Failed to process audio transcription."
     });
+  }
+});
+
+const ACADEMY_INVITE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+
+export function generateStrongInviteCode(): string {
+  let code = "CP-";
+  for (let i = 0; i < 8; i++) {
+    code += ACADEMY_INVITE_ALPHABET.charAt(crypto.randomInt(0, ACADEMY_INVITE_ALPHABET.length));
+  }
+  return code;
+}
+
+export class AcademyHttpError extends Error {
+  status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+
+export function getAdminFirestore() {
+  const dbId = firebaseConfig.firestoreDatabaseId;
+  return dbId && dbId !== "(default)"
+    ? getFirestore(firebaseAdminApp, dbId)
+    : getFirestore(firebaseAdminApp);
+}
+
+export interface AcademyProgramRecord {
+  id: string;
+  data: Record<string, any>;
+}
+
+export interface AcademyProgramStore {
+  findByInviteCode(code: string): Promise<AcademyProgramRecord | null>;
+  getById(programId: string): Promise<AcademyProgramRecord | null>;
+  runJoinTransaction(
+    programId: string,
+    updater: (current: Record<string, any>) => {
+      updatedFields?: Record<string, any>;
+      resultData: Record<string, any>;
+      alreadyMember: boolean;
+    }
+  ): Promise<{ resultData: Record<string, any>; alreadyMember: boolean }>;
+  runManageTransaction(
+    programId: string,
+    updater: (current: Record<string, any>) => {
+      updatedFields: Record<string, any>;
+      response: Record<string, any>;
+    }
+  ): Promise<Record<string, any>>;
+}
+
+export const defaultAcademyProgramStore: AcademyProgramStore = {
+  async findByInviteCode(code: string) {
+    const db = getAdminFirestore();
+    const snap = await db.collection("academic_programs").where("inviteCode", "==", code).limit(1).get();
+    if (snap.empty) return null;
+    const docSnap = snap.docs[0];
+    return { id: docSnap.id, data: docSnap.data() || {} };
+  },
+  async getById(programId: string) {
+    const db = getAdminFirestore();
+    const docSnap = await db.collection("academic_programs").doc(programId).get();
+    if (!docSnap.exists) return null;
+    return { id: docSnap.id, data: docSnap.data() || {} };
+  },
+  async runJoinTransaction(programId, updater) {
+    const db = getAdminFirestore();
+    const docRef = db.collection("academic_programs").doc(programId);
+    return await db.runTransaction(async (transaction) => {
+      const freshDoc = await transaction.get(docRef);
+      if (!freshDoc.exists) {
+        throw new AcademyHttpError(404, "Academy program not found.");
+      }
+      const outcome = updater(freshDoc.data() || {});
+      if (outcome.updatedFields) {
+        transaction.update(docRef, outcome.updatedFields);
+      }
+      return {
+        resultData: outcome.resultData,
+        alreadyMember: outcome.alreadyMember
+      };
+    });
+  },
+  async runManageTransaction(programId, updater) {
+    const db = getAdminFirestore();
+    const docRef = db.collection("academic_programs").doc(programId);
+    return await db.runTransaction(async (transaction) => {
+      const freshDoc = await transaction.get(docRef);
+      if (!freshDoc.exists) {
+        throw new AcademyHttpError(404, "Academy program not found.");
+      }
+      const outcome = updater(freshDoc.data() || {});
+      transaction.update(docRef, outcome.updatedFields);
+      return outcome.response;
+    });
+  }
+};
+
+export const academyProgramStore = {
+  current: defaultAcademyProgramStore
+};
+
+function assertAcademyInviteUsable(data: Record<string, any>, expectedCode: string): void {
+  const storedCode = typeof data.inviteCode === "string" ? data.inviteCode.trim().toUpperCase() : "";
+  if (data.inviteStatus === "revoked" || !storedCode || storedCode !== expectedCode) {
+    throw new AcademyHttpError(403, "This invitation code has been revoked or is no longer active.");
+  }
+
+  const expiryRaw =
+    typeof data.inviteExpiresAt === "string" && data.inviteExpiresAt.trim()
+      ? data.inviteExpiresAt.trim()
+      : (typeof data.trialExpiresAt === "string" ? data.trialExpiresAt.trim() : "");
+  const expiryMs = expiryRaw ? Date.parse(expiryRaw) : NaN;
+
+  if (!expiryRaw || Number.isNaN(expiryMs) || expiryMs <= Date.now()) {
+    throw new AcademyHttpError(403, "This invitation code has expired. Please ask your lead coach to generate a new code.");
+  }
+}
+
+function isFirestoreCredentialOrIamFailure(error: any): boolean {
+  const code = String(error?.code || "");
+  const msg = String(error?.message || "").toLowerCase();
+  return (
+    code === "7" ||
+    code === "16" ||
+    code === "permission-denied" ||
+    code === "unauthenticated" ||
+    msg.includes("permission_denied") ||
+    msg.includes("could not load the default credentials") ||
+    msg.includes("application default credentials") ||
+    msg.includes("insufficient authentication")
+  );
+}
+
+// Secure Academy Join Endpoint (Authenticated & Verified Email Users Only)
+apiRouter.post("/academy/join", requireAuth, async (req: AuthenticatedRequest, res) => {
+  if (!applyRateLimit(res, `academy_join_${req.user!.uid}`, 10, 60 * 1000, "Too many academy join requests.")) {
+    return;
+  }
+  if (!applyRateLimit(res, `academy_join_ip_${getClientIp(req)}`, 20, 60 * 1000, "Too many academy join requests from this network.")) {
+    return;
+  }
+  try {
+    if (req.user!.emailVerified !== true) {
+      return res.status(403).json({ success: false, error: "Verified email address is required to join an academy program." });
+    }
+
+    if (!isPlainObject(req.body)) {
+      return res.status(400).json({ success: false, error: "Invalid request body." });
+    }
+
+    const { inviteCode, coachName } = req.body;
+    if (typeof inviteCode !== "string" || !inviteCode.trim() || inviteCode.trim().length > 32) {
+      return res.status(400).json({ success: false, error: "Valid invitation code is required." });
+    }
+
+    const cleanCode = inviteCode.trim().toUpperCase();
+    if (!/^[A-Z0-9-]{4,32}$/.test(cleanCode)) {
+      return res.status(400).json({ success: false, error: "Invalid invitation code format." });
+    }
+
+    const cleanCoachName = (typeof coachName === "string" && coachName.trim()) ? coachName.trim().slice(0, 120) : "Co-Coach";
+    const coachUid = req.user!.uid;
+    const coachEmail = (req.user!.email || "").trim().toLowerCase();
+
+    if (!coachEmail) {
+      return res.status(400).json({ success: false, error: "User email is required." });
+    }
+
+    const programDoc = await academyProgramStore.current.findByInviteCode(cleanCode);
+    if (!programDoc) {
+      return res.status(404).json({ success: false, error: "Invalid or unrecognized invitation code. Please verify with your lead coach." });
+    }
+
+    assertAcademyInviteUsable(programDoc.data, cleanCode);
+
+    const { resultData, alreadyMember } = await academyProgramStore.current.runJoinTransaction(
+      programDoc.id,
+      (freshData) => {
+        assertAcademyInviteUsable(freshData, cleanCode);
+
+        const freshUids = Array.isArray(freshData.coachUids) ? [...freshData.coachUids] : [];
+        const freshNames = Array.isArray(freshData.coachNames) ? [...freshData.coachNames] : [];
+        const freshEmails = Array.isArray(freshData.coachEmails)
+          ? freshData.coachEmails.map((e: unknown) => String(e || "").trim().toLowerCase()).filter(Boolean)
+          : [];
+
+        if (freshUids.includes(coachUid)) {
+          return { resultData: freshData, alreadyMember: true };
+        }
+
+        const isPreInvitedOrHead =
+          freshData.headCoachId === coachUid || freshEmails.includes(coachEmail);
+
+        if (isPreInvitedOrHead) {
+          if (freshUids.length >= 3) {
+            throw new AcademyHttpError(409, "This coaching group has reached its maximum cohort limit of 3 coaches for the 5-day academic pass.");
+          }
+          freshUids.push(coachUid);
+          if (!freshNames.includes(cleanCoachName) && freshNames.length < 5) {
+            freshNames.push(cleanCoachName);
+          }
+          const updatedData = {
+            ...freshData,
+            coachUids: freshUids,
+            coachNames: freshNames
+          };
+          return {
+            updatedFields: {
+              coachUids: freshUids,
+              coachNames: freshNames
+            },
+            resultData: updatedData,
+            alreadyMember: false
+          };
+        }
+
+        const occupiedSeats = Math.max(freshUids.length, new Set(freshEmails).size);
+        if (occupiedSeats >= 3) {
+          throw new AcademyHttpError(409, "This coaching group has reached its maximum cohort limit of 3 coaches for the 5-day academic pass.");
+        }
+
+        freshUids.push(coachUid);
+        freshNames.push(cleanCoachName);
+        freshEmails.push(coachEmail);
+
+        const updatedData = {
+          ...freshData,
+          coachUids: freshUids,
+          coachNames: freshNames,
+          coachEmails: freshEmails
+        };
+
+        return {
+          updatedFields: {
+            coachUids: freshUids,
+            coachNames: freshNames,
+            coachEmails: freshEmails
+          },
+          resultData: updatedData,
+          alreadyMember: false
+        };
+      }
+    );
+
+    res.json({
+      success: true,
+      alreadyMember,
+      program: {
+        id: programDoc.id,
+        programName: resultData.programName,
+        programType: resultData.programType || "after_school_academy",
+        sport: resultData.sport,
+        headCoachName: resultData.headCoachName || (Array.isArray(resultData.coachNames) ? resultData.coachNames[0] : "Head Coach"),
+        coachNames: Array.isArray(resultData.coachNames) ? resultData.coachNames : [],
+        trialExpiresAt: resultData.trialExpiresAt,
+        isHeadCoach: resultData.headCoachId === coachUid,
+        inviteStatus: resultData.inviteStatus === "revoked" ? "revoked" : "active"
+      }
+    });
+  } catch (error: any) {
+    if (error instanceof AcademyHttpError) {
+      return res.status(error.status).json({ success: false, error: error.message });
+    }
+    const safeMsg = redactFreeTextPII(String(error?.code || error?.message || "unknown"));
+    console.error("Academy join error:", safeMsg);
+    if (isFirestoreCredentialOrIamFailure(error)) {
+      return res.status(503).json({
+        success: false,
+        error: "Academy join service is temporarily unavailable."
+      });
+    }
+    res.status(500).json({ success: false, error: "Failed to join academy program." });
+  }
+});
+
+// Head Coach Invitation Lifecycle Management (Regenerate / Revoke)
+apiRouter.post("/academy/invite/manage", requireAuth, async (req: AuthenticatedRequest, res) => {
+  if (!applyRateLimit(res, `academy_invite_manage_${req.user!.uid}`, 15, 60 * 1000, "Too many invitation management requests.")) {
+    return;
+  }
+  try {
+    if (req.user!.emailVerified !== true) {
+      return res.status(403).json({ success: false, error: "Verified email address is required to manage academy invitations." });
+    }
+
+    if (!isPlainObject(req.body)) {
+      return res.status(400).json({ success: false, error: "Invalid request body." });
+    }
+
+    const { programId, action, expiresInDays } = req.body;
+    if (typeof programId !== "string" || !VALID_DOC_ID_REGEX.test(programId.trim())) {
+      return res.status(400).json({ success: false, error: "Valid programId is required." });
+    }
+    if (action !== "regenerate" && action !== "revoke") {
+      return res.status(400).json({ success: false, error: "Action must be 'regenerate' or 'revoke'." });
+    }
+
+    const cleanProgramId = programId.trim();
+    const isSuperAdmin = isVerifiedSuperAdminUser(req.user);
+    const nowIso = new Date().toISOString();
+
+    let candidateCode = "";
+    if (action === "regenerate") {
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const next = generateStrongInviteCode();
+        const existing = await academyProgramStore.current.findByInviteCode(next);
+        if (!existing) {
+          candidateCode = next;
+          break;
+        }
+      }
+      if (!candidateCode) {
+        candidateCode = generateStrongInviteCode();
+      }
+    }
+
+    const days =
+      typeof expiresInDays === "number" && Number.isFinite(expiresInDays)
+        ? Math.min(30, Math.max(1, Math.floor(expiresInDays)))
+        : 5;
+    const expiryIso = new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString();
+
+    const result = await academyProgramStore.current.runManageTransaction(cleanProgramId, (current) => {
+      if (current.headCoachId !== req.user!.uid && !isSuperAdmin) {
+        throw new AcademyHttpError(403, "Only the academy head coach can manage invitation codes.");
+      }
+
+      if (action === "revoke") {
+        return {
+          updatedFields: {
+            inviteCode: "",
+            inviteStatus: "revoked",
+            inviteRevokedAt: nowIso,
+            inviteUpdatedAt: nowIso
+          },
+          response: {
+            success: true,
+            action: "revoke",
+            inviteCode: "",
+            inviteStatus: "revoked",
+            inviteRevokedAt: nowIso
+          }
+        };
+      }
+
+      return {
+        updatedFields: {
+          inviteCode: candidateCode,
+          inviteStatus: "active",
+          inviteExpiresAt: expiryIso,
+          inviteRevokedAt: null,
+          inviteUpdatedAt: nowIso
+        },
+        response: {
+          success: true,
+          action: "regenerate",
+          inviteCode: candidateCode,
+          inviteStatus: "active",
+          inviteExpiresAt: expiryIso
+        }
+      };
+    });
+
+    res.json(result);
+  } catch (error: any) {
+    if (error instanceof AcademyHttpError) {
+      return res.status(error.status).json({ success: false, error: error.message });
+    }
+    const safeMsg = redactFreeTextPII(String(error?.code || error?.message || "unknown"));
+    console.error("Academy invite manage error:", safeMsg);
+    if (isFirestoreCredentialOrIamFailure(error)) {
+      return res.status(503).json({
+        success: false,
+        error: "Academy invitation management service is temporarily unavailable."
+      });
+    }
+    res.status(500).json({ success: false, error: "Failed to update academy invitation." });
   }
 });
 
@@ -1604,5 +2712,14 @@ app.use("/api", (req, res) => {
   res.status(404).json({ error: "API endpoint not found" });
 });
 
+export {
+  firebaseAdminAuth,
+  verifyFirebaseIdToken,
+  optionalAuth,
+  requireAuth,
+  requireAdmin
+};
+
 export default app;
+
 

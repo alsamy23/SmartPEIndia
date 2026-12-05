@@ -167,7 +167,7 @@ export interface YearlyPlan {
 }
 
 export interface FitnessAssessment {
-  studentName: string;
+  studentName?: string;
   age: number;
   gender: 'Male' | 'Female';
   tests: {

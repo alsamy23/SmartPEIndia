@@ -1,5 +1,52 @@
 import nodemailer from "nodemailer";
 import dotenv from "dotenv";
+import { redactFreeTextPII, sanitizePageUrl, sanitizeTelemetryDetails } from "../utils/privacyRedaction.js";
+
+const EMAIL_FORMAT_REGEX = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
+
+export function isValidEmailAddress(email: unknown): email is string {
+  if (typeof email !== "string") return false;
+  const trimmed = email.trim();
+  if (!trimmed || trimmed.length > 254) return false;
+  if (/[\r\n]/.test(trimmed)) return false;
+  return EMAIL_FORMAT_REGEX.test(trimmed);
+}
+
+export function sanitizeEmailSubject(value: string): string {
+  return String(value || "")
+    .replace(/[\r\n\t]+/g, " ")
+    .replace(/\s{2,}/g, " ")
+    .trim()
+    .slice(0, 240);
+}
+
+export function escapeHtml(value: string): string {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+export function isSafeHttpsUrl(rawUrl: unknown): boolean {
+  if (typeof rawUrl !== "string") return false;
+  const trimmed = rawUrl.trim();
+  if (!trimmed || trimmed.length > 2048) return false;
+  if (/[\u0000-\u001F\u007F\s]/.test(trimmed)) return false;
+  if (trimmed.startsWith("//")) return false;
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === "https:" && Boolean(parsed.hostname);
+  } catch {
+    return false;
+  }
+}
+
+export function sanitizeHttpsUrl(rawUrl: unknown, fallback = "https://smartpeindia.app"): string {
+  if (!isSafeHttpsUrl(rawUrl)) return fallback;
+  return String(rawUrl).trim();
+}
 
 export function reloadEmailEnv() {
   try {
@@ -237,7 +284,10 @@ export function createTransporter() {
 export function buildCorporateWelcomeEmail(recipientName: string, schoolName?: string): { subject: string; html: string; text: string } {
   const safeName = recipientName && recipientName.trim() ? recipientName.trim() : "Physical Education Educator";
   const safeSchool = schoolName && schoolName.trim() ? schoolName.trim() : "your school";
-  const subject = `Welcome to Smart PE India, ${safeName} — Your 1-Year Free Founding Educator Pass is Active! 🏆`;
+  const subject = sanitizeEmailSubject(`Welcome to Smart PE India, ${safeName} — Your 1-Year Free Founding Educator Pass is Active! 🏆`);
+  const htmlSubject = escapeHtml(subject);
+  const htmlName = escapeHtml(safeName);
+  const htmlSchool = escapeHtml(safeSchool);
 
   const html = `
 <!DOCTYPE html>
@@ -246,7 +296,7 @@ export function buildCorporateWelcomeEmail(recipientName: string, schoolName?: s
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta http-equiv="X-UA-Compatible" content="IE=edge">
-  <title>${subject}</title>
+  <title>${htmlSubject}</title>
   <!--[if mso]>
   <style>
     table {border-collapse:collapse;border-spacing:0;margin:0;}
@@ -322,10 +372,10 @@ export function buildCorporateWelcomeEmail(recipientName: string, schoolName?: s
             <!-- Main Content Area -->
             <div class="content">
               <!-- Personalized Greeting -->
-              <p class="greeting">Dear ${safeName},</p>
+              <p class="greeting">Dear ${htmlName},</p>
               
               <p class="intro-p">
-                Welcome to <strong>Smart PE India</strong>! We are delighted to partner with you and <strong>${safeSchool}</strong> in modernizing physical education across India.
+                Welcome to <strong>Smart PE India</strong>! We are delighted to partner with you and <strong>${htmlSchool}</strong> in modernizing physical education across India.
               </p>
 
               <!-- Highlight Pass Activation Card -->
@@ -481,7 +531,10 @@ Smart PE India (https://smartpeindia.app)
 export function buildLessonPlannerNurtureEmail(recipientName: string, schoolName?: string): { subject: string; html: string; text: string } {
   const safeName = recipientName && recipientName.trim() ? recipientName.trim() : "Physical Education Educator";
   const safeSchool = schoolName && schoolName.trim() ? schoolName.trim() : "your school";
-  const subject = `⚡ Save 3+ hours this week with AI Lesson Planning, ${safeName}`;
+  const subject = sanitizeEmailSubject(`⚡ Save 3+ hours this week with AI Lesson Planning, ${safeName}`);
+  const htmlSubject = escapeHtml(subject);
+  const htmlName = escapeHtml(safeName);
+  const htmlSchool = escapeHtml(safeSchool);
 
   const html = `
 <!DOCTYPE html>
@@ -489,7 +542,7 @@ export function buildLessonPlannerNurtureEmail(recipientName: string, schoolName
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>${subject}</title>
+  <title>${htmlSubject}</title>
   <style>
     body { margin: 0; padding: 0; background-color: #f1f5f9; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #1e293b; }
     .wrapper { width: 100%; table-layout: fixed; background-color: #f1f5f9; padding: 24px 0 36px 0; }
@@ -517,10 +570,10 @@ export function buildLessonPlannerNurtureEmail(recipientName: string, schoolName
             </div>
 
             <div class="content">
-              <p style="font-size: 18px; font-weight: 800; color: #0D2B52; margin-top: 0;">Dear ${safeName},</p>
+              <p style="font-size: 18px; font-weight: 800; color: #0D2B52; margin-top: 0;">Dear ${htmlName},</p>
               
               <p>
-                As a Physical Education teacher at <strong>${safeSchool}</strong>, writing manual lesson plans and drill progressions can take hours every weekend.
+                As a Physical Education teacher at <strong>${htmlSchool}</strong>, writing manual lesson plans and drill progressions can take hours every weekend.
               </p>
 
               <div class="highlight-card">
@@ -599,7 +652,10 @@ Founder, Smart PE India
 export function buildFitnessTestsNurtureEmail(recipientName: string, schoolName?: string): { subject: string; html: string; text: string } {
   const safeName = recipientName && recipientName.trim() ? recipientName.trim() : "Physical Education Educator";
   const safeSchool = schoolName && schoolName.trim() ? schoolName.trim() : "your school";
-  const subject = `🏆 Calculate SAI Fitness Percentiles & Print Student Health Cards, ${safeName}`;
+  const subject = sanitizeEmailSubject(`🏆 Calculate SAI Fitness Percentiles & Print Student Health Cards, ${safeName}`);
+  const htmlSubject = escapeHtml(subject);
+  const htmlName = escapeHtml(safeName);
+  const htmlSchool = escapeHtml(safeSchool);
 
   const html = `
 <!DOCTYPE html>
@@ -607,7 +663,7 @@ export function buildFitnessTestsNurtureEmail(recipientName: string, schoolName?
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>${subject}</title>
+  <title>${htmlSubject}</title>
   <style>
     body { margin: 0; padding: 0; background-color: #f1f5f9; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #1e293b; }
     .wrapper { width: 100%; table-layout: fixed; background-color: #f1f5f9; padding: 24px 0 36px 0; }
@@ -633,10 +689,10 @@ export function buildFitnessTestsNurtureEmail(recipientName: string, schoolName?
             </div>
 
             <div class="content">
-              <p style="font-size: 18px; font-weight: 800; color: #0D2B52; margin-top: 0;">Dear ${safeName},</p>
+              <p style="font-size: 18px; font-weight: 800; color: #0D2B52; margin-top: 0;">Dear ${htmlName},</p>
               
               <p>
-                Fitness assessments are the backbone of a structured Physical Education department at <strong>${safeSchool}</strong>.
+                Fitness assessments are the backbone of a structured Physical Education department at <strong>${htmlSchool}</strong>.
               </p>
 
               <div class="highlight-card">
@@ -728,14 +784,21 @@ export function getNurtureEmailTemplate(
 }
 
 export function buildCorporateFeatureEmail(featureTitle: string, featureDescription: string, actionUrl?: string): { subject: string; html: string; text: string } {
-  const subject = `New on Smart PE India: ${featureTitle} 🚀`;
-  const url = actionUrl || "https://smartpeindia.app";
+  const safeTitle = String(featureTitle || "").trim();
+  const safeDescription = String(featureDescription || "").trim();
+  const subject = sanitizeEmailSubject(`New on Smart PE India: ${safeTitle} 🚀`);
+  const url = sanitizeHttpsUrl(actionUrl);
+  const htmlSubject = escapeHtml(subject);
+  const htmlTitle = escapeHtml(safeTitle);
+  const htmlDescription = escapeHtml(safeDescription);
+  const htmlUrl = escapeHtml(url);
 
   const html = `
 <!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <title>${htmlSubject}</title>
   <style>
     body { margin: 0; padding: 0; background-color: #f4f6f9; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #1e293b; }
     .container { max-width: 600px; margin: 20px auto; background-color: #ffffff; border-radius: 16px; overflow: hidden; border: 1px solid #e2e8f0; }
@@ -752,11 +815,11 @@ export function buildCorporateFeatureEmail(featureTitle: string, featureDescript
       <h2 style="margin: 10px 0 0 0; color: #ffffff;">New Feature Announcement</h2>
     </div>
     <div class="content">
-      <h2 style="color: #0D2B52; margin-top: 0;">${featureTitle}</h2>
-      <p style="font-size: 15px; color: #334155; line-height: 1.7;">${featureDescription}</p>
+      <h2 style="color: #0D2B52; margin-top: 0;">${htmlTitle}</h2>
+      <p style="font-size: 15px; color: #334155; line-height: 1.7;">${htmlDescription}</p>
       
       <div style="text-align: center; margin: 32px 0;">
-        <a href="${url}" class="btn-primary">Try Feature on Portal →</a>
+        <a href="${htmlUrl}" class="btn-primary">Try Feature on Portal →</a>
       </div>
 
       <p style="font-size: 14px; color: #64748b; margin-top: 24px; border-top: 1px solid #e2e8f0; padding-top: 16px;">
@@ -773,7 +836,7 @@ export function buildCorporateFeatureEmail(featureTitle: string, featureDescript
 </html>
   `;
 
-  return { subject, html, text: `${featureTitle}\n\n${featureDescription}\n\nAccess it at: ${url}` };
+  return { subject, html, text: `${safeTitle}\n\n${safeDescription}\n\nAccess it at: ${url}` };
 }
 
 export function buildTeacherInviteEmail(
@@ -786,13 +849,19 @@ export function buildTeacherInviteEmail(
   const safeSchool = schoolName?.trim() || "SmartPE Partner School";
   const safeInviter = inviterName?.trim() || "School Administrator";
   const safeRole = role?.trim() || "teacher";
-  const subject = `You're invited to join ${safeSchool} on Smart PE India`;
+  const subject = sanitizeEmailSubject(`You're invited to join ${safeSchool} on Smart PE India`);
+  const htmlSubject = escapeHtml(subject);
+  const htmlName = escapeHtml(safeName);
+  const htmlSchool = escapeHtml(safeSchool);
+  const htmlInviter = escapeHtml(safeInviter);
+  const htmlRole = escapeHtml(safeRole.toUpperCase());
 
   const html = `
 <!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <title>${htmlSubject}</title>
   <style>
     body { margin: 0; padding: 0; background-color: #f1f5f9; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #1e293b; }
     .container { max-width: 600px; margin: 24px auto; background-color: #ffffff; border-radius: 16px; overflow: hidden; border: 1px solid #e2e8f0; }
@@ -809,9 +878,9 @@ export function buildTeacherInviteEmail(
       <p style="margin: 6px 0 0 0; color: #D4A017; font-size: 12px; font-weight: 700;">School Workspace Invitation</p>
     </div>
     <div class="content">
-      <p style="font-size: 17px; font-weight: 800; color: #0D2B52; margin-top: 0;">Dear ${safeName},</p>
+      <p style="font-size: 17px; font-weight: 800; color: #0D2B52; margin-top: 0;">Dear ${htmlName},</p>
       <p>
-        <strong>${safeInviter}</strong> has added you to the <strong>${safeSchool}</strong> PE department workspace on <strong>Smart PE India</strong> with the role: <strong>${safeRole.toUpperCase()}</strong>.
+        <strong>${htmlInviter}</strong> has added you to the <strong>${htmlSchool}</strong> PE department workspace on <strong>Smart PE India</strong> with the role: <strong>${htmlRole}</strong>.
       </p>
       <p>
         Sign in using this exact email address (via Google Sign-In or email registration) to automatically link with your school's student directory, fitness assessments, and lesson plans.
@@ -841,34 +910,41 @@ export function buildBillingInvoiceRequestEmail(params: {
   phone: string;
   contactEmail?: string;
 }): { subject: string; html: string; text: string } {
-  const subject = `[SmartPE Billing] ${params.planName} Request — ${params.schoolName}`;
+  const safePlan = String(params.planName || "").trim();
+  const safeCycle = String(params.billingCycle || "annual").trim();
+  const safeSchool = String(params.schoolName || "").trim();
+  const safePhone = String(params.phone || "").trim();
+  const safeContactEmail = String(params.contactEmail || "Not provided").trim();
+  const subject = sanitizeEmailSubject(`[SmartPE Billing] ${safePlan} Request — ${safeSchool}`);
+  const submittedAt = new Date().toISOString();
   const html = `
 <!DOCTYPE html>
 <html lang="en">
-<head><meta charset="utf-8"></head>
+<head><meta charset="utf-8"><title>${escapeHtml(subject)}</title></head>
 <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f8fafc; padding: 24px; color: #0f172a;">
   <div style="max-width: 560px; margin: 0 auto; background: #ffffff; border: 2px solid #0f172a; border-radius: 16px; overflow: hidden;">
     <div style="background: #0D2B52; color: #ffffff; padding: 20px 24px;">
       <h2 style="margin: 0; font-size: 18px; text-transform: uppercase;">New Plan / PO Invoice Request</h2>
     </div>
     <div style="padding: 24px; font-size: 14px; line-height: 1.6;">
-      <p><strong>Plan Selected:</strong> ${params.planName}</p>
-      <p><strong>Billing Cycle:</strong> ${params.billingCycle}</p>
-      <p><strong>School / Organization:</strong> ${params.schoolName}</p>
-      <p><strong>Phone / WhatsApp:</strong> ${params.phone}</p>
-      <p><strong>User Email:</strong> ${params.contactEmail || "Not provided"}</p>
-      <p><strong>Submitted At:</strong> ${new Date().toISOString()}</p>
+      <p><strong>Plan Selected:</strong> ${escapeHtml(safePlan)}</p>
+      <p><strong>Billing Cycle:</strong> ${escapeHtml(safeCycle)}</p>
+      <p><strong>School / Organization:</strong> ${escapeHtml(safeSchool)}</p>
+      <p><strong>Phone / WhatsApp:</strong> ${escapeHtml(safePhone)}</p>
+      <p><strong>User Email:</strong> ${escapeHtml(safeContactEmail)}</p>
+      <p><strong>Submitted At:</strong> ${escapeHtml(submittedAt)}</p>
     </div>
   </div>
 </body>
 </html>`;
-  const text = `New Plan / PO Invoice Request\nPlan: ${params.planName}\nCycle: ${params.billingCycle}\nSchool: ${params.schoolName}\nPhone: ${params.phone}\nEmail: ${params.contactEmail || "Not provided"}`;
+  const text = `New Plan / PO Invoice Request\nPlan: ${safePlan}\nCycle: ${safeCycle}\nSchool: ${safeSchool}\nPhone: ${safePhone}\nEmail: ${safeContactEmail}`;
   return { subject, html, text };
 }
 
 export async function dispatchEmail(toEmail: string, subject: string, html: string, text: string): Promise<{ success: boolean; message: string; provider: string }> {
   const config = getEmailConfig();
   const replyToEmail = process.env.ADMIN_ALERT_EMAIL || "contact@smartpeindia.app";
+  const cleanSubject = sanitizeEmailSubject(subject);
 
   // If Resend API key is available via HTTP API
   if (config.provider === "resend" && process.env.RESEND_API_KEY) {
@@ -883,16 +959,16 @@ export async function dispatchEmail(toEmail: string, subject: string, html: stri
           from: config.fromEmail,
           to: [toEmail],
           reply_to: replyToEmail,
-          subject,
+          subject: cleanSubject,
           html,
           text
         })
       });
-      const data = await res.json();
+      await res.json().catch(() => null);
       if (res.ok) {
         return { success: true, message: "Email dispatched via Resend", provider: "resend" };
       }
-      console.warn("[Resend] API response note:", data);
+      console.warn(`[Resend] Dispatch warning (${res.status})`);
     } catch (e: any) {
       console.warn("[Resend] Dispatch warning:", e.message);
     }
@@ -919,7 +995,7 @@ export async function dispatchEmail(toEmail: string, subject: string, html: stri
             name: "SmartPE India Support",
             email: replyToEmail
           },
-          subject,
+          subject: cleanSubject,
           htmlContent: html,
           textContent: text
         })
@@ -928,10 +1004,10 @@ export async function dispatchEmail(toEmail: string, subject: string, html: stri
       const data: any = await res.json().catch(() => null);
 
       if (res.ok) {
-        console.log(`[Brevo] Email delivered to ${toEmail}. Message ID: ${data?.messageId || "OK"}`);
+        console.log(`[Brevo] Email delivered via Brevo API. Message ID: ${data?.messageId || "OK"}`);
         return { 
           success: true, 
-          message: `Email dispatched to ${toEmail} via Brevo API (Message ID: ${data?.messageId || "OK"})`, 
+          message: `Email dispatched via Brevo API (Message ID: ${data?.messageId || "OK"})`, 
           provider: "brevo" 
         };
       } else {
@@ -961,21 +1037,21 @@ export async function dispatchEmail(toEmail: string, subject: string, html: stri
         from: config.fromEmail,
         replyTo: replyToEmail,
         to: toEmail,
-        subject,
+        subject: cleanSubject,
         html,
         text
       });
-      return { success: true, message: `Email delivered to ${toEmail} via ${config.provider}`, provider: config.provider };
+      return { success: true, message: `Email delivered via ${config.provider}`, provider: config.provider };
     } catch (smtpErr: any) {
       console.warn("SMTP delivery warning:", smtpErr.message);
     }
   }
 
   // Do not silently fake success when no live mail provider succeeded
-  console.warn(`[SmartPE Email Dispatcher] Email delivery not configured/completed for ${toEmail} | Subject: "${subject}"`);
+  console.warn("[SmartPE Email Dispatcher] Email delivery not configured or active provider unavailable.");
   return {
     success: false,
-    message: `Email could not be delivered to ${toEmail} because no live email provider is active or authorized. Configure BREVO_API_KEY, RESEND_API_KEY, or SMTP credentials.`,
+    message: "Email could not be delivered because no live email provider is active or authorized. Configure BREVO_API_KEY, RESEND_API_KEY, or SMTP credentials.",
     provider: "unconfigured"
   };
 }
@@ -1000,37 +1076,51 @@ export interface IncidentEmailData {
 }
 
 export function buildAdminIncidentAlertEmail(data: IncidentEmailData): { subject: string; html: string; text: string } {
-  const safeTitle = data.title || "Unknown Error Occurred";
-  const safeCategory = data.category || "SYSTEM_INCIDENT";
-  const safeModule = data.module || "General Application";
-  const safeMessage = data.message || "No error details available";
-  const safeReporter = data.userContext?.email 
-    ? `${data.userContext.email} (${data.userContext.role || 'User'})` 
-    : (data.userContact ? `Guest (${data.userContact})` : "Unregistered Visitor");
-  const safeUrl = data.userContext?.pageUrl || "https://smartpeindia.app";
-  const safeDetails = data.details 
-    ? (typeof data.details === "object" ? JSON.stringify(data.details, null, 2) : String(data.details))
+  const safeTitle = redactFreeTextPII(data.title || "Unknown Error Occurred").slice(0, 140);
+  const safeCategory = redactFreeTextPII(data.category || "SYSTEM_INCIDENT").slice(0, 60);
+  const safeModule = redactFreeTextPII(data.module || "General Application").slice(0, 80);
+  const safeMessage = redactFreeTextPII(data.message || "No error details available").slice(0, 500);
+  const safeUserNote = data.userNote ? redactFreeTextPII(data.userNote).slice(0, 500) : "";
+  const safeReporter = data.userContext?.isGuest === false
+    ? `Authenticated ${data.userContext?.role || "User"}`
+    : "Guest Visitor";
+  const safeUrl = sanitizePageUrl(data.userContext?.pageUrl) || "https://smartpeindia.app";
+  const sanitizedDetailsObj = data.details ? sanitizeTelemetryDetails(data.details) : undefined;
+  const safeDetails = sanitizedDetailsObj
+    ? (typeof sanitizedDetailsObj === "object" ? JSON.stringify(sanitizedDetailsObj, null, 2) : String(sanitizedDetailsObj))
     : "None recorded";
 
-  const aiPromptSnippet = `In SmartPE India, users are experiencing the following error:
+  const aiPromptSnippet = `In SmartPE India, a failure occurred:
 - Module: ${safeModule}
 - Error Category: ${safeCategory}
 - Error Summary: ${safeTitle}
 - Error Message: ${safeMessage}
-- Page URL: ${safeUrl}
-- Technical Stack / Details:
-${safeDetails.slice(0, 500)}
+- Page Route: ${safeUrl}
+- Technical Context:
+${safeDetails.slice(0, 400)}
 
 Please inspect the code in SmartPE India and provide the exact fix.`;
 
-  const subject = `🚨 [SmartPE Alert] ${safeCategory}: ${safeTitle}`;
+  const subject = `[SmartPE Alert] ${safeCategory}: ${safeTitle}`;
+
+  const htmlTitle = escapeHtml(safeTitle);
+  const htmlCategory = escapeHtml(safeCategory);
+  const htmlModule = escapeHtml(safeModule);
+  const htmlMessage = escapeHtml(safeMessage);
+  const htmlReporter = escapeHtml(safeReporter);
+  const htmlUrl = escapeHtml(safeUrl);
+  const htmlDetails = escapeHtml(safeDetails);
+  const htmlNote = escapeHtml(safeUserNote);
+  const htmlPromptSnippet = escapeHtml(aiPromptSnippet);
+  const htmlIncidentId = escapeHtml(String(data.incidentId || ""));
+  const htmlTimestamp = escapeHtml(String(data.timestamp || ""));
 
   const html = `
 <!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title>${subject}</title>
+  <title>${escapeHtml(subject)}</title>
   <style>
     body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #0f172a; margin: 0; padding: 24px; color: #1e293b; }
     .card { background-color: #ffffff; max-width: 650px; margin: 0 auto; border-radius: 16px; overflow: hidden; box-shadow: 0 10px 30px rgba(0,0,0,0.3); border: 1px solid #334155; }
@@ -1051,55 +1141,54 @@ Please inspect the code in SmartPE India and provide the exact fix.`;
 <body>
   <div class="card">
     <div class="header">
-      <div class="badge">🚨 Failure Alert • Action Required</div>
-      <h1 style="margin: 0; font-size: 22px; font-weight: 900; line-height: 1.2;">${safeTitle}</h1>
-      <p style="margin: 6px 0 0 0; font-size: 13px; opacity: 0.9;">Module: <strong>${safeModule}</strong> • Incident ID: <code>${data.incidentId}</code></p>
+      <div class="badge">Failure Alert • Action Required</div>
+      <h1 style="margin: 0; font-size: 22px; font-weight: 900; line-height: 1.2;">${htmlTitle}</h1>
+      <p style="margin: 6px 0 0 0; font-size: 13px; opacity: 0.9;">Module: <strong>${htmlModule}</strong> • Incident ID: <code>${htmlIncidentId}</code></p>
     </div>
 
     <div class="content">
       <p style="font-size: 14px; margin-top: 0; color: #334155;">
-        A user encountered a failure while using SmartPE India. Here are the diagnostics captured for this incident:
+        A failure occurred in SmartPE India. Here are the sanitized diagnostics captured for this incident:
       </p>
 
       <table class="meta-table">
         <tr>
           <td class="label">Category</td>
-          <td class="val"><span style="background: #fee2e2; color: #991b1b; padding: 2px 8px; border-radius: 4px; font-weight: 800;">${safeCategory}</span></td>
+          <td class="val"><span style="background: #fee2e2; color: #991b1b; padding: 2px 8px; border-radius: 4px; font-weight: 800;">${htmlCategory}</span></td>
         </tr>
         <tr>
           <td class="label">Module / Feature</td>
-          <td class="val"><strong>${safeModule}</strong></td>
+          <td class="val"><strong>${htmlModule}</strong></td>
         </tr>
         <tr>
-          <td class="label">Reporter / User</td>
-          <td class="val">${safeReporter}</td>
+          <td class="label">Session Type</td>
+          <td class="val">${htmlReporter}</td>
         </tr>
-        ${data.userContact ? `<tr><td class="label">Contact Given</td><td class="val"><strong>${data.userContact}</strong></td></tr>` : ''}
-        ${data.userNote ? `<tr><td class="label">User Explanation</td><td class="val" style="color: #b91c1c; font-weight: 700;">"${data.userNote}"</td></tr>` : ''}
+        ${htmlNote ? `<tr><td class="label">Feedback Summary</td><td class="val" style="color: #b91c1c; font-weight: 700;">"${htmlNote}"</td></tr>` : ''}
         <tr>
           <td class="label">Page / Route</td>
-          <td class="val"><a href="${safeUrl}" style="color: #2563eb; text-decoration: none;">${safeUrl}</a></td>
+          <td class="val"><a href="${htmlUrl}" style="color: #2563eb; text-decoration: none;">${htmlUrl}</a></td>
         </tr>
         <tr>
           <td class="label">Timestamp</td>
-          <td class="val">${data.timestamp}</td>
+          <td class="val">${htmlTimestamp}</td>
         </tr>
       </table>
 
       <h3 style="font-size: 14px; text-transform: uppercase; color: #0f172a; margin: 20px 0 6px 0;">Error Message:</h3>
-      <div class="code-box">${safeMessage}</div>
+      <div class="code-box">${htmlMessage}</div>
 
-      ${data.details ? `
-        <h3 style="font-size: 14px; text-transform: uppercase; color: #0f172a; margin: 16px 0 6px 0;">Technical Stack & Context:</h3>
-        <div class="code-box" style="color: #94a3b8;">${safeDetails}</div>
+      ${sanitizedDetailsObj ? `
+        <h3 style="font-size: 14px; text-transform: uppercase; color: #0f172a; margin: 16px 0 6px 0;">Sanitized Technical Context:</h3>
+        <div class="code-box" style="color: #94a3b8;">${htmlDetails}</div>
       ` : ''}
 
       <div class="prompt-box">
-        <strong>📋 One-Click AI Studio Fix Prompt:</strong>
+        <strong>One-Click AI Studio Fix Prompt:</strong>
         <p style="margin: 4px 0; font-size: 12px; color: #15803d;">
           Copy and paste this directly to your AI Studio Assistant to rectify this issue:
         </p>
-        <div class="prompt-pre">${aiPromptSnippet}</div>
+        <div class="prompt-pre">${htmlPromptSnippet}</div>
       </div>
 
       <div style="text-align: center; margin-top: 24px;">
@@ -1116,17 +1205,17 @@ Please inspect the code in SmartPE India and provide the exact fix.`;
   `;
 
   const text = `
-🚨 [SMARTPE ALERT] ${safeCategory}: ${safeTitle}
+[SMARTPE ALERT] ${safeCategory}: ${safeTitle}
 Incident ID: ${data.incidentId}
 Module: ${safeModule}
 Timestamp: ${data.timestamp}
-Reporter: ${safeReporter}
-Page: ${safeUrl}
+Session: ${safeReporter}
+Route: ${safeUrl}
 
 Error Message:
 ${safeMessage}
 
-Technical Details:
+Sanitized Technical Context:
 ${safeDetails}
 
 AI Fix Prompt:

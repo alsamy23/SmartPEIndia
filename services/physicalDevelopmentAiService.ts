@@ -1,5 +1,27 @@
 import { PhysicalDevelopmentProfile, ParentReportSummary } from '../types.ts';
 import { callAIBase } from './geminiService.ts';
+import { redactFreeTextPII } from '../utils/privacyRedaction.ts';
+
+function toGradeBand(grade?: string): string {
+  const raw = String(grade || '').trim();
+  const numMatch = raw.match(/\d+/);
+  const num = numMatch ? Number(numMatch[0]) : NaN;
+  if (num >= 1 && num <= 3) return 'Primary (Grades 1-3)';
+  if (num >= 4 && num <= 5) return 'Preparatory (Grades 4-5)';
+  if (num >= 6 && num <= 8) return 'Middle (Grades 6-8)';
+  if (num >= 9 && num <= 10) return 'Secondary (Grades 9-10)';
+  if (num >= 11 && num <= 12) return 'Senior Secondary (Grades 11-12)';
+  return 'School Physical Education';
+}
+
+function toAgeBand(age?: number): string {
+  const n = Number(age);
+  if (!Number.isFinite(n) || n <= 0) return 'School Age';
+  if (n <= 8) return '5-8 years';
+  if (n <= 11) return '9-11 years';
+  if (n <= 14) return '12-14 years';
+  return '15-18 years';
+}
 
 /**
  * AI-assisted interpretation of the deterministic Physical Development Profile.
@@ -8,35 +30,42 @@ import { callAIBase } from './geminiService.ts';
 export async function generatePhysicalDevelopmentInsights(
   profile: PhysicalDevelopmentProfile
 ): Promise<ParentReportSummary> {
+  const gradeBand = toGradeBand(profile.grade);
+  const ageBand = toAgeBand(profile.age);
+
   const domainSummaries = Object.entries(profile.domains)
-    .map(([_, d]) => `${d.domainName}: ${d.scorePercent}% (${d.level}, ${d.testsCount} tests, trend: ${d.latestTrend})`)
+    .map(([_, d]) => `${redactFreeTextPII(d.domainName)}: ${d.scorePercent}% (${redactFreeTextPII(d.level)}, ${d.testsCount} tests, trend: ${redactFreeTextPII(String(d.latestTrend))})`)
     .join('\n');
 
-  const bmiText = profile.currentBMI
-    ? `BMI: ${profile.currentBMI.bmi} kg/m² (${profile.currentBMI.statusLabel})${profile.currentBMI.heightCm ? ` [${profile.currentBMI.weightKg}kg / ${profile.currentBMI.heightCm}cm]` : ''}`
-    : 'BMI: Not recorded';
+  const bmiBandText = profile.currentBMI
+    ? `BMI Category: ${redactFreeTextPII(profile.currentBMI.statusLabel)}`
+    : 'BMI Category: Not recorded';
+
+  const safeFocusDomain = redactFreeTextPII(profile.developmentFocus?.domainName || 'General Agility') || 'General Agility';
+  const safeFocusComponent = redactFreeTextPII(profile.developmentFocus?.component || 'Coordination') || 'Coordination';
+  const safeFocusGoal = redactFreeTextPII(profile.developmentFocus?.suggestedGoal || 'Improve fundamental movement consistency') || 'Improve fundamental movement consistency';
 
   const prompt = `You are a physical education curriculum specialist assisting a PE teacher.
-Based STRICTLY on the deterministic Physical Development Profile data provided below for a student, generate a supportive, actionable, parent-friendly summary.
+Based STRICTLY on the minimized Physical Development Profile metrics provided below for a student, generate a supportive, actionable, parent-friendly summary.
 
-STUDENT PROFILE (Anonymized for Child Privacy):
-- Grade/Class: ${profile.grade} - Section ${profile.section}
-- Gender: ${profile.gender}
-- Age: ${profile.age} years
-- Current Term: ${profile.currentTerm}
-- Overall Development Level: ${profile.overallLevel}
-- ${bmiText}
+STUDENT PROFILE (Minimized Metrics — Direct Identifiers & Exact Quasi-Identifiers Excluded; Not Guaranteed Formally Anonymous):
+- Developmental Stage: ${gradeBand}
+- Gender: ${redactFreeTextPII(profile.gender)}
+- Age Band: ${ageBand}
+- Current Term: ${redactFreeTextPII(profile.currentTerm)}
+- Overall Development Level: ${redactFreeTextPII(profile.overallLevel)}
+- ${bmiBandText}
 
 6 DEVELOPMENT DOMAINS EVIDENCE:
 ${domainSummaries}
 
 IDENTIFIED DEVELOPMENT FOCUS:
-- Area: ${profile.developmentFocus?.domainName || 'General Agility'} (${profile.developmentFocus?.component || 'Coordination'})
-- Suggested Goal: ${profile.developmentFocus?.suggestedGoal || 'Improve fundamental movement consistency'}
+- Area: ${safeFocusDomain} (${safeFocusComponent})
+- Suggested Goal: ${safeFocusGoal}
 
 RULES:
 1. NEVER invent test numbers or modify raw evidence.
-2. NEVER use medical diagnosis labels, cardiovascular risk claims, or pathologize body stature. Treat BMI neutrally as a physical development tracking data point.
+2. NEVER use medical diagnosis labels, cardiovascular risk claims, or pathologize body stature. Treat BMI neutrally as a physical development tracking category.
 3. Keep the tone warm, constructive, and oriented around growth, effort, and enjoyment of physical play.
 4. Output strict JSON conforming to this format:
 
@@ -71,7 +100,7 @@ RULES:
     const parsed = JSON.parse(cleanedText || "{}");
     return {
       whatIsGoingWell: parsed.whatIsGoingWell || [
-        `Demonstrates enthusiastic engagement in ${profile.grade} PE sessions.`,
+        `Demonstrates enthusiastic engagement in ${gradeBand} PE sessions.`,
         `Shows consistent physical development across fundamental movement drills.`
       ],
       progressThisTerm: parsed.progressThisTerm || [

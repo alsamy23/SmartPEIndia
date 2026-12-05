@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { collection, query, orderBy, limit, onSnapshot } from 'firebase/firestore';
-import { db } from '../services/firebase';
+import { auth, db } from '../services/firebase';
 import { 
   Terminal, AlertCircle, Clock, Globe, User, ExternalLink, 
   Copy, Check, Send, Settings, MessageCircle, ShieldCheck, 
@@ -15,6 +15,8 @@ import {
   isBenignError 
 } from '../services/telemetryService';
 import { safeCopyToClipboard, safeOpenExternal } from '../utils/safeBrowser';
+import { redactFreeTextPII, sanitizePageUrl } from '../utils/privacyRedaction';
+import { isBrandSuperAdmin } from '../types';
 import { toast } from '../services/toast';
 
 interface TelemetryConfigState {
@@ -30,6 +32,11 @@ const AdminLogs: React.FC = () => {
   const [localIncidents, setLocalIncidents] = useState<IncidentReport[]>([]);
   const [loading, setLoading] = useState(true);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const isVerifiedSuperAdmin = Boolean(
+    auth.currentUser &&
+    auth.currentUser.emailVerified === true &&
+    isBrandSuperAdmin(auth.currentUser.email)
+  );
 
   // Settings State
   const [config, setConfig] = useState<TelemetryConfigState>({
@@ -46,17 +53,37 @@ const AdminLogs: React.FC = () => {
   const [healthStatus, setHealthStatus] = useState<{
     status: string;
     hasGemini: boolean;
-    hasGroq: boolean;
-    emailProvider?: string;
+    emailConfigured?: boolean;
   } | null>(null);
+
+  const getAuthHeaders = async (includeContentType = false): Promise<Record<string, string>> => {
+    const headers: Record<string, string> = {};
+    if (includeContentType) {
+      headers['Content-Type'] = 'application/json';
+    }
+    if (auth.currentUser) {
+      try {
+        const token = await auth.currentUser.getIdToken();
+        headers['Authorization'] = `Bearer ${token}`;
+      } catch {
+        // Handled by server 401/403
+      }
+    }
+    return headers;
+  };
 
   // Load server incidents and config
   const fetchTelemetryData = async () => {
+    if (!isVerifiedSuperAdmin) {
+      setLoading(false);
+      return;
+    }
     try {
+      const headers = await getAuthHeaders();
       const [incidentsRes, configRes, healthRes] = await Promise.all([
-        fetch('/api/telemetry/incidents').then(r => r.json()).catch(() => ({ incidents: [] })),
-        fetch('/api/telemetry/config').then(r => r.json()).catch(() => null),
-        fetch('/api/health').then(r => r.json()).catch(() => null)
+        fetch('/api/telemetry/incidents', { headers }).then(r => (r.ok ? r.json() : { incidents: [] })).catch(() => ({ incidents: [] })),
+        fetch('/api/telemetry/config', { headers }).then(r => (r.ok ? r.json() : null)).catch(() => null),
+        fetch('/api/health').then(r => (r.ok ? r.json() : null)).catch(() => null)
       ]);
 
       if (incidentsRes?.incidents) {
@@ -76,13 +103,18 @@ const AdminLogs: React.FC = () => {
   };
 
   useEffect(() => {
+    if (!isVerifiedSuperAdmin) {
+      setLoading(false);
+      return;
+    }
+
     // 1. Fetch server incidents
     fetchTelemetryData();
 
     // 2. Fetch local storage incidents
     setLocalIncidents(getLocalIncidents());
 
-    // 3. Listen to real-time firestore system_logs if authenticated
+    // 3. Listen to real-time firestore system_logs if verified Super Admin
     const q = query(
       collection(db, 'system_logs'),
       orderBy('timestamp', 'desc'),
@@ -105,7 +137,7 @@ const AdminLogs: React.FC = () => {
     });
 
     return () => unsubscribe();
-  }, []);
+  }, [isVerifiedSuperAdmin]);
 
   // Merge and deduplicate all incident streams
   const mergedLogs: IncidentReport[] = React.useMemo(() => {
@@ -118,22 +150,22 @@ const AdminLogs: React.FC = () => {
       }
     });
 
-    // Merge from firestore logs
+    // Merge from firestore logs (exclude personal email addresses)
     firestoreLogs.forEach(fs => {
       const id = fs.id || 'fs_' + Math.random();
-      if (!list.some(item => item.id === id || item.message === fs.message)) {
+      const redactedMsg = redactFreeTextPII(fs.message || 'No message');
+      if (!list.some(item => item.id === id || item.message === redactedMsg)) {
         list.push({
           id,
           category: fs.category || (fs.type === 'react_error' ? 'CRITICAL_RUNTIME_ERROR' : 'CRITICAL_RUNTIME_ERROR'),
-          title: fs.title || fs.message?.slice(0, 50) || 'Firestore Error Log',
-          message: fs.message || 'No message',
+          title: redactFreeTextPII(fs.title || fs.message?.slice(0, 50) || 'Firestore Error Log'),
+          message: redactedMsg,
           module: fs.module || 'System',
-          details: fs.stack || fs.details,
+          details: typeof fs.stack === 'string' ? redactFreeTextPII(fs.stack) : fs.details,
           timestamp: fs.timestamp?.toDate ? fs.timestamp.toDate().toISOString() : new Date().toISOString(),
           userContext: {
-            email: fs.userEmail,
             uid: fs.userId,
-            pageUrl: fs.url
+            pageUrl: sanitizePageUrl(fs.url)
           }
         });
       }
@@ -174,7 +206,11 @@ const AdminLogs: React.FC = () => {
       try {
         localStorage.removeItem('smartpe_incident_logs');
         setLocalIncidents([]);
-        await fetch('/api/telemetry/incidents', { method: 'DELETE' });
+        const headers = await getAuthHeaders();
+        const res = await fetch('/api/telemetry/incidents', { method: 'DELETE', headers });
+        if (!res.ok) {
+          throw new Error(`Clear logs failed (${res.status})`);
+        }
         setServerIncidents([]);
         toast.success('Incident history cleared.');
       } catch (err) {
@@ -188,14 +224,18 @@ const AdminLogs: React.FC = () => {
     e.preventDefault();
     setSavingConfig(true);
     try {
+      const headers = await getAuthHeaders(true);
       const res = await fetch('/api/telemetry/config', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify(config)
       });
       if (res.ok) {
         setConfigSavedToast(true);
         setTimeout(() => setConfigSavedToast(false), 3000);
+      } else {
+        const errData = await res.json().catch(() => ({}));
+        toast.error(errData?.error || 'Failed to save alert settings.');
       }
     } catch (err) {
       console.error('Config save failed:', err);
@@ -208,16 +248,17 @@ const AdminLogs: React.FC = () => {
     setTestingAlert(true);
     setTestResult(null);
     try {
+      const headers = await getAuthHeaders(true);
       const res = await fetch('/api/telemetry/test-alert', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({
           targetEmail: config.adminAlertEmail,
           targetPhone: config.adminWhatsAppNumber
         })
       });
       const data = await res.json();
-      if (data.success) {
+      if (res.ok && data.success) {
         setTestResult({
           success: true,
           message: `Test email dispatched to ${config.adminAlertEmail}!`,
@@ -255,6 +296,18 @@ const AdminLogs: React.FC = () => {
         return <span className="px-2.5 py-1 bg-slate-100 text-slate-800 border border-slate-200 rounded-full text-[10px] font-black uppercase">System Incident</span>;
     }
   };
+
+  if (!isVerifiedSuperAdmin) {
+    return (
+      <div className="p-6 max-w-2xl mx-auto my-12 bg-white border-2 border-slate-200 rounded-3xl text-center space-y-3 shadow-sm">
+        <ShieldCheck size={36} className="text-amber-600 mx-auto" />
+        <h2 className="text-xl font-black text-slate-900 uppercase tracking-tight">Super Admin Access Required</h2>
+        <p className="text-sm text-slate-500 font-medium">
+          System logs and server telemetry settings are restricted to verified platform Super Administrators.
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div className="p-6 max-w-7xl mx-auto space-y-6">
@@ -548,7 +601,7 @@ const AdminLogs: React.FC = () => {
                         {incident.userContext?.pageUrl && (
                           <span className="flex items-center gap-1 font-mono truncate max-w-[160px] bg-slate-50 px-2 py-0.5 rounded">
                             <Globe size={10} />
-                            {incident.userContext.pageUrl.replace(/^https?:\/\/[^/]+/, '')}
+                            {incident.userContext.pageUrl.replace(/^https?:\/\/[^/]+/, '').split(/[?#]/)[0]}
                           </span>
                         )}
                       </div>
@@ -570,18 +623,6 @@ const AdminLogs: React.FC = () => {
                           <div className="mt-2 p-2.5 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-900 font-medium">
                             <span className="font-bold block text-[10px] uppercase text-amber-700">Visitor Explanation:</span>
                             "{incident.userNote}"
-                            {incident.userContact && (
-                              <span className="block mt-1 font-bold text-indigo-700 text-[11px]">
-                                Contact Provided: {incident.userContact}
-                              </span>
-                            )}
-                          </div>
-                        )}
-
-                        {incident.userContext?.email && (
-                          <div className="flex items-center gap-1.5 text-xs text-indigo-600 font-bold mt-2">
-                            <User size={12} />
-                            <span>User: {incident.userContext.email}</span>
                           </div>
                         )}
 

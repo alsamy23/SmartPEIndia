@@ -1,7 +1,11 @@
 import { auth } from './firebase';
+import { redactFreeTextPII } from '../utils/privacyRedaction';
 
 /**
- * Dedicated Voice Audio Transcription Service using model gemini-3.5-transcribe
+ * Dedicated Voice Audio Transcription Service using model gemini-3.5-transcribe.
+ * Privacy note: raw audio bytes cannot be pre-redacted in the browser before upload,
+ * and browser SpeechRecognition uses vendor speech services; always avoid dictating
+ * personal student details into voice recordings. Transcript text is redacted locally.
  */
 
 export interface TranscribeResult {
@@ -228,7 +232,8 @@ export class TranscriptionService {
             interimText += event.results[i][0].transcript;
           }
         }
-        options.onResult(finalText || interimText, Boolean(finalText));
+        const safeTranscript = redactFreeTextPII(finalText || interimText);
+        options.onResult(safeTranscript, Boolean(finalText));
       };
 
       recognition.onerror = (event: any) => {
@@ -277,7 +282,7 @@ export class TranscriptionService {
   async transcribeAudio(
     audioSource: Blob | string,
     mimeType = 'audio/webm',
-    prompt = 'Transcribe this voice recording accurately. Keep all sports rules, drills, positions, player names, and teacher/coach feedback exact.'
+    prompt = 'Transcribe this physical education coaching audio accurately. Keep sports rules, drills, positions, and tactical coaching feedback exact. Omit spoken personal student identifiers.'
   ): Promise<TranscribeResult> {
     let base64Audio = '';
     if (typeof audioSource === 'string') {
@@ -322,7 +327,7 @@ export class TranscriptionService {
 
     const data = await response.json();
     return {
-      text: data.text || '',
+      text: redactFreeTextPII(data.text || ''),
       model: data.model || 'gemini-3.5-transcribe',
       provider: data.provider || 'gemini',
     };

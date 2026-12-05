@@ -764,8 +764,9 @@ Friday Period 3: Grade 7B - Fitness`;
       }
 
       const targetSchoolName = currentSchool?.name || userProfile.schoolName || 'SmartPE Partner School';
+      const pendingUid = `pending_${Math.random().toString(36).substr(2, 9)}`;
       await fitnessService.addTeamMember({
-        uid: `pending_${Math.random().toString(36).substr(2, 9)}`,
+        uid: pendingUid,
         schoolId: userProfile.schoolId,
         schoolName: targetSchoolName,
         schoolLogo: currentSchool?.logoUrl || userProfile.schoolLogo || '',
@@ -779,7 +780,9 @@ Friday Period 3: Grade 7B - Fitness`;
         recipientName: cleanName,
         schoolName: targetSchoolName,
         role: newMember.role || 'teacher',
-        inviterName: userProfile.displayName || auth.currentUser?.displayName || 'School Administrator'
+        inviterName: userProfile.displayName || auth.currentUser?.displayName || 'School Administrator',
+        schoolId: userProfile.schoolId,
+        inviteDocId: pendingUid
       }).catch(() => ({ success: false, message: '' }));
 
       setSuccess(
