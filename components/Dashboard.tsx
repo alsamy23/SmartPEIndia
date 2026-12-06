@@ -29,7 +29,8 @@ import {
   ShieldCheck,
   Mail,
   Zap,
-  Timer
+  Timer,
+  Camera
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line, Legend, BarChart, Bar } from 'recharts';
@@ -305,6 +306,7 @@ const Dashboard: React.FC<{
               { id: 'planner', label: 'Generate Lesson', icon: Sparkles, color: 'bg-[#D4A017] text-slate-900 hover:bg-[#e0b028] shadow-xs' },
               { id: 'cbse-practical', label: 'CBSE Practical (30M)', icon: ClipboardCheck, color: 'bg-amber-500/20 text-amber-300 hover:bg-amber-500/30 border border-amber-500/40' },
               { id: 'fitness', label: 'Fitness Test', icon: Activity, color: 'bg-emerald-500/20 text-emerald-300 hover:bg-emerald-500/30 border border-emerald-500/40' },
+              { id: 'ai-camera-fitness', label: 'AI Camera Test', icon: Camera, color: 'bg-[#84CC16] text-slate-950 hover:bg-lime-400 font-black shadow-sm' },
               { id: 'testpaper', label: 'Question Paper', icon: ClipboardList, color: 'bg-indigo-500/20 text-indigo-300 hover:bg-indigo-500/30 border border-indigo-500/40' },
               { id: 'principal-dashboard', label: 'Principal Report', icon: ShieldCheck, color: 'bg-sky-500/20 text-sky-300 hover:bg-sky-500/30 border border-sky-500/40' },
               { id: 'parentletters', label: 'Parent Notice', icon: Mail, color: 'bg-amber-500/20 text-amber-300 hover:bg-amber-500/30 border border-amber-500/40' },

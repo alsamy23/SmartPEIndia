@@ -47,7 +47,8 @@ import {
   FastForward,
   ArrowRight,
   Play,
-  Video
+  Video,
+  Camera
 } from 'lucide-react';
 import { evaluateFitnessTests } from '../services/geminiService.ts';
 import { FitnessAssessment, KIFTBattery, KIFTTest, FitnessResult } from '../types.ts';
@@ -66,6 +67,7 @@ import { BMISpectrumGauge } from './fitness/BMISpectrumGauge.tsx';
 import { TestFieldTooltip } from './fitness/TestFieldTooltip.tsx';
 import { IndividualStudentProfileModal } from './fitness/IndividualStudentProfileModal.tsx';
 import { D3StudentProgressChart } from './fitness/D3StudentProgressChart.tsx';
+import { AICameraFitnessModule } from './fitness/AICameraFitnessModule.tsx';
 
 const ADMIN_EMAILS = ['admin@smartpeindia.app', 'contact@smartpeindia.app', 'info@smartpeindia.app'];
 const isAdminUser = (email?: string | null) => {
@@ -115,6 +117,7 @@ const FitnessTests: React.FC<FitnessTestsProps> = ({
   const [allResults, setAllResults] = useState<FitnessResult[]>(() => sharedResults || []);
   const [showReportModal, setShowReportModal] = useState(false);
   const [profileModalStudent, setProfileModalStudent] = useState<Student | null>(null);
+  const [showAICameraModal, setShowAICameraModal] = useState(false);
   const [sequentialMode, setSequentialMode] = useState<boolean>(true);
   const [activeFocusCoord, setActiveFocusCoord] = useState<{ sIdx: number; tIdx: number } | null>(null);
   const [visibleStudentLimit, setVisibleStudentLimit] = useState<number>(24);
@@ -1493,11 +1496,23 @@ const FitnessTests: React.FC<FitnessTestsProps> = ({
 
           {/* Header */}
           <div className="bg-indigo-900 rounded-[2.5rem] p-10 text-white shadow-2xl relative overflow-hidden">
-            <div className="relative z-10 max-w-2xl">
-              <h2 className="text-4xl font-black mb-4 uppercase tracking-tighter">Student Fitness Assessment</h2>
-              <p className="text-indigo-200 text-lg font-medium leading-relaxed">
-                Standardized Khelo India (KIFT) and physical literacy batteries for Primary to Senior Secondary grades.
-              </p>
+            <div className="relative z-10 max-w-2xl space-y-5">
+              <div>
+                <h2 className="text-4xl font-black mb-3 uppercase tracking-tighter">Student Fitness Assessment</h2>
+                <p className="text-indigo-200 text-lg font-medium leading-relaxed">
+                  Standardized Khelo India (KIFT) and physical literacy batteries for Primary to Senior Secondary grades.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => setShowAICameraModal(true)}
+                  className="min-h-[48px] px-5 py-3 bg-[#84CC16] hover:bg-lime-400 text-slate-950 rounded-2xl font-black text-xs uppercase tracking-wider shadow-lg transition-all flex items-center gap-2 cursor-pointer active:scale-95"
+                >
+                  <Camera size={18} />
+                  <span>AI Camera Auto-Measure (SAI)</span>
+                </button>
+              </div>
             </div>
             <Trophy className="absolute right-[-20px] bottom-[-40px] w-64 h-64 text-white/10 rotate-12" />
           </div>
@@ -1730,6 +1745,16 @@ const FitnessTests: React.FC<FitnessTestsProps> = ({
                       <span>CBSE Guide</span>
                     </button>
                   </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setShowAICameraModal(true)}
+                    className="w-full py-3 px-4 bg-[#84CC16] hover:bg-lime-400 text-slate-950 rounded-xl text-xs font-black uppercase tracking-wider shadow-sm transition-all flex items-center justify-center gap-2 cursor-pointer"
+                    title="Auto-count reps, balance, tapping or 50m sprint via AI Camera and save directly to school database"
+                  >
+                    <Camera size={15} />
+                    <span>AI Camera Auto-Measure (SAI)</span>
+                  </button>
                 </div>
               )}
             </div>
@@ -2286,15 +2311,13 @@ const FitnessTests: React.FC<FitnessTestsProps> = ({
                           <button
                             type="button"
                             onClick={() => {
-                              setSequentialMode(prev => {
-                                const nextVal = !prev;
-                                if (nextVal) {
-                                  toast.success("Sequential Entry Mode Enabled: Auto-advances to next student upon pressing Enter or Next!");
-                                } else {
-                                  toast.success("Sequential Entry Mode Disabled");
-                                }
-                                return nextVal;
-                              });
+                              const nextVal = !sequentialMode;
+                              setSequentialMode(nextVal);
+                              if (nextVal) {
+                                toast.success("Sequential Entry Mode Enabled: Auto-advances to next student upon pressing Enter or Next!");
+                              } else {
+                                toast.success("Sequential Entry Mode Disabled");
+                              }
                             }}
                             className={`min-h-[42px] px-3.5 py-2 rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-1.5 transition-all border cursor-pointer active:scale-95 ${
                               sequentialMode
@@ -3073,6 +3096,16 @@ const FitnessTests: React.FC<FitnessTestsProps> = ({
                                   <span>Save & Next</span>
                                   <FastForward size={14} />
                                 </button>
+
+                                <button
+                                  type="button"
+                                  onClick={() => setShowAICameraModal(true)}
+                                  className="px-4 py-3 bg-[#84CC16] hover:bg-lime-400 text-slate-950 rounded-xl font-black text-xs uppercase tracking-wider transition-all flex items-center gap-1.5 shadow-sm cursor-pointer"
+                                  title="Measure automatically using AI Camera and save to school database"
+                                >
+                                  <Camera size={14} />
+                                  <span>AI Camera</span>
+                                </button>
                               </div>
                               <p className="text-[11px] font-medium text-slate-500 mt-1.5 flex items-center gap-1">
                                 <Info size={12} className="text-indigo-500 shrink-0" />
@@ -3525,6 +3558,32 @@ const FitnessTests: React.FC<FitnessTestsProps> = ({
           generateStudentCbsePdfReportCard(studentId);
         }}
       />
+    )}
+
+    {/* Integrated One-Click AI Camera Fitness Modal */}
+    {showAICameraModal && (
+      <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm overflow-y-auto p-3 sm:p-6 flex items-start justify-center">
+        <div className="w-full max-w-6xl my-auto">
+          <AICameraFitnessModule
+            sharedStudents={students}
+            sharedResults={allResults}
+            sharedUserProfile={userProfile}
+            initialStudentId={selectedStudentId || undefined}
+            initialTerm={selectedTerm}
+            initialTestId={selectedTest?.id}
+            onFirestoreSaved={(savedResults, payload) => {
+              setAllResults((prev) => {
+                const updatedIds = new Set(savedResults.map((r) => r.id));
+                return [...savedResults, ...prev.filter((r) => !updatedIds.has(r.id))];
+              });
+              toast.success(
+                `Saved ${payload.studentName} (${payload.saiLevel}) to School Database (${selectedTerm})`
+              );
+            }}
+            onClose={() => setShowAICameraModal(false)}
+          />
+        </div>
+      </div>
     )}
   </div>
   );

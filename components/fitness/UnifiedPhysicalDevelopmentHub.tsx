@@ -30,7 +30,8 @@ import {
   CheckCircle2,
   Clock,
   Zap,
-  Move
+  Move,
+  Camera
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
@@ -63,12 +64,13 @@ import {
   computeFitnessContribution
 } from '../../services/compositeEvaluationService.ts';
 import FitnessTests from '../FitnessTests.tsx';
+import { AICameraFitnessModule } from './AICameraFitnessModule.tsx';
 import { TermCompositeGradingView } from './TermCompositeGradingView.tsx';
 import { ParentPhysicalDevelopmentReportModal } from './ParentPhysicalDevelopmentReportModal.tsx';
 import { toast } from '../../services/toast.ts';
 import { auth } from '../../services/firebase.ts';
 
-export type UnifiedHubMode = 'fitness_tests' | 'term_grading' | 'student_profile' | 'fast_entry' | 'interventions';
+export type UnifiedHubMode = 'fitness_tests' | 'ai_camera' | 'term_grading' | 'student_profile' | 'fast_entry' | 'interventions';
 
 interface UnifiedPhysicalDevelopmentHubProps {
   onNavigate?: (tab: any) => void;
@@ -498,6 +500,17 @@ export const UnifiedPhysicalDevelopmentHub: React.FC<UnifiedPhysicalDevelopmentH
             <Target className="w-3.5 h-3.5 text-purple-400" />
             5. Interventions ({interventions.length})
           </button>
+          <button
+            onClick={() => setHubMode('ai_camera')}
+            className={`px-3.5 py-2 rounded-lg text-xs font-black tracking-wide transition-all flex items-center gap-1.5 ${
+              hubMode === 'ai_camera'
+                ? 'bg-[#84CC16] text-slate-950 shadow-md'
+                : 'bg-[#84CC16]/20 text-lime-200 hover:bg-[#84CC16]/30 border border-[#84CC16]/40'
+            }`}
+          >
+            <Camera className="w-3.5 h-3.5" />
+            6. AI Camera (SAI)
+          </button>
         </div>
       </div>
 
@@ -514,13 +527,22 @@ export const UnifiedPhysicalDevelopmentHub: React.FC<UnifiedPhysicalDevelopmentH
               Any Baseline, Term 1, or Term 2 fitness tests &amp; BMI saved below automatically flow into{' '}
               <strong>Step 2: Term Grading (30 + 20 + 50 = 100)</strong>.
             </div>
-            <button
-              onClick={() => setHubMode('term_grading')}
-              className="px-4 py-2 bg-[#0D2B52] hover:bg-slate-800 text-white rounded-xl text-xs font-black uppercase tracking-wide flex items-center gap-1.5 shrink-0 shadow-sm transition-all"
-            >
-              Go to Step 2: Term Grading (100M)
-              <ArrowRight className="w-3.5 h-3.5" />
-            </button>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <button
+                onClick={() => setHubMode('ai_camera')}
+                className="px-4 py-2 bg-[#84CC16] hover:bg-lime-400 text-slate-950 rounded-xl text-xs font-black uppercase tracking-wide flex items-center gap-1.5 shadow-sm transition-all cursor-pointer"
+              >
+                <Camera className="w-3.5 h-3.5" />
+                AI Camera Auto-Measure
+              </button>
+              <button
+                onClick={() => setHubMode('term_grading')}
+                className="px-4 py-2 bg-[#0D2B52] hover:bg-slate-800 text-white rounded-xl text-xs font-black uppercase tracking-wide flex items-center gap-1.5 shadow-sm transition-all cursor-pointer"
+              >
+                Go to Step 2: Term Grading (100M)
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
           </div>
           <FitnessTests
             sharedStudents={students}
@@ -528,6 +550,25 @@ export const UnifiedPhysicalDevelopmentHub: React.FC<UnifiedPhysicalDevelopmentH
             sharedUserProfile={userProfile}
           />
         </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* MODE 6: ONE-CLICK AI CAMERA FITNESS (SYNCED WITH SCHOOL DATABASE)         */}
+      {/* ========================================================================= */}
+      {hubMode === 'ai_camera' && (
+        <AICameraFitnessModule
+          sharedStudents={students}
+          sharedResults={allResults}
+          sharedUserProfile={userProfile}
+          initialStudentId={selectedProfileStudentId || undefined}
+          onFirestoreSaved={(savedResults, payload) => {
+            setAllResults((prev) => {
+              const updatedIds = new Set(savedResults.map((r) => r.id));
+              return [...savedResults, ...prev.filter((r) => !updatedIds.has(r.id))];
+            });
+            toast.success(`Saved ${payload.studentName} (${payload.saiLevel}) to School Database!`);
+          }}
+        />
       )}
 
       {/* ========================================================================= */}

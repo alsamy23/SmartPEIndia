@@ -37,7 +37,8 @@ import {
   Terminal,
   School,
   MessageSquareHeart,
-  LifeBuoy
+  LifeBuoy,
+  Camera
 } from 'lucide-react';
 import Dashboard from './components/Dashboard.tsx';
 import AIPlanner from './components/AIPlanner.tsx';
@@ -82,6 +83,7 @@ import AiLessonPlannerPage from './components/seo/AiLessonPlannerPage.tsx';
 import PeAssessmentPage from './components/seo/PeAssessmentPage.tsx';
 import { CoachingAcademyHub } from './components/coaching/CoachingAcademyHub.tsx';
 import { UnifiedPhysicalDevelopmentHub } from './components/fitness/UnifiedPhysicalDevelopmentHub.tsx';
+import { AICameraFitnessModule } from './components/fitness/AICameraFitnessModule.tsx';
 import { GlobalSearch } from './components/GlobalSearch.tsx';
 import { VoiceAgentModal } from './components/VoiceAgentModal.tsx';
 import { SpotlightBanner, SpotlightData } from './components/SpotlightBanner.tsx';
@@ -102,7 +104,7 @@ import { isBrandSuperAdmin } from './types.ts';
 const isVerifiedSuperAdminUser = (u?: FirebaseUser | null): boolean =>
   Boolean(u && u.emailVerified === true && isBrandSuperAdmin(u.email));
 
-type Tab = 'dashboard' | 'super-admin-dashboard' | 'cbse-physical-education' | 'khelo-india-fitness-assessment' | 'ai-pe-lesson-planner' | 'physical-education-assessment' | 'planner' | 'yearly' | 'weekly-planner' | 'skillmastery' | 'workload-planner' | 'compliance' | 'tools' | 'theory' | 'khelo' | 'rules' | 'fitness' | 'cbse-practical' | 'physical-development' | 'coaching-assessment' | 'coaching-academy' | 'testpaper' | 'tournament-fixtures' | 'parentletters' | 'widgets' | 'school-results' | 'school-students' | 'school-teams' | 'school-overview' | 'school-admin' | 'skill-analysis' | 'logs' | 'fitness-reports' | 'about' | 'contact' | 'privacy' | 'principal-dashboard' | 'department-office' | 'brand-welcome' | 'subscription-plans';
+type Tab = 'dashboard' | 'super-admin-dashboard' | 'cbse-physical-education' | 'khelo-india-fitness-assessment' | 'ai-pe-lesson-planner' | 'physical-education-assessment' | 'planner' | 'yearly' | 'weekly-planner' | 'skillmastery' | 'workload-planner' | 'compliance' | 'tools' | 'theory' | 'khelo' | 'ai-camera-fitness' | 'rules' | 'fitness' | 'cbse-practical' | 'physical-development' | 'coaching-assessment' | 'coaching-academy' | 'testpaper' | 'tournament-fixtures' | 'parentletters' | 'widgets' | 'school-results' | 'school-students' | 'school-teams' | 'school-overview' | 'school-admin' | 'skill-analysis' | 'logs' | 'fitness-reports' | 'about' | 'contact' | 'privacy' | 'principal-dashboard' | 'department-office' | 'brand-welcome' | 'subscription-plans';
 
 const TAB_ROUTES: Record<Tab, string> = {
   'dashboard': '/',
@@ -124,6 +126,7 @@ const TAB_ROUTES: Record<Tab, string> = {
   'fitness': '/fitness-tests',
   'cbse-practical': '/cbse-practical',
   'khelo': '/khelo-india',
+  'ai-camera-fitness': '/ai-camera-fitness',
   'tournament-fixtures': '/tournament-fixtures',
   'testpaper': '/testpaper',
   'skill-analysis': '/skill-analysis',
@@ -239,6 +242,7 @@ const getInitialTab = (): Tab => {
     'fitness-tests': 'fitness',
     'fitness': 'fitness',
     'khelo-india': 'khelo',
+    'ai-camera-fitness': 'ai-camera-fitness',
     'tournament-fixtures': 'tournament-fixtures',
     'testpaper': 'testpaper',
     'skill-analysis': 'skill-analysis',
@@ -317,6 +321,7 @@ const navigation = [
     section: 'Assess',
     items: [
       { id: 'physical-development', name: 'PE Fitness & Development', icon: Activity, isNew: true, subtitle: 'Fitness tests & BMI, 100-mark term grading (30+20+50) & report cards.' },
+      { id: 'ai-camera-fitness', name: 'AI Camera Fitness (SAI)', icon: Camera, isNew: true, subtitle: 'One-click MediaPipe rep counter, 50m tripwire & SAI percentiles.' },
       { id: 'cbse-practical', name: 'CBSE Practical (30M)', icon: ClipboardCheck, subtitle: 'Class 11 & 12 30-mark practical scoring & award sheet.' },
       { id: 'khelo', name: 'Khelo India Battery', icon: Trophy, subtitle: 'Official battery tests and student profiles.' },
       { id: 'tournament-fixtures', name: 'Tournament Fixtures', icon: Trophy, subtitle: 'Generate Knockout Brackets & Round Robin League schedules.' },
@@ -1278,6 +1283,7 @@ const App: React.FC = () => {
       'weekly-planner': 'Weekly Academic Planner',
       'workload-planner': 'Workload & Timetable',
       'khelo': 'Khelo India Calculator',
+      'ai-camera-fitness': 'AI Camera Fitness Assessment',
       'testpaper': 'Question Paper Generator',
       'skill-analysis': 'Skill Analysis Lab',
       'rules': 'Game Rules Bot',
@@ -1381,6 +1387,19 @@ const App: React.FC = () => {
       case 'skillmastery': return <SkillMastery />;
       case 'compliance': return <ComplianceAdvisor />;
       case 'khelo': return <KheloIndia />;
+      case 'ai-camera-fitness': return (
+        <AICameraFitnessModule
+          initialStudentId={selectedReportStudentId || undefined}
+          onFirestoreSaved={(_results, payload) => {
+            toast.success(`Saved ${payload.studentName} (${payload.saiLevel}, ${payload.percentileOrdinal}) to School Database`);
+          }}
+          onSaveAssessment={(payload) => {
+            if (!payload.cloudSynced) {
+              toast.success(`Saved ${payload.saiLevel} (${payload.percentileOrdinal}) for Roll #${payload.rollNo}`);
+            }
+          }}
+        />
+      );
       case 'rules': return <RulesBot />;
       case 'physical-development': return <UnifiedPhysicalDevelopmentHub onNavigate={handleTabChange} initialStudentId={selectedReportStudentId || undefined} initialMode="term_grading" />;
       case 'fitness': return <UnifiedPhysicalDevelopmentHub onNavigate={handleTabChange} initialStudentId={selectedReportStudentId || undefined} initialMode="fitness_tests" />;
@@ -1388,7 +1407,7 @@ const App: React.FC = () => {
       case 'coaching-assessment':
       case 'coaching-academy': return <CoachingAcademyHub onSwitchToSchoolPe={() => handleTabChange('dashboard')} initialReportId={coachingReportId || undefined} />;
       case 'school-results': return <FitnessDashboard onNavigate={handleTabChange} onSelectStudent={(id) => { setSelectedReportStudentId(id); handleTabChange('fitness-reports'); }} />;
-      case 'school-students': return <StudentManagement onNavigate={handleTabChange} onSelectStudent={(id) => { setSelectedReportStudentId(id); handleTabChange('fitness-reports'); }} highlightStudentId={highlightStudentId} />;
+      case 'school-students': return <StudentManagement onNavigate={handleTabChange} onSelectStudent={(id) => { setSelectedReportStudentId(id); handleTabChange('fitness-reports'); }} onLaunchAICamera={(id) => { setSelectedReportStudentId(id); handleTabChange('ai-camera-fitness'); }} highlightStudentId={highlightStudentId} />;
       case 'school-teams': return <TeamManagement />;
       case 'school-admin': return <SchoolAdmin />;
       case 'logs':

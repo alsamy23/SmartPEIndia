@@ -27,7 +27,8 @@ import {
   Zap,
   UserCheck,
   TrendingUp,
-  LineChart
+  LineChart,
+  Camera
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { jsPDF } from 'jspdf';
@@ -44,10 +45,11 @@ import { downloadBlobFile, parseCsvLine } from '../utils/safeBrowser.ts';
 interface StudentManagementProps {
   onNavigate?: (tab: any) => void;
   onSelectStudent?: (id: string) => void;
+  onLaunchAICamera?: (id: string) => void;
   highlightStudentId?: string | null;
 }
 
-const StudentManagement: React.FC<StudentManagementProps> = ({ onNavigate, onSelectStudent, highlightStudentId }) => {
+const StudentManagement: React.FC<StudentManagementProps> = ({ onNavigate, onSelectStudent, onLaunchAICamera, highlightStudentId }) => {
   const [students, setStudents] = useState<Student[]>([]);
   const [practicalMap, setPracticalMap] = useState<Record<string, PracticalAssessment>>({});
   const [resultCountMap, setResultCountMap] = useState<Record<string, number>>({});
@@ -1527,6 +1529,21 @@ Kabir Dutt,1203,12,B,Male,18`;
                         >
                           <Activity size={13} />
                           <span className="hidden xl:inline">Fitness</span>
+                        </button>
+
+                        <button
+                          onClick={() => {
+                            if (onLaunchAICamera) {
+                              onLaunchAICamera(student.id);
+                            } else if (onNavigate) {
+                              onNavigate('ai-camera-fitness');
+                            }
+                          }}
+                          className="px-2.5 py-1.5 bg-lime-100 hover:bg-lime-200 text-lime-950 border border-lime-300 rounded-lg transition-colors flex items-center gap-1 text-[10px] font-black uppercase tracking-wider cursor-pointer"
+                          title="Auto-measure fitness test via AI Camera for this student"
+                        >
+                          <Camera size={13} className="text-lime-700" />
+                          <span className="hidden xl:inline">AI Camera</span>
                         </button>
                         
                         {isSenior && (

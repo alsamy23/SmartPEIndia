@@ -139,6 +139,12 @@ export const DEFAULT_SEO_CONFIG: SEOConfig = {
       keywords: 'Khelo India Battery Test, Fitness Report Card, PE Battery Assessment, SAI Protocol',
       canonicalPath: '/khelo-india'
     },
+    'ai-camera-fitness': {
+      title: 'Smart PE India | AI Camera Khelo India Fitness Assessment',
+      description: 'One-click AI smartphone pose assessment for SAI Khelo India Ages 5–18 tests: Flamingo Balance, Plate Tapping, Push-Ups, Curl-Ups & 50m Dash.',
+      keywords: 'AI Camera Fitness Test, MediaPipe PE India, Khelo India Pose Counter, SAI Benchmark',
+      canonicalPath: '/ai-camera-fitness'
+    },
     'tournament-fixtures': {
       title: 'Smart PE India | Tournament Fixtures & Bracket Generator',
       description: 'Generate single knockout, double elimination, and round-robin tournament fixtures with automatic seedings and bye allocations.',
