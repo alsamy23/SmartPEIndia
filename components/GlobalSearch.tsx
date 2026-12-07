@@ -2,7 +2,6 @@ import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { Search, Loader2, BookOpen, User, ArrowRight, LayoutDashboard, Wrench, GraduationCap, X, FileText, Sparkles, Filter, Check, Trophy, CalendarRange } from 'lucide-react';
 import { VoiceTranscribeButton } from './VoiceTranscribeButton';
 import { fitnessService, Student } from '../services/fitnessService.ts';
-import { isBrandSuperAdmin } from '../types';
 import { auth } from '../services/firebase.ts';
 import { onAuthStateChanged } from 'firebase/auth';
 
@@ -103,8 +102,7 @@ export const GlobalSearch: React.FC<GlobalSearchProps> = ({ onNavigate, onOpenVo
         setLoadingStudents(true);
         try {
           const profile = await fitnessService.getSchoolMember(user.uid);
-          const isSuperAdmin = isBrandSuperAdmin(user.email);
-          const isAdmin = profile?.role === 'admin' || isSuperAdmin;
+          const isAdmin = profile?.role === 'admin';
           const schoolId = profile?.schoolId;
           
           unsubStudents = fitnessService.subscribeToStudents(

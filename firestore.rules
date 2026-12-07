@@ -21,7 +21,7 @@ service cloud.firestore {
     }
 
     function isOwner(userId) {
-      return isAuthenticated() && (request.auth.uid == userId || isSuperAdmin());
+      return isAuthenticated() && request.auth.uid == userId;
     }
 
     function isValidDocId(id) {
@@ -29,11 +29,10 @@ service cloud.firestore {
     }
 
     // Explicit School Membership Verification
-    // Allows personal teacher workspaces (personal_UID, school_UID) and verified school members
+    // Strictly scoped to the user's personal workspace or verified school membership (no global Super Admin bypass)
     function isSchoolMember(schoolId) {
       return isAuthenticated() && (
-        isSuperAdmin() ||
-        (schoolId != null && schoolId != '' && (
+        schoolId != null && schoolId != '' && (
           schoolId == request.auth.uid ||
           schoolId == 'personal_' + request.auth.uid ||
           schoolId == 'school_' + request.auth.uid ||
@@ -41,15 +40,14 @@ service cloud.firestore {
            get(/databases/$(database)/documents/schools/$(schoolId)).data.adminId == request.auth.uid) ||
           (exists(/databases/$(database)/documents/schoolMembers/$(request.auth.uid)) && 
            get(/databases/$(database)/documents/schoolMembers/$(request.auth.uid)).data.schoolId == schoolId)
-        ))
+        )
       );
     }
 
-    // Explicit School Admin Verification
+    // Explicit School Admin Verification (strictly scoped to school admin, no global bypass)
     function isSchoolAdmin(schoolId) {
       return isAuthenticated() && (
-        isSuperAdmin() ||
-        (schoolId != null && schoolId != '' && (
+        schoolId != null && schoolId != '' && (
           schoolId == request.auth.uid ||
           schoolId == 'personal_' + request.auth.uid ||
           schoolId == 'school_' + request.auth.uid ||
@@ -58,21 +56,20 @@ service cloud.firestore {
           (exists(/databases/$(database)/documents/schoolMembers/$(request.auth.uid)) && 
            get(/databases/$(database)/documents/schoolMembers/$(request.auth.uid)).data.schoolId == schoolId &&
            get(/databases/$(database)/documents/schoolMembers/$(request.auth.uid)).data.role == 'admin')
-        ))
+        )
       );
     }
 
-    // Explicit Academy / Sports Coaching Program Tenancy Verification
+    // Explicit Academy / Sports Coaching Program Tenancy Verification (no global Super Admin bypass)
     function isAcademyMember(programId) {
       return isAuthenticated() && request.auth.token.email_verified == true && (
-        isSuperAdmin() ||
-        (programId != null && programId != '' && (
+        programId != null && programId != '' && (
           (exists(/databases/$(database)/documents/academic_programs/$(programId)) && (
             get(/databases/$(database)/documents/academic_programs/$(programId)).data.headCoachId == request.auth.uid ||
             (request.auth.uid in get(/databases/$(database)/documents/academic_programs/$(programId)).data.coachUids) ||
             (request.auth.token.email != null && request.auth.token.email in get(/databases/$(database)/documents/academic_programs/$(programId)).data.coachEmails)
           ))
-        ))
+        )
       );
     }
 
@@ -80,43 +77,39 @@ service cloud.firestore {
     // Collection Rules: Multi-Tenant Authorization
     // ===============================================================
 
-    // 1. User Profiles: Own user record, school peers, or Super Admin
+    // 1. User Profiles: Own user record or same-school/academy peers only (no Super Admin cross-school profile read)
     match /users/{uid} {
       allow read: if isAuthenticated() && (
         isOwner(uid) || 
-        isSuperAdmin() ||
         (resource != null && resource.data.schoolId != null && isSchoolMember(resource.data.schoolId)) ||
         (resource != null && resource.data.academyId != null && isAcademyMember(resource.data.academyId))
       );
-      allow create: if isAuthenticated() && (isOwner(uid) || isSuperAdmin());
+      allow create: if isAuthenticated() && isOwner(uid);
       allow update: if isAuthenticated() && (
         isOwner(uid) || 
-        isSuperAdmin() ||
         (resource != null && resource.data.schoolId != null && isSchoolAdmin(resource.data.schoolId) && request.resource.data.schoolId == resource.data.schoolId)
       );
-      allow delete: if isAuthenticated() && (isOwner(uid) || isSuperAdmin());
+      allow delete: if isAuthenticated() && isOwner(uid);
     }
 
-    // 2. Schools: Scoped to school members and admins
+    // 2. Schools: Registration metadata readable by members and Super Admin; other schools denied
     match /schools/{schoolId} {
       allow read: if isAuthenticated() && (isSchoolMember(schoolId) || isSuperAdmin());
       allow create: if isAuthenticated() && (
-        isSuperAdmin() ||
-        (request.resource.data.adminId == request.auth.uid && request.resource.data.id == schoolId)
+        request.resource.data.adminId == request.auth.uid && request.resource.data.id == schoolId
       );
-      allow update, delete: if isAuthenticated() && (isSchoolAdmin(schoolId) || isSuperAdmin());
+      allow update: if isAuthenticated() && isSchoolAdmin(schoolId);
+      allow delete: if isAuthenticated() && (isSchoolAdmin(schoolId) || isSuperAdmin());
     }
 
     // 3. School Members: Prevent self-escalation / tenant-hopping while supporting school admin invites
     match /schoolMembers/{uid} {
       allow read: if isAuthenticated() && (
         isOwner(uid) || 
-        isSuperAdmin() || 
         (resource != null && request.auth.token.email != null && resource.data.email == request.auth.token.email) ||
         (resource != null && resource.data.schoolId != null && isSchoolMember(resource.data.schoolId))
       );
       allow create: if isAuthenticated() && (
-        isSuperAdmin() || 
         (request.resource.data.schoolId != null && isSchoolAdmin(request.resource.data.schoolId)) ||
         (
           request.auth.uid == uid &&
@@ -141,7 +134,6 @@ service cloud.firestore {
         )
       );
       allow update: if isAuthenticated() && (
-        isSuperAdmin() || 
         (resource != null && isSchoolAdmin(resource.data.schoolId) && request.resource.data.schoolId == resource.data.schoolId) ||
         (
           request.auth.uid == uid &&
@@ -152,7 +144,6 @@ service cloud.firestore {
       );
       allow delete: if isAuthenticated() && (
         isOwner(uid) || 
-        isSuperAdmin() || 
         (resource != null && isSchoolAdmin(resource.data.schoolId)) ||
         (resource != null && request.auth.token.email != null && resource.data.email == request.auth.token.email)
       );
@@ -184,44 +175,44 @@ service cloud.firestore {
         isSchoolMember(incomingData.schoolId);
     }
 
-    // 4. Students: Scoped strictly to verified schoolId tenant or Super Admin
+    // 4. Students: Strictly scoped to verified schoolId tenant ONLY (zero cross-school or Super Admin access)
     match /students/{studentId} {
-      allow read: if isAuthenticated() && (isSuperAdmin() || hasValidSchoolReadOrDelete(resource.data));
-      allow create: if isAuthenticated() && (isSuperAdmin() || hasValidSchoolCreate());
-      allow update: if isAuthenticated() && (isSuperAdmin() || hasValidSchoolUpdate(resource.data, request.resource.data));
-      allow delete: if isAuthenticated() && (isSuperAdmin() || hasValidSchoolReadOrDelete(resource.data));
+      allow read: if isAuthenticated() && hasValidSchoolReadOrDelete(resource.data);
+      allow create: if isAuthenticated() && hasValidSchoolCreate();
+      allow update: if isAuthenticated() && hasValidSchoolUpdate(resource.data, request.resource.data);
+      allow delete: if isAuthenticated() && hasValidSchoolReadOrDelete(resource.data);
     }
 
-    // 5. Teams / Classes: Scoped strictly to verified schoolId tenant or Super Admin
+    // 5. Teams / Classes: Strictly scoped to verified schoolId tenant ONLY
     match /teams/{teamId} {
-      allow read: if isAuthenticated() && (isSuperAdmin() || hasValidSchoolReadOrDelete(resource.data));
-      allow create: if isAuthenticated() && (isSuperAdmin() || hasValidSchoolCreate());
-      allow update: if isAuthenticated() && (isSuperAdmin() || hasValidSchoolUpdate(resource.data, request.resource.data));
-      allow delete: if isAuthenticated() && (isSuperAdmin() || hasValidSchoolReadOrDelete(resource.data));
+      allow read: if isAuthenticated() && hasValidSchoolReadOrDelete(resource.data);
+      allow create: if isAuthenticated() && hasValidSchoolCreate();
+      allow update: if isAuthenticated() && hasValidSchoolUpdate(resource.data, request.resource.data);
+      allow delete: if isAuthenticated() && hasValidSchoolReadOrDelete(resource.data);
     }
 
-    // 6. Fitness Test Results: Scoped strictly to verified schoolId tenant or Super Admin
+    // 6. Fitness Test Results: Strictly scoped to verified schoolId tenant ONLY
     match /results/{resultId} {
-      allow read: if isAuthenticated() && (isSuperAdmin() || hasValidSchoolReadOrDelete(resource.data));
-      allow create: if isAuthenticated() && (isSuperAdmin() || hasValidSchoolCreate());
-      allow update: if isAuthenticated() && (isSuperAdmin() || hasValidSchoolUpdate(resource.data, request.resource.data));
-      allow delete: if isAuthenticated() && (isSuperAdmin() || hasValidSchoolReadOrDelete(resource.data));
+      allow read: if isAuthenticated() && hasValidSchoolReadOrDelete(resource.data);
+      allow create: if isAuthenticated() && hasValidSchoolCreate();
+      allow update: if isAuthenticated() && hasValidSchoolUpdate(resource.data, request.resource.data);
+      allow delete: if isAuthenticated() && hasValidSchoolReadOrDelete(resource.data);
     }
 
-    // 7. Practical Assessments (CBSE Board 30M): Scoped strictly to verified schoolId tenant or Super Admin
+    // 7. Practical Assessments (CBSE Board 30M): Strictly scoped to verified schoolId tenant ONLY
     match /practical_assessments/{assessmentId} {
-      allow read: if isAuthenticated() && (isSuperAdmin() || hasValidSchoolReadOrDelete(resource.data));
-      allow create: if isAuthenticated() && (isSuperAdmin() || hasValidSchoolCreate());
-      allow update: if isAuthenticated() && (isSuperAdmin() || hasValidSchoolUpdate(resource.data, request.resource.data));
-      allow delete: if isAuthenticated() && (isSuperAdmin() || hasValidSchoolReadOrDelete(resource.data));
+      allow read: if isAuthenticated() && hasValidSchoolReadOrDelete(resource.data);
+      allow create: if isAuthenticated() && hasValidSchoolCreate();
+      allow update: if isAuthenticated() && hasValidSchoolUpdate(resource.data, request.resource.data);
+      allow delete: if isAuthenticated() && hasValidSchoolReadOrDelete(resource.data);
     }
 
-    // 8. Physical Development Interventions & Reassessments: Scoped strictly to verified schoolId tenant or Super Admin
+    // 8. Physical Development Interventions & Reassessments: Strictly scoped to verified schoolId tenant ONLY
     match /interventions/{interventionId} {
-      allow read: if isAuthenticated() && (isSuperAdmin() || hasValidSchoolReadOrDelete(resource.data));
-      allow create: if isAuthenticated() && (isSuperAdmin() || hasValidSchoolCreate());
-      allow update: if isAuthenticated() && (isSuperAdmin() || hasValidSchoolUpdate(resource.data, request.resource.data));
-      allow delete: if isAuthenticated() && (isSuperAdmin() || hasValidSchoolReadOrDelete(resource.data));
+      allow read: if isAuthenticated() && hasValidSchoolReadOrDelete(resource.data);
+      allow create: if isAuthenticated() && hasValidSchoolCreate();
+      allow update: if isAuthenticated() && hasValidSchoolUpdate(resource.data, request.resource.data);
+      allow delete: if isAuthenticated() && hasValidSchoolReadOrDelete(resource.data);
     }
 
     function isValidAcademyProgramCreate(programId, data) {
@@ -263,24 +254,20 @@ service cloud.firestore {
         );
     }
 
-    // 9. Academic Coaching Programs: Head Coach or Super Admin
+    // 9. Academic Coaching Programs: Head Coach / member access, plus Super Admin institution registry oversight & deletion
     match /academic_programs/{programId} {
       allow read: if isAuthenticated() && (
         isSuperAdmin() ||
         isAcademyMember(programId)
       );
       allow create: if isAuthenticated() && request.auth.token.email_verified == true && (
-        isSuperAdmin() ||
         isValidAcademyProgramCreate(programId, request.resource.data)
       );
       allow update: if isAuthenticated() && isValidDocId(programId) && (
-        isSuperAdmin() ||
-        (
-          resource != null &&
-          request.auth.token.email_verified == true &&
-          resource.data.headCoachId == request.auth.uid &&
-          isValidAcademyProgramUpdate(resource.data, request.resource.data)
-        )
+        resource != null &&
+        request.auth.token.email_verified == true &&
+        resource.data.headCoachId == request.auth.uid &&
+        isValidAcademyProgramUpdate(resource.data, request.resource.data)
       );
       allow delete: if isAuthenticated() && (
         isSuperAdmin() ||
@@ -292,16 +279,14 @@ service cloud.firestore {
       );
     }
 
-    // 10. Academic Athletes: Scoped strictly to coach or academy tenant or Super Admin (prevent tenant-hopping)
+    // 10. Academic Athletes: Strictly scoped to coach or academy tenant ONLY (zero cross-academy or Super Admin access)
     match /academic_athletes/{athleteId} {
       allow read: if isAuthenticated() && (
-        isSuperAdmin() ||
         resource.data.createdByCoachId == request.auth.uid ||
         resource.data.coachId == request.auth.uid ||
         isAcademyMember(resource.data.programId)
       );
       allow create: if isAuthenticated() && (
-        isSuperAdmin() ||
         isAcademyMember(request.resource.data.programId) ||
         (
           (request.resource.data.createdByCoachId == request.auth.uid || request.resource.data.coachId == request.auth.uid) &&
@@ -309,34 +294,28 @@ service cloud.firestore {
         )
       );
       allow update: if isAuthenticated() && (
-        isSuperAdmin() ||
-        (
-          request.resource.data.programId == resource.data.programId && (
-            resource.data.createdByCoachId == request.auth.uid ||
-            resource.data.coachId == request.auth.uid ||
-            isAcademyMember(resource.data.programId)
-          )
+        request.resource.data.programId == resource.data.programId && (
+          resource.data.createdByCoachId == request.auth.uid ||
+          resource.data.coachId == request.auth.uid ||
+          isAcademyMember(resource.data.programId)
         )
       );
       allow delete: if isAuthenticated() && (
-        isSuperAdmin() ||
         resource.data.createdByCoachId == request.auth.uid ||
         resource.data.coachId == request.auth.uid ||
         isAcademyMember(resource.data.programId)
       );
     }
 
-    // 11. Academic Assessments: Scoped strictly to coach or academy tenant or Super Admin (prevent tenant-hopping)
+    // 11. Academic Assessments: Strictly scoped to coach or academy tenant ONLY (zero cross-academy or Super Admin access)
     match /academic_assessments/{assessmentId} {
       allow read: if isAuthenticated() && (
-        isSuperAdmin() ||
         resource.data.createdByCoachId == request.auth.uid ||
         resource.data.coachId == request.auth.uid ||
         resource.data.examinerUid == request.auth.uid ||
         isAcademyMember(resource.data.programId)
       );
       allow create: if isAuthenticated() && (
-        isSuperAdmin() ||
         isAcademyMember(request.resource.data.programId) ||
         (
           (request.resource.data.createdByCoachId == request.auth.uid || request.resource.data.coachId == request.auth.uid || request.resource.data.examinerUid == request.auth.uid) &&
@@ -344,18 +323,14 @@ service cloud.firestore {
         )
       );
       allow update: if isAuthenticated() && (
-        isSuperAdmin() ||
-        (
-          request.resource.data.programId == resource.data.programId && (
-            resource.data.createdByCoachId == request.auth.uid ||
-            resource.data.coachId == request.auth.uid ||
-            resource.data.examinerUid == request.auth.uid ||
-            isAcademyMember(resource.data.programId)
-          )
+        request.resource.data.programId == resource.data.programId && (
+          resource.data.createdByCoachId == request.auth.uid ||
+          resource.data.coachId == request.auth.uid ||
+          resource.data.examinerUid == request.auth.uid ||
+          isAcademyMember(resource.data.programId)
         )
       );
       allow delete: if isAuthenticated() && (
-        isSuperAdmin() ||
         resource.data.createdByCoachId == request.auth.uid ||
         resource.data.coachId == request.auth.uid ||
         resource.data.examinerUid == request.auth.uid ||
@@ -363,15 +338,15 @@ service cloud.firestore {
       );
     }
 
-    // 12. Workloads & Timetables: Strictly scoped to verified schoolId tenant
+    // 12. Workloads & Timetables: Strictly scoped to verified schoolId tenant ONLY
     match /workloads/{workloadId} {
-      allow read: if isAuthenticated() && (isSuperAdmin() || hasValidSchoolReadOrDelete(resource.data));
-      allow create: if isAuthenticated() && (isSuperAdmin() || hasValidSchoolCreate());
-      allow update: if isAuthenticated() && (isSuperAdmin() || hasValidSchoolUpdate(resource.data, request.resource.data));
-      allow delete: if isAuthenticated() && (isSuperAdmin() || hasValidSchoolReadOrDelete(resource.data));
+      allow read: if isAuthenticated() && hasValidSchoolReadOrDelete(resource.data);
+      allow create: if isAuthenticated() && hasValidSchoolCreate();
+      allow update: if isAuthenticated() && hasValidSchoolUpdate(resource.data, request.resource.data);
+      allow delete: if isAuthenticated() && hasValidSchoolReadOrDelete(resource.data);
     }
 
-    // 12b. Composite PE Term Evaluations (100-Mark Grading): Strictly scoped & validated per school/teacher tenant
+    // 12b. Composite PE Term Evaluations (100-Mark Grading): Strictly scoped & validated per school/teacher tenant ONLY
     function isValidCompositeEvaluation(data) {
       return data.keys().hasAll([
         'id', 'schoolId', 'teacherId', 'studentId', 'studentName', 'term', 'totalScore', 'weights', 'fitnessSnapshot', 'discipline', 'games'
@@ -390,26 +365,56 @@ service cloud.firestore {
     }
 
     match /composite_evaluations/{evalId} {
-      allow read: if isAuthenticated() && (isSuperAdmin() || hasValidSchoolReadOrDelete(resource.data));
-      allow create: if isAuthenticated() && isValidCompositeEvaluation(request.resource.data) && (
-        isSuperAdmin() || hasValidSchoolCreate()
-      );
-      allow update: if isAuthenticated() && isValidCompositeEvaluation(request.resource.data) && (
-        isSuperAdmin() || hasValidSchoolUpdate(resource.data, request.resource.data)
-      );
-      allow delete: if isAuthenticated() && (isSuperAdmin() || hasValidSchoolReadOrDelete(resource.data));
+      allow read: if isAuthenticated() && hasValidSchoolReadOrDelete(resource.data);
+      allow create: if isAuthenticated() && isValidCompositeEvaluation(request.resource.data) && hasValidSchoolCreate();
+      allow update: if isAuthenticated() && isValidCompositeEvaluation(request.resource.data) && hasValidSchoolUpdate(resource.data, request.resource.data);
+      allow delete: if isAuthenticated() && hasValidSchoolReadOrDelete(resource.data);
     }
 
-    // 12c. School SEO Configs: Scoped to school members & admins
+    // 12c. School SEO Configs: Scoped to school members & admins ONLY
     match /seo_configs/{schoolId} {
-      allow read: if isAuthenticated() && (isSchoolMember(schoolId) || isSuperAdmin());
-      allow create, update, delete: if isAuthenticated() && (isSchoolAdmin(schoolId) || isSuperAdmin());
+      allow read: if isAuthenticated() && isSchoolMember(schoolId);
+      allow create, update, delete: if isAuthenticated() && isSchoolAdmin(schoolId);
     }
 
-    // 13. Sports Days: Scoped strictly to school members and admins
+    // 13. Sports Days: Scoped strictly to school members and admins ONLY
     match /sportsDays/{schoolId} {
-      allow read: if isAuthenticated() && (isSchoolMember(schoolId) || isSuperAdmin());
-      allow create, update, delete: if isAuthenticated() && (isSchoolAdmin(schoolId) || isSuperAdmin());
+      allow read: if isAuthenticated() && isSchoolMember(schoolId);
+      allow create, update, delete: if isAuthenticated() && isSchoolAdmin(schoolId);
+    }
+
+    // 13b. Sanitized Institution Registration Counts (Strict Zero-PII: institutionName + studentCount only)
+    function isValidRegistrationStat(scopeId, data) {
+      return isValidDocId(scopeId) &&
+        data.keys().hasAll(['scopeId', 'institutionName', 'workspaceType', 'studentCount', 'updatedAt']) &&
+        data.keys().hasOnly(['scopeId', 'institutionName', 'workspaceType', 'studentCount', 'createdAt', 'updatedAt', 'updatedByUid']) &&
+        data.scopeId == scopeId &&
+        data.institutionName is string && data.institutionName.size() > 0 && data.institutionName.size() <= 200 &&
+        data.workspaceType in ['school', 'academy'] &&
+        data.studentCount is number && data.studentCount >= 0 && data.studentCount <= 100000 &&
+        data.updatedAt is string && data.updatedAt.size() > 0 && data.updatedAt.size() <= 64 &&
+        (!('createdAt' in data) || (data.createdAt is string && data.createdAt.size() <= 64)) &&
+        (!('updatedByUid' in data) || data.updatedByUid == request.auth.uid);
+    }
+
+    match /school_registration_stats/{scopeId} {
+      allow read: if isAuthenticated() && (
+        isSuperAdmin() ||
+        isSchoolMember(scopeId) ||
+        isAcademyMember(scopeId) ||
+        scopeId == 'solo_' + request.auth.uid
+      );
+      allow create, update: if isAuthenticated() && isValidRegistrationStat(scopeId, request.resource.data) && (
+        (request.resource.data.workspaceType == 'school' && isSchoolMember(scopeId)) ||
+        (request.resource.data.workspaceType == 'academy' && (isAcademyMember(scopeId) || scopeId == 'solo_' + request.auth.uid))
+      );
+      allow delete: if isAuthenticated() && (
+        isSuperAdmin() ||
+        isSchoolAdmin(scopeId) ||
+        (exists(/databases/$(database)/documents/academic_programs/$(scopeId)) &&
+         get(/databases/$(database)/documents/academic_programs/$(scopeId)).data.headCoachId == request.auth.uid) ||
+        scopeId == 'solo_' + request.auth.uid
+      );
     }
 
     // 14. System Error Logs: Authenticated users write own logs; read only by super admin
@@ -420,20 +425,19 @@ service cloud.firestore {
       allow read, update, delete: if isSuperAdmin();
     }
 
-    // 15. Privacy Audit Logs: Authenticated users write own sanitized security logs; read only by user, school admin, or super admin
+    // 15. Privacy Audit Logs: Authenticated users write own sanitized security logs; read only by user or owning school admin
     match /privacy_audit_logs/{logId} {
       allow create: if isAuthenticated() &&
         (!('userId' in request.resource.data) || request.resource.data.userId == request.auth.uid) &&
         request.resource.data.keys().size() <= 20;
       allow read: if isAuthenticated() && (
         resource.data.userId == request.auth.uid ||
-        isSchoolAdmin(resource.data.schoolId) ||
-        isSuperAdmin()
+        isSchoolAdmin(resource.data.schoolId)
       );
-      allow update, delete: if isSuperAdmin();
+      allow update, delete: if false;
     }
 
-    // 16. School Deletion Requests: Verified school admins can submit, read, or clean up; super admin can manage
+    // 16. School Deletion Requests: Verified school admins can submit, read, or clean up
     match /deletion_requests/{reqId} {
       allow create: if isAuthenticated() && (
         request.resource.data.requestedByUid == request.auth.uid &&
@@ -441,15 +445,10 @@ service cloud.firestore {
       );
       allow read: if isAuthenticated() && (
         resource.data.requestedByUid == request.auth.uid ||
-        isSchoolAdmin(resource.data.schoolId) ||
-        isSuperAdmin()
-      );
-      allow update: if isSuperAdmin();
-      allow delete: if isSuperAdmin() || (
-        isAuthenticated() &&
-        resource != null &&
         isSchoolAdmin(resource.data.schoolId)
       );
+      allow update: if isAuthenticated() && resource != null && isSchoolAdmin(resource.data.schoolId);
+      allow delete: if isAuthenticated() && resource != null && isSchoolAdmin(resource.data.schoolId);
     }
 
     // 17. Mail Logs: Super Admin only
@@ -457,17 +456,17 @@ service cloud.firestore {
       allow read, write: if isSuperAdmin();
     }
 
-    // 18. Login Activity & App Usage Logs: Authenticated users can record/delete their own logs; Super Admin can monitor all
+    // 18. Login Activity: Authenticated users can read/record/delete ONLY their own logs
     match /login_activity/{logId} {
       allow create: if isAuthenticated() &&
         request.resource.data.uid == request.auth.uid &&
         request.resource.data.keys().size() <= 20;
-      allow read: if isSuperAdmin() || (isAuthenticated() && resource.data.uid == request.auth.uid);
-      allow update: if isSuperAdmin();
-      allow delete: if isSuperAdmin() || (isAuthenticated() && resource != null && resource.data.uid == request.auth.uid);
+      allow read: if isAuthenticated() && resource.data.uid == request.auth.uid;
+      allow update: if false;
+      allow delete: if isAuthenticated() && resource != null && resource.data.uid == request.auth.uid;
     }
 
-    // 18b. Sanitized Usage Events (Tool Usage & Downloads - Zero Student PII)
+    // 18b. Sanitized Usage Events (Tool Usage & Downloads - Own UID read only)
 
     function isValidUsageEvent(data) {
       return data.keys().hasAll(['id', 'uid', 'eventType', 'featureName', 'timestamp']) &&
@@ -489,10 +488,11 @@ service cloud.firestore {
     }
 
     match /usage_events/{eventId} {
-      allow list: if isSuperAdmin();
-      allow get: if isValidDocId(eventId) && isSuperAdmin();
+      allow list: if isAuthenticated() && resource.data.uid == request.auth.uid;
+      allow get: if isValidDocId(eventId) && isAuthenticated() && resource != null && resource.data.uid == request.auth.uid;
       allow create: if isAuthenticated() && isValidDocId(eventId) && isValidUsageEvent(request.resource.data);
-      allow update, delete: if isValidDocId(eventId) && isSuperAdmin();
+      allow update: if false;
+      allow delete: if isValidDocId(eventId) && isAuthenticated() && resource != null && resource.data.uid == request.auth.uid;
     }
 
     // 18c. Teacher Feedback: Authenticated teachers submit feedback; Super Admin reviews and manages all
@@ -660,61 +660,44 @@ service cloud.firestore {
 
     match /tournaments/{tournamentId} {
       allow get: if isValidDocId(tournamentId) && (
-        isSuperAdmin() ||
         (resource != null && resource.data.isPublicLive == true) ||
         (isAuthenticated() && resource != null && resource.data.ownerUid == request.auth.uid) ||
         isTournamentScorekeeper(tournamentId)
       );
-      allow list: if isSuperAdmin() ||
-        resource.data.isPublicLive == true ||
+      allow list: if resource.data.isPublicLive == true ||
         (isAuthenticated() && resource.data.ownerUid == request.auth.uid);
-      allow create: if isValidDocId(tournamentId) && (
-        isSuperAdmin() ||
-        (
-          hasVerifiedEmail() &&
-          request.resource.data.ownerUid == request.auth.uid &&
-          isValidLiveTournament(tournamentId, request.resource.data)
-        )
-      );
-      allow update: if isValidDocId(tournamentId) && resource != null && (
-        isSuperAdmin() ||
-        (
-          hasVerifiedEmail() &&
-          resource.data.ownerUid == request.auth.uid &&
-          request.resource.data.ownerUid == resource.data.ownerUid &&
-          request.resource.data.createdAt == resource.data.createdAt &&
-          isValidLiveTournament(tournamentId, request.resource.data)
-        )
-      );
-      allow delete: if isValidDocId(tournamentId) && resource != null && (
-        isSuperAdmin() ||
-        (hasVerifiedEmail() && resource.data.ownerUid == request.auth.uid)
-      );
+      allow create: if isValidDocId(tournamentId) &&
+        hasVerifiedEmail() &&
+        request.resource.data.ownerUid == request.auth.uid &&
+        isValidLiveTournament(tournamentId, request.resource.data);
+      allow update: if isValidDocId(tournamentId) && resource != null &&
+        hasVerifiedEmail() &&
+        resource.data.ownerUid == request.auth.uid &&
+        request.resource.data.ownerUid == resource.data.ownerUid &&
+        request.resource.data.createdAt == resource.data.createdAt &&
+        isValidLiveTournament(tournamentId, request.resource.data);
+      allow delete: if isValidDocId(tournamentId) && resource != null &&
+        hasVerifiedEmail() &&
+        resource.data.ownerUid == request.auth.uid;
 
       match /scorekeepers/{scorekeeperEmail} {
         allow get: if isValidDocId(tournamentId) && isValidEmailDocKey(scorekeeperEmail) && (
-          isSuperAdmin() ||
           isTournamentOwner(tournamentId) ||
           (hasVerifiedEmail() && request.auth.token.email.lower() == scorekeeperEmail)
         );
         allow list: if isValidDocId(tournamentId) && (
-          isSuperAdmin() ||
           isTournamentOwner(tournamentId) ||
           (hasVerifiedEmail() && resource.data.email == request.auth.token.email.lower())
         );
-        allow create, update: if isValidDocId(tournamentId) && isValidEmailDocKey(scorekeeperEmail) && (
-          isSuperAdmin() ||
-          isTournamentOwner(tournamentId)
-        ) && isValidScorekeeper(scorekeeperEmail, request.resource.data);
-        allow delete: if isValidDocId(tournamentId) && isValidEmailDocKey(scorekeeperEmail) && (
-          isSuperAdmin() ||
-          isTournamentOwner(tournamentId)
-        );
+        allow create, update: if isValidDocId(tournamentId) && isValidEmailDocKey(scorekeeperEmail) &&
+          isTournamentOwner(tournamentId) &&
+          isValidScorekeeper(scorekeeperEmail, request.resource.data);
+        allow delete: if isValidDocId(tournamentId) && isValidEmailDocKey(scorekeeperEmail) &&
+          isTournamentOwner(tournamentId);
       }
 
       match /matches/{matchId} {
         allow get, list: if isValidDocId(tournamentId) && (
-          isSuperAdmin() ||
           (
             exists(/databases/$(database)/documents/tournaments/$(tournamentId)) &&
             get(/databases/$(database)/documents/tournaments/$(tournamentId)).data.isPublicLive == true
@@ -722,15 +705,13 @@ service cloud.firestore {
           isTournamentOwner(tournamentId) ||
           isTournamentScorekeeper(tournamentId)
         );
-        allow create: if isValidDocId(tournamentId) && isValidDocId(matchId) && (
-          isSuperAdmin() ||
-          isTournamentOwner(tournamentId)
-        ) && isValidLiveMatch(tournamentId, matchId, request.resource.data);
+        allow create: if isValidDocId(tournamentId) && isValidDocId(matchId) &&
+          isTournamentOwner(tournamentId) &&
+          isValidLiveMatch(tournamentId, matchId, request.resource.data);
         allow update: if isValidDocId(tournamentId) && isValidDocId(matchId) && resource != null &&
           isValidLiveMatch(tournamentId, matchId, request.resource.data) &&
           request.resource.data.id == resource.data.id &&
           request.resource.data.tournamentId == resource.data.tournamentId && (
-            isSuperAdmin() ||
             isTournamentOwner(tournamentId) ||
             (
               isTournamentScorekeeper(tournamentId) &&
@@ -741,16 +722,14 @@ service cloud.firestore {
               ])
             )
           );
-        allow delete: if isValidDocId(tournamentId) && isValidDocId(matchId) && (
-          isSuperAdmin() ||
-          isTournamentOwner(tournamentId)
-        );
+        allow delete: if isValidDocId(tournamentId) && isValidDocId(matchId) &&
+          isTournamentOwner(tournamentId);
       }
     }
 
-    // 19. Default fallback: Deny all by default unless super admin
+    // 19. Default fallback: Strictly deny all unmatched paths
     match /{document=**} {
-      allow read, write: if isSuperAdmin();
+      allow read, write: if false;
     }
   }
 }

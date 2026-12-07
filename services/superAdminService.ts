@@ -11,10 +11,7 @@ import {
   where
 } from 'firebase/firestore';
 import { auth, db } from './firebase.ts';
-import { School, SchoolMember } from './fitnessService.ts';
-import { LoginActivityRecord } from './userActivityService.ts';
 import { isBrandSuperAdmin } from '../types.ts';
-import { reconcileRegisteredUsers, ReconciledUserRecord } from '../utils/userReconciliation.ts';
 
 export enum OperationType {
   CREATE = 'create',
@@ -96,24 +93,24 @@ export interface TeacherFeedbackRecord {
   source?: 'teacher_feedback' | 'support_log';
 }
 
-export interface SchoolWithTeachers {
-  school: School;
-  assignedTeachers: SchoolMember[];
-  adminCount: number;
-  teacherCount: number;
-  workloadsCount: number;
+export interface RegisteredInstitutionSummary {
+  id: string;
+  name: string;
+  workspaceType: 'school' | 'academy';
+  sport?: string;
+  studentCount: number | null;
+  statsSynced: boolean;
+  createdAt?: string;
+  statsUpdatedAt?: string;
 }
 
 export interface SuperAdminOverviewData {
-  schoolsWithTeachers: SchoolWithTeachers[];
-  unassignedTeachers: SchoolMember[];
-  totalAssignedTeachers: number;
-  registeredUsers: ReconciledUserRecord[];
-  academicPrograms: any[];
-  totalAcademyCoaches: number;
-  usageEvents: UsageEventRecord[];
+  institutions: RegisteredInstitutionSummary[];
+  totalSchools: number;
+  totalAcademies: number;
+  totalRegisteredStudents: number;
+  syncedInstitutionsCount: number;
   feedbackList: TeacherFeedbackRecord[];
-  loginActivity: LoginActivityRecord[];
 }
 
 function cleanStr(val: unknown, maxLen: number): string {
@@ -127,7 +124,7 @@ function makeSafeDocId(prefix: string): string {
 }
 
 /**
- * Records a sanitized tool usage or download event to Firestore.
+ * Records a sanitized tool usage or download event to Firestore (own UID scoped).
  * Strictly zero student PII is ever accepted or written.
  */
 export async function recordUsageEventToFirestore(params: {
@@ -253,13 +250,13 @@ export async function deleteTeacherFeedback(feedbackId: string): Promise<void> {
 }
 
 /**
- * Fetches complete Super Admin oversight dataset:
- * - Registered Schools & Assigned Teachers per school
- * - App Users & Coaching Programs (Coaches only)
- * - Tool Usage & Downloads (Lesson Plans, Coaching, Papers, Fixtures, etc.)
- * - Teacher Feedback
+ * Fetches zero-PII Super Admin institution registry overview:
+ * - Registered Schools & Sports Academies (Institution Name, Type, Registered Date ONLY)
+ * - Numeric Student Registration Counts per school/academy from `school_registration_stats`
+ * - Platform Teacher Feedback
  *
- * Strictly NEVER reads student/athlete PII collections.
+ * Strictly NEVER queries students, results, teams, users, schoolMembers,
+ * workloads, login_activity, usage_events, or athlete/coach PII.
  */
 export async function fetchSuperAdminOverview(): Promise<SuperAdminOverviewData> {
   if (!isBrandSuperAdmin(auth.currentUser?.email)) {
@@ -268,89 +265,70 @@ export async function fetchSuperAdminOverview(): Promise<SuperAdminOverviewData>
 
   const [
     schoolsSnap,
-    usersSnap,
     programsSnap,
-    membersSnap,
-    workloadsSnap,
-    usageSnap,
+    statsSnap,
     feedbackSnap,
-    supportFeedbackSnap,
-    loginActivitySnap,
-    tournamentsSnap
+    supportFeedbackSnap
   ] = await Promise.all([
     getDocs(collection(db, 'schools')).catch(err => handleFirestoreError(err, OperationType.LIST, 'schools')),
-    getDocs(collection(db, 'users')).catch(err => handleFirestoreError(err, OperationType.LIST, 'users')),
     getDocs(collection(db, 'academic_programs')).catch(err => handleFirestoreError(err, OperationType.LIST, 'academic_programs')),
-    getDocs(collection(db, 'schoolMembers')).catch(err => handleFirestoreError(err, OperationType.LIST, 'schoolMembers')),
-    getDocs(collection(db, 'workloads')).catch(() => null),
-    getDocs(query(collection(db, 'usage_events'), orderBy('timestamp', 'desc'), limit(1000))).catch(() => null),
+    getDocs(collection(db, 'school_registration_stats')).catch(() => null),
     getDocs(query(collection(db, 'teacher_feedback'), orderBy('createdAt', 'desc'), limit(200))).catch(() => null),
-    getDocs(query(collection(db, 'system_logs'), where('category', '==', 'USER_FEEDBACK'), limit(100))).catch(() => null),
-    getDocs(query(collection(db, 'login_activity'), orderBy('timestamp', 'desc'), limit(1000))).catch(() => null),
-    getDocs(collection(db, 'tournaments')).catch(() => null)
+    getDocs(query(collection(db, 'system_logs'), where('category', '==', 'USER_FEEDBACK'), limit(100))).catch(() => null)
   ]);
 
-  const schools: School[] = schoolsSnap.docs.map(d => ({ id: d.id, ...(d.data() as Omit<School, 'id'>) }));
-  const rawUsers = usersSnap.docs.map(d => ({ uid: d.id, ...d.data() }));
-  const academicPrograms = programsSnap.docs.map(d => ({ id: d.id, ...d.data() }));
-
-  const allMembers: SchoolMember[] = membersSnap.docs.map(d => ({
-    uid: d.id,
-    ...(d.data() as Omit<SchoolMember, 'uid'>)
-  }));
-
-  // Count workloads per schoolId without inspecting any student data
-  const workloadCountsBySchool = new Map<string, number>();
-  if (workloadsSnap) {
-    workloadsSnap.docs.forEach(d => {
-      const sId = d.data()?.schoolId;
-      if (sId) {
-        workloadCountsBySchool.set(sId, (workloadCountsBySchool.get(sId) || 0) + 1);
-      }
+  const statsByScopeId = new Map<string, { studentCount: number; updatedAt?: string }>();
+  if (statsSnap) {
+    statsSnap.docs.forEach(d => {
+      const data = d.data() as any;
+      statsByScopeId.set(d.id, {
+        studentCount: Math.max(0, Math.round(Number(data.studentCount) || 0)),
+        updatedAt: typeof data.updatedAt === 'string' ? data.updatedAt : undefined
+      });
     });
   }
 
-  // Group assigned teachers by schoolId
-  const membersBySchool = new Map<string, SchoolMember[]>();
-  const schoolIdSet = new Set(schools.map(s => s.id));
-  const unassignedTeachers: SchoolMember[] = [];
+  const schoolRows: RegisteredInstitutionSummary[] = schoolsSnap.docs.map(d => {
+    const raw = d.data() as any;
+    const stat = statsByScopeId.get(d.id);
+    return {
+      id: d.id,
+      name: cleanStr(raw.name, 200) || 'Registered School',
+      workspaceType: 'school',
+      studentCount: stat ? stat.studentCount : null,
+      statsSynced: Boolean(stat),
+      createdAt: typeof raw.createdAt === 'string' ? raw.createdAt : undefined,
+      statsUpdatedAt: stat?.updatedAt
+    };
+  });
 
-  allMembers.forEach(m => {
-    if (m.schoolId && schoolIdSet.has(m.schoolId)) {
-      const list = membersBySchool.get(m.schoolId) || [];
-      list.push(m);
-      membersBySchool.set(m.schoolId, list);
-    } else {
-      unassignedTeachers.push(m);
+  const academyRows: RegisteredInstitutionSummary[] = programsSnap.docs.map(d => {
+    const raw = d.data() as any;
+    const stat = statsByScopeId.get(d.id);
+    return {
+      id: d.id,
+      name: cleanStr(raw.programName, 200) || 'Sports Academy',
+      workspaceType: 'academy',
+      sport: cleanStr(raw.sport, 80) || undefined,
+      studentCount: stat ? stat.studentCount : null,
+      statsSynced: Boolean(stat),
+      createdAt: typeof raw.createdAt === 'string' ? raw.createdAt : undefined,
+      statsUpdatedAt: stat?.updatedAt
+    };
+  });
+
+  const institutions = [...schoolRows, ...academyRows].sort((a, b) =>
+    (b.createdAt || '').localeCompare(a.createdAt || '')
+  );
+
+  let totalRegisteredStudents = 0;
+  let syncedInstitutionsCount = 0;
+  institutions.forEach(inst => {
+    if (inst.statsSynced && inst.studentCount !== null) {
+      totalRegisteredStudents += inst.studentCount;
+      syncedInstitutionsCount += 1;
     }
   });
-
-  const schoolsWithTeachers: SchoolWithTeachers[] = schools
-    .map(school => {
-      const assigned = membersBySchool.get(school.id) || [];
-      const adminCount = assigned.filter(m => m.role === 'admin').length;
-      const teacherCount = assigned.filter(m => m.role !== 'admin').length;
-      return {
-        school,
-        assignedTeachers: assigned,
-        adminCount,
-        teacherCount,
-        workloadsCount: workloadCountsBySchool.get(school.id) || 0
-      };
-    })
-    .sort((a, b) => b.assignedTeachers.length - a.assignedTeachers.length);
-
-  // Total coaches assigned across Coaching Academies
-  let totalAcademyCoaches = 0;
-  academicPrograms.forEach((prog: any) => {
-    const coachEmails = Array.isArray(prog.coachEmails) ? prog.coachEmails.length : 0;
-    const teachersList = Array.isArray(prog.teachersList) ? prog.teachersList.length : 0;
-    totalAcademyCoaches += Math.max(1, coachEmails, teachersList);
-  });
-
-  const usageEvents: UsageEventRecord[] = usageSnap
-    ? usageSnap.docs.map(d => ({ id: d.id, ...(d.data() as Omit<UsageEventRecord, 'id'>) }))
-    : [];
 
   // Merge primary teacher_feedback + legacy USER_FEEDBACK from system_logs
   const primaryFeedback: TeacherFeedbackRecord[] = feedbackSnap
@@ -387,34 +365,12 @@ export async function fetchSuperAdminOverview(): Promise<SuperAdminOverviewData>
     (b.createdAt || '').localeCompare(a.createdAt || '')
   );
 
-  const loginActivity: LoginActivityRecord[] = loginActivitySnap
-    ? loginActivitySnap.docs.map(d => ({ id: d.id, ...(d.data() as Omit<LoginActivityRecord, 'id'>) }))
-    : [];
-
-  const tournaments = tournamentsSnap
-    ? tournamentsSnap.docs.map(d => ({ id: d.id, ...d.data() }))
-    : [];
-
-  const registeredUsers = reconcileRegisteredUsers({
-    users: rawUsers,
-    schoolMembers: allMembers,
-    schools,
-    academicPrograms,
-    loginActivity,
-    usageEvents,
-    feedbackList,
-    tournaments
-  });
-
   return {
-    schoolsWithTeachers,
-    unassignedTeachers,
-    totalAssignedTeachers: allMembers.length,
-    registeredUsers,
-    academicPrograms,
-    totalAcademyCoaches,
-    usageEvents,
-    feedbackList,
-    loginActivity
+    institutions,
+    totalSchools: schoolRows.length,
+    totalAcademies: academyRows.length,
+    totalRegisteredStudents,
+    syncedInstitutionsCount,
+    feedbackList
   };
 }

@@ -144,7 +144,7 @@ export const PracticalAssessmentHub: React.FC = () => {
           const schoolMember = await fitnessService.getSchoolMember(authenticatedUid);
           setUserProfile(schoolMember);
           schoolId = schoolMember?.schoolId;
-          isAdmin = schoolMember?.role === 'admin' || fitnessService.isSuperAdmin();
+          isAdmin = schoolMember?.role === 'admin';
 
           if (schoolId) {
             const s = await fitnessService.getSchool(schoolId);
@@ -192,7 +192,7 @@ export const PracticalAssessmentHub: React.FC = () => {
       const authenticatedUid = auth.currentUser?.uid || null;
       const currentTeacherId = authenticatedUid || 'guest_teacher';
       const schoolMember = authenticatedUid ? await fitnessService.getSchoolMember(authenticatedUid) : null;
-      const schoolId = schoolMember?.schoolId || (authenticatedUid ? `personal_${authenticatedUid}` : 'master_registry');
+      const schoolId = schoolMember?.schoolId || (authenticatedUid ? `personal_${authenticatedUid}` : 'personal_guest');
 
       const sampleGrade12: Student[] = [
         { id: `std_1201_${Date.now()}`, rollNumber: '1201', name: 'Aarav Sharma', grade: '12', section: 'A', gender: 'Male', age: 17, schoolId, teacherId: currentTeacherId, attendance: 95, performance: 'Excellent' },

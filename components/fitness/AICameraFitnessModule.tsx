@@ -59,7 +59,7 @@ import { audioCueEngine } from '../../utils/audioCueEngine.ts';
 import { downloadCsvFile } from '../../utils/safeBrowser.ts';
 import { fitnessService, SchoolMember, Student } from '../../services/fitnessService.ts';
 import { auth } from '../../services/firebase.ts';
-import { FitnessResult, isBrandSuperAdmin } from '../../types.ts';
+import { FitnessResult } from '../../types.ts';
 
 export interface AICameraFitnessModuleProps {
   onSaveAssessment?: (payload: SAIAssessmentAuditPayload) => void | Promise<void>;
@@ -1225,11 +1225,7 @@ export const AICameraFitnessModule: React.FC<AICameraFitnessModuleProps> = ({
     const resolvedSchoolId =
       matchedStudent?.schoolId ||
       dbUserProfile?.schoolId ||
-      (auth.currentUser
-        ? isBrandSuperAdmin(auth.currentUser.email)
-          ? 'master_registry'
-          : `personal_${auth.currentUser.uid}`
-        : undefined);
+      (auth.currentUser ? `personal_${auth.currentUser.uid}` : undefined);
 
     return buildAssessmentAuditPayload({
       studentId: matchedStudent?.id,
@@ -1292,7 +1288,7 @@ export const AICameraFitnessModule: React.FC<AICameraFitnessModuleProps> = ({
         const effectiveSchoolId =
           matchedStudent.schoolId ||
           dbUserProfile?.schoolId ||
-          (isBrandSuperAdmin(auth.currentUser?.email) ? 'master_registry' : `personal_${currentUid}`);
+          `personal_${currentUid}`;
 
         const firestoreResults = buildFirestoreResultsFromAICamera({
           payload: step3AuditPayload,

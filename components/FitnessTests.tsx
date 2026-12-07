@@ -873,15 +873,7 @@ const FitnessTests: React.FC<FitnessTestsProps> = ({
     if (!auth.currentUser || !selectedTest || !testValue) return;
 
     const student = students.find(s => s.id === selectedStudentId);
-    let schoolId = student?.schoolId || userProfile?.schoolId;
-
-    if (!schoolId) {
-      if (isAdminUser(auth.currentUser.email)) {
-        schoolId = 'master_registry';
-      } else {
-        schoolId = `personal_${auth.currentUser.uid}`;
-      }
-    }
+    const schoolId = student?.schoolId || userProfile?.schoolId || `personal_${auth.currentUser.uid}`;
 
     setLoading(true);
     try {
@@ -939,17 +931,9 @@ const FitnessTests: React.FC<FitnessTestsProps> = ({
       });
 
       // Save to school database if student is selected
-      if (selectedStudentId || userProfile?.schoolId || isAdminUser(auth.currentUser.email)) {
+      if (selectedStudentId || userProfile?.schoolId) {
         const student = students.find(s => s.id === selectedStudentId);
-        let schoolId = student?.schoolId || userProfile?.schoolId;
-        
-        if (!schoolId) {
-          if (isAdminUser(auth.currentUser.email)) {
-            schoolId = 'master_registry';
-          } else {
-            schoolId = `personal_${auth.currentUser.uid}`;
-          }
-        }
+        const schoolId = student?.schoolId || userProfile?.schoolId || `personal_${auth.currentUser.uid}`;
 
         const existing = findSavedResult(selectedStudentId || 'manual_entry', selectedTest?.id || '', selectedTest?.name || '', selectedTerm, allResults);
         const resultId = existing ? existing.id : (selectedStudentId ? `${selectedStudentId}_${selectedTest?.id}_${selectedTerm.replace(/\s+/g, '_')}` : Math.random().toString(36).substr(2, 9));
@@ -1026,10 +1010,7 @@ const FitnessTests: React.FC<FitnessTestsProps> = ({
 
     try {
       for (const student of filteredStudentsForSelect) {
-        let schoolId = student.schoolId || userProfile?.schoolId;
-        if (!schoolId) {
-          schoolId = isAdminUser(auth.currentUser.email) ? 'master_registry' : `personal_${auth.currentUser.uid}`;
-        }
+        const schoolId = student.schoolId || userProfile?.schoolId || `personal_${auth.currentUser.uid}`;
 
         for (const testItem of currentTests) {
           const cellKey = `${student.id}_${testItem.id}`;
@@ -1090,10 +1071,7 @@ const FitnessTests: React.FC<FitnessTestsProps> = ({
     if (currentTests.length === 0) return;
 
     try {
-      let schoolId = student.schoolId || userProfile?.schoolId;
-      if (!schoolId) {
-        schoolId = isAdminUser(auth.currentUser.email) ? 'master_registry' : `personal_${auth.currentUser.uid}`;
-      }
+      const schoolId = student.schoolId || userProfile?.schoolId || `personal_${auth.currentUser.uid}`;
 
       let rowSavedCount = 0;
       for (const t of currentTests) {

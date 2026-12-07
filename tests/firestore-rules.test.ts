@@ -8,7 +8,7 @@ import {
   assertSucceeds,
   assertFails
 } from "@firebase/rules-unit-testing";
-import { doc, getDoc, setDoc, updateDoc, deleteDoc } from "firebase/firestore";
+import { doc, getDoc, getDocs, collection, setDoc, updateDoc, deleteDoc } from "firebase/firestore";
 
 describe("SmartPE Firestore Security Rules Emulator Tests", () => {
   let testEnv: RulesTestEnvironment;
@@ -758,6 +758,158 @@ describe("SmartPE Firestore Security Rules Emulator Tests", () => {
         updatedAt: "2026-12-05T08:00:00.000Z"
       })
     );
+  });
+
+  it("25. Super Admin is DENIED reading/listing students, results, teams, academy athletes/assessments, workloads, login_activity, and usage_events", async () => {
+    const superDb = testEnv.authenticatedContext("super_admin", {
+      email: "alsamy36@gmail.com",
+      email_verified: true
+    }).firestore();
+
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      const adminDb = context.firestore();
+      await setDoc(doc(adminDb, "students", "stu_1"), {
+        id: "stu_1",
+        schoolId: "school_other",
+        name: "Private Student"
+      });
+      await setDoc(doc(adminDb, "results", "res_1"), {
+        id: "res_1",
+        schoolId: "school_other",
+        studentId: "stu_1"
+      });
+      await setDoc(doc(adminDb, "teams", "team_1"), {
+        id: "team_1",
+        schoolId: "school_other",
+        name: "Grade 6A"
+      });
+      await setDoc(doc(adminDb, "academic_athletes", "ath_1"), {
+        id: "ath_1",
+        programId: "prog_other",
+        name: "Private Athlete"
+      });
+      await setDoc(doc(adminDb, "academic_assessments", "ass_1"), {
+        id: "ass_1",
+        programId: "prog_other",
+        athleteId: "ath_1"
+      });
+      await setDoc(doc(adminDb, "workloads", "wk_1"), {
+        id: "wk_1",
+        schoolId: "school_other"
+      });
+      await setDoc(doc(adminDb, "login_activity", "log_1"), {
+        id: "log_1",
+        uid: "teacher_other"
+      });
+      await setDoc(doc(adminDb, "usage_events", "evt_1"), {
+        id: "evt_1",
+        uid: "teacher_other"
+      });
+    });
+
+    await assertFails(getDoc(doc(superDb, "students", "stu_1")));
+    await assertFails(getDocs(collection(superDb, "students")));
+    await assertFails(getDoc(doc(superDb, "results", "res_1")));
+    await assertFails(getDoc(doc(superDb, "teams", "team_1")));
+    await assertFails(getDoc(doc(superDb, "academic_athletes", "ath_1")));
+    await assertFails(getDoc(doc(superDb, "academic_assessments", "ass_1")));
+    await assertFails(getDoc(doc(superDb, "workloads", "wk_1")));
+    await assertFails(getDoc(doc(superDb, "login_activity", "log_1")));
+    await assertFails(getDoc(doc(superDb, "usage_events", "evt_1")));
+    await assertFails(getDoc(doc(superDb, "unmatched_collection", "secret_doc")));
+  });
+
+  it("26. Cross-school and cross-academy reads are strictly denied for external users", async () => {
+    const teacherSchoolA = testEnv.authenticatedContext("teacher_a", {
+      email: "teacher@schoola.edu.in",
+      email_verified: true
+    }).firestore();
+
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      const adminDb = context.firestore();
+      await setDoc(doc(adminDb, "schoolMembers", "teacher_a"), {
+        uid: "teacher_a",
+        schoolId: "school_a",
+        role: "teacher"
+      });
+      await setDoc(doc(adminDb, "results", "res_school_b"), {
+        id: "res_school_b",
+        schoolId: "school_b",
+        studentId: "stu_b"
+      });
+      await setDoc(doc(adminDb, "academic_athletes", "ath_prog_b"), {
+        id: "ath_prog_b",
+        programId: "prog_b",
+        createdByCoachId: "coach_b"
+      });
+    });
+
+    await assertFails(getDoc(doc(teacherSchoolA, "results", "res_school_b")));
+    await assertFails(getDoc(doc(teacherSchoolA, "academic_athletes", "ath_prog_b")));
+  });
+
+  it("27. school_registration_stats enforces zero-PII schema, school-member writes, and Super Admin read-only counts", async () => {
+    const schoolMemberDb = testEnv.authenticatedContext("teacher_s1", {
+      email: "pe@school1.edu.in",
+      email_verified: true
+    }).firestore();
+    const outsiderDb = testEnv.authenticatedContext("outsider_uid", {
+      email: "outsider@school2.edu.in",
+      email_verified: true
+    }).firestore();
+    const superDb = testEnv.authenticatedContext("super_admin", {
+      email: "alsamy36@gmail.com",
+      email_verified: true
+    }).firestore();
+
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      const adminDb = context.firestore();
+      await setDoc(doc(adminDb, "schoolMembers", "teacher_s1"), {
+        uid: "teacher_s1",
+        schoolId: "school_1",
+        role: "teacher"
+      });
+    });
+
+    // Outsider cannot write School 1 stats
+    await assertFails(
+      setDoc(doc(outsiderDb, "school_registration_stats", "school_1"), {
+        scopeId: "school_1",
+        institutionName: "School One",
+        workspaceType: "school",
+        studentCount: 42,
+        updatedAt: "2026-12-07T00:00:00.000Z"
+      })
+    );
+
+    // Member cannot include PII fields like studentNames or teacherEmail
+    await assertFails(
+      setDoc(doc(schoolMemberDb, "school_registration_stats", "school_1"), {
+        scopeId: "school_1",
+        institutionName: "School One",
+        workspaceType: "school",
+        studentCount: 42,
+        studentNames: ["Alice", "Bob"],
+        updatedAt: "2026-12-07T00:00:00.000Z"
+      })
+    );
+
+    // Valid zero-PII stat write by school member succeeds
+    await assertSucceeds(
+      setDoc(doc(schoolMemberDb, "school_registration_stats", "school_1"), {
+        scopeId: "school_1",
+        institutionName: "School One",
+        workspaceType: "school",
+        studentCount: 42,
+        updatedAt: "2026-12-07T00:00:00.000Z",
+        updatedByUid: "teacher_s1"
+      })
+    );
+
+    // Super Admin can read numeric count & institution name, and outsider cannot
+    const superSnap = await assertSucceeds(getDoc(doc(superDb, "school_registration_stats", "school_1")));
+    assert.equal(superSnap.data()?.studentCount, 42);
+    await assertFails(getDoc(doc(outsiderDb, "school_registration_stats", "school_1")));
   });
 });
 

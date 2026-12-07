@@ -33,7 +33,7 @@ import {
 import { motion, AnimatePresence } from 'motion/react';
 import { jsPDF } from 'jspdf';
 import { fitnessService, Student, SchoolMember, FitnessResult } from '../services/fitnessService.ts';
-import { PracticalAssessment, isBrandSuperAdmin } from '../types.ts';
+import { PracticalAssessment } from '../types.ts';
 import { isGradeMatching } from './PracticalAssessmentHub.tsx';
 import { auth } from '../services/firebase.ts';
 import { toast } from '../services/toast.ts';
@@ -76,8 +76,7 @@ const StudentManagement: React.FC<StudentManagementProps> = ({ onNavigate, onSel
   const [seedingDemoSchool, setSeedingDemoSchool] = useState(false);
   const searchContainerRef = useRef<HTMLDivElement>(null);
 
-  const isSuperAdmin = isBrandSuperAdmin(auth.currentUser?.email);
-  const isAdmin = isSuperAdmin || userProfile?.role === 'admin';
+  const isAdmin = userProfile?.role === 'admin' || !userProfile?.schoolId || userProfile.schoolId.startsWith('personal_');
 
   // Close predictive dropdown when clicking outside
   useEffect(() => {
@@ -127,10 +126,7 @@ Kabir Dutt,1203,12,B,Male,18`;
       
       const newStudents: Student[] = [];
       
-      let schoolId = userProfile?.schoolId;
-      if (!schoolId) {
-        schoolId = isSuperAdmin ? 'master_registry' : `personal_${auth.currentUser?.uid}`;
-      }
+      const schoolId = userProfile?.schoolId || `personal_${auth.currentUser?.uid}`;
       
       // Skip header
       for (let i = 1; i < lines.length; i++) {
@@ -195,7 +191,7 @@ Kabir Dutt,1203,12,B,Male,18`;
         const profile = await fitnessService.getSchoolMember(auth.currentUser.uid);
         setUserProfile(profile);
 
-        const isAdmin = profile?.role === 'admin' || isSuperAdmin;
+        const isAdmin = profile?.role === 'admin';
         const schoolId = profile?.schoolId;
 
         // Subscribe to students (Super Admin will get all via service logic)
@@ -298,10 +294,7 @@ Kabir Dutt,1203,12,B,Male,18`;
     }
 
     try {
-      let schoolId = userProfile?.schoolId;
-      if (!schoolId) {
-        schoolId = isSuperAdmin ? 'master_registry' : `personal_${auth.currentUser?.uid}`;
-      }
+      const schoolId = userProfile?.schoolId || `personal_${auth.currentUser?.uid}`;
 
       const student: Student = {
         ...newStudent as Student,
@@ -402,7 +395,7 @@ Kabir Dutt,1203,12,B,Male,18`;
     setSeedingGrade12(true);
     try {
       const currentTeacherId = auth.currentUser?.uid || 'guest_teacher';
-      const schoolId = userProfile?.schoolId || (auth.currentUser ? `personal_${auth.currentUser.uid}` : 'master_registry');
+      const schoolId = userProfile?.schoolId || (auth.currentUser ? `personal_${auth.currentUser.uid}` : 'personal_guest');
 
       const sampleGrade12: Student[] = [
         { id: `std_1201_${Date.now()}`, rollNumber: '1201', name: 'Aarav Sharma', grade: '12', section: 'A', gender: 'Male', age: 17, schoolId, teacherId: currentTeacherId, attendance: 95, performance: 'Excellent' },
@@ -433,7 +426,7 @@ Kabir Dutt,1203,12,B,Male,18`;
     setSeedingDemoSchool(true);
     try {
       const currentTeacherId = auth.currentUser?.uid || 'guest_teacher';
-      const schoolId = userProfile?.schoolId || (auth.currentUser ? `personal_${auth.currentUser.uid}` : 'master_registry');
+      const schoolId = userProfile?.schoolId || (auth.currentUser ? `personal_${auth.currentUser.uid}` : 'personal_guest');
 
       const demoStudents: Student[] = [
         // Primary - Class 5
@@ -608,8 +601,8 @@ Kabir Dutt,1203,12,B,Male,18`;
       let allResults: FitnessResult[] = [];
       if (auth.currentUser) {
         const teacherId = auth.currentUser.uid;
-        const schoolId = userProfile?.schoolId || (isSuperAdmin ? 'master_registry' : `personal_${teacherId}`);
-        allResults = await fitnessService.getAllSchoolResultsOnce(teacherId, schoolId, userProfile?.role === 'admin' || isSuperAdmin);
+        const schoolId = userProfile?.schoolId || `personal_${teacherId}`;
+        allResults = await fitnessService.getAllSchoolResultsOnce(teacherId, schoolId, userProfile?.role === 'admin');
       }
 
       // Group results by studentId
@@ -632,7 +625,7 @@ Kabir Dutt,1203,12,B,Male,18`;
       const margin = 12;
       const contentWidth = pageWidth - (margin * 2); // 186
 
-      const schoolName = userProfile?.schoolName || (isSuperAdmin ? 'CBSE SMART PE MASTER ACADEMY' : 'CBSE AFFILIATED PE DEPARTMENT');
+      const schoolName = userProfile?.schoolName || 'CBSE AFFILIATED PE DEPARTMENT';
 
       selectedList.forEach((student, index) => {
         setBulkProgressText(`Generating Report Card ${index + 1} of ${selectedList.length}: ${student.name}...`);

@@ -247,12 +247,21 @@ export const offlineCacheService = {
     }
   },
 
-  // Retrieve cached student directory
-  getStudentsFromOfflineCache: (): Student[] => {
+  // Retrieve cached student directory (optionally scoped strictly to a schoolId)
+  getStudentsFromOfflineCache: (schoolId?: string): Student[] => {
     try {
       const data = localStorage.getItem(OFFLINE_STUDENTS_KEY);
       if (!data) return [];
-      return JSON.parse(data) as Student[];
+      const parsed = JSON.parse(data) as Student[];
+      if (!Array.isArray(parsed)) return [];
+      if (!schoolId) return parsed;
+      return parsed.filter((s) => {
+        if (s.schoolId === schoolId) return true;
+        if (!s.schoolId && schoolId.startsWith('personal_')) {
+          return s.teacherId === schoolId.replace('personal_', '');
+        }
+        return false;
+      });
     } catch (e) {
       console.error('Failed to read offline students cache:', e);
       return [];
@@ -405,13 +414,49 @@ export const offlineCacheService = {
     };
   },
 
+  // Purge any cross-tenant or legacy __super_all__ offline caches when Super Admin signs in
+  clearSuperAdminCrossTenantCache: (currentUid?: string): void => {
+    try {
+      localStorage.removeItem(OFFLINE_STUDENTS_KEY);
+      localStorage.removeItem(OFFLINE_LAST_SYNC_KEY);
+      localStorage.removeItem(PENDING_STUDENTS_KEY);
+      localStorage.removeItem(`${OFFLINE_RESULTS_PREFIX}__super_all__`);
+      localStorage.removeItem('smartpe_practical_assessments');
+      localStorage.removeItem('smartpe_composite_evaluations');
+      localStorage.removeItem('smartpe_academic_athletes_v1');
+      localStorage.removeItem('smartpe_academic_assessments_v1');
+      localStorage.removeItem('smartpe_academic_program');
+      localStorage.removeItem('smartpe_school_name');
+      localStorage.removeItem('smartpe_school_logo');
+
+      const ownPersonalPrefix = currentUid ? `${OFFLINE_RESULTS_PREFIX}personal_${currentUid}` : '';
+      const keysToRemove: string[] = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (!key) continue;
+        if (key.startsWith(OFFLINE_RESULTS_PREFIX) && (!ownPersonalPrefix || key !== ownPersonalPrefix)) {
+          keysToRemove.push(key);
+        }
+      }
+      keysToRemove.forEach((k) => localStorage.removeItem(k));
+    } catch (e) {
+      console.warn('Failed to clear Super Admin cross-tenant offline cache:', e);
+    }
+  },
+
   // Clear cached student records, fitness results, member profile, and school branding on logout
   clearSensitiveCacheOnLogout: (): void => {
     try {
       localStorage.removeItem(OFFLINE_STUDENTS_KEY);
       localStorage.removeItem(OFFLINE_LAST_SYNC_KEY);
+      localStorage.removeItem(PENDING_STUDENTS_KEY);
       localStorage.removeItem('smartpe_school_name');
       localStorage.removeItem('smartpe_school_logo');
+      localStorage.removeItem('smartpe_practical_assessments');
+      localStorage.removeItem('smartpe_composite_evaluations');
+      localStorage.removeItem('smartpe_academic_athletes_v1');
+      localStorage.removeItem('smartpe_academic_assessments_v1');
+      localStorage.removeItem('smartpe_academic_program');
 
       const keysToRemove: string[] = [];
       for (let i = 0; i < localStorage.length; i++) {

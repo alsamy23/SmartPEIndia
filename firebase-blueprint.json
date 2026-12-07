@@ -476,6 +476,21 @@
         "createdAt": { "type": "string", "maxLength": 64 }
       },
       "required": ["email", "assignedCourt", "addedByUid", "createdAt"]
+    },
+    "SchoolRegistrationStat": {
+      "title": "SchoolRegistrationStat",
+      "description": "Zero-PII registered institution summary containing only institution name, workspace type, and numeric student registration count",
+      "type": "object",
+      "properties": {
+        "scopeId": { "type": "string", "maxLength": 160 },
+        "institutionName": { "type": "string", "maxLength": 200 },
+        "workspaceType": { "type": "string", "enum": ["school", "academy"] },
+        "studentCount": { "type": "number" },
+        "createdAt": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "maxLength": 64 },
+        "updatedByUid": { "type": "string", "maxLength": 160 }
+      },
+      "required": ["scopeId", "institutionName", "workspaceType", "studentCount", "updatedAt"]
     }
   },
   "firestore": {
@@ -497,6 +512,7 @@
     "/login_activity/{logId}": { "schema": "LoginActivity", "description": "User sign-in activity logs" },
     "/workloads/{workloadId}": { "schema": "DepartmentWorkload", "description": "Teacher workload schedules and curriculum setups" },
     "/sportsDays/{schoolId}": { "schema": "SportsDay", "description": "Sports Day tracker data for schools" },
+    "/school_registration_stats/{scopeId}": { "schema": "SchoolRegistrationStat", "description": "Zero-PII registered institution name and student count summaries" },
     "/usage_events/{eventId}": { "schema": "UsageEvent", "description": "Sanitized educator tool usage and download events" },
     "/teacher_feedback/{feedbackId}": { "schema": "TeacherFeedback", "description": "Teacher feedback and ratings for Super Admin review" },
     "/tournaments/{tournamentId}": { "schema": "LiveTournament", "description": "Published live tournaments (public read when isPublicLive is true, zero PII)" },

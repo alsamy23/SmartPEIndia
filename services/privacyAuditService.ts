@@ -336,6 +336,16 @@ export const privacyAuditService = {
       }
 
       try {
+        const statRef = doc(db, 'school_registration_stats', schoolId);
+        if ((await getDoc(statRef)).exists()) {
+          await deleteDoc(statRef);
+          collectionsCleared.push('school_registration_stats');
+        }
+      } catch (err) {
+        console.warn('Could not delete school_registration_stats doc:', err);
+      }
+
+      try {
         const schoolRef = doc(db, 'schools', schoolId);
         const schoolSnap = await getDoc(schoolRef);
         if (schoolSnap.exists()) {
@@ -511,6 +521,16 @@ export const privacyAuditService = {
       deletedRecordsCount,
       scope: 'academy_program_deleted'
     });
+
+    try {
+      const statRef = doc(db, 'school_registration_stats', programId);
+      if ((await getDoc(statRef)).exists()) {
+        await deleteDoc(statRef);
+        collectionsCleared.push('school_registration_stats');
+      }
+    } catch (err) {
+      console.warn('Could not delete academy registration stat doc:', err);
+    }
 
     try {
       const progRef = doc(db, 'academic_programs', programId);

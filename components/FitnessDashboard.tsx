@@ -16,8 +16,7 @@ import {
   Download
 } from 'lucide-react';
 import { motion } from 'motion/react';
-import { fitnessService, FitnessResult, Team, Student, SchoolMember, School } from '../services/fitnessService.ts';
-import { isBrandSuperAdmin, BRAND_EMAILS } from '../types';
+import { fitnessService, FitnessResult, Team, Student, SchoolMember } from '../services/fitnessService.ts';
 import { auth } from '../services/firebase.ts';
 import { toast } from '../services/toast.ts';
 import { downloadCsvFile } from '../utils/safeBrowser.ts';
@@ -31,12 +30,9 @@ const FitnessDashboard: React.FC<FitnessDashboardProps> = ({ onNavigate, onSelec
   const [results, setResults] = useState<FitnessResult[]>([]);
   const [teams, setTeams] = useState<Team[]>([]);
   const [students, setStudents] = useState<Student[]>([]);
-  const [schools, setSchools] = useState<School[]>([]);
   const [loading, setLoading] = useState(true);
   const [userProfile, setUserProfile] = useState<SchoolMember | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
-
-  const isSuperAdmin = isBrandSuperAdmin(auth.currentUser?.email);
 
   useEffect(() => {
     let unsubResults: (() => void) | undefined;
@@ -53,12 +49,7 @@ const FitnessDashboard: React.FC<FitnessDashboardProps> = ({ onNavigate, onSelec
         const profile = await fitnessService.getSchoolMember(auth.currentUser.uid);
         setUserProfile(profile);
 
-        if (isSuperAdmin) {
-          const allSchools = await fitnessService.getAllSchools();
-          setSchools(allSchools);
-        }
-
-        const isAdmin = profile?.role === 'admin' || isSuperAdmin;
+        const isAdmin = profile?.role === 'admin';
         const schoolId = profile?.schoolId;
 
         unsubResults = fitnessService.subscribeToResults(
@@ -123,11 +114,6 @@ const FitnessDashboard: React.FC<FitnessDashboardProps> = ({ onNavigate, onSelec
   const getStudentName = (id: string) => {
     const student = students.find(s => s.id === id);
     if (!student) return `Student ${id.substring(0, 4)}`;
-    
-    if (isSuperAdmin) {
-      const school = schools.find(s => s.id === student.schoolId);
-      return `${student.name} (${school?.name || 'Manual'})`;
-    }
     return student.name;
   };
 
@@ -142,7 +128,7 @@ const FitnessDashboard: React.FC<FitnessDashboardProps> = ({ onNavigate, onSelec
         (r.rating || '').toLowerCase().includes(q)
       );
     });
-  }, [results, students, schools, searchQuery, isSuperAdmin]);
+  }, [results, students, searchQuery]);
 
   const handleExportCSV = () => {
     if (results.length === 0) {
@@ -179,10 +165,10 @@ const FitnessDashboard: React.FC<FitnessDashboardProps> = ({ onNavigate, onSelec
         <div>
           <div className="flex items-center space-x-2 text-indigo-600 mb-1">
             <div className="w-2 h-2 bg-emerald-500 rounded-full animate-pulse" />
-            <span className="text-[10px] font-black uppercase tracking-widest">{isSuperAdmin ? 'Global Platform' : 'Live Results'}</span>
+            <span className="text-[10px] font-black uppercase tracking-widest">Live Results</span>
           </div>
-          <h2 className="text-4xl font-black text-slate-900 uppercase tracking-tighter">{isSuperAdmin ? 'Super Admin Dashboard' : 'School Overview'}</h2>
-          <p className="text-slate-500 font-medium">{isSuperAdmin ? `Full platform oversight for ${auth.currentUser?.email || BRAND_EMAILS.admin}` : 'Real-time fitness data from every student in your school.'}</p>
+          <h2 className="text-4xl font-black text-slate-900 uppercase tracking-tighter">School Overview</h2>
+          <p className="text-slate-500 font-medium">Real-time fitness data from every student in your school.</p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <button 

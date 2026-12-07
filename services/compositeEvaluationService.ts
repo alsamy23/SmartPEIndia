@@ -26,7 +26,6 @@ import {
   calculateTestScoreAndLevel,
   extractNeutralBMIHistory
 } from './physicalDevelopmentEngine.ts';
-import { isBrandSuperAdmin } from '../types.ts';
 
 // =========================================================================
 // 1. PRESETS & SPORT SKILL CATALOG (1 TO 8 SKILLS PER SPORT)
@@ -527,26 +526,20 @@ export const compositeEvaluationService = {
     isAdmin: boolean,
     callback: (list: CompositeTermEvaluation[]) => void
   ): (() => void) => {
-    // Seed immediately from local cache for crisp UX
-    callback(readLocalEvaluations());
+    const scopeMatches = (item: CompositeTermEvaluation) =>
+      schoolId ? item.schoolId === schoolId : item.teacherId === teacherId;
+
+    // Seed immediately from tenant-scoped local cache for crisp UX
+    callback(readLocalEvaluations().filter(scopeMatches));
 
     if (!auth.currentUser) {
       return () => {};
     }
 
     const colRef = collection(db, 'composite_evaluations');
-    const isSuper = isBrandSuperAdmin(auth.currentUser?.email);
-    let q;
-
-    if (isSuper) {
-      q = query(colRef);
-    } else if (isAdmin && schoolId) {
-      q = query(colRef, where('schoolId', '==', schoolId));
-    } else if (schoolId) {
-      q = query(colRef, where('schoolId', '==', schoolId));
-    } else {
-      q = query(colRef, where('teacherId', '==', teacherId));
-    }
+    const q = schoolId
+      ? query(colRef, where('schoolId', '==', schoolId))
+      : query(colRef, where('teacherId', '==', teacherId));
 
     return onSnapshot(
       q,
@@ -555,7 +548,7 @@ export const compositeEvaluationService = {
         // Merge remote + local unsynced items by updatedAt timestamp
         const mergedMap = new Map<string, CompositeTermEvaluation>();
         readLocalEvaluations().forEach(item => {
-          if (!schoolId || item.schoolId === schoolId || item.teacherId === teacherId) {
+          if (scopeMatches(item)) {
             mergedMap.set(item.id, item);
           }
         });
@@ -566,7 +559,7 @@ export const compositeEvaluationService = {
       },
       (err) => {
         logError(err, 'error', { context: 'compositeEvaluationService.subscribeToEvaluations' });
-        callback(readLocalEvaluations());
+        callback(readLocalEvaluations().filter(scopeMatches));
       }
     );
   },

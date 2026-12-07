@@ -1037,6 +1037,9 @@ const App: React.FC = () => {
       if (currentUser) {
         setIsAuthView(false); // Reset auth view when user logs in
         const isSuperAdmin = isVerifiedSuperAdminUser(currentUser);
+        if (isSuperAdmin) {
+          offlineCacheService.clearSuperAdminCrossTenantCache(currentUser.uid);
+        }
         const storedWorkspace = (localStorage.getItem('smartpe_active_workspace') as 'school' | 'academy') || 'school';
         setAnalyticsUser(currentUser.uid, {
           isSuperAdmin,
@@ -1113,12 +1116,19 @@ const App: React.FC = () => {
     let isMounted = true;
     const fetchBranding = async () => {
       try {
+        if (isVerifiedSuperAdminUser(user)) {
+          offlineCacheService.clearSuperAdminCrossTenantCache(user.uid);
+          if (isMounted) {
+            setSchoolBranding({ schoolName: null, schoolLogo: null });
+          }
+          return;
+        }
         const member = await fitnessService.getSchoolMember(user.uid);
         if (member && isMounted) {
           let name = member.schoolName || null;
           let logo = member.schoolLogo || null;
 
-          if (member.schoolId) {
+          if (member.schoolId && !member.schoolId.startsWith('personal_')) {
             const schoolData = await fitnessService.getSchool(member.schoolId, true);
             if (schoolData) {
               if (schoolData.name) name = schoolData.name;

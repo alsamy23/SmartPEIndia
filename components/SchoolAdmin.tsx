@@ -16,7 +16,6 @@ import {
   RefreshCw,
   Plus,
   ArrowRight,
-  Clock,
   BookOpen,
   Globe,
   Share2,
@@ -50,7 +49,6 @@ import { auth, db } from '../services/firebase.ts';
 import { SEOConfig, DEFAULT_SEO_CONFIG, loadSEOConfig, saveSEOConfig, RouteSEOOverride } from '../services/seoService.ts';
 import { DataPrivacyTab } from './privacy/DataPrivacyTab.tsx';
 import { privacyAuditService } from '../services/privacyAuditService.ts';
-import { userActivityService, LoginActivityRecord } from '../services/userActivityService.ts';
 import { callAIBase } from '../services/geminiService.ts';
 import { safeCopyToClipboard, downloadCsvFile } from '../utils/safeBrowser.ts';
 import { sendTeacherInviteEmail } from '../services/emailService.ts';
@@ -84,13 +82,11 @@ const SchoolAdmin: React.FC = () => {
   const [schoolAddressInput, setSchoolAddressInput] = useState<string>('');
   const [savingBranding, setSavingBranding] = useState<boolean>(false);
 
-  // Super Admin Directory States
-  const [registeredUsers, setRegisteredUsers] = useState<any[]>([]);
+  // Super Admin Institution Registry States (Names + Student Counts Only)
   const [academicPrograms, setAcademicPrograms] = useState<any[]>([]);
-  const [recentLogins, setRecentLogins] = useState<LoginActivityRecord[]>([]);
-  const [superAdminViewMode, setSuperAdminViewMode] = useState<'users' | 'logins'>('users');
-  const [userSearchQuery, setUserSearchQuery] = useState<string>('');
-  const [userTypeFilter, setUserTypeFilter] = useState<'all' | 'school' | 'academy' | 'personal'>('all');
+  const [institutionStatsMap, setInstitutionStatsMap] = useState<Record<string, { studentCount: number; updatedAt?: string }>>({});
+  const [directorySearchQuery, setDirectorySearchQuery] = useState<string>('');
+  const [directoryTypeFilter, setDirectoryTypeFilter] = useState<'all' | 'school' | 'academy'>('all');
   const [loadingDirectory, setLoadingDirectory] = useState<boolean>(false);
   const [deletingTargetId, setDeletingTargetId] = useState<string | null>(null);
 
@@ -143,47 +139,65 @@ const SchoolAdmin: React.FC = () => {
         const profile = await fitnessService.getSchoolMember(auth.currentUser!.uid);
         setUserProfile(profile);
 
-        let currentSchoolId = '';
-        if (isSuperAdmin) {
-          const [schools, usersList, progsList] = await Promise.all([
-            fitnessService.getAllSchools(),
-            fitnessService.getAllRegisteredUsers(),
-            fitnessService.getAllAcademicPrograms()
-          ]);
-          setAllSchools(schools);
-          setRegisteredUsers(usersList);
-          setAcademicPrograms(progsList);
+        const currentSchoolId = profile?.schoolId || (auth.currentUser?.uid ? `personal_${auth.currentUser.uid}` : '');
 
-          if (schools.length > 0) {
-            currentSchoolId = schools[0].id;
-            const schoolMembers = await fitnessService.getSchoolMembers(schools[0].id);
-            setMembers(schoolMembers);
+        if (isSuperAdmin) {
+          const [schools, progsList, statsSnap] = await Promise.all([
+            fitnessService.getAllSchools(),
+            fitnessService.getAllAcademicPrograms(),
+            getDocs(collection(db, 'school_registration_stats')).catch(() => null)
+          ]);
+          setAllSchools(schools.map(s => ({ id: s.id, name: s.name, createdAt: s.createdAt })));
+          setAcademicPrograms(progsList.map((p: any) => ({
+            id: p.id,
+            programName: p.programName,
+            sport: p.sport,
+            createdAt: p.createdAt
+          })));
+          const nextStats: Record<string, { studentCount: number; updatedAt?: string }> = {};
+          if (statsSnap) {
+            statsSnap.docs.forEach(d => {
+              const sData = d.data() as any;
+              nextStats[d.id] = {
+                studentCount: Number(sData.studentCount || 0),
+                updatedAt: sData.updatedAt
+              };
+            });
           }
-        } else if (profile) {
-          currentSchoolId = profile.schoolId;
-          const schoolMembers = await fitnessService.getSchoolMembers(profile.schoolId);
-          setMembers(schoolMembers);
+          setInstitutionStatsMap(nextStats);
         }
 
-        if (currentSchoolId) {
-          const sData = await fitnessService.getSchool(currentSchoolId, true);
+        if (profile?.schoolId) {
+          const schoolMembers = await fitnessService.getSchoolMembers(profile.schoolId);
+          setMembers(schoolMembers);
+
+          const sData = await fitnessService.getSchool(profile.schoolId, true);
           if (sData) {
             setCurrentSchool(sData);
-            setSchoolNameInput(sData.name || profile?.schoolName || '');
-            setSchoolLogoInput(sData.logoUrl || profile?.schoolLogo || '');
+            setSchoolNameInput(sData.name || profile.schoolName || '');
+            setSchoolLogoInput(sData.logoUrl || profile.schoolLogo || '');
             setSchoolAddressInput(sData.address || '');
-          } else if (profile?.schoolName) {
+          } else if (profile.schoolName) {
             setSchoolNameInput(profile.schoolName);
             if (profile.schoolLogo) setSchoolLogoInput(profile.schoolLogo);
           }
 
-          const q = query(collection(db, 'workloads'), where('schoolId', '==', currentSchoolId));
+          const q = query(collection(db, 'workloads'), where('schoolId', '==', profile.schoolId));
           const snap = await getDocs(q);
           const loadedWorkloads = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
           setWorkloads(loadedWorkloads);
+        } else {
+          setMembers([]);
+          setWorkloads([]);
+          if (isSuperAdmin) {
+            setCurrentSchool(null);
+            setSchoolNameInput('');
+            setSchoolLogoInput('');
+            setSchoolAddressInput('');
+          }
         }
 
-        // Load SEO Config using seoService
+        // Load SEO Config using strictly own school/user scope
         const seoDocId = currentSchoolId || auth.currentUser!.uid;
         const loadedConfig = await loadSEOConfig(seoDocId);
         setSeoConfig(loadedConfig);
@@ -196,15 +210,6 @@ const SchoolAdmin: React.FC = () => {
 
     fetchData().catch(err => console.error("Unhandled error in SchoolAdmin fetch:", err));
   }, [auth.currentUser?.uid]);
-
-  // Real-time login activity subscription for Super Admin
-  useEffect(() => {
-    if (!isSuperAdmin) return;
-    const unsub = userActivityService.subscribeToRecentLogins(50, (records) => {
-      setRecentLogins(records);
-    });
-    return () => unsub();
-  }, [isSuperAdmin]);
 
   // Listen to open super admin directory event
   useEffect(() => {
@@ -812,7 +817,7 @@ Friday Period 3: Grade 7B - Fitness`;
     setSuccess(null);
 
     try {
-      const currentSchoolId = userProfile?.schoolId || (isSuperAdmin && allSchools.length > 0 ? allSchools[0].id : '') || auth.currentUser?.uid || 'default';
+      const currentSchoolId = userProfile?.schoolId || (auth.currentUser?.uid ? `personal_${auth.currentUser.uid}` : 'default');
       await saveSEOConfig(currentSchoolId, seoConfig);
       setSuccess("SEO Configuration saved successfully! Live search indexing tags, per-route metadata, and Open Graph tags have been synced to prioritize 'smartpeindia.app'.");
       toast.success("SEO Configuration saved & synced live!");
@@ -823,44 +828,6 @@ Friday Period 3: Grade 7B - Fitness`;
     } finally {
       setSeoLoading(false);
     }
-  };
-
-  const handleSuperAdminDeleteUser = (targetUser: any) => {
-    if (!isSuperAdmin || !targetUser?.uid) return;
-    if (targetUser.email?.toLowerCase() === auth.currentUser?.email?.toLowerCase()) {
-      toast.error('You cannot delete your own active Super Admin profile from the directory.');
-      return;
-    }
-    const label = targetUser.displayName || targetUser.email || targetUser.uid;
-    toast.confirm(
-      `Admin Direct Delete: Permanently delete "${label}" and all of their owned workspace/student data immediately? This cannot be undone.`,
-      async () => {
-        setDeletingTargetId(targetUser.uid);
-        try {
-          const summary = await privacyAuditService.superAdminDeleteUserAndData({
-            uid: targetUser.uid,
-            email: targetUser.email,
-            schoolId: targetUser.schoolId,
-            academyId: targetUser.academyId,
-            role: targetUser.role,
-            deleteOwnedWorkspace: true
-          });
-          setRegisteredUsers(prev => prev.filter(u => u.uid !== targetUser.uid));
-          if (targetUser.schoolId && targetUser.role === 'admin') {
-            setAllSchools(prev => prev.filter(s => s.id !== targetUser.schoolId));
-          }
-          if (targetUser.academyId) {
-            setAcademicPrograms(prev => prev.filter(p => p.id !== targetUser.academyId));
-          }
-          toast.success(`Deleted user & ${summary.deletedRecordsCount} associated records immediately.`);
-        } catch (err) {
-          console.error('Super Admin user delete failed:', err);
-          toast.error('Failed to delete user data.');
-        } finally {
-          setDeletingTargetId(null);
-        }
-      }
-    );
   };
 
   const handleSuperAdminDeleteSchool = (school: any) => {
@@ -876,6 +843,11 @@ Friday Period 3: Grade 7B - Fitness`;
             reason: 'Super Admin direct school deletion'
           });
           setAllSchools(prev => prev.filter(s => s.id !== school.id));
+          setInstitutionStatsMap(prev => {
+            const copy = { ...prev };
+            delete copy[school.id];
+            return copy;
+          });
           if (currentSchool?.id === school.id) {
             setCurrentSchool(null);
           }
@@ -899,6 +871,11 @@ Friday Period 3: Grade 7B - Fitness`;
         try {
           const summary = await privacyAuditService.deleteAcademyProgramData(prog.id);
           setAcademicPrograms(prev => prev.filter(p => p.id !== prog.id));
+          setInstitutionStatsMap(prev => {
+            const copy = { ...prev };
+            delete copy[prog.id];
+            return copy;
+          });
           toast.success(`Academy "${prog.programName}" & ${summary.deletedRecordsCount} records permanently deleted.`);
         } catch (err) {
           console.error('Super Admin academy delete failed:', err);
@@ -936,11 +913,11 @@ Friday Period 3: Grade 7B - Fitness`;
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <h2 className="text-4xl font-black text-slate-900 uppercase tracking-tighter">
-            {isSuperAdmin ? 'Global School Registry' : 'School Network'}
+            {isSuperAdmin ? 'Platform School Registry' : 'School Network'}
           </h2>
           <p className="text-slate-500 font-medium text-sm">
             {isSuperAdmin 
-              ? 'Overseeing all registered schools and their teaching staff platform-wide.' 
+              ? 'View registered schools, sports academies, and total registered student counts (zero student or staff details).' 
               : 'Grant access to other teachers or admins in your school.'}
           </p>
         </div>
@@ -954,29 +931,6 @@ Friday Period 3: Grade 7B - Fitness`;
           </button>
         )}
       </div>
-
-      {isSuperAdmin && allSchools.length > 0 && (
-        <div className="flex flex-wrap gap-2">
-          {allSchools.map(school => (
-            <button
-              key={school.id}
-              onClick={async () => {
-                setCurrentSchool(school);
-                setSchoolNameInput(school.name || '');
-                const members = await fitnessService.getSchoolMembers(school.id);
-                setMembers(members);
-              }}
-              className={`px-4 py-2 border rounded-xl text-[10px] font-black uppercase tracking-widest transition-all ${
-                currentSchool?.id === school.id
-                  ? 'bg-indigo-600 text-white border-indigo-600'
-                  : 'bg-white border-slate-200 hover:bg-indigo-50 hover:border-indigo-200'
-              }`}
-            >
-              {school.name}
-            </button>
-          ))}
-        </div>
-      )}
 
       {/* Navigation Tabs */}
       <div className="flex border-b-4 border-slate-900 select-none overflow-x-auto">
@@ -1044,8 +998,8 @@ Friday Period 3: Grade 7B - Fitness`;
             }}
             className={`pb-4 px-8 text-xs font-black uppercase tracking-widest border-b-4 -mb-[4px] transition-all flex items-center gap-2 whitespace-nowrap ${activeAdminTab === 'directory' ? 'border-emerald-500 text-emerald-600' : 'border-transparent text-slate-400 hover:text-slate-600'}`}
           >
-            <Users size={14} />
-            <span>User & Club Registry ({registeredUsers.length})</span>
+            <Building size={14} />
+            <span>Registered Schools &amp; Academies ({allSchools.length + academicPrograms.length})</span>
           </button>
         )}
       </div>
@@ -2429,543 +2383,279 @@ Friday Period 3: Grade 7B - Fitness`;
         </div>
       )}
 
-      {isSuperAdmin && activeAdminTab === 'directory' && (
-        /* Super Admin Platform User & Club Registry */
-        <div className="space-y-8 animate-in fade-in duration-300">
-          {/* Header Banner & Stats */}
-          <div className="bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 border-2 border-slate-900 p-8 rounded-[2.5rem] text-white shadow-[6px_6px_0px_0px_rgba(15,23,42,1)] relative overflow-hidden">
-            <div className="relative z-10 space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-4">
-                <div>
-                  <span className="inline-flex px-3 py-1 border border-emerald-400/40 bg-emerald-950/80 text-emerald-300 rounded-lg text-[9px] font-black uppercase tracking-widest mb-2">
-                    Super Admin Global User & Club Directory
-                  </span>
-                  <h3 className="text-3xl font-black uppercase tracking-tighter">
-                    Registered Users & Sports Academy Overview
-                  </h3>
-                  <p className="text-slate-400 text-xs max-w-2xl mt-1">
-                    Live platform-wide directory of all verified accounts, schools, sports clubs, and independent coaching setups.
-                  </p>
-                </div>
+      {isSuperAdmin && activeAdminTab === 'directory' && (() => {
+        const institutionRows = [
+          ...allSchools.map((s) => ({
+            id: s.id,
+            name: s.name || 'Registered School',
+            workspaceType: 'school' as const,
+            sport: undefined,
+            createdAt: s.createdAt,
+            raw: s
+          })),
+          ...academicPrograms.map((p) => ({
+            id: p.id,
+            name: p.programName || 'Sports Academy',
+            workspaceType: 'academy' as const,
+            sport: p.sport,
+            createdAt: p.createdAt,
+            raw: p
+          }))
+        ].sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
 
-                <div className="flex items-center gap-3">
-                  <button
-                    onClick={async () => {
-                      setLoadingDirectory(true);
-                      try {
-                        const [usersList, progsList, schoolsList] = await Promise.all([
-                          fitnessService.getAllRegisteredUsers(),
-                          fitnessService.getAllAcademicPrograms(),
-                          fitnessService.getAllSchools()
-                        ]);
-                        setRegisteredUsers(usersList);
-                        setAcademicPrograms(progsList);
-                        setAllSchools(schoolsList);
-                        toast.success("Live registry refreshed from Firestore!");
-                      } catch (e) {
-                        toast.error("Failed to refresh user registry.");
-                      } finally {
-                        setLoadingDirectory(false);
-                      }
-                    }}
-                    disabled={loadingDirectory}
-                    className="px-4 py-2.5 bg-white/10 hover:bg-white/20 border border-white/20 rounded-xl text-xs font-black uppercase tracking-wider transition-all flex items-center gap-2 cursor-pointer"
-                  >
-                    <RefreshCw size={14} className={loadingDirectory ? 'animate-spin' : ''} />
-                    <span>Refresh</span>
-                  </button>
+        const filteredInstitutions = institutionRows.filter((row) => {
+          if (directoryTypeFilter !== 'all' && row.workspaceType !== directoryTypeFilter) return false;
+          if (!directorySearchQuery.trim()) return true;
+          const q = directorySearchQuery.toLowerCase();
+          return (row.name || '').toLowerCase().includes(q) || (row.sport || '').toLowerCase().includes(q);
+        });
 
-                  <button
-                    onClick={() => {
-                      if (registeredUsers.length === 0) return;
-                      const headers = ['UID', 'Name', 'Email', 'Role', 'Workspace', 'Organization', 'RegisteredAt', 'LastLoginAt', 'LastActiveAt', 'LoginCount'];
-                      const rows = registeredUsers.map(u => {
-                        const org = u.schoolName || u.academyName || (u.workspaceType === 'academy' ? 'Sports Academy' : 'School');
-                        return [
-                          u.uid || '',
-                          u.displayName || '',
-                          u.email || '',
-                          u.role || 'teacher',
-                          u.workspaceType || 'school',
-                          org,
-                          u.registrationDate || u.createdAt || '',
-                          u.lastLoginAt || '',
-                          u.lastActiveAt || '',
-                          u.loginCount || 1
-                        ];
-                      });
-                      downloadCsvFile(`smartpe_registered_users_${new Date().toISOString().split('T')[0]}.csv`, headers, rows);
-                      toast.success("User directory & login stats exported to CSV!");
-                    }}
-                    className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-black uppercase tracking-wider transition-all flex items-center gap-2 shadow-sm cursor-pointer"
-                  >
-                    <Download size={14} />
-                    <span>Export CSV</span>
-                  </button>
-                </div>
-              </div>
+        const totalRegisteredStudents = institutionRows.reduce((sum, row) => {
+          const stat = institutionStatsMap[row.id];
+          return sum + (stat ? stat.studentCount : 0);
+        }, 0);
 
-              {/* Metric Cards */}
-              <div className="grid grid-cols-2 md:grid-cols-5 gap-4 pt-4 border-t border-white/10">
-                <div className="bg-white/5 border border-white/10 p-4 rounded-2xl">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">Total Users</span>
-                    <Users size={16} className="text-emerald-400" />
-                  </div>
-                  <div className="text-2xl font-black text-white mt-1">{registeredUsers.length}</div>
-                  <span className="text-[10px] text-emerald-400 font-bold">Registered Accounts</span>
-                </div>
-
-                <div className="bg-white/5 border border-white/10 p-4 rounded-2xl">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">Live Logins</span>
-                    <span className="relative flex h-2.5 w-2.5">
-                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                      <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
+        return (
+          <div className="space-y-8 animate-in fade-in duration-300">
+            {/* Header Banner & Stats */}
+            <div className="bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 border-2 border-slate-900 p-8 rounded-[2.5rem] text-white shadow-[6px_6px_0px_0px_rgba(15,23,42,1)] relative overflow-hidden">
+              <div className="relative z-10 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                  <div>
+                    <span className="inline-flex px-3 py-1 border border-emerald-400/40 bg-emerald-950/80 text-emerald-300 rounded-lg text-[9px] font-black uppercase tracking-widest mb-2">
+                      Zero-PII Institution Registry
                     </span>
+                    <h3 className="text-3xl font-black uppercase tracking-tighter">
+                      Registered Schools &amp; Sports Academies
+                    </h3>
+                    <p className="text-slate-400 text-xs max-w-2xl mt-1">
+                      Displays only which schools and sports academies are registering and their numeric student registration counts. All student, teacher, coach, and fitness details are strictly private to each school.
+                    </p>
                   </div>
-                  <div className="text-2xl font-black text-emerald-300 mt-1">{recentLogins.length}</div>
-                  <span className="text-[10px] text-emerald-400 font-bold">Recorded Sessions</span>
+
+                  <div className="flex items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        setLoadingDirectory(true);
+                        try {
+                          const [schoolsList, progsList, statsSnap] = await Promise.all([
+                            fitnessService.getAllSchools(),
+                            fitnessService.getAllAcademicPrograms(),
+                            getDocs(collection(db, 'school_registration_stats')).catch(() => null)
+                          ]);
+                          setAllSchools(schoolsList.map(s => ({ id: s.id, name: s.name, createdAt: s.createdAt })));
+                          setAcademicPrograms(progsList.map((p: any) => ({
+                            id: p.id,
+                            programName: p.programName,
+                            sport: p.sport,
+                            createdAt: p.createdAt
+                          })));
+                          const nextStats: Record<string, { studentCount: number; updatedAt?: string }> = {};
+                          if (statsSnap) {
+                            statsSnap.docs.forEach(d => {
+                              const sData = d.data() as any;
+                              nextStats[d.id] = {
+                                studentCount: Number(sData.studentCount || 0),
+                                updatedAt: sData.updatedAt
+                              };
+                            });
+                          }
+                          setInstitutionStatsMap(nextStats);
+                          toast.success("Institution registration counts refreshed!");
+                        } catch {
+                          toast.error("Failed to refresh institution registry.");
+                        } finally {
+                          setLoadingDirectory(false);
+                        }
+                      }}
+                      disabled={loadingDirectory}
+                      className="px-4 py-2.5 bg-white/10 hover:bg-white/20 border border-white/20 rounded-xl text-xs font-black uppercase tracking-wider transition-all flex items-center gap-2 cursor-pointer"
+                    >
+                      <RefreshCw size={14} className={loadingDirectory ? 'animate-spin' : ''} />
+                      <span>Refresh</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const headers = ['Institution Name', 'Type', 'Students Registered', 'Registered Date'];
+                        const rows = institutionRows.map(row => {
+                          const stat = institutionStatsMap[row.id];
+                          return [
+                            row.name,
+                            row.workspaceType === 'academy' ? 'Sports Academy' : 'School',
+                            stat ? stat.studentCount : 'Pending next school sync',
+                            row.createdAt ? new Date(row.createdAt).toLocaleDateString() : ''
+                          ];
+                        });
+                        downloadCsvFile(`smartpe_registered_institutions_${new Date().toISOString().split('T')[0]}.csv`, headers, rows);
+                        toast.success("Institution registry CSV exported (zero PII).");
+                      }}
+                      className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-black uppercase tracking-wider transition-all flex items-center gap-2 shadow-sm cursor-pointer"
+                    >
+                      <Download size={14} />
+                      <span>Export CSV</span>
+                    </button>
+                  </div>
                 </div>
 
-                <div className="bg-white/5 border border-white/10 p-4 rounded-2xl">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">Schools</span>
-                    <Building size={16} className="text-indigo-400" />
+                {/* Metric Cards */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-4 border-t border-white/10">
+                  <div className="bg-white/5 border border-white/10 p-4 rounded-2xl">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">Schools Registered</span>
+                      <Building size={16} className="text-indigo-400" />
+                    </div>
+                    <div className="text-2xl font-black text-white mt-1">{allSchools.length}</div>
+                    <span className="text-[10px] text-indigo-400 font-bold">School Workspaces</span>
                   </div>
-                  <div className="text-2xl font-black text-white mt-1">{allSchools.length}</div>
-                  <span className="text-[10px] text-indigo-400 font-bold">School Networks</span>
-                </div>
 
-                <div className="bg-white/5 border border-white/10 p-4 rounded-2xl">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">Clubs / Academies</span>
-                    <Trophy size={16} className="text-amber-400" />
+                  <div className="bg-white/5 border border-white/10 p-4 rounded-2xl">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">Sports Academies</span>
+                      <Trophy size={16} className="text-amber-400" />
+                    </div>
+                    <div className="text-2xl font-black text-white mt-1">{academicPrograms.length}</div>
+                    <span className="text-[10px] text-amber-400 font-bold">Academy Programs</span>
                   </div>
-                  <div className="text-2xl font-black text-white mt-1">{academicPrograms.length}</div>
-                  <span className="text-[10px] text-amber-400 font-bold">Coaching Programs</span>
-                </div>
 
-                <div className="bg-white/5 border border-white/10 p-4 rounded-2xl col-span-2 md:col-span-1">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">Super Admin</span>
-                    <Shield size={16} className="text-rose-400" />
+                  <div className="bg-white/5 border border-white/10 p-4 rounded-2xl">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">Students Registered</span>
+                      <Users size={16} className="text-emerald-400" />
+                    </div>
+                    <div className="text-2xl font-black text-emerald-300 mt-1">{totalRegisteredStudents}</div>
+                    <span className="text-[10px] text-emerald-400 font-bold">Synced Count Across Institutions</span>
                   </div>
-                  <div className="text-xs font-black text-white mt-2 truncate">{auth.currentUser?.email || 'Super Admin'}</div>
-                  <span className="text-[10px] text-rose-400 font-bold">Live Oversight Active</span>
                 </div>
               </div>
             </div>
-          </div>
 
-          {/* Sub-view switcher: All Accounts vs Live Recent Logins */}
-          <div className="flex items-center gap-3 bg-white p-2 border-2 border-slate-900 rounded-2xl shadow-[4px_4px_0px_0px_rgba(15,23,42,1)]">
-            <button
-              onClick={() => setSuperAdminViewMode('users')}
-              className={`flex-1 py-3 px-4 rounded-xl text-xs font-black uppercase tracking-wider transition-all flex items-center justify-center gap-2 ${
-                superAdminViewMode === 'users'
-                  ? 'bg-slate-900 text-white shadow-sm'
-                  : 'text-slate-600 hover:bg-slate-100'
-              }`}
-            >
-              <Users size={16} />
-              <span>All Registered Accounts ({registeredUsers.length})</span>
-            </button>
-            <button
-              onClick={() => setSuperAdminViewMode('logins')}
-              className={`flex-1 py-3 px-4 rounded-xl text-xs font-black uppercase tracking-wider transition-all flex items-center justify-center gap-2 ${
-                superAdminViewMode === 'logins'
-                  ? 'bg-emerald-600 text-white shadow-sm'
-                  : 'text-slate-600 hover:bg-slate-100'
-              }`}
-            >
-              <Clock size={16} />
-              <span className="flex items-center gap-1.5">
-                <span>Live Recent Logins Feed ({recentLogins.length})</span>
-                <span className="w-2 h-2 rounded-full bg-emerald-300 animate-pulse"></span>
-              </span>
-            </button>
-          </div>
-
-          {/* LIVE LOGINS VIEW */}
-          {superAdminViewMode === 'logins' && (
+            {/* Filter & Table */}
             <div className="bg-white border-2 border-slate-900 p-6 rounded-[2rem] shadow-[4px_4px_0px_0px_rgba(15,23,42,1)] space-y-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h4 className="text-lg font-black text-slate-900 uppercase tracking-tight flex items-center gap-2">
-                    <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-ping"></span>
-                    <span>Real-Time User Sign-In Activity</span>
-                  </h4>
-                  <p className="text-xs text-slate-500 font-medium">
-                    Every teacher or coach login is logged here in real-time so you know exactly who is active on SmartPE.
-                  </p>
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div className="relative flex-1">
+                  <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
+                  <input
+                    type="text"
+                    placeholder="Search registered school or academy name..."
+                    value={directorySearchQuery}
+                    onChange={(e) => setDirectorySearchQuery(e.target.value)}
+                    className="w-full pl-12 pr-8 py-3 bg-slate-50 border-2 border-slate-200 focus:border-indigo-600 rounded-xl font-bold text-sm outline-none transition-all"
+                  />
+                  {directorySearchQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setDirectorySearchQuery('')}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                    >
+                      <X size={16} />
+                    </button>
+                  )}
                 </div>
-                <div className="text-xs font-bold text-slate-500">
-                  Showing latest {recentLogins.length} login events
+
+                <div className="flex flex-wrap gap-2">
+                  {[
+                    { key: 'all', label: `All (${institutionRows.length})` },
+                    { key: 'school', label: `Schools (${allSchools.length})` },
+                    { key: 'academy', label: `Sports Academies (${academicPrograms.length})` }
+                  ].map(filter => (
+                    <button
+                      key={filter.key}
+                      type="button"
+                      onClick={() => setDirectoryTypeFilter(filter.key as any)}
+                      className={`px-4 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all border ${
+                        directoryTypeFilter === filter.key
+                          ? 'bg-slate-900 text-white border-slate-900'
+                          : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                      }`}
+                    >
+                      {filter.label}
+                    </button>
+                  ))}
                 </div>
               </div>
 
-              {recentLogins.length === 0 ? (
-                <div className="p-12 text-center text-slate-400 bg-slate-50 border-2 border-dashed border-slate-200 rounded-2xl">
-                  <Clock size={32} className="mx-auto mb-2 opacity-50 text-slate-400" />
-                  <p className="font-bold">No login events captured yet.</p>
-                  <p className="text-xs text-slate-400">When teachers sign in via Email or Google, their sessions will appear here live.</p>
+              {filteredInstitutions.length === 0 ? (
+                <div className="p-12 text-center bg-slate-50 rounded-2xl border-2 border-dashed border-slate-200 text-slate-400 font-bold text-sm">
+                  No registered schools or academies match this filter.
                 </div>
               ) : (
-                <div className="space-y-3">
-                  {recentLogins.map((entry, idx) => {
-                    const isAcad = entry.workspaceType === 'academy';
-                    const timeStr = entry.timestamp ? new Date(entry.timestamp).toLocaleString(undefined, {
-                      month: 'short',
-                      day: 'numeric',
-                      hour: '2-digit',
-                      minute: '2-digit',
-                      hour12: true
-                    }) : 'Just now';
-
-                    return (
-                      <div 
-                        key={entry.id || idx}
-                        className="p-4 bg-slate-50 hover:bg-indigo-50/50 border-2 border-slate-200 hover:border-indigo-300 rounded-2xl transition-all flex flex-col md:flex-row md:items-center justify-between gap-3"
-                      >
-                        <div className="flex items-center gap-3">
-                          <div className={`w-10 h-10 rounded-xl flex items-center justify-center font-black text-sm text-white uppercase shadow-sm ${
-                            isAcad ? 'bg-amber-600' : 'bg-indigo-600'
-                          }`}>
-                            {(entry.displayName || entry.email || 'T').charAt(0)}
-                          </div>
-                          <div>
-                            <div className="flex items-center gap-2">
-                              <span className="font-black text-slate-900 text-sm">{entry.displayName || 'Teacher'}</span>
-                              <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[9px] font-black uppercase tracking-wider border ${
-                                isAcad 
-                                  ? 'bg-amber-50 border-amber-300 text-amber-800' 
+                <div className="overflow-x-auto rounded-2xl border-2 border-slate-900">
+                  <table className="w-full text-left border-collapse">
+                    <thead>
+                      <tr className="bg-slate-900 text-white text-[10px] font-black uppercase tracking-widest border-b-2 border-slate-900">
+                        <th className="p-4">School / Academy Name</th>
+                        <th className="p-4">Type</th>
+                        <th className="p-4">Students Registered</th>
+                        <th className="p-4">Registered Date</th>
+                        <th className="p-4 text-right">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-200 text-xs font-bold text-slate-700 bg-white">
+                      {filteredInstitutions.map((row) => {
+                        const stat = institutionStatsMap[row.id];
+                        return (
+                          <tr key={row.id} className="hover:bg-slate-50 transition-colors">
+                            <td className="p-4 font-black text-slate-900 text-sm">
+                              {row.name}
+                            </td>
+                            <td className="p-4">
+                              <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-black uppercase tracking-wider border ${
+                                row.workspaceType === 'academy'
+                                  ? 'bg-amber-50 border-amber-300 text-amber-800'
                                   : 'bg-indigo-50 border-indigo-300 text-indigo-800'
                               }`}>
-                                {isAcad ? <Trophy size={10} /> : <School size={10} />}
-                                <span>{isAcad ? 'Academy' : 'School'}</span>
+                                {row.workspaceType === 'academy' ? <Trophy size={10} /> : <School size={10} />}
+                                <span>{row.workspaceType === 'academy' ? 'Sports Academy' : 'School'}</span>
                               </span>
-                            </div>
-                            <div className="text-xs text-slate-600 font-mono flex items-center gap-2 mt-0.5">
-                              <span>{entry.email}</span>
-                              <span className="text-slate-300">•</span>
-                              <span className="font-bold text-slate-700">{entry.schoolName || 'Partner School'}</span>
-                            </div>
-                          </div>
-                        </div>
-
-                        <div className="flex items-center gap-3 text-right">
-                          <div className="text-right">
-                            <div className="text-xs font-black text-emerald-700 flex items-center justify-end gap-1">
-                              <Clock size={12} />
-                              <span>{timeStr}</span>
-                            </div>
-                            <div className="text-[10px] text-slate-400 truncate max-w-[200px]" title={entry.userAgent}>
-                              {entry.platform || 'Web Browser'}
-                            </div>
-                          </div>
-                          {entry.email && (
-                            <a
-                              href={`mailto:${entry.email}`}
-                              title={`Email ${entry.displayName || entry.email}`}
-                              className="p-2 bg-white hover:bg-indigo-100 text-indigo-600 border border-slate-200 rounded-xl transition-colors"
-                            >
-                              <Mail size={14} />
-                            </a>
-                          )}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* REGISTERED USERS TABLE VIEW */}
-          {superAdminViewMode === 'users' && (
-          <div className="bg-white border-2 border-slate-900 p-6 rounded-[2rem] shadow-[4px_4px_0px_0px_rgba(15,23,42,1)] space-y-4">
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-              {/* Search Bar */}
-              <div className="relative flex-1">
-                <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
-                <input
-                  type="text"
-                  placeholder="Search by user name, email, school/club name, or UID..."
-                  value={userSearchQuery}
-                  onChange={(e) => setUserSearchQuery(e.target.value)}
-                  className="w-full pl-12 pr-4 py-3 bg-slate-50 border-2 border-slate-200 focus:border-indigo-600 rounded-xl font-bold text-sm outline-none transition-all"
-                />
-                {userSearchQuery && (
-                  <button
-                    onClick={() => setUserSearchQuery('')}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
-                  >
-                    <X size={16} />
-                  </button>
-                )}
-              </div>
-
-              {/* Type Filter Pills */}
-              <div className="flex flex-wrap gap-2">
-                {[
-                  { key: 'all', label: `All Users (${registeredUsers.length})` },
-                  { key: 'school', label: `School (${registeredUsers.filter(u => u.workspaceType !== 'academy').length})` },
-                  { key: 'academy', label: `Academy / Club (${registeredUsers.filter(u => u.workspaceType === 'academy').length})` }
-                ].map(filter => (
-                  <button
-                    key={filter.key}
-                    onClick={() => setUserTypeFilter(filter.key as any)}
-                    className={`px-4 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all border ${
-                      userTypeFilter === filter.key
-                        ? 'bg-slate-900 text-white border-slate-900'
-                        : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
-                    }`}
-                  >
-                    {filter.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Users Directory Table */}
-            <div className="overflow-x-auto rounded-2xl border-2 border-slate-900">
-              <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr className="bg-slate-900 text-white text-[10px] font-black uppercase tracking-widest border-b-2 border-slate-900">
-                    <th className="p-4">User</th>
-                    <th className="p-4">Email</th>
-                    <th className="p-4">Account Type</th>
-                    <th className="p-4">School / Club Name</th>
-                    <th className="p-4">Role</th>
-                    <th className="p-4">Last Active</th>
-                    <th className="p-4">Logins</th>
-                    <th className="p-4">Registered Date</th>
-                    <th className="p-4 text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-200 text-xs font-bold text-slate-700 bg-white">
-                  {registeredUsers
-                    .filter(u => {
-                      if (userTypeFilter === 'school') return u.workspaceType !== 'academy';
-                      if (userTypeFilter === 'academy') return u.workspaceType === 'academy';
-                      return true;
-                    })
-                    .filter(u => {
-                      if (!userSearchQuery.trim()) return true;
-                      const q = userSearchQuery.toLowerCase();
-                      const name = (u.displayName || '').toLowerCase();
-                      const email = (u.email || '').toLowerCase();
-                      const org = (u.schoolName || u.academyName || '').toLowerCase();
-                      const uid = (u.uid || '').toLowerCase();
-                      return name.includes(q) || email.includes(q) || org.includes(q) || uid.includes(q);
-                    })
-                    .map((user, idx) => {
-                      const isAcademy = user.workspaceType === 'academy';
-                      const orgName = user.schoolName || user.academyName || (isAcademy ? 'Sports Academy Club' : 'Independent PE Teacher');
-                      const regDate = user.registrationDate || user.createdAt;
-                      const formattedDate = regDate ? new Date(regDate).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : 'Earlier User';
-                      const lastActive = user.lastActiveAt || user.lastLoginAt;
-                      const formattedLastActive = lastActive ? new Date(lastActive).toLocaleDateString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'Registered';
-                      const loginCount = user.loginCount || 1;
-
-                      return (
-                        <tr key={user.uid || idx} className="hover:bg-indigo-50/50 transition-colors">
-                          <td className="p-4">
-                            <div className="flex items-center gap-3">
-                              <div className={`w-9 h-9 rounded-xl flex items-center justify-center font-black text-xs text-white uppercase shadow-sm ${
-                                isAcademy ? 'bg-amber-600' : 'bg-indigo-600'
-                              }`}>
-                                {(user.displayName || user.email || 'U').charAt(0)}
-                              </div>
-                              <div>
-                                <div className="font-black text-slate-900">{user.displayName || 'Registered User'}</div>
-                                <div className="text-[10px] text-slate-400 font-mono select-all truncate max-w-[140px]">{user.uid}</div>
-                              </div>
-                            </div>
-                          </td>
-                          <td className="p-4 font-mono text-xs select-all text-slate-600">
-                            {user.email || '—'}
-                          </td>
-                          <td className="p-4">
-                            <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-black uppercase tracking-wider border ${
-                              isAcademy 
-                                ? 'bg-amber-50 border-amber-300 text-amber-800' 
-                                : 'bg-indigo-50 border-indigo-300 text-indigo-800'
-                            }`}>
-                              {isAcademy ? <Trophy size={10} /> : <School size={10} />}
-                              <span>{isAcademy ? 'Sports Club' : 'School PE'}</span>
-                            </span>
-                          </td>
-                          <td className="p-4 font-black text-slate-800">
-                            {orgName}
-                          </td>
-                          <td className="p-4">
-                            <span className={`inline-flex px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-widest ${
-                              user.role === 'admin' 
-                                ? 'bg-purple-100 text-purple-800' 
-                                : 'bg-slate-100 text-slate-700'
-                            }`}>
-                              {user.role || 'teacher'}
-                            </span>
-                          </td>
-                          <td className="p-4">
-                            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-700">
-                              <span className={`w-2 h-2 rounded-full ${user.lastActiveAt ? 'bg-emerald-500' : 'bg-slate-300'}`}></span>
-                              <span>{formattedLastActive}</span>
-                            </span>
-                          </td>
-                          <td className="p-4">
-                            <span className="px-2 py-1 bg-slate-100 rounded-lg text-[11px] font-black text-slate-700">
-                              {loginCount} {loginCount === 1 ? 'visit' : 'visits'}
-                            </span>
-                          </td>
-                          <td className="p-4 text-slate-500 text-[11px]">
-                            {formattedDate}
-                          </td>
-                          <td className="p-4 text-right">
-                            <div className="flex items-center justify-end gap-2">
-                              <button
-                                onClick={() => {
-                                  safeCopyToClipboard(user.uid || '', `Copied UID: ${user.uid}`);
-                                }}
-                                title="Copy User ID"
-                                className="p-1.5 hover:bg-slate-100 text-slate-500 rounded-lg transition-colors cursor-pointer"
-                              >
-                                <Copy size={14} />
-                              </button>
-                              {user.email && (
-                                <a
-                                  href={`mailto:${user.email}`}
-                                  title={`Email ${user.displayName || user.email}`}
-                                  className="p-1.5 hover:bg-indigo-100 text-indigo-600 rounded-lg transition-colors"
-                                >
-                                  <Mail size={14} />
-                                </a>
+                            </td>
+                            <td className="p-4">
+                              {stat ? (
+                                <span className="inline-flex items-center px-3 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 font-black">
+                                  {stat.studentCount} {stat.studentCount === 1 ? 'Student' : 'Students'}
+                                </span>
+                              ) : (
+                                <span className="text-[11px] font-semibold text-slate-400">
+                                  Pending next school sync
+                                </span>
                               )}
+                            </td>
+                            <td className="p-4 text-slate-500 text-[11px]">
+                              {row.createdAt ? new Date(row.createdAt).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : '—'}
+                            </td>
+                            <td className="p-4 text-right">
                               <button
                                 type="button"
-                                onClick={() => handleSuperAdminDeleteUser(user)}
-                                disabled={deletingTargetId === user.uid || user.email?.toLowerCase() === auth.currentUser?.email?.toLowerCase()}
-                                title="Admin Direct Delete User & Data"
-                                className="p-1.5 hover:bg-rose-100 text-rose-600 rounded-lg transition-colors cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
+                                onClick={() =>
+                                  row.workspaceType === 'academy'
+                                    ? handleSuperAdminDeleteAcademy(row.raw)
+                                    : handleSuperAdminDeleteSchool(row.raw)
+                                }
+                                disabled={deletingTargetId === row.id}
+                                title={`Delete ${row.name}`}
+                                className="px-3 py-1.5 bg-rose-50 hover:bg-rose-600 text-rose-700 hover:text-white border border-rose-200 rounded-lg text-[10px] font-black uppercase tracking-wider inline-flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-40"
                               >
-                                {deletingTargetId === user.uid ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />}
+                                {deletingTargetId === row.id ? <Loader2 size={12} className="animate-spin" /> : <Trash2 size={12} />}
+                                <span>Delete</span>
                               </button>
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                </tbody>
-              </table>
-
-              {registeredUsers.length === 0 && (
-                <div className="p-12 text-center text-slate-400 space-y-2">
-                  <Users size={36} className="mx-auto text-slate-300" />
-                  <p className="font-bold text-sm">No registered users loaded in the directory yet.</p>
-                  <p className="text-xs">Click the Refresh button above to load live accounts.</p>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
                 </div>
               )}
             </div>
           </div>
-          )}
-
-          {/* Registered Schools Direct Management */}
-          {allSchools.length > 0 && (
-            <div className="bg-white border-2 border-slate-900 p-6 rounded-[2rem] shadow-[4px_4px_0px_0px_rgba(15,23,42,1)] space-y-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h4 className="font-black text-lg text-slate-900 uppercase tracking-tight">
-                    Registered Schools ({allSchools.length})
-                  </h4>
-                  <p className="text-xs text-slate-500">Admin privilege: inspect or permanently delete any school workspace immediately without a request.</p>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                {allSchools.map(school => (
-                  <div key={school.id} className="p-5 border-2 border-slate-200 hover:border-slate-900 rounded-2xl transition-all bg-slate-50 space-y-3">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[10px] font-black uppercase tracking-widest text-indigo-700 bg-indigo-100 px-2 py-0.5 rounded">
-                        School Workspace
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => handleSuperAdminDeleteSchool(school)}
-                        disabled={deletingTargetId === school.id}
-                        title="Delete School & All Data Immediately"
-                        className="px-2.5 py-1 bg-rose-50 hover:bg-rose-600 text-rose-700 hover:text-white border border-rose-200 rounded-lg text-[10px] font-black uppercase tracking-wider flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-40"
-                      >
-                        {deletingTargetId === school.id ? <Loader2 size={12} className="animate-spin" /> : <Trash2 size={12} />}
-                        <span>Delete</span>
-                      </button>
-                    </div>
-                    <div>
-                      <h5 className="font-black text-slate-900 text-base truncate">{school.name || 'Partner School'}</h5>
-                      <p className="text-[10px] font-mono text-slate-400 truncate">ID: {school.id}</p>
-                    </div>
-                    <div className="pt-2 border-t border-slate-200 flex items-center justify-between text-[10px] text-slate-400 font-medium">
-                      <span>Admin UID: {(school.adminId || '').slice(0, 10)}...</span>
-                      <span>Created: {school.createdAt ? new Date(school.createdAt).toLocaleDateString() : '—'}</span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Academic Clubs & Programs Section */}
-          {academicPrograms.length > 0 && (
-            <div className="bg-white border-2 border-slate-900 p-6 rounded-[2rem] shadow-[4px_4px_0px_0px_rgba(15,23,42,1)] space-y-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h4 className="font-black text-lg text-slate-900 uppercase tracking-tight">
-                    Registered Sports Clubs &amp; Academic Programs ({academicPrograms.length})
-                  </h4>
-                  <p className="text-xs text-slate-500">All registered athletic academies and club programs platform-wide.</p>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                {academicPrograms.map(prog => (
-                  <div key={prog.id} className="p-5 border-2 border-slate-200 hover:border-slate-900 rounded-2xl transition-all bg-slate-50 space-y-3">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[10px] font-black uppercase tracking-widest text-amber-700 bg-amber-100 px-2 py-0.5 rounded">
-                        {prog.sport || 'Multi-Sport'}
-                      </span>
-                      <div className="flex items-center gap-2">
-                        <span className="text-[10px] font-mono text-slate-400">Code: {prog.inviteCode || '—'}</span>
-                        <button
-                          type="button"
-                          onClick={() => handleSuperAdminDeleteAcademy(prog)}
-                          disabled={deletingTargetId === prog.id}
-                          title="Delete Academy & All Athletes Immediately"
-                          className="p-1.5 bg-rose-50 hover:bg-rose-600 text-rose-700 hover:text-white border border-rose-200 rounded-lg transition-colors cursor-pointer disabled:opacity-40"
-                        >
-                          {deletingTargetId === prog.id ? <Loader2 size={12} className="animate-spin" /> : <Trash2 size={12} />}
-                        </button>
-                      </div>
-                    </div>
-                    <div>
-                      <h5 className="font-black text-slate-900 text-base">{prog.programName}</h5>
-                      <p className="text-xs text-slate-500">Head Coach: {prog.headCoachName || prog.adminEmail || 'Coach'}</p>
-                    </div>
-                    <div className="pt-2 border-t border-slate-200 flex items-center justify-between text-[10px] text-slate-400 font-medium">
-                      <span>Coaches: {prog.coachNames?.length || prog.coachEmails?.length || 1}</span>
-                      <span>Created: {prog.createdAt ? new Date(prog.createdAt).toLocaleDateString() : '—'}</span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
-      )}
+        );
+      })()}
 
       {activeAdminTab === 'privacy' && (
         <DataPrivacyTab
-          schoolId={currentSchool?.id || userProfile?.schoolId || (isSuperAdmin && allSchools.length > 0 ? allSchools[0].id : '') || auth.currentUser?.uid || 'default'}
+          schoolId={currentSchool?.id || userProfile?.schoolId || (auth.currentUser?.uid ? `personal_${auth.currentUser.uid}` : 'default')}
           schoolName={currentSchool?.name || schoolNameInput || userProfile?.schoolName || 'Partner Educational Institution'}
           isAdmin={userProfile?.role === 'admin' || isSuperAdmin}
         />

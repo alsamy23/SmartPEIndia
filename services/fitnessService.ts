@@ -597,6 +597,52 @@ interface MultiplexedChannel<T> {
 
 const resultsChannels: Record<string, MultiplexedChannel<FitnessResult>> = {};
 const studentsChannels: Record<string, MultiplexedChannel<Student>> = {};
+const syncedSchoolCountCache: Record<string, number> = {};
+
+async function syncSchoolRegistrationCount(scopeId: string, institutionName: string, studentCount: number): Promise<void> {
+  try {
+    const uid = auth.currentUser?.uid;
+    if (!uid || !scopeId || scopeId === 'master_registry' || scopeId.startsWith('personal_')) {
+      return;
+    }
+    const safeCount = Math.max(0, Math.min(100000, Math.round(Number(studentCount) || 0)));
+    if (syncedSchoolCountCache[scopeId] === safeCount) {
+      return;
+    }
+    syncedSchoolCountCache[scopeId] = safeCount;
+
+    let resolvedName = (institutionName || '').trim();
+    if (!resolvedName) {
+      resolvedName = schoolCache[scopeId]?.name || (typeof localStorage !== 'undefined' ? localStorage.getItem('smartpe_school_name') || '' : '');
+    }
+    if (!resolvedName) {
+      try {
+        const schoolSnap = await getDoc(doc(db, 'schools', scopeId));
+        if (schoolSnap.exists()) {
+          resolvedName = String(schoolSnap.data()?.name || '').trim();
+        }
+      } catch {
+        // non-fatal
+      }
+    }
+    const cleanName = (resolvedName || 'Partner School').slice(0, 200);
+
+    await setDoc(
+      doc(db, 'school_registration_stats', scopeId),
+      {
+        scopeId,
+        institutionName: cleanName,
+        workspaceType: 'school',
+        studentCount: safeCount,
+        updatedAt: new Date().toISOString(),
+        updatedByUid: uid
+      },
+      { merge: true }
+    );
+  } catch {
+    // Non-fatal background stats sync — never block school workflow
+  }
+}
 
 export const fitnessService = {
   // School Management
@@ -970,30 +1016,27 @@ export const fitnessService = {
   },
 
   getStudents: async (teacherId: string, schoolId?: string, isAdmin = false): Promise<Student[]> => {
+    const effectiveSchoolId = schoolId || (teacherId ? `personal_${teacherId}` : undefined);
     if (!auth.currentUser) {
-      return offlineCacheService.getStudentsFromOfflineCache();
+      return offlineCacheService.getStudentsFromOfflineCache(effectiveSchoolId);
     }
     try {
-      if (isBrandSuperAdmin(auth.currentUser?.email)) {
-        const snapshot = await getDocs(collection(db, 'students'));
-        const data = snapshot.docs.map((doc: any) => doc.data() as Student);
-        offlineCacheService.saveStudentsToOfflineCache(data);
-        return data;
-      }
-
       let data: Student[] = [];
-      const effectiveSchoolId = schoolId || (teacherId ? `personal_${teacherId}` : undefined);
-      
+
       if (effectiveSchoolId) {
         const qSchool = query(collection(db, 'students'), where('schoolId', '==', effectiveSchoolId));
         const snapSchool = await getDocs(qSchool);
         data = snapSchool.docs.map((doc: any) => doc.data() as Student);
       }
 
-      if (data.length === 0 && teacherId) {
+      if (data.length === 0 && teacherId && (!effectiveSchoolId || effectiveSchoolId.startsWith('personal_'))) {
         const qTeacher = query(collection(db, 'students'), where('teacherId', '==', teacherId));
         const snapTeacher = await getDocs(qTeacher);
         data = snapTeacher.docs.map((doc: any) => doc.data() as Student);
+      }
+
+      if (effectiveSchoolId && !effectiveSchoolId.startsWith('personal_')) {
+        syncSchoolRegistrationCount(effectiveSchoolId, schoolCache[effectiveSchoolId]?.name || '', data.length).catch(() => {});
       }
 
       if (data.length > 0) {
@@ -1001,11 +1044,11 @@ export const fitnessService = {
         return data;
       }
 
-      const cached = offlineCacheService.getStudentsFromOfflineCache();
+      const cached = offlineCacheService.getStudentsFromOfflineCache(effectiveSchoolId);
       return cached && cached.length > 0 ? cached : data;
     } catch (err) {
       logError(err, 'error', { context: 'getStudents failed', teacherId, schoolId, isAdmin });
-      const cached = offlineCacheService.getStudentsFromOfflineCache();
+      const cached = offlineCacheService.getStudentsFromOfflineCache(effectiveSchoolId);
       return cached;
     }
   },
@@ -1085,11 +1128,6 @@ export const fitnessService = {
   getTeams: async (teacherId: string, schoolId?: string, isAdmin = false): Promise<Team[]> => {
     if (!auth.currentUser) return [];
     try {
-      if (isBrandSuperAdmin(auth.currentUser?.email)) {
-        const snapshot = await getDocs(collection(db, 'teams'));
-        return snapshot.docs.map((doc: any) => doc.data() as Team);
-      }
-      
       let data: Team[] = [];
       const effectiveSchoolId = schoolId || (teacherId ? `personal_${teacherId}` : undefined);
       if (effectiveSchoolId) {
@@ -1098,7 +1136,7 @@ export const fitnessService = {
         data = snapSchool.docs.map((doc: any) => doc.data() as Team);
       }
 
-      if (data.length === 0 && teacherId) {
+      if (data.length === 0 && teacherId && (!effectiveSchoolId || effectiveSchoolId.startsWith('personal_'))) {
         const qTeacher = query(collection(db, 'teams'), where('teacherId', '==', teacherId));
         const snapTeacher = await getDocs(qTeacher);
         data = snapTeacher.docs.map((doc: any) => doc.data() as Team);
@@ -1130,13 +1168,7 @@ export const fitnessService = {
     try {
       let q;
       const effectiveSchoolId = schoolId || (teacherId ? `personal_${teacherId}` : undefined);
-      if (isBrandSuperAdmin(auth.currentUser?.email)) {
-        q = query(
-          collection(db, 'results'), 
-          orderBy('date', 'desc'),
-          limit(limitCount)
-        );
-      } else if (effectiveSchoolId) {
+      if (effectiveSchoolId) {
         q = query(
           collection(db, 'results'), 
           where('schoolId', '==', effectiveSchoolId),
@@ -1170,9 +1202,8 @@ export const fitnessService = {
   },
 
   subscribeToResults: (teacherId: string, schoolId: string | undefined, isAdmin: boolean, callback: (results: FitnessResult[]) => void) => {
-    const isSuper = isBrandSuperAdmin(auth.currentUser?.email);
     const effectiveSchoolId = schoolId || `personal_${teacherId}`;
-    const channelKey = isSuper ? '__super_all__' : effectiveSchoolId;
+    const channelKey = effectiveSchoolId;
 
     if (!resultsChannels[channelKey]) {
       resultsChannels[channelKey] = {
@@ -1206,9 +1237,7 @@ export const fitnessService = {
 
     // Open at most ONE live Firestore listener per school/scope
     if (!channel.unsubFirestore) {
-      const q = isSuper
-        ? query(collection(db, 'results'), limit(5000))
-        : query(collection(db, 'results'), where('schoolId', '==', effectiveSchoolId), limit(5000));
+      const q = query(collection(db, 'results'), where('schoolId', '==', effectiveSchoolId), limit(5000));
 
       channel.unsubFirestore = onSnapshot(
         q,
@@ -1261,13 +1290,8 @@ export const fitnessService = {
   getAllSchoolResultsOnce: async (teacherId: string, schoolId?: string, isAdmin = false): Promise<FitnessResult[]> => {
     if (!auth.currentUser) return [];
     try {
-      let q;
       const effectiveSchoolId = schoolId || `personal_${teacherId}`;
-      if (isBrandSuperAdmin(auth.currentUser?.email)) {
-        q = query(collection(db, 'results'));
-      } else {
-        q = query(collection(db, 'results'), where('schoolId', '==', effectiveSchoolId));
-      }
+      const q = query(collection(db, 'results'), where('schoolId', '==', effectiveSchoolId));
       const snapshot = await getDocs(q);
       const results = snapshot.docs.map((doc: any) => doc.data() as FitnessResult);
       results.sort((a: FitnessResult, b: FitnessResult) => new Date(b.date).getTime() - new Date(a.date).getTime());
@@ -1279,9 +1303,8 @@ export const fitnessService = {
   },
 
   subscribeToStudents: (teacherId: string, schoolId: string | undefined, isAdmin: boolean, callback: (students: Student[]) => void) => {
-    const isSuper = isBrandSuperAdmin(auth.currentUser?.email);
     const effectiveSchoolId = schoolId || `personal_${teacherId}`;
-    const channelKey = isSuper ? '__super_all__' : effectiveSchoolId;
+    const channelKey = effectiveSchoolId;
 
     if (!studentsChannels[channelKey]) {
       studentsChannels[channelKey] = {
@@ -1295,11 +1318,11 @@ export const fitnessService = {
     const channel = studentsChannels[channelKey];
     channel.callbacks.add(callback);
 
-    // Immediately trigger callback from session memory or offline cache for instant non-blocking load
+    // Immediately trigger callback from session memory or school-scoped offline cache for instant non-blocking load
     if (channel.lastData !== null) {
       callback(channel.lastData);
     } else {
-      const cachedStudents = offlineCacheService.getStudentsFromOfflineCache();
+      const cachedStudents = offlineCacheService.getStudentsFromOfflineCache(effectiveSchoolId);
       if (cachedStudents.length > 0) {
         channel.lastData = cachedStudents;
         callback(cachedStudents);
@@ -1307,16 +1330,14 @@ export const fitnessService = {
     }
 
     if (!auth.currentUser) {
-      callback(channel.lastData ?? offlineCacheService.getStudentsFromOfflineCache());
+      callback(channel.lastData ?? offlineCacheService.getStudentsFromOfflineCache(effectiveSchoolId));
       return () => {
         channel.callbacks.delete(callback);
       };
     }
 
     if (!channel.unsubFirestore) {
-      const q = isSuper
-        ? query(collection(db, 'students'))
-        : query(collection(db, 'students'), where('schoolId', '==', effectiveSchoolId));
+      const q = query(collection(db, 'students'), where('schoolId', '==', effectiveSchoolId));
 
       channel.unsubFirestore = onSnapshot(
         q,
@@ -1325,11 +1346,14 @@ export const fitnessService = {
           channel.lastData = data;
           channel.hasSyncedFromServer = true;
           offlineCacheService.saveStudentsToOfflineCache(data);
+          if (!effectiveSchoolId.startsWith('personal_')) {
+            syncSchoolRegistrationCount(effectiveSchoolId, schoolCache[effectiveSchoolId]?.name || '', data.length).catch(() => {});
+          }
           channel.callbacks.forEach(cb => cb(data));
         },
         (error: any) => {
           console.warn("Firestore students subscription notice (fallback to offline):", error?.message || error);
-          const offlineStudents = channel.lastData ?? offlineCacheService.getStudentsFromOfflineCache();
+          const offlineStudents = channel.lastData ?? offlineCacheService.getStudentsFromOfflineCache(effectiveSchoolId);
           channel.callbacks.forEach(cb => cb(offlineStudents));
         }
       );
@@ -1349,13 +1373,8 @@ export const fitnessService = {
       callback([]);
       return () => {};
     }
-    let q;
     const effectiveSchoolId = schoolId || `personal_${teacherId}`;
-    if (isBrandSuperAdmin(auth.currentUser?.email)) {
-      q = query(collection(db, 'teams'));
-    } else {
-      q = query(collection(db, 'teams'), where('schoolId', '==', effectiveSchoolId));
-    }
+    const q = query(collection(db, 'teams'), where('schoolId', '==', effectiveSchoolId));
     return onSnapshot(q, (snapshot: any) => {
       callback(snapshot.docs.map((doc: any) => doc.data() as Team));
     }, (error: any) => {
@@ -1462,15 +1481,10 @@ export const fitnessService = {
   },
 
   getPracticalAssessments: async (teacherId: string, schoolId?: string): Promise<PracticalAssessment[]> => {
+    const effectiveSchoolId = schoolId || `personal_${teacherId}`;
     if (auth.currentUser) {
       try {
-        let q;
-        const effectiveSchoolId = schoolId || `personal_${teacherId}`;
-        if (isBrandSuperAdmin(auth.currentUser?.email)) {
-          q = query(collection(db, 'practical_assessments'), limit(2000));
-        } else {
-          q = query(collection(db, 'practical_assessments'), where('schoolId', '==', effectiveSchoolId), limit(2000));
-        }
+        const q = query(collection(db, 'practical_assessments'), where('schoolId', '==', effectiveSchoolId), limit(2000));
         const snapshot = await getDocs(q);
         const list = snapshot.docs.map(doc => doc.data() as PracticalAssessment);
         if (list.length > 0) {
@@ -1481,12 +1495,12 @@ export const fitnessService = {
       }
     }
 
-    // Fallback to local storage
+    // Fallback to school-scoped local storage
     try {
       const stored = localStorage.getItem('smartpe_practical_assessments');
       if (stored) {
         const parsed: PracticalAssessment[] = JSON.parse(stored);
-        return parsed;
+        return parsed.filter(p => p.schoolId === effectiveSchoolId);
       }
     } catch (e) {
       console.warn("Error reading local practical storage:", e);
@@ -1514,11 +1528,13 @@ export const fitnessService = {
   },
 
   subscribeToPracticalAssessments: (teacherId: string, schoolId: string | undefined, callback: (assessments: PracticalAssessment[]) => void) => {
-    // Initial local read
+    const effectiveSchoolId = schoolId || `personal_${teacherId}`;
+    // Initial school-scoped local read
     try {
       const stored = localStorage.getItem('smartpe_practical_assessments');
       if (stored) {
-        callback(JSON.parse(stored));
+        const parsed: PracticalAssessment[] = JSON.parse(stored);
+        callback(parsed.filter(p => p.schoolId === effectiveSchoolId));
       } else {
         callback([]);
       }
@@ -1530,13 +1546,7 @@ export const fitnessService = {
       return () => {};
     }
 
-    let q;
-    const effectiveSchoolId = schoolId || `personal_${teacherId}`;
-    if (isBrandSuperAdmin(auth.currentUser?.email)) {
-      q = query(collection(db, 'practical_assessments'), limit(2000));
-    } else {
-      q = query(collection(db, 'practical_assessments'), where('schoolId', '==', effectiveSchoolId), limit(2000));
-    }
+    const q = query(collection(db, 'practical_assessments'), where('schoolId', '==', effectiveSchoolId), limit(2000));
 
     return onSnapshot(q, (snapshot: any) => {
       const data = snapshot.docs.map((doc: any) => doc.data() as PracticalAssessment);

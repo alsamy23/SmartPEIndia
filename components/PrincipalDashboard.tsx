@@ -255,18 +255,18 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
     }
 
     const schoolId = userProfile?.schoolId || `personal_${currentUserId}`;
-    const isSuper = fitnessService.isSuperAdmin();
+    const isSchoolAdminRole = userProfile?.role === 'admin';
 
     setIsSyncing(true);
     const syncTimer = window.setTimeout(() => setIsSyncing(false), 3000);
 
-    const unsubStudents = fitnessService.subscribeToStudents(currentUserId, schoolId, isSuper, (data) => {
+    const unsubStudents = fitnessService.subscribeToStudents(currentUserId, schoolId, isSchoolAdminRole, (data) => {
       setStudents(data);
       setIsSyncing(false);
       setLastSyncTime(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
     });
 
-    const unsubResults = fitnessService.subscribeToResults(currentUserId, schoolId, isSuper, (data) => {
+    const unsubResults = fitnessService.subscribeToResults(currentUserId, schoolId, isSchoolAdminRole, (data) => {
       setResults(data);
       setLastSyncTime(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
     });
@@ -276,7 +276,7 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
       setLastSyncTime(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
     });
 
-    const unsubEvaluations = compositeEvaluationService.subscribeToEvaluations(currentUserId, schoolId, isSuper, (data) => {
+    const unsubEvaluations = compositeEvaluationService.subscribeToEvaluations(currentUserId, schoolId, isSchoolAdminRole, (data) => {
       setCompositeEvaluations(data);
     });
 
@@ -295,7 +295,7 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
     try {
       localStorage.setItem('smartpe_principal_term_deadlines', JSON.stringify(next));
     } catch {}
-    if (schoolData?.id && !schoolData.id.startsWith('personal_') && (userProfile?.role === 'admin' || fitnessService.isSuperAdmin())) {
+    if (schoolData?.id && !schoolData.id.startsWith('personal_') && userProfile?.role === 'admin') {
       try {
         await fitnessService.updateSchool(schoolData.id, { termDeadlines: next });
       } catch {

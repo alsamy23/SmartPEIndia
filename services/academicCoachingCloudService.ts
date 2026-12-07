@@ -699,6 +699,12 @@ export const academicCoachingCloudService = {
         createdByCoachId: user?.uid || 'coach',
         updatedAt: new Date().toISOString()
       });
+      if (programId && !programId.startsWith('solo_') && user?.uid) {
+        const raw = localStorage.getItem(LOCAL_ATHLETES_KEY);
+        const list: AthleteProfile[] = raw ? JSON.parse(raw) : [];
+        const localProg = this.getLocalProgram();
+        this.syncAcademyRegistrationCount(programId, localProg?.programName || 'Sports Academy', list.length).catch(() => {});
+      }
     } catch (err) {
       console.warn('Could not sync athlete to Firestore, cached locally:', err);
     }
@@ -756,6 +762,10 @@ export const academicCoachingCloudService = {
           })
         )
       );
+      if (programId && !programId.startsWith('solo_') && user?.uid) {
+        const localProg = this.getLocalProgram();
+        this.syncAcademyRegistrationCount(programId, localProg?.programName || 'Sports Academy', list.length).catch(() => {});
+      }
     } catch (err) {
       console.warn('Could not sync some batch athletes to Firestore (saved locally):', err);
     }
@@ -853,8 +863,13 @@ export const academicCoachingCloudService = {
         });
       }
 
-      if (athleteMap.size > 0) {
-        const athletes = Array.from(athleteMap.values());
+      const athletes = Array.from(athleteMap.values());
+      if (programId && !programId.startsWith('solo_') && user?.uid) {
+        const localProg = this.getLocalProgram();
+        this.syncAcademyRegistrationCount(programId, localProg?.programName || 'Sports Academy', athletes.length).catch(() => {});
+      }
+
+      if (athletes.length > 0) {
         localStorage.setItem(LOCAL_ATHLETES_KEY, JSON.stringify(athletes));
         return athletes;
       }
@@ -998,6 +1013,32 @@ export const academicCoachingCloudService = {
         localStorage.setItem(LOCAL_ATHLETES_KEY, JSON.stringify(filtered));
       }
     } catch (e) {}
+  },
+
+  /**
+   * Syncs only the aggregate numeric athlete count for a registered academy (zero PII).
+   */
+  async syncAcademyRegistrationCount(programId: string, programName: string, athleteCount: number): Promise<void> {
+    try {
+      const uid = auth.currentUser?.uid;
+      if (!uid || !programId || programId.startsWith('solo_')) return;
+      const safeCount = Math.max(0, Math.min(100000, Math.round(Number(athleteCount) || 0)));
+      const cleanName = (programName || 'Sports Academy').trim().slice(0, 200) || 'Sports Academy';
+      await setDoc(
+        doc(db, 'school_registration_stats', programId),
+        {
+          scopeId: programId,
+          institutionName: cleanName,
+          workspaceType: 'academy',
+          studentCount: safeCount,
+          updatedAt: new Date().toISOString(),
+          updatedByUid: uid
+        },
+        { merge: true }
+      );
+    } catch {
+      // Non-fatal background count sync
+    }
   },
 
   /**
