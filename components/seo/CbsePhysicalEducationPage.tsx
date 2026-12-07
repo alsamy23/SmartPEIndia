@@ -27,7 +27,6 @@ export const CbsePhysicalEducationPage: React.FC<CbsePhysicalEducationPageProps>
 }) => {
   useEffect(() => {
     window.scrollTo(0, 0);
-    trackEvent('screen_view_custom', { screen_name: 'cbse-physical-education' });
 
     // Scroll depth tracking
     const handleScroll = () => {

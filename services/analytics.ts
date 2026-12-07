@@ -11,7 +11,118 @@ declare global {
     GA_MEASUREMENT_ID?: string;
     __smartpeGtagScriptLoaded?: boolean;
     __smartpeGtagScriptError?: boolean;
+    __smartpeGaEligible?: boolean;
+    __smartpeGaSkipReason?: string | null;
+    __smartpeIsSuperAdminSession?: boolean;
+    [key: `ga-disable-${string}`]: boolean | undefined;
   }
+}
+
+export const PRODUCTION_ANALYTICS_HOSTS = new Set([
+  'smartpeindia.app',
+  'www.smartpeindia.app'
+]);
+
+const INTERNAL_ADMIN_PATH_PATTERN = /^\/(super-admin|logs|brand-welcome)(\/|$)/i;
+const GA_SELF_EXCLUDE_STORAGE_KEY = 'smartpe_ga_ignore';
+
+export function isProductionAnalyticsHost(hostname?: string | null): boolean {
+  if (!hostname) return false;
+  return PRODUCTION_ANALYTICS_HOSTS.has(hostname.trim().toLowerCase());
+}
+
+export interface AnalyticsEligibilityInput {
+  hostname?: string | null;
+  pathname?: string | null;
+  search?: string | null;
+  isAutomatedBrowser?: boolean;
+  selfExcluded?: boolean;
+  isSuperAdminSession?: boolean;
+  debugOverride?: boolean;
+}
+
+export interface AnalyticsEligibilityResult {
+  eligible: boolean;
+  skipReason: string | null;
+}
+
+export function evaluateAnalyticsEligibility(input: AnalyticsEligibilityInput): AnalyticsEligibilityResult {
+  const debugViaQuery = Boolean(input.search && /[?&]ga_debug=1(?:&|$)/i.test(input.search));
+  const debugOverride = Boolean(input.debugOverride || debugViaQuery);
+
+  if (input.isAutomatedBrowser && !debugOverride) {
+    return { eligible: false, skipReason: 'automated_browser' };
+  }
+  if (input.selfExcluded && !debugOverride) {
+    return { eligible: false, skipReason: 'admin_self_excluded' };
+  }
+  if (input.isSuperAdminSession && !debugOverride) {
+    return { eligible: false, skipReason: 'super_admin_session' };
+  }
+  if (input.pathname && INTERNAL_ADMIN_PATH_PATTERN.test(input.pathname) && !debugOverride) {
+    return { eligible: false, skipReason: 'internal_admin_route' };
+  }
+  if (!isProductionAnalyticsHost(input.hostname) && !debugOverride) {
+    return { eligible: false, skipReason: 'non_production_host' };
+  }
+
+  return { eligible: true, skipReason: null };
+}
+
+export function isAnalyticsSelfExcluded(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    return window.localStorage.getItem(GA_SELF_EXCLUDE_STORAGE_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+export function setAnalyticsSelfExclude(excluded: boolean): void {
+  if (typeof window === 'undefined') return;
+  try {
+    if (excluded) {
+      window.localStorage.setItem(GA_SELF_EXCLUDE_STORAGE_KEY, 'true');
+    } else {
+      window.localStorage.removeItem(GA_SELF_EXCLUDE_STORAGE_KEY);
+    }
+  } catch {
+    // Ignore storage restriction
+  }
+  syncGaDisableFlag();
+}
+
+function getRuntimeEligibility(pathOverride?: string): AnalyticsEligibilityResult {
+  if (typeof window === 'undefined') {
+    return { eligible: false, skipReason: 'ssr_environment' };
+  }
+  let debugStorage = false;
+  try {
+    debugStorage = window.localStorage.getItem('smartpe_ga_debug') === 'true';
+  } catch {
+    debugStorage = false;
+  }
+
+  return evaluateAnalyticsEligibility({
+    hostname: window.location.hostname,
+    pathname: pathOverride || window.location.pathname,
+    search: window.location.search,
+    isAutomatedBrowser: Boolean(window.navigator && window.navigator.webdriver),
+    selfExcluded: isAnalyticsSelfExcluded(),
+    isSuperAdminSession: Boolean(window.__smartpeIsSuperAdminSession),
+    debugOverride: debugStorage
+  });
+}
+
+function syncGaDisableFlag(pathOverride?: string): AnalyticsEligibilityResult {
+  const result = getRuntimeEligibility(pathOverride);
+  if (typeof window !== 'undefined') {
+    const measurementId = window.GA_MEASUREMENT_ID || 'G-TYN05R4X9Q';
+    window.__smartpeGaEligible = result.eligible;
+    window.__smartpeGaSkipReason = result.skipReason;
+    (window as Record<string, any>)[`ga-disable-${measurementId}`] = !result.eligible;
+  }
+  return result;
 }
 
 export interface AnalyticsEventParams {
@@ -168,7 +279,36 @@ export function sanitizeAnalyticsParams(params?: Record<string, any>): Record<st
 }
 
 /**
- * Sends a standard GA4 page_view event during SPA route transitions.
+ * Bind an opaque Firebase UID (never email/name) to GA4 for cross-device returning-user parity,
+ * and mute GA4 completely when signed in as the platform Super Admin so admin testing
+ * never creates artificial "Direct" spikes or drops in production GA4 reports.
+ */
+export function setAnalyticsUser(
+  uid: string | null,
+  options?: { isSuperAdmin?: boolean; workspace?: 'school' | 'academy' }
+): void {
+  try {
+    if (typeof window === 'undefined') return;
+    window.__smartpeIsSuperAdminSession = Boolean(options?.isSuperAdmin);
+    const { eligible } = syncGaDisableFlag();
+    if (!eligible || typeof window.gtag !== 'function') return;
+
+    const measurementId = window.GA_MEASUREMENT_ID || 'G-TYN05R4X9Q';
+    window.gtag('config', measurementId, {
+      user_id: uid || undefined,
+      send_page_view: false
+    });
+    window.gtag('set', 'user_properties', {
+      auth_status: uid ? 'signed_in' : 'guest',
+      workspace_type: options?.workspace || 'school'
+    });
+  } catch {
+    // Non-fatal analytics identity binding error
+  }
+}
+
+/**
+ * Sends a standard GA4 page_view event during SPA route transitions on eligible production hosts.
  * Strips query parameters/hashes to ensure zero accidental PII or tokens enter GA4 URLs.
  */
 export function trackPageView(params?: {
@@ -180,6 +320,9 @@ export function trackPageView(params?: {
     if (typeof window === 'undefined') return;
     const rawPath = params?.page_path || window.location.pathname || '/';
     const cleanPath = rawPath.split('?')[0].split('#')[0] || '/';
+    const { eligible } = syncGaDisableFlag(cleanPath);
+    if (!eligible) return;
+
     const cleanLocation = params?.page_location
       ? params.page_location.split('?')[0].split('#')[0]
       : `${window.location.origin}${cleanPath}`;
@@ -210,6 +353,9 @@ export interface GaRuntimeDiagnostics {
   scriptBlockedOrFailed: boolean;
   dataLayerEvents: number;
   currentHostname: string;
+  collectionActive: boolean;
+  skipReason: string | null;
+  selfExcluded: boolean;
 }
 
 export function getGaRuntimeDiagnostics(): GaRuntimeDiagnostics {
@@ -220,16 +366,24 @@ export function getGaRuntimeDiagnostics(): GaRuntimeDiagnostics {
       scriptLoaded: false,
       scriptBlockedOrFailed: false,
       dataLayerEvents: 0,
-      currentHostname: ''
+      currentHostname: '',
+      collectionActive: false,
+      skipReason: 'ssr_environment',
+      selfExcluded: false
     };
   }
+
+  const eligibility = syncGaDisableFlag();
   return {
     measurementId: window.GA_MEASUREMENT_ID || 'G-TYN05R4X9Q',
     gtagReady: typeof window.gtag === 'function',
     scriptLoaded: Boolean(window.__smartpeGtagScriptLoaded),
     scriptBlockedOrFailed: Boolean(window.__smartpeGtagScriptError),
     dataLayerEvents: Array.isArray(window.dataLayer) ? window.dataLayer.length : 0,
-    currentHostname: window.location.hostname || ''
+    currentHostname: window.location.hostname || '',
+    collectionActive: eligibility.eligible && !window.__smartpeGtagScriptError,
+    skipReason: eligibility.skipReason,
+    selfExcluded: isAnalyticsSelfExcluded()
   };
 }
 
@@ -243,12 +397,10 @@ export function trackEvent<K extends keyof AnalyticsEventParams>(
 ): void {
   try {
     const sanitized = sanitizeAnalyticsParams(params);
+    const { eligible } = syncGaDisableFlag();
 
-    if (typeof window !== 'undefined' && typeof window.gtag === 'function') {
+    if (eligible && typeof window !== 'undefined' && typeof window.gtag === 'function') {
       window.gtag('event', eventName, sanitized);
-      console.log(`[Analytics] Event: ${eventName}`, sanitized);
-    } else {
-      console.log(`[Analytics Offline] Event: ${eventName}`, sanitized);
     }
 
     if (

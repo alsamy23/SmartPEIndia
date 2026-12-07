@@ -218,6 +218,35 @@
           : defaultId;
         window.GA_MEASUREMENT_ID = trackingId;
 
+        var host = (window.location.hostname || '').toLowerCase();
+        var isProductionHost = host === 'smartpeindia.app' || host === 'www.smartpeindia.app';
+        var isAutomatedBrowser = Boolean(window.navigator && window.navigator.webdriver);
+        var isIgnoredDevice = false;
+        try {
+          isIgnoredDevice = window.localStorage.getItem('smartpe_ga_ignore') === 'true';
+        } catch (e) {}
+        var isInternalAdminPath = /^\/(super-admin|logs|brand-welcome)(\/|$)/i.test(window.location.pathname || '');
+        var isDebugOverride = /[?&]ga_debug=1(?:&|$)/i.test(window.location.search || '');
+        try {
+          if (!isDebugOverride && window.localStorage.getItem('smartpe_ga_debug') === 'true') {
+            isDebugOverride = true;
+          }
+        } catch (e) {}
+
+        var eligible = isDebugOverride || (isProductionHost && !isAutomatedBrowser && !isIgnoredDevice && !isInternalAdminPath);
+        window.__smartpeGaEligible = eligible;
+        if (!eligible) {
+          window['ga-disable-' + trackingId] = true;
+          window.__smartpeGaSkipReason = isAutomatedBrowser
+            ? 'automated_browser'
+            : isIgnoredDevice
+              ? 'admin_self_excluded'
+              : isInternalAdminPath
+                ? 'internal_admin_route'
+                : 'non_production_host';
+          return;
+        }
+
         if (trackingId !== defaultId) {
           var customScript = document.createElement('script');
           customScript.async = true;
@@ -228,7 +257,8 @@
         }
 
         gtag('config', trackingId, {
-          send_page_view: true
+          send_page_view: true,
+          transport_type: 'beacon'
         });
       })();
     </script>

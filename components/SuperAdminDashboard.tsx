@@ -40,6 +40,7 @@ import { privacyAuditService } from '../services/privacyAuditService.ts';
 import { toast } from '../services/toast.ts';
 import { downloadCsvFile, safeCopyToClipboard, safeOpenExternal } from '../utils/safeBrowser.ts';
 import { reconcileRegisteredUsers, ReconciledUserRecord } from '../utils/userReconciliation.ts';
+import { getGaRuntimeDiagnostics, setAnalyticsSelfExclude } from '../services/analytics.ts';
 
 type SuperAdminTab = 'overview' | 'schools' | 'coaching' | 'users' | 'feedback';
 
@@ -72,8 +73,20 @@ export const SuperAdminDashboard: React.FC<SuperAdminDashboardProps> = ({ onNavi
   const [feedbackFilter, setFeedbackFilter] = useState<'all' | 'new' | 'reviewed' | 'resolved'>('all');
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [updatingFeedbackId, setUpdatingFeedbackId] = useState<string | null>(null);
+  const [gaDiag, setGaDiag] = useState(() => getGaRuntimeDiagnostics());
 
   const isSuperAdmin = isBrandSuperAdmin(auth.currentUser?.email);
+
+  const handleToggleGaSelfExclude = () => {
+    const next = !gaDiag.selfExcluded;
+    setAnalyticsSelfExclude(next);
+    setGaDiag(getGaRuntimeDiagnostics());
+    toast.success(
+      next
+        ? 'This browser is now excluded from Google Analytics (G-TYN05R4X9Q).'
+        : 'Browser exclusion removed. Production traffic rules still apply.'
+    );
+  };
 
   const loadData = async (isManualRefresh = false) => {
     if (isManualRefresh) setRefreshing(true);
@@ -569,45 +582,71 @@ export const SuperAdminDashboard: React.FC<SuperAdminDashboardProps> = ({ onNavi
       {activeTab === 'overview' && (
         <div className="space-y-6">
           {/* Firebase Auth vs Google Analytics vs Search Console Guide Banner */}
-          <div className="bg-sky-50 border-2 border-slate-900 rounded-[2rem] p-5 shadow-[4px_4px_0px_0px_rgba(15,23,42,1)] flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-            <div className="space-y-1.5 flex-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="px-2.5 py-0.5 bg-slate-900 text-white rounded-lg text-[10px] font-black uppercase tracking-wider">
-                  Analytics &amp; Real Users Guide
-                </span>
-                <span className="text-xs font-black text-slate-900">
-                  {stats.activeUsersCount} Signed-In Accounts{stats.pendingInvitesCount > 0 ? ` (+${stats.pendingInvitesCount} Invited)` : ''} • {stats.totalVisits} Sessions ({effectiveLogins.length} login logs)
-                </span>
+          <div className="bg-sky-50 border-2 border-slate-900 rounded-[2rem] p-5 shadow-[4px_4px_0px_0px_rgba(15,23,42,1)] space-y-4">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+              <div className="space-y-1.5 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="px-2.5 py-0.5 bg-slate-900 text-white rounded-lg text-[10px] font-black uppercase tracking-wider">
+                    Analytics &amp; Real Users Guide
+                  </span>
+                  <span className={`px-2.5 py-0.5 rounded-lg text-[10px] font-black uppercase tracking-wider border ${
+                    gaDiag.collectionActive
+                      ? 'bg-emerald-100 text-emerald-900 border-emerald-300'
+                      : 'bg-amber-100 text-amber-900 border-amber-300'
+                  }`}>
+                    {gaDiag.collectionActive
+                      ? `GA4 Live (${gaDiag.currentHostname})`
+                      : `GA4 Filtered (${gaDiag.skipReason || 'internal'})`}
+                  </span>
+                  <span className="text-xs font-black text-slate-900">
+                    {stats.activeUsersCount} Signed-In Accounts{stats.pendingInvitesCount > 0 ? ` (+${stats.pendingInvitesCount} Invited)` : ''} • {stats.totalVisits} Sessions ({effectiveLogins.length} login logs)
+                  </span>
+                </div>
+                <p className="text-xs text-slate-700 font-medium leading-relaxed">
+                  <strong>Three separate Google &amp; SmartPE views:</strong>{' '}
+                  <strong>1) Google Analytics (G-TYN05R4X9Q)</strong> now filters out localhost, preview builds, bots, and Super Admin sessions so only real <code>smartpeindia.app</code> school visitors count (preventing false &ldquo;Direct&rdquo; spikes &amp; week-over-week drops).{' '}
+                  <strong>2) Google Search Console</strong> shows Google Search indexing for <code>smartpeindia.app</code>.{' '}
+                  <strong>3) All Users</strong> shows <strong>real signed-in educators &amp; coaches</strong> synced across Firebase records.
+                </p>
               </div>
-              <p className="text-xs text-slate-700 font-medium leading-relaxed">
-                <strong>Three separate Google &amp; SmartPE views:</strong>{' '}
-                <strong>1) Google Analytics (G-TYN05R4X9Q)</strong> counts <em>all</em> public website visitors (anonymous guests, page views, and clicks).{' '}
-                <strong>2) Google Search Console</strong> shows Google Search page indexing for <code>smartpeindia.app</code> / <code>www.smartpeindia.app</code>, not logged-in users.{' '}
-                <strong>3) All Users</strong> here shows <strong>real signed-in educators &amp; coaches</strong> synced across login, school, academy, and tool-usage records (sorted newest active first). Use <strong>Firebase Auth Console</strong> to inspect raw email/Google login credentials.
-              </p>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={handleToggleGaSelfExclude}
+                  className={`px-3.5 py-2.5 border-2 border-slate-900 rounded-xl text-[11px] font-black uppercase tracking-wider transition-all cursor-pointer ${
+                    gaDiag.selfExcluded
+                      ? 'bg-emerald-100 hover:bg-emerald-200 text-emerald-950'
+                      : 'bg-amber-100 hover:bg-amber-200 text-amber-950'
+                  }`}
+                >
+                  {gaDiag.selfExcluded ? 'Browser Excluded from GA4 ✓' : 'Exclude My Browser from GA4'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => safeOpenExternal('https://console.firebase.google.com/project/project-afbef9ac-2800-4c65-a90/authentication/users')}
+                  className="px-3.5 py-2.5 bg-white hover:bg-slate-100 border-2 border-slate-900 rounded-xl text-[11px] font-black uppercase tracking-wider text-slate-900 transition-all cursor-pointer"
+                >
+                  Firebase Auth Users →
+                </button>
+                <button
+                  type="button"
+                  onClick={() => safeOpenExternal('https://analytics.google.com/')}
+                  className="px-3.5 py-2.5 bg-indigo-600 hover:bg-indigo-700 border-2 border-slate-900 rounded-xl text-[11px] font-black uppercase tracking-wider text-white transition-all cursor-pointer"
+                >
+                  GA4 Realtime →
+                </button>
+                <button
+                  type="button"
+                  onClick={() => safeOpenExternal('https://search.google.com/search-console')}
+                  className="px-3.5 py-2.5 bg-emerald-600 hover:bg-emerald-700 border-2 border-slate-900 rounded-xl text-[11px] font-black uppercase tracking-wider text-white transition-all cursor-pointer"
+                >
+                  Search Console →
+                </button>
+              </div>
             </div>
-            <div className="flex flex-wrap items-center gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={() => safeOpenExternal('https://console.firebase.google.com/project/project-afbef9ac-2800-4c65-a90/authentication/users')}
-                className="px-3.5 py-2.5 bg-white hover:bg-slate-100 border-2 border-slate-900 rounded-xl text-[11px] font-black uppercase tracking-wider text-slate-900 transition-all cursor-pointer"
-              >
-                Firebase Auth Users →
-              </button>
-              <button
-                type="button"
-                onClick={() => safeOpenExternal('https://analytics.google.com/')}
-                className="px-3.5 py-2.5 bg-indigo-600 hover:bg-indigo-700 border-2 border-slate-900 rounded-xl text-[11px] font-black uppercase tracking-wider text-white transition-all cursor-pointer"
-              >
-                GA4 Realtime →
-              </button>
-              <button
-                type="button"
-                onClick={() => safeOpenExternal('https://search.google.com/search-console')}
-                className="px-3.5 py-2.5 bg-emerald-600 hover:bg-emerald-700 border-2 border-slate-900 rounded-xl text-[11px] font-black uppercase tracking-wider text-white transition-all cursor-pointer"
-              >
-                Search Console →
-              </button>
+            <div className="pt-2 border-t border-sky-200 text-[11px] text-slate-700 font-medium flex flex-wrap gap-x-6 gap-y-1">
+              <span><strong>Recommended GA4 Key Events:</strong> Keep only <code>sign_up</code>, <code>lesson_planner_click</code>, <code>fitness_assessment_click</code>, and <code>resource_downloaded</code> starred in GA4 Admin &rarr; Events (unstar scroll/page views to avoid false spikes).</span>
+              <span><strong>Today&rsquo;s partial window:</strong> Compare completed weeks (excluding today) in GA4 for accurate week-over-week trends.</span>
             </div>
           </div>
 

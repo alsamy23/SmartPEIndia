@@ -2,7 +2,11 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { sanitizeAnalyticsParams } from '../services/analytics.ts';
+import {
+  sanitizeAnalyticsParams,
+  isProductionAnalyticsHost,
+  evaluateAnalyticsEligibility
+} from '../services/analytics.ts';
 import { reconcileRegisteredUsers } from '../utils/userReconciliation.ts';
 
 describe('GA4 Privacy Sanitizer & Configuration Checks', () => {
@@ -38,6 +42,74 @@ describe('GA4 Privacy Sanitizer & Configuration Checks', () => {
     assert.equal('email' in cleaned, false);
   });
 
+  it('allows GA4 collection only for genuine users on production smartpeindia.app domains', () => {
+    assert.equal(isProductionAnalyticsHost('smartpeindia.app'), true);
+    assert.equal(isProductionAnalyticsHost('www.smartpeindia.app'), true);
+    assert.equal(isProductionAnalyticsHost('localhost'), false);
+    assert.equal(isProductionAnalyticsHost('ais-dev-demo.asia-southeast1.run.app'), false);
+    assert.equal(isProductionAnalyticsHost('project-afbef9ac.web.app'), false);
+
+    assert.deepEqual(
+      evaluateAnalyticsEligibility({
+        hostname: 'smartpeindia.app',
+        pathname: '/lesson-planner'
+      }),
+      { eligible: true, skipReason: null }
+    );
+
+    assert.deepEqual(
+      evaluateAnalyticsEligibility({
+        hostname: 'ais-pre-test.run.app',
+        pathname: '/'
+      }),
+      { eligible: false, skipReason: 'non_production_host' }
+    );
+
+    assert.deepEqual(
+      evaluateAnalyticsEligibility({
+        hostname: 'smartpeindia.app',
+        pathname: '/super-admin'
+      }),
+      { eligible: false, skipReason: 'internal_admin_route' }
+    );
+
+    assert.deepEqual(
+      evaluateAnalyticsEligibility({
+        hostname: 'smartpeindia.app',
+        pathname: '/',
+        isSuperAdminSession: true
+      }),
+      { eligible: false, skipReason: 'super_admin_session' }
+    );
+
+    assert.deepEqual(
+      evaluateAnalyticsEligibility({
+        hostname: 'smartpeindia.app',
+        pathname: '/',
+        selfExcluded: true
+      }),
+      { eligible: false, skipReason: 'admin_self_excluded' }
+    );
+
+    assert.deepEqual(
+      evaluateAnalyticsEligibility({
+        hostname: 'smartpeindia.app',
+        pathname: '/',
+        isAutomatedBrowser: true
+      }),
+      { eligible: false, skipReason: 'automated_browser' }
+    );
+
+    assert.deepEqual(
+      evaluateAnalyticsEligibility({
+        hostname: 'localhost',
+        pathname: '/',
+        search: '?ga_debug=1'
+      }),
+      { eligible: true, skipReason: null }
+    );
+  });
+
   it('allows regional GA4 endpoints in vercel.json and firebase.json CSP headers', () => {
     const vercelConfig = JSON.parse(fs.readFileSync(path.resolve('vercel.json'), 'utf8'));
     const firebaseConfig = JSON.parse(fs.readFileSync(path.resolve('firebase.json'), 'utf8'));
@@ -53,12 +125,14 @@ describe('GA4 Privacy Sanitizer & Configuration Checks', () => {
     }
   });
 
-  it('includes static gtag.js script and window.gtag assignment in index.html and canonical sitemap in robots.txt', () => {
+  it('includes static gtag.js script, host gating, and ga-disable guard in index.html and canonical sitemap in robots.txt', () => {
     const indexHtml = fs.readFileSync(path.resolve('index.html'), 'utf8');
     const robotsTxt = fs.readFileSync(path.resolve('public/robots.txt'), 'utf8');
 
     assert.match(indexHtml, /https:\/\/www\.googletagmanager\.com\/gtag\/js\?id=G-TYN05R4X9Q/);
     assert.match(indexHtml, /window\.gtag\s*=\s*gtag/);
+    assert.match(indexHtml, /isProductionHost/);
+    assert.match(indexHtml, /ga-disable-/);
     assert.match(robotsTxt, /Sitemap:\s*https:\/\/smartpeindia\.app\/sitemap\.xml/);
   });
 });

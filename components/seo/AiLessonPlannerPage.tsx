@@ -25,7 +25,6 @@ export const AiLessonPlannerPage: React.FC<AiLessonPlannerPageProps> = ({
 }) => {
   useEffect(() => {
     window.scrollTo(0, 0);
-    trackEvent('screen_view_custom', { screen_name: 'ai-pe-lesson-planner' });
 
     // Scroll depth tracking
     const handleScroll = () => {

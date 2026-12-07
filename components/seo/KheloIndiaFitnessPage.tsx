@@ -25,7 +25,6 @@ export const KheloIndiaFitnessPage: React.FC<KheloIndiaFitnessPageProps> = ({
 }) => {
   useEffect(() => {
     window.scrollTo(0, 0);
-    trackEvent('screen_view_custom', { screen_name: 'khelo-india-fitness-assessment' });
 
     // Scroll depth tracking
     const handleScroll = () => {

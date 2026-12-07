@@ -96,7 +96,7 @@ import { fitnessService } from './services/fitnessService.ts';
 import { offlineCacheService } from './services/offlineCacheService.ts';
 import { auth } from './services/firebase.ts';
 import { onAuthStateChanged, User as FirebaseUser, signOut } from 'firebase/auth';
-import { trackEvent, trackPageView } from './services/analytics.ts';
+import { trackEvent, trackPageView, setAnalyticsUser } from './services/analytics.ts';
 import { toast, SHOW_TOAST_EVENT, SHOW_CONFIRM_EVENT, ToastConfig, ConfirmConfig } from './services/toast.ts';
 import { userActivityService } from './services/userActivityService.ts';
 import { isBrandSuperAdmin } from './types.ts';
@@ -968,7 +968,7 @@ const App: React.FC = () => {
           page_location: `${window.location.origin}${targetPath}`
         });
       }
-    }, 80);
+    }, 150);
 
     return () => clearTimeout(timer);
   }, [activeTab, liveTournamentId, isAuthView]);
@@ -1036,11 +1036,17 @@ const App: React.FC = () => {
       setIsAuthReady(true);
       if (currentUser) {
         setIsAuthView(false); // Reset auth view when user logs in
+        const isSuperAdmin = isVerifiedSuperAdminUser(currentUser);
+        const storedWorkspace = (localStorage.getItem('smartpe_active_workspace') as 'school' | 'academy') || 'school';
+        setAnalyticsUser(currentUser.uid, {
+          isSuperAdmin,
+          workspace: storedWorkspace
+        });
         userActivityService.ensureUserProfileAndSession(currentUser).catch(() => {});
 
         const activeLiveId = liveTournamentIdRef.current;
         let landedOnSuperAdmin = false;
-        if (!activeLiveId && isVerifiedSuperAdminUser(currentUser)) {
+        if (!activeLiveId && isSuperAdmin) {
           if (sessionStorage.getItem('smartpe_superadmin_landed') !== currentUser.uid) {
             sessionStorage.setItem('smartpe_superadmin_landed', currentUser.uid);
             const currentPath = window.location.pathname.replace(/^\/+/, '').replace(/\/+$/, '').toLowerCase();
@@ -1065,6 +1071,8 @@ const App: React.FC = () => {
           toast.success(`Welcome back, ${name}!`);
           sessionStorage.setItem('welcome_notified', 'true');
         }
+      } else {
+        setAnalyticsUser(null);
       }
     }, (error) => {
       console.error("Auth state change error:", error);
@@ -1391,10 +1399,18 @@ const App: React.FC = () => {
         <AICameraFitnessModule
           initialStudentId={selectedReportStudentId || undefined}
           onFirestoreSaved={(_results, payload) => {
+            trackEvent('fitness_assessment_click', {
+              source: 'ai_camera_save_cloud',
+              assessment_type: payload.testType || 'ai_camera_sai'
+            });
             toast.success(`Saved ${payload.studentName} (${payload.saiLevel}, ${payload.percentileOrdinal}) to School Database`);
           }}
           onSaveAssessment={(payload) => {
             if (!payload.cloudSynced) {
+              trackEvent('fitness_assessment_click', {
+                source: 'ai_camera_save_local',
+                assessment_type: payload.testType || 'ai_camera_sai'
+              });
               toast.success(`Saved ${payload.saiLevel} (${payload.percentileOrdinal}) for Roll #${payload.rollNo}`);
             }
           }}

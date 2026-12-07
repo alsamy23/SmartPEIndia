@@ -25,7 +25,6 @@ export const PeAssessmentPage: React.FC<PeAssessmentPageProps> = ({
 }) => {
   useEffect(() => {
     window.scrollTo(0, 0);
-    trackEvent('screen_view_custom', { screen_name: 'physical-education-assessment' });
 
     // Scroll depth tracking
     const handleScroll = () => {
