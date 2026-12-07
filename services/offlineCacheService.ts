@@ -317,6 +317,15 @@ export const offlineCacheService = {
     }
   },
 
+  clearMemberFromOfflineCache: (uid: string): void => {
+    if (!uid) return;
+    try {
+      localStorage.removeItem(`${OFFLINE_MEMBER_PREFIX}${uid}`);
+    } catch {
+      // ignore storage error
+    }
+  },
+
   // Save a student offline (creates or updates in local cache and enqueues sync)
   saveStudentOffline: (student: Student): Student[] => {
     const currentStudents = offlineCacheService.getStudentsFromOfflineCache();

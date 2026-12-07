@@ -99,7 +99,8 @@ import { onAuthStateChanged, User as FirebaseUser, signOut } from 'firebase/auth
 import { trackEvent, trackPageView, setAnalyticsUser } from './services/analytics.ts';
 import { toast, SHOW_TOAST_EVENT, SHOW_CONFIRM_EVENT, ToastConfig, ConfirmConfig } from './services/toast.ts';
 import { userActivityService } from './services/userActivityService.ts';
-import { isBrandSuperAdmin } from './types.ts';
+import { isBrandSuperAdmin, SchoolMember } from './types.ts';
+import { resolveUserAccessLevel, getAccessLevelMeta, UserAccessLevel } from './utils/accessControl.ts';
 
 const isVerifiedSuperAdminUser = (u?: FirebaseUser | null): boolean =>
   Boolean(u && u.emailVerified === true && isBrandSuperAdmin(u.email));
@@ -449,6 +450,7 @@ interface SidebarProps {
   activeWorkspace: 'school' | 'academy';
   setActiveWorkspace: (ws: 'school' | 'academy') => void;
   onOpenFeedback: () => void;
+  accessLevel: UserAccessLevel;
 }
 const Sidebar: React.FC<SidebarProps> = React.memo(({
   activeTab,
@@ -464,8 +466,10 @@ const Sidebar: React.FC<SidebarProps> = React.memo(({
   schoolLogo,
   activeWorkspace,
   setActiveWorkspace,
-  onOpenFeedback
+  onOpenFeedback,
+  accessLevel
 }) => {
+  const accessMeta = getAccessLevelMeta(accessLevel);
   return (
     <aside className={`
       fixed inset-y-0 left-0 z-50 w-80 bg-slate-950 text-white transform transition-transform duration-500 cubic-bezier(0.4, 0, 0.2, 1) lg:relative lg:translate-x-0
@@ -649,7 +653,10 @@ const Sidebar: React.FC<SidebarProps> = React.memo(({
             </div>
             <div className="overflow-hidden text-left flex-1">
               <p className="text-sm font-black truncate leading-none mb-1 text-white font-display uppercase">{user.displayName || 'Teacher'}</p>
-              <p className="text-[10px] text-slate-500 font-bold uppercase truncate tracking-widest">{user.email}</p>
+              <p className="text-[10px] text-slate-500 font-bold uppercase truncate tracking-widest mb-1">{user.email}</p>
+              <span className={`inline-flex px-2 py-0.5 rounded-md border text-[9px] font-black uppercase tracking-wider ${accessMeta.darkBadgeClassName}`}>
+                {accessMeta.shortLabel}
+              </span>
             </div>
             <button 
               onClick={() => {
@@ -691,6 +698,7 @@ interface StickyHeaderProps {
   setActiveWorkspace: (ws: 'school' | 'academy') => void;
   onOpenVoiceAgent?: () => void;
   user?: FirebaseUser | null;
+  accessLevel: UserAccessLevel;
 }
 const StickyHeader: React.FC<StickyHeaderProps> = React.memo(({
   activeTab,
@@ -701,8 +709,10 @@ const StickyHeader: React.FC<StickyHeaderProps> = React.memo(({
   activeWorkspace,
   setActiveWorkspace,
   onOpenVoiceAgent,
-  user
+  user,
+  accessLevel
 }) => {
+  const accessMeta = getAccessLevelMeta(accessLevel);
   return (
     <div className="relative lg:sticky lg:top-0 z-20 bg-white/95 backdrop-blur-md border-b border-slate-200/80 px-4 py-3 lg:px-8 lg:py-3.5 print:hidden shadow-sm flex items-center justify-between gap-4">
       {/* Primary Header dedicated to Smart PE / Custom School Logo */}
@@ -711,11 +721,14 @@ const StickyHeader: React.FC<StickyHeaderProps> = React.memo(({
           <Logo variant="color" size="lg" customLogoUrl={schoolLogo} customSchoolName={schoolName} />
         </div>
 
-        {/* User Welcome Headline (Compact, non-intrusive) */}
+        {/* User Welcome Headline & Access Level Badge */}
         {user && (
           <div className="hidden 2xl:flex items-center gap-2 px-3 py-1 bg-slate-100 border border-slate-200 rounded-full text-xs font-bold text-slate-700">
             <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
             <span>Welcome, <strong className="text-slate-900">{user.displayName || user.email?.split('@')[0] || 'Educator'}</strong></span>
+            <span className={`px-2 py-0.5 rounded-full border text-[10px] font-black uppercase ${accessMeta.badgeClassName}`}>
+              {accessMeta.shortLabel}
+            </span>
           </div>
         )}
 
@@ -853,6 +866,17 @@ const App: React.FC = () => {
   const [isTesting, setIsTesting] = useState(false);
   const [globalError, setGlobalError] = useState<string | null>(null);
   const [user, setUser] = useState<FirebaseUser | null>(null);
+  const [schoolMember, setSchoolMember] = useState<SchoolMember | null>(null);
+  const [schoolAdminUid, setSchoolAdminUid] = useState<string | null>(null);
+  const accessLevel = useMemo(
+    () =>
+      resolveUserAccessLevel({
+        user,
+        member: schoolMember,
+        schoolAdminId: schoolAdminUid
+      }),
+    [user, schoolMember, schoolAdminUid]
+  );
   const [schoolBranding, setSchoolBranding] = useState<{ schoolName: string | null; schoolLogo: string | null }>(() => {
     return {
       schoolName: localStorage.getItem('smartpe_school_name') || null,
@@ -1109,9 +1133,13 @@ const App: React.FC = () => {
     };
   }, []);
 
-  // Fetch registered school branding from Firestore when user logs in
+  // Fetch registered school branding & resolved member role from Firestore when user logs in
   useEffect(() => {
-    if (!user?.uid) return;
+    if (!user?.uid) {
+      setSchoolMember(null);
+      setSchoolAdminUid(null);
+      return;
+    }
 
     let isMounted = true;
     const fetchBranding = async () => {
@@ -1119,21 +1147,27 @@ const App: React.FC = () => {
         if (isVerifiedSuperAdminUser(user)) {
           offlineCacheService.clearSuperAdminCrossTenantCache(user.uid);
           if (isMounted) {
+            setSchoolMember(null);
+            setSchoolAdminUid(null);
             setSchoolBranding({ schoolName: null, schoolLogo: null });
           }
           return;
         }
         const member = await fitnessService.getSchoolMember(user.uid);
         if (member && isMounted) {
+          setSchoolMember(member);
           let name = member.schoolName || null;
           let logo = member.schoolLogo || null;
 
           if (member.schoolId && !member.schoolId.startsWith('personal_')) {
             const schoolData = await fitnessService.getSchool(member.schoolId, true);
-            if (schoolData) {
+            if (schoolData && isMounted) {
+              setSchoolAdminUid(schoolData.adminId || null);
               if (schoolData.name) name = schoolData.name;
               if (schoolData.logoUrl) logo = schoolData.logoUrl;
             }
+          } else {
+            setSchoolAdminUid(null);
           }
 
           if (name) localStorage.setItem('smartpe_school_name', name);
@@ -1153,6 +1187,8 @@ const App: React.FC = () => {
       try {
         await signOut(auth);
         offlineCacheService.clearSensitiveCacheOnLogout();
+        setSchoolMember(null);
+        setSchoolAdminUid(null);
         setSchoolBranding({ schoolName: null, schoolLogo: null });
         sessionStorage.removeItem('welcome_notified');
         sessionStorage.removeItem('smartpe_superadmin_landed');
@@ -1607,6 +1643,7 @@ const App: React.FC = () => {
           activeWorkspace={activeWorkspace}
           setActiveWorkspace={setActiveWorkspace}
           onOpenFeedback={() => setIsFeedbackModalOpen(true)}
+          accessLevel={accessLevel}
         />
 
         {/* Content Area */}
@@ -1624,6 +1661,7 @@ const App: React.FC = () => {
             setActiveWorkspace={setActiveWorkspace}
             onOpenVoiceAgent={() => setIsVoiceAgentOpen(true)}
             user={user}
+            accessLevel={accessLevel}
           />
 
           {/* Voice Guide Spotlight Beacon on Screen */}

@@ -911,6 +911,125 @@ describe("SmartPE Firestore Security Rules Emulator Tests", () => {
     assert.equal(superSnap.data()?.studentCount, 42);
     await assertFails(getDoc(doc(outsiderDb, "school_registration_stats", "school_1")));
   });
+
+  it("28. Verified teacher can claim a mixed-case email invite in schoolMembers", async () => {
+    const teacherDb = testEnv.authenticatedContext("teacher_mixed_uid", {
+      email: "Coach.Sharma@School.EDU.in",
+      email_verified: true
+    }).firestore();
+
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      const adminDb = context.firestore();
+      await setDoc(doc(adminDb, "schoolMembers", "pending_mixed_1"), {
+        schoolId: "school_mixed_1",
+        email: "coach.sharma@school.edu.in",
+        role: "teacher"
+      });
+    });
+
+    await assertSucceeds(
+      setDoc(doc(teacherDb, "schoolMembers", "teacher_mixed_uid"), {
+        uid: "teacher_mixed_uid",
+        schoolId: "school_mixed_1",
+        email: "coach.sharma@school.edu.in",
+        role: "teacher",
+        inviteDocId: "pending_mixed_1"
+      })
+    );
+    await assertSucceeds(deleteDoc(doc(teacherDb, "schoolMembers", "pending_mixed_1")));
+  });
+
+  it("29. Non-super-admin cannot set users/{uid}.role to super_admin, while verified Super Admin can", async () => {
+    const normalUserDb = testEnv.authenticatedContext("normal_user_1", {
+      email: "teacher@school.edu.in",
+      email_verified: true
+    }).firestore();
+    const superAdminDb = testEnv.authenticatedContext("super_admin_1", {
+      email: "AlSamy36@gmail.com",
+      email_verified: true
+    }).firestore();
+
+    await assertFails(
+      setDoc(doc(normalUserDb, "users", "normal_user_1"), {
+        uid: "normal_user_1",
+        email: "teacher@school.edu.in",
+        role: "super_admin"
+      })
+    );
+
+    await assertSucceeds(
+      setDoc(doc(superAdminDb, "users", "super_admin_1"), {
+        uid: "super_admin_1",
+        email: "alsamy36@gmail.com",
+        role: "super_admin"
+      })
+    );
+  });
+
+  it("30. Level 1 Teacher cannot self-escalate to Level 2 School Admin, while School Admin can promote/demote school members", async () => {
+    const teacherDb = testEnv.authenticatedContext("teacher_1", {
+      email: "teacher1@school.edu.in",
+      email_verified: true
+    }).firestore();
+    const schoolAdminDb = testEnv.authenticatedContext("admin_1", {
+      email: "principal@school.edu.in",
+      email_verified: true
+    }).firestore();
+
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      const adminDb = context.firestore();
+      await setDoc(doc(adminDb, "schools", "school_rbac_1"), {
+        id: "school_rbac_1",
+        name: "Delhi Public Model School",
+        adminId: "admin_1"
+      });
+      await setDoc(doc(adminDb, "schoolMembers", "admin_1"), {
+        uid: "admin_1",
+        schoolId: "school_rbac_1",
+        email: "principal@school.edu.in",
+        role: "admin"
+      });
+      await setDoc(doc(adminDb, "schoolMembers", "teacher_1"), {
+        uid: "teacher_1",
+        schoolId: "school_rbac_1",
+        email: "teacher1@school.edu.in",
+        role: "teacher"
+      });
+      await setDoc(doc(adminDb, "users", "teacher_1"), {
+        uid: "teacher_1",
+        schoolId: "school_rbac_1",
+        email: "teacher1@school.edu.in",
+        role: "teacher"
+      });
+    });
+
+    // Teacher CANNOT self-escalate on schoolMembers or users
+    await assertFails(
+      updateDoc(doc(teacherDb, "schoolMembers", "teacher_1"), {
+        role: "admin"
+      })
+    );
+    await assertFails(
+      updateDoc(doc(teacherDb, "users", "teacher_1"), {
+        role: "admin"
+      })
+    );
+
+    // School Admin CAN promote teacher_1 to Level 2 ('admin') and back to Level 1 ('teacher')
+    await assertSucceeds(
+      updateDoc(doc(schoolAdminDb, "schoolMembers", "teacher_1"), {
+        role: "admin"
+      })
+    );
+    await assertSucceeds(
+      updateDoc(doc(schoolAdminDb, "users", "teacher_1"), {
+        role: "admin"
+      })
+    );
+    await assertSucceeds(
+      updateDoc(doc(schoolAdminDb, "schoolMembers", "teacher_1"), {
+        role: "teacher"
+      })
+    );
+  });
 });
-
-

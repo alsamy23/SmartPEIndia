@@ -755,10 +755,94 @@ export const fitnessService = {
     return null;
   },
 
+  claimPendingSchoolInvite: async (
+    uid: string,
+    rawEmail?: string | null,
+    emailVerified?: boolean,
+    displayName?: string | null
+  ): Promise<SchoolMember | null> => {
+    const cleanEmail = (rawEmail || '').trim().toLowerCase();
+    if (!uid || !emailVerified || !cleanEmail || isBrandSuperAdmin(cleanEmail)) {
+      return null;
+    }
+
+    try {
+      let snap = await getDocs(query(collection(db, 'schoolMembers'), where('email', '==', cleanEmail)));
+      if (snap.empty && rawEmail && rawEmail.trim() !== cleanEmail) {
+        snap = await getDocs(query(collection(db, 'schoolMembers'), where('email', '==', rawEmail.trim())));
+      }
+      if (snap.empty) return null;
+
+      const matchDoc = snap.docs.find(d => d.id.startsWith('pending_')) || snap.docs.find(d => d.id !== uid);
+      if (!matchDoc) return null;
+
+      const data = matchDoc.data();
+      if (!data.schoolId || data.schoolId.startsWith('personal_')) return null;
+
+      const memberEmail = cleanEmail;
+      const memberDisplayName = displayName?.trim() || data.displayName || cleanEmail.split('@')[0] || 'Teacher';
+      const memberRecord: SchoolMember & { inviteDocId?: string } = {
+        uid,
+        schoolId: data.schoolId,
+        role: data.role === 'admin' ? 'admin' : 'teacher',
+        displayName: memberDisplayName,
+        email: memberEmail,
+        schoolName: data.schoolName || '',
+        schoolLogo: data.schoolLogo || '',
+        ...(matchDoc.id.startsWith('pending_') ? { inviteDocId: matchDoc.id } : {})
+      };
+
+      await setDoc(doc(db, 'schoolMembers', uid), memberRecord, { merge: true });
+      await setDoc(doc(db, 'users', uid), {
+        uid,
+        email: memberEmail,
+        displayName: memberDisplayName,
+        schoolId: memberRecord.schoolId,
+        schoolName: memberRecord.schoolName || '',
+        schoolLogo: memberRecord.schoolLogo || '',
+        role: memberRecord.role,
+        workspaceType: 'school',
+        activeWorkspace: 'school'
+      }, { merge: true });
+
+      if (matchDoc.id.startsWith('pending_')) {
+        try {
+          await deleteDoc(doc(db, 'schoolMembers', matchDoc.id));
+        } catch (e) {
+          console.warn('Could not delete pending member doc:', e);
+        }
+      }
+
+      schoolMemberCache[uid] = memberRecord;
+      offlineCacheService.saveMemberToOfflineCache(uid, memberRecord);
+      return memberRecord;
+    } catch (e) {
+      console.warn('Pending school invite claim check notice:', e);
+      return null;
+    }
+  },
+
   getSchoolMember: async (uid: string): Promise<SchoolMember | null> => {
     if (!auth.currentUser || !uid || uid === 'guest_teacher' || uid === 'guest') {
       return null;
     }
+
+    const currentUser = auth.currentUser;
+    const normalizedAuthEmail = (currentUser.email || '').trim().toLowerCase();
+    const isVerifiedSuperAccount = Boolean(currentUser.emailVerified === true && isBrandSuperAdmin(normalizedAuthEmail));
+
+    if (isVerifiedSuperAccount) {
+      const virtualSuperMember: SchoolMember = {
+        uid,
+        schoolId: `personal_${uid}`,
+        role: 'teacher',
+        displayName: currentUser.displayName || 'Super Admin',
+        email: normalizedAuthEmail
+      };
+      schoolMemberCache[uid] = virtualSuperMember;
+      return virtualSuperMember;
+    }
+
     if (schoolMemberCache[uid] !== undefined && schoolMemberCache[uid] !== null) {
       return schoolMemberCache[uid];
     }
@@ -768,13 +852,33 @@ export const fitnessService = {
     if (localCached && !schoolMemberRefreshedThisSession.has(uid)) {
       schoolMemberCache[uid] = localCached;
       schoolMemberRefreshedThisSession.add(uid);
-      // Quiet background refresh so role/schoolId stays up-to-date without blocking UI
+      // Quiet background refresh so removed teachers lose stale access & newly invited teachers claim their school
       getDoc(doc(db, 'schoolMembers', uid))
-        .then((snap) => {
+        .then(async (snap) => {
           if (snap.exists()) {
             const fresh = snap.data() as SchoolMember;
+            if (fresh.schoolId?.startsWith('personal_') && currentUser.emailVerified) {
+              const claimed = await fitnessService.claimPendingSchoolInvite(
+                uid,
+                normalizedAuthEmail,
+                currentUser.emailVerified,
+                currentUser.displayName
+              );
+              if (claimed) return;
+            }
             schoolMemberCache[uid] = fresh;
             offlineCacheService.saveMemberToOfflineCache(uid, fresh);
+          } else {
+            delete schoolMemberCache[uid];
+            offlineCacheService.clearMemberFromOfflineCache(uid);
+            if (currentUser.emailVerified && normalizedAuthEmail) {
+              await fitnessService.claimPendingSchoolInvite(
+                uid,
+                normalizedAuthEmail,
+                currentUser.emailVerified,
+                currentUser.displayName
+              );
+            }
           }
         })
         .catch(() => {});
@@ -789,52 +893,31 @@ export const fitnessService = {
         const docSnap = await getDoc(doc(db, 'schoolMembers', uid));
         if (docSnap.exists()) {
           const res = docSnap.data() as SchoolMember;
+          // If user only has a personal workspace doc so far, check if a school invited them later
+          if (res.schoolId?.startsWith('personal_') && currentUser.emailVerified && normalizedAuthEmail) {
+            const claimed = await fitnessService.claimPendingSchoolInvite(
+              uid,
+              normalizedAuthEmail,
+              currentUser.emailVerified,
+              currentUser.displayName
+            );
+            if (claimed) return claimed;
+          }
           schoolMemberCache[uid] = res;
           offlineCacheService.saveMemberToOfflineCache(uid, res);
           return res;
         }
 
-        // Check if there is an invited record with matching email
-        const userEmail = auth.currentUser?.email;
-        if (userEmail) {
-          const q = query(collection(db, 'schoolMembers'), where('email', '==', userEmail.toLowerCase().trim()));
-          const snap = await getDocs(q);
-          if (!snap.empty) {
-            const matchDoc = snap.docs.find(d => d.id !== uid) || snap.docs[0];
-            const data = matchDoc.data();
-            const memberRecord: SchoolMember & { inviteDocId?: string } = {
-              uid: uid,
-              schoolId: data.schoolId || `school_${uid}`,
-              role: data.role || 'teacher',
-              displayName: auth.currentUser?.displayName || data.displayName || 'Teacher',
-              email: userEmail,
-              schoolName: data.schoolName || '',
-              schoolLogo: data.schoolLogo || '',
-              ...(matchDoc.id.startsWith('pending_') ? { inviteDocId: matchDoc.id } : {})
-            };
-
-            await setDoc(doc(db, 'schoolMembers', uid), memberRecord, { merge: true });
-            await setDoc(doc(db, 'users', uid), {
-              uid: uid,
-              email: userEmail,
-              displayName: memberRecord.displayName,
-              schoolId: memberRecord.schoolId,
-              schoolName: memberRecord.schoolName,
-              schoolLogo: memberRecord.schoolLogo,
-              role: memberRecord.role
-            }, { merge: true });
-
-            if (matchDoc.id.startsWith('pending_')) {
-              try {
-                await deleteDoc(doc(db, 'schoolMembers', matchDoc.id));
-              } catch (e) {
-                console.warn("Could not delete pending member doc:", e);
-              }
-            }
-
-            schoolMemberCache[uid] = memberRecord;
-            offlineCacheService.saveMemberToOfflineCache(uid, memberRecord);
-            return memberRecord;
+        // Check if there is an invited record with matching email (requires verified email per Firestore rules)
+        if (currentUser.emailVerified && normalizedAuthEmail) {
+          const claimed = await fitnessService.claimPendingSchoolInvite(
+            uid,
+            currentUser.email,
+            currentUser.emailVerified,
+            currentUser.displayName
+          );
+          if (claimed) {
+            return claimed;
           }
         }
 
@@ -852,8 +935,8 @@ export const fitnessService = {
                 uid: uid,
                 schoolId: uData.schoolId,
                 role: 'admin',
-                displayName: uData.displayName || auth.currentUser?.displayName || 'School Admin',
-                email: uData.email || auth.currentUser?.email || '',
+                displayName: uData.displayName || currentUser.displayName || 'School Admin',
+                email: uData.email || normalizedAuthEmail,
                 schoolName: uData.schoolName || '',
                 schoolLogo: uData.schoolLogo || ''
               };
@@ -865,21 +948,16 @@ export const fitnessService = {
           }
         }
 
-        if (auth.currentUser) {
-          const fallbackRecord: SchoolMember = {
-            uid: uid,
-            schoolId: `personal_${uid}`,
-            role: 'teacher',
-            displayName: auth.currentUser.displayName || 'Teacher',
-            email: auth.currentUser.email || ''
-          };
-          schoolMemberCache[uid] = fallbackRecord;
-          offlineCacheService.saveMemberToOfflineCache(uid, fallbackRecord);
-          return fallbackRecord;
-        }
-
-        schoolMemberCache[uid] = null;
-        return null;
+        const fallbackRecord: SchoolMember = {
+          uid: uid,
+          schoolId: `personal_${uid}`,
+          role: 'teacher',
+          displayName: currentUser.displayName || 'Teacher',
+          email: normalizedAuthEmail
+        };
+        schoolMemberCache[uid] = fallbackRecord;
+        offlineCacheService.saveMemberToOfflineCache(uid, fallbackRecord);
+        return fallbackRecord;
       } catch (err) {
         logError(err, 'error', { context: 'getSchoolMember failed', uid });
         return null;
@@ -899,6 +977,32 @@ export const fitnessService = {
     } catch (err) {
       logError(err, 'error', { context: 'addTeamMember failed', memberUid: member.uid });
       throw err;
+    }
+  },
+
+  updateSchoolMemberRole: async (memberUid: string, schoolId: string, newRole: 'teacher' | 'admin'): Promise<void> => {
+    const path = `schoolMembers/${memberUid}`;
+    try {
+      await setDoc(
+        doc(db, 'schoolMembers', memberUid),
+        { role: newRole, schoolId },
+        { merge: true }
+      );
+      if (schoolMemberCache[memberUid]) {
+        schoolMemberCache[memberUid] = { ...schoolMemberCache[memberUid]!, role: newRole };
+      }
+      if (auth.currentUser?.uid === memberUid && schoolMemberCache[memberUid]) {
+        offlineCacheService.saveMemberToOfflineCache(memberUid, schoolMemberCache[memberUid]!);
+      }
+      if (!memberUid.startsWith('pending_')) {
+        try {
+          await setDoc(doc(db, 'users', memberUid), { role: newRole }, { merge: true });
+        } catch (e) {
+          console.warn('Notice syncing user role on users doc:', e);
+        }
+      }
+    } catch (err) {
+      handleFirestoreError(err, OperationType.WRITE, path);
     }
   },
 

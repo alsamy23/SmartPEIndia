@@ -12,11 +12,12 @@ service cloud.firestore {
 
     function isSuperAdmin() {
       return isAuthenticated() &&
+        request.auth.token.email != null &&
         request.auth.token.email_verified == true && (
-          request.auth.token.email == 'alsamy36@gmail.com' ||
-          request.auth.token.email == 'admin@smartpeindia.app' ||
-          request.auth.token.email == 'contact@smartpeindia.app' ||
-          request.auth.token.email == 'info@smartpeindia.app'
+          request.auth.token.email.lower() == 'alsamy36@gmail.com' ||
+          request.auth.token.email.lower() == 'admin@smartpeindia.app' ||
+          request.auth.token.email.lower() == 'contact@smartpeindia.app' ||
+          request.auth.token.email.lower() == 'info@smartpeindia.app'
         );
     }
 
@@ -84,10 +85,42 @@ service cloud.firestore {
         (resource != null && resource.data.schoolId != null && isSchoolMember(resource.data.schoolId)) ||
         (resource != null && resource.data.academyId != null && isAcademyMember(resource.data.academyId))
       );
-      allow create: if isAuthenticated() && isOwner(uid);
+      allow create: if isAuthenticated() && isOwner(uid) && (
+        !('role' in request.resource.data) ||
+        request.resource.data.role in ['teacher', 'admin'] ||
+        (request.resource.data.role == 'super_admin' && isSuperAdmin())
+      );
       allow update: if isAuthenticated() && (
-        isOwner(uid) || 
-        (resource != null && resource.data.schoolId != null && isSchoolAdmin(resource.data.schoolId) && request.resource.data.schoolId == resource.data.schoolId)
+        (
+          isOwner(uid) && (
+            !('role' in request.resource.data) ||
+            request.resource.data.role == resource.data.role ||
+            (request.resource.data.role == 'super_admin' && isSuperAdmin()) ||
+            (
+              request.resource.data.role in ['teacher', 'admin'] && (
+                !('schoolId' in resource.data) ||
+                resource.data.schoolId == null ||
+                resource.data.schoolId == '' ||
+                resource.data.schoolId == 'personal_' + uid ||
+                resource.data.schoolId == 'school_' + uid ||
+                isSchoolAdmin(resource.data.schoolId) ||
+                (
+                  request.resource.data.schoolId != resource.data.schoolId &&
+                  exists(/databases/$(database)/documents/schoolMembers/$(uid)) &&
+                  get(/databases/$(database)/documents/schoolMembers/$(uid)).data.schoolId == request.resource.data.schoolId &&
+                  get(/databases/$(database)/documents/schoolMembers/$(uid)).data.role == request.resource.data.role
+                )
+              )
+            )
+          )
+        ) ||
+        (
+          resource != null &&
+          resource.data.schoolId != null &&
+          isSchoolAdmin(resource.data.schoolId) &&
+          request.resource.data.schoolId == resource.data.schoolId &&
+          (!('role' in request.resource.data) || request.resource.data.role in ['teacher', 'admin'])
+        )
       );
       allow delete: if isAuthenticated() && isOwner(uid);
     }
@@ -102,14 +135,15 @@ service cloud.firestore {
       allow delete: if isAuthenticated() && (isSchoolAdmin(schoolId) || isSuperAdmin());
     }
 
-    // 3. School Members: Prevent self-escalation / tenant-hopping while supporting school admin invites
+    // 3. School Members: Prevent self-escalation / tenant-hopping while supporting school admin invites & role updates
     match /schoolMembers/{uid} {
       allow read: if isAuthenticated() && (
         isOwner(uid) || 
-        (resource != null && request.auth.token.email != null && resource.data.email == request.auth.token.email) ||
+        (resource != null && request.auth.token.email != null && resource.data.email is string && resource.data.email.lower() == request.auth.token.email.lower()) ||
         (resource != null && resource.data.schoolId != null && isSchoolMember(resource.data.schoolId))
       );
-      allow create: if isAuthenticated() && (
+      allow create: if isAuthenticated() &&
+        request.resource.data.role in ['teacher', 'admin'] && (
         (request.resource.data.schoolId != null && isSchoolAdmin(request.resource.data.schoolId)) ||
         (
           request.auth.uid == uid &&
@@ -127,14 +161,20 @@ service cloud.firestore {
               get(/databases/$(database)/documents/schoolMembers/$(request.resource.data.inviteDocId)).data.schoolId == request.resource.data.schoolId &&
               request.auth.token.email != null &&
               request.auth.token.email_verified == true &&
-              get(/databases/$(database)/documents/schoolMembers/$(request.resource.data.inviteDocId)).data.email == request.auth.token.email &&
+              get(/databases/$(database)/documents/schoolMembers/$(request.resource.data.inviteDocId)).data.email is string &&
+              get(/databases/$(database)/documents/schoolMembers/$(request.resource.data.inviteDocId)).data.email.lower() == request.auth.token.email.lower() &&
               request.resource.data.role == get(/databases/$(database)/documents/schoolMembers/$(request.resource.data.inviteDocId)).data.role
             )
           )
         )
       );
       allow update: if isAuthenticated() && (
-        (resource != null && isSchoolAdmin(resource.data.schoolId) && request.resource.data.schoolId == resource.data.schoolId) ||
+        (
+          resource != null &&
+          isSchoolAdmin(resource.data.schoolId) &&
+          request.resource.data.schoolId == resource.data.schoolId &&
+          request.resource.data.role in ['teacher', 'admin']
+        ) ||
         (
           request.auth.uid == uid &&
           resource != null &&
@@ -145,7 +185,7 @@ service cloud.firestore {
       allow delete: if isAuthenticated() && (
         isOwner(uid) || 
         (resource != null && isSchoolAdmin(resource.data.schoolId)) ||
-        (resource != null && request.auth.token.email != null && resource.data.email == request.auth.token.email)
+        (resource != null && request.auth.token.email != null && resource.data.email is string && resource.data.email.lower() == request.auth.token.email.lower())
       );
     }
 

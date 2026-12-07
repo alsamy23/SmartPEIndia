@@ -1,6 +1,7 @@
-import { collection, doc, setDoc, getDoc, getDocs, query, orderBy, limit, onSnapshot, serverTimestamp } from 'firebase/firestore';
+import { collection, doc, setDoc, getDoc, getDocs, query, orderBy, limit, onSnapshot, where } from 'firebase/firestore';
 import { User as FirebaseUser } from 'firebase/auth';
 import { db } from './firebase.ts';
+import { isBrandSuperAdmin } from '../types.ts';
 
 export interface LoginActivityRecord {
   id: string;
@@ -88,6 +89,7 @@ export const userActivityService = {
       const cleanEmail = (user.email || '').trim().toLowerCase();
       const cleanName = user.displayName?.trim() || cleanEmail.split('@')[0] || 'Teacher';
       const primaryProvider = user.providerData?.[0]?.providerId || 'password';
+      const isSuperAdmin = Boolean(user.emailVerified && isBrandSuperAdmin(cleanEmail));
 
       // 1. Fetch current user document to get existing stats
       const userRef = doc(db, 'users', user.uid);
@@ -96,10 +98,59 @@ export const userActivityService = {
 
       const currentCount = typeof existingData.loginCount === 'number' ? existingData.loginCount : 0;
       const workspaceType = (extra?.workspaceType || existingData.workspaceType || (existingData.academyId ? 'academy' : 'school')) as 'school' | 'academy';
+      const createdAt = existingData.createdAt || existingData.registrationDate || user.metadata?.creationTime || nowIso;
+
+      if (isSuperAdmin) {
+        await setDoc(userRef, {
+          uid: user.uid,
+          email: cleanEmail,
+          displayName: existingData.displayName || cleanName,
+          emailVerified: true,
+          authProvider: existingData.authProvider || primaryProvider,
+          createdAt,
+          registrationDate: existingData.registrationDate || createdAt,
+          lastLoginAt: nowIso,
+          lastActiveAt: nowIso,
+          loginCount: currentCount + 1,
+          workspaceType: 'school',
+          activeWorkspace: 'school',
+          role: 'super_admin',
+          ...(extra?.privacyAcceptedAt ? {
+            privacyAcceptedAt: extra.privacyAcceptedAt,
+            privacyVersion: extra.privacyVersion || '2026-11'
+          } : {}),
+          updatedAt: nowIso
+        }, { merge: true });
+
+        userActivityService.markLoginRecordedForSession(user.uid);
+        if (typeof window !== 'undefined') {
+          try {
+            localStorage.removeItem('smartpe_school_name');
+            localStorage.removeItem('smartpe_school_logo');
+          } catch {
+            // ignore
+          }
+        }
+
+        const logCol = collection(db, 'login_activity');
+        const logDoc = doc(logCol);
+        await setDoc(logDoc, {
+          id: logDoc.id,
+          uid: user.uid,
+          email: cleanEmail,
+          displayName: existingData.displayName || cleanName,
+          schoolName: 'SmartPE Platform Oversight',
+          workspaceType: 'school',
+          timestamp: nowIso,
+          userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : 'Web Browser',
+          platform: typeof navigator !== 'undefined' ? (navigator.platform || 'Web') : 'Web'
+        });
+        return;
+      }
+
       const schoolName = extra?.orgName || existingData.schoolName || existingData.academyName || (workspaceType === 'academy' ? 'Sports Academy' : `${cleanName}'s Partner School`);
       const resolvedSchoolId = existingData.schoolId || (workspaceType === 'school' ? `school_${user.uid}` : undefined);
       const resolvedRole = extra?.role || existingData.role || 'admin';
-      const createdAt = existingData.createdAt || existingData.registrationDate || user.metadata?.creationTime || nowIso;
 
       // 2. Update user profile with latest activity timestamps & guaranteed core fields
       await setDoc(userRef, {
@@ -203,6 +254,7 @@ export const userActivityService = {
       const nowIso = new Date().toISOString();
       const cleanEmail = (user.email || '').trim().toLowerCase();
       const cleanName = user.displayName?.trim() || cleanEmail.split('@')[0] || 'Educator';
+      const isSuperAdmin = Boolean(user.emailVerified && isBrandSuperAdmin(cleanEmail));
 
       if (userActivityService.hasLoginRecordedForSession(user.uid)) {
         await userActivityService.recordUserPresence(user);
@@ -213,6 +265,52 @@ export const userActivityService = {
       const userSnap = await getDoc(userRef);
 
       if (!userSnap.exists()) {
+        if (isSuperAdmin) {
+          await userActivityService.recordUserLogin(user, {
+            workspaceType: 'school',
+            orgName: 'SmartPE Platform Oversight',
+            role: 'super_admin'
+          });
+          return;
+        }
+
+        // Check if this email has an invited schoolMembers record before creating a standalone school
+        if (user.emailVerified && cleanEmail) {
+          try {
+            const inviteSnap = await getDocs(
+              query(collection(db, 'schoolMembers'), where('email', '==', cleanEmail))
+            );
+            if (!inviteSnap.empty) {
+              const inviteDoc = inviteSnap.docs.find(d => d.id.startsWith('pending_')) || inviteSnap.docs[0];
+              const invData = inviteDoc.data();
+              if (invData.schoolId) {
+                await setDoc(userRef, {
+                  uid: user.uid,
+                  email: cleanEmail,
+                  displayName: cleanName,
+                  workspaceType: 'school',
+                  activeWorkspace: 'school',
+                  schoolId: invData.schoolId,
+                  schoolName: invData.schoolName || '',
+                  schoolLogo: invData.schoolLogo || '',
+                  role: invData.role || 'teacher',
+                  emailVerified: true,
+                  createdAt: nowIso,
+                  registrationDate: nowIso
+                }, { merge: true });
+                await userActivityService.recordUserLogin(user, {
+                  workspaceType: 'school',
+                  orgName: invData.schoolName || '',
+                  role: invData.role || 'teacher'
+                });
+                return;
+              }
+            }
+          } catch {
+            // fallback to default profile backfill below
+          }
+        }
+
         // Backfill missing Firestore profile for an existing Firebase Auth account
         const savedWs = typeof window !== 'undefined' && localStorage.getItem('smartpe_active_workspace') === 'academy'
           ? 'academy'
@@ -236,7 +334,8 @@ export const userActivityService = {
         !data.email ||
         !data.displayName ||
         !data.createdAt ||
-        data.emailVerified !== Boolean(user.emailVerified);
+        data.emailVerified !== Boolean(user.emailVerified) ||
+        (isSuperAdmin && data.role !== 'super_admin');
 
       if (recentlyLoggedIn && !needsFieldBackfill) {
         userActivityService.markLoginRecordedForSession(user.uid);
@@ -244,8 +343,8 @@ export const userActivityService = {
         return;
       }
 
-      const resolvedSchool = data.schoolName || data.academyName || '';
-      if (typeof window !== 'undefined' && resolvedSchool) {
+      const resolvedSchool = isSuperAdmin ? '' : (data.schoolName || data.academyName || '');
+      if (typeof window !== 'undefined' && resolvedSchool && !isSuperAdmin) {
         try {
           localStorage.setItem('smartpe_school_name', resolvedSchool);
         } catch {
@@ -255,9 +354,9 @@ export const userActivityService = {
 
       if (needsFieldBackfill || !userActivityService.hasLoginRecordedForSession(user.uid)) {
         await userActivityService.recordUserLogin(user, {
-          workspaceType: data.workspaceType || (data.academyId ? 'academy' : 'school'),
-          orgName: resolvedSchool || undefined,
-          role: data.role
+          workspaceType: isSuperAdmin ? 'school' : (data.workspaceType || (data.academyId ? 'academy' : 'school')),
+          orgName: isSuperAdmin ? 'SmartPE Platform Oversight' : (resolvedSchool || undefined),
+          role: isSuperAdmin ? 'super_admin' : data.role
         });
       } else {
         await setDoc(userRef, { lastActiveAt: nowIso }, { merge: true });

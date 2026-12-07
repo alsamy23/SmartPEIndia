@@ -46,6 +46,7 @@ import { calculateTestScoreAndLevel, getTestDefinition } from '../services/physi
 import { Student, FitnessResult, PracticalAssessment, School, SchoolMember, CompositeTermEvaluation } from '../types';
 import { auth } from '../services/firebase';
 import { downloadCsvFile } from '../utils/safeBrowser';
+import { resolveUserAccessLevel, getAccessLevelMeta, canPerformSchoolAdminAction } from '../utils/accessControl';
 
 interface EventItem {
   id: string;
@@ -255,7 +256,10 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
     }
 
     const schoolId = userProfile?.schoolId || `personal_${currentUserId}`;
-    const isSchoolAdminRole = userProfile?.role === 'admin';
+    const isSchoolAdminRole = Boolean(
+      userProfile?.role === 'admin' ||
+      (schoolData?.adminId && schoolData.adminId === currentUserId)
+    );
 
     setIsSyncing(true);
     const syncTimer = window.setTimeout(() => setIsSyncing(false), 3000);
@@ -287,15 +291,29 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
       unsubPracticals?.();
       unsubEvaluations?.();
     };
-  }, [userProfile?.schoolId, auth.currentUser?.uid]);
+  }, [userProfile?.schoolId, userProfile?.role, schoolData?.adminId, auth.currentUser?.uid]);
+
+  const accessLevel = useMemo(
+    () =>
+      resolveUserAccessLevel({
+        user: auth.currentUser,
+        member: userProfile,
+        schoolAdminId: schoolData?.adminId
+      }),
+    [userProfile, schoolData?.adminId]
+  );
+  const accessMeta = useMemo(() => getAccessLevelMeta(accessLevel), [accessLevel]);
+  const isPersonalWorkspace = !userProfile?.schoolId || userProfile.schoolId.startsWith('personal_');
+  const canEditHodControls = canPerformSchoolAdminAction(accessLevel, 'hod_desk', isPersonalWorkspace);
 
   const handleUpdateTermDeadline = async (termKey: 'Baseline' | 'Term 1' | 'Term 2', dateStr: string) => {
+    if (!canEditHodControls) return;
     const next = { ...termDeadlines, [termKey]: dateStr };
     setTermDeadlines(next);
     try {
       localStorage.setItem('smartpe_principal_term_deadlines', JSON.stringify(next));
     } catch {}
-    if (schoolData?.id && !schoolData.id.startsWith('personal_') && userProfile?.role === 'admin') {
+    if (schoolData?.id && !schoolData.id.startsWith('personal_') && canEditHodControls) {
       try {
         await fitnessService.updateSchool(schoolData.id, { termDeadlines: next });
       } catch {
@@ -941,6 +959,9 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
                 <span className="px-2.5 py-0.5 bg-amber-400 text-slate-950 font-black text-[10px] uppercase rounded-full tracking-wider">
                   Academic Year 2025–2026
                 </span>
+                <span className={`px-2.5 py-0.5 font-black text-[10px] uppercase rounded-full border ${accessMeta.darkBadgeClassName}`}>
+                  {accessMeta.label}
+                </span>
                 <span className="px-2.5 py-0.5 bg-indigo-900/80 text-indigo-200 border border-indigo-700 font-bold text-[10px] uppercase rounded-full">
                   School PE & Assessment Oversight
                 </span>
@@ -995,16 +1016,18 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
               >
                 Board View
               </button>
-              <button
-                onClick={() => setDashboardMode('editor')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-black uppercase transition-all ${
-                  dashboardMode === 'editor' 
-                    ? 'bg-[#FF6B00] text-white shadow-sm' 
-                    : 'text-slate-400 hover:text-white'
-                }`}
-              >
-                HoD Desk
-              </button>
+              {canEditHodControls && (
+                <button
+                  onClick={() => setDashboardMode('editor')}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-black uppercase transition-all ${
+                    dashboardMode === 'editor' 
+                      ? 'bg-[#FF6B00] text-white shadow-sm' 
+                      : 'text-slate-400 hover:text-white'
+                  }`}
+                >
+                  HoD Desk
+                </button>
+              )}
             </div>
 
             {/* Print PDF Button */}
@@ -1274,9 +1297,9 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
         </AnimatePresence>
       </div>
 
-      {/* ⚙️ HOD DATA INPUT / EDITOR PANEL (Shown only in edit mode) */}
+      {/* ⚙️ HOD DATA INPUT / EDITOR PANEL (Shown only in edit mode for Level 2 School Admin / solo workspace) */}
       <AnimatePresence>
-        {dashboardMode === 'editor' && (
+        {dashboardMode === 'editor' && canEditHodControls && (
           <motion.div
             initial={{ opacity: 0, y: -20 }}
             animate={{ opacity: 1, y: 0 }}
@@ -1603,8 +1626,9 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
                 <input
                   type="date"
                   value={termDeadlines[termKey] || ''}
+                  disabled={!canEditHodControls}
                   onChange={(e) => handleUpdateTermDeadline(termKey, e.target.value)}
-                  className="text-xs font-bold text-slate-800 bg-slate-50 border border-slate-300 rounded-lg px-2 py-1 outline-none focus:ring-2 focus:ring-blue-500 tabular-nums"
+                  className="text-xs font-bold text-slate-800 bg-slate-50 border border-slate-300 rounded-lg px-2 py-1 outline-none focus:ring-2 focus:ring-blue-500 tabular-nums disabled:opacity-60 disabled:cursor-not-allowed"
                   aria-label={`${termKey} deadline date`}
                 />
               </div>

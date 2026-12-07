@@ -11,7 +11,7 @@
         "schoolName": { "type": "string" },
         "schoolId": { "type": "string" },
         "schoolLogo": { "type": "string" },
-        "role": { "type": "string", "enum": ["teacher", "admin"] },
+        "role": { "type": "string", "enum": ["teacher", "admin", "super_admin"] },
         "createdAt": { "type": "string", "format": "date" },
         "registrationDate": { "type": "string", "description": "ISO timestamp of user registration" },
         "nurtureStep1SentAt": { "type": "string", "description": "Day 0 Welcome Email dispatch timestamp" },

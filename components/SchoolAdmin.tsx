@@ -52,6 +52,11 @@ import { privacyAuditService } from '../services/privacyAuditService.ts';
 import { callAIBase } from '../services/geminiService.ts';
 import { safeCopyToClipboard, downloadCsvFile } from '../utils/safeBrowser.ts';
 import { sendTeacherInviteEmail } from '../services/emailService.ts';
+import {
+  resolveUserAccessLevel,
+  getAccessLevelMeta,
+  ACCESS_LEVEL_MATRIX
+} from '../utils/accessControl.ts';
 
 const SchoolAdmin: React.FC = () => {
   const [members, setMembers] = useState<SchoolMember[]>([]);
@@ -115,9 +120,26 @@ const SchoolAdmin: React.FC = () => {
   const [seoPreviewMode, setSeoPreviewMode] = useState<'google' | 'social' | 'sitemap' | 'robots'>('google');
   const [copiedText, setCopiedText] = useState<string | null>(null);
 
-  const isSuperAdmin = isBrandSuperAdmin(auth.currentUser?.email);
+  const isSuperAdmin = Boolean(
+    auth.currentUser?.emailVerified === true && isBrandSuperAdmin(auth.currentUser?.email)
+  );
+  const [updatingRoleUid, setUpdatingRoleUid] = useState<string | null>(null);
   const ocrTimersRef = React.useRef<number[]>([]);
   const isMountedRef = React.useRef(true);
+
+  const accessLevel = React.useMemo(
+    () =>
+      resolveUserAccessLevel({
+        user: auth.currentUser,
+        member: userProfile,
+        schoolAdminId: currentSchool?.adminId
+      }),
+    [userProfile, currentSchool?.adminId]
+  );
+  const accessMeta = React.useMemo(() => getAccessLevelMeta(accessLevel), [accessLevel]);
+  const isPersonalWorkspace = !userProfile?.schoolId || userProfile.schoolId.startsWith('personal_');
+  const isSchoolAdminUser = accessLevel === 'school_admin' || (accessLevel === 'teacher' && isPersonalWorkspace);
+  const isTeacherInSharedSchool = accessLevel === 'teacher' && !isPersonalWorkspace;
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -127,6 +149,14 @@ const SchoolAdmin: React.FC = () => {
       ocrTimersRef.current = [];
     };
   }, []);
+
+  useEffect(() => {
+    if (isSuperAdmin && activeAdminTab !== 'directory' && activeAdminTab !== 'privacy') {
+      setActiveAdminTab('directory');
+    } else if (isTeacherInSharedSchool && !['access', 'privacy'].includes(activeAdminTab)) {
+      setActiveAdminTab('access');
+    }
+  }, [isSuperAdmin, isTeacherInSharedSchool, activeAdminTab]);
 
   useEffect(() => {
     if (!auth.currentUser) {
@@ -255,6 +285,10 @@ const SchoolAdmin: React.FC = () => {
   const handleSaveSchoolBranding = async () => {
     if (!auth.currentUser?.uid) {
       toast.error('You must be logged in to update school settings.');
+      return;
+    }
+    if (!isSchoolAdminUser) {
+      toast.error('Only a Level 2 School Admin can update school branding.');
       return;
     }
 
@@ -723,7 +757,10 @@ Friday Period 3: Grade 7B - Fitness`;
   };
 
   const handleDeleteMember = async (member: SchoolMember) => {
-    if (!userProfile) return;
+    if (!userProfile || !isSchoolAdminUser) {
+      toast.error('Only a Level 2 School Admin can remove staff members.');
+      return;
+    }
     const memberName = member.displayName || member.email || 'this teacher';
     toast.confirm(`Remove ${memberName} from this school? Their access to school students, assessments, and classes will be revoked immediately.`, async () => {
       setLoading(true);
@@ -745,9 +782,36 @@ Friday Period 3: Grade 7B - Fitness`;
     });
   };
 
+  const handleUpdateMemberRole = async (member: SchoolMember, nextRole: 'teacher' | 'admin') => {
+    if (!userProfile || !isSchoolAdminUser || member.role === nextRole) return;
+    if (currentSchool?.adminId === member.uid && nextRole !== 'admin') {
+      toast.error('The primary school creator must retain Level 2 School Admin access.');
+      return;
+    }
+
+    setUpdatingRoleUid(member.uid);
+    setError(null);
+    try {
+      await fitnessService.updateSchoolMemberRole(member.uid, userProfile.schoolId, nextRole);
+      const schoolMembers = await fitnessService.getSchoolMembers(userProfile.schoolId);
+      setMembers(schoolMembers);
+      const roleTitle = nextRole === 'admin' ? 'Level 2 · School Admin' : 'Level 1 · PE Teacher';
+      setSuccess(`Updated ${member.displayName || member.email} to ${roleTitle}.`);
+      toast.success(`${member.displayName || member.email} updated to ${roleTitle}`);
+    } catch (err: any) {
+      setError(err?.message || 'Failed to update staff role.');
+      toast.error(err?.message || 'Failed to update staff role.');
+    } finally {
+      setUpdatingRoleUid(null);
+    }
+  };
+
   const handleAddMember = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!userProfile) return;
+    if (!userProfile || !isSchoolAdminUser) {
+      toast.error('Only a Level 2 School Admin can grant school access.');
+      return;
+    }
 
     const cleanEmail = newMember.email.trim().toLowerCase();
     const cleanName = newMember.displayName.trim() || cleanEmail.split('@')[0] || 'Teacher';
@@ -911,17 +975,31 @@ Friday Period 3: Grade 7B - Fitness`;
     <div className="space-y-8 animate-in fade-in pb-20">
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className={`inline-flex items-center gap-1.5 px-3 py-1 border rounded-full text-[10px] font-black uppercase tracking-widest ${accessMeta.badgeClassName}`}>
+              <ShieldCheck size={12} />
+              <span>{accessMeta.label}</span>
+            </span>
+            {auth.currentUser?.email && (
+              <span className="inline-flex items-center gap-1 px-3 py-1 bg-slate-100 border border-slate-200 text-slate-700 rounded-full text-[10px] font-bold">
+                <Mail size={11} />
+                <span>{auth.currentUser.email}</span>
+              </span>
+            )}
+          </div>
           <h2 className="text-4xl font-black text-slate-900 uppercase tracking-tighter">
-            {isSuperAdmin ? 'Platform School Registry' : 'School Network'}
+            {isSuperAdmin ? 'Platform School Registry' : 'School Network & Access Control'}
           </h2>
           <p className="text-slate-500 font-medium text-sm">
             {isSuperAdmin 
               ? 'View registered schools, sports academies, and total registered student counts (zero student or staff details).' 
-              : 'Grant access to other teachers or admins in your school.'}
+              : isTeacherInSharedSchool
+                ? `You are assigned as Level 1 · PE Teacher at ${currentSchool?.name || userProfile?.schoolName || 'your school'}. Administrative settings are managed by your Level 2 School Admin.`
+                : 'Manage school branding, assign Level 1 Teachers & Level 2 School Admins by email, and configure timetables.'}
           </p>
         </div>
-        {!isSuperAdmin && (
+        {isSchoolAdminUser && !isSuperAdmin && (
           <button 
             onClick={() => setIsAdding(true)}
             className="px-6 py-3 bg-indigo-600 text-white border-2 border-slate-900 rounded-2xl font-black text-xs uppercase tracking-widest hover:bg-indigo-700 transition-all shadow-[4px_4px_0px_0px_rgba(15,23,42,1)] flex items-center gap-2"
@@ -932,52 +1010,76 @@ Friday Period 3: Grade 7B - Fitness`;
         )}
       </div>
 
+      {isTeacherInSharedSchool && (
+        <div className="p-5 bg-amber-50 border-2 border-amber-400 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-start gap-3">
+            <Shield className="text-amber-700 shrink-0 mt-0.5" size={20} />
+            <div className="space-y-1">
+              <h4 className="text-xs font-black uppercase tracking-wider text-amber-950">
+                Level 1 · PE Teacher Access Mode
+              </h4>
+              <p className="text-xs text-amber-900 font-medium leading-relaxed">
+                Your email (<strong>{auth.currentUser?.email}</strong>) is mapped as a Level 1 PE Teacher in <strong>{currentSchool?.name || userProfile?.schoolName || 'this school'}</strong>. You can view your team roster and manage your own Data &amp; Privacy summary, while branding, staff role changes, OCR, and SEO require Level 2 School Admin access.
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Navigation Tabs */}
       <div className="flex border-b-4 border-slate-900 select-none overflow-x-auto">
-        <button
-          onClick={() => {
-            setActiveAdminTab('profile');
-            setError(null);
-            setSuccess(null);
-          }}
-          className={`pb-4 px-8 text-xs font-black uppercase tracking-widest border-b-4 -mb-[4px] transition-all flex items-center gap-2 whitespace-nowrap ${activeAdminTab === 'profile' ? 'border-indigo-600 text-indigo-600' : 'border-transparent text-slate-400 hover:text-slate-600'}`}
-        >
-          <School size={14} />
-          <span>School Profile & Branding</span>
-        </button>
-        <button
-          onClick={() => {
-            setActiveAdminTab('access');
-            setError(null);
-            setSuccess(null);
-          }}
-          className={`pb-4 px-8 text-xs font-black uppercase tracking-widest border-b-4 -mb-[4px] transition-all flex items-center gap-2 whitespace-nowrap ${activeAdminTab === 'access' ? 'border-indigo-600 text-indigo-600' : 'border-transparent text-slate-400 hover:text-slate-600'}`}
-        >
-          <User size={14} />
-          <span>Team & Teachers ({members.length})</span>
-        </button>
-        <button
-          onClick={() => {
-            setActiveAdminTab('ocr');
-            setError(null);
-            setSuccess(null);
-          }}
-          className={`pb-4 px-8 text-xs font-black uppercase tracking-widest border-b-4 -mb-[4px] transition-all flex items-center gap-2 whitespace-nowrap ${activeAdminTab === 'ocr' ? 'border-[#FF6B00] text-[#FF6B00]' : 'border-transparent text-slate-400 hover:text-slate-600'}`}
-        >
-          <Sparkles className="animate-pulse" size={14} />
-          <span>Timetable OCR Ingest Hub</span>
-        </button>
-        <button
-          onClick={() => {
-            setActiveAdminTab('seo');
-            setError(null);
-            setSuccess(null);
-          }}
-          className={`pb-4 px-8 text-xs font-black uppercase tracking-widest border-b-4 -mb-[4px] transition-all flex items-center gap-2 whitespace-nowrap ${activeAdminTab === 'seo' ? 'border-[#3B82F6] text-[#3B82F6]' : 'border-transparent text-slate-400 hover:text-slate-600'}`}
-        >
-          <Globe size={14} />
-          <span>SEO Configuration</span>
-        </button>
+        {!isSuperAdmin && !isTeacherInSharedSchool && (
+          <button
+            onClick={() => {
+              setActiveAdminTab('profile');
+              setError(null);
+              setSuccess(null);
+            }}
+            className={`pb-4 px-8 text-xs font-black uppercase tracking-widest border-b-4 -mb-[4px] transition-all flex items-center gap-2 whitespace-nowrap ${activeAdminTab === 'profile' ? 'border-indigo-600 text-indigo-600' : 'border-transparent text-slate-400 hover:text-slate-600'}`}
+          >
+            <School size={14} />
+            <span>School Profile & Branding</span>
+          </button>
+        )}
+        {!isSuperAdmin && (
+          <button
+            onClick={() => {
+              setActiveAdminTab('access');
+              setError(null);
+              setSuccess(null);
+            }}
+            className={`pb-4 px-8 text-xs font-black uppercase tracking-widest border-b-4 -mb-[4px] transition-all flex items-center gap-2 whitespace-nowrap ${activeAdminTab === 'access' ? 'border-indigo-600 text-indigo-600' : 'border-transparent text-slate-400 hover:text-slate-600'}`}
+          >
+            <User size={14} />
+            <span>Team & Roles ({members.length})</span>
+          </button>
+        )}
+        {!isSuperAdmin && !isTeacherInSharedSchool && (
+          <button
+            onClick={() => {
+              setActiveAdminTab('ocr');
+              setError(null);
+              setSuccess(null);
+            }}
+            className={`pb-4 px-8 text-xs font-black uppercase tracking-widest border-b-4 -mb-[4px] transition-all flex items-center gap-2 whitespace-nowrap ${activeAdminTab === 'ocr' ? 'border-[#FF6B00] text-[#FF6B00]' : 'border-transparent text-slate-400 hover:text-slate-600'}`}
+          >
+            <Sparkles className="animate-pulse" size={14} />
+            <span>Timetable OCR Ingest Hub</span>
+          </button>
+        )}
+        {!isSuperAdmin && !isTeacherInSharedSchool && (
+          <button
+            onClick={() => {
+              setActiveAdminTab('seo');
+              setError(null);
+              setSuccess(null);
+            }}
+            className={`pb-4 px-8 text-xs font-black uppercase tracking-widest border-b-4 -mb-[4px] transition-all flex items-center gap-2 whitespace-nowrap ${activeAdminTab === 'seo' ? 'border-[#3B82F6] text-[#3B82F6]' : 'border-transparent text-slate-400 hover:text-slate-600'}`}
+          >
+            <Globe size={14} />
+            <span>SEO Configuration</span>
+          </button>
+        )}
         <button
           onClick={() => {
             setActiveAdminTab('privacy');
@@ -1242,25 +1344,52 @@ Friday Period 3: Grade 7B - Fitness`;
           <div className="bg-gradient-to-br from-indigo-900 via-slate-900 to-indigo-950 border-2 border-slate-900 p-8 rounded-[2.5rem] text-white shadow-[6px_6px_0px_0px_rgba(15,23,42,1)] relative overflow-hidden flex flex-col md:flex-row md:items-center justify-between gap-6">
             <div className="space-y-2 z-10">
               <span className="inline-flex px-3 py-1 border border-indigo-400 bg-indigo-800/80 text-indigo-100 rounded-lg text-[9px] font-black uppercase tracking-widest">
-                School Staff & Teaching Team
+                Email-Mapped Role-Based Access Control
               </span>
-              <h3 className="text-3xl font-black uppercase tracking-tighter">Teaching Staff & Member Access</h3>
+              <h3 className="text-3xl font-black uppercase tracking-tighter">Teaching Staff &amp; Email Role Planner</h3>
               <p className="text-indigo-200 text-sm font-medium max-w-2xl leading-relaxed">
-                Add teachers by their email address to grant access to your school. If a teacher leaves or was added by mistake, click <strong className="text-white">"Remove Teacher"</strong> below to revoke their access instantly.
+                Assign each staff email as <strong className="text-white">Level 1 (PE Teacher)</strong> or <strong className="text-white">Level 2 (School Admin)</strong>. Staff automatically join your school when they sign in with a verified email matching their invite.
               </p>
             </div>
-            <div className="z-10 flex-shrink-0">
-              <button 
-                onClick={() => {
-                  setError(null);
-                  setIsAdding(true);
-                }}
-                className="px-6 py-3.5 bg-white text-slate-900 border-2 border-slate-900 rounded-2xl font-black text-xs uppercase tracking-widest hover:bg-indigo-50 hover:shadow-lg transition-all shadow-[4px_4px_0px_0px_rgba(15,23,42,1)] flex items-center gap-2 cursor-pointer"
+            {isSchoolAdminUser && (
+              <div className="z-10 flex-shrink-0">
+                <button 
+                  onClick={() => {
+                    setError(null);
+                    setIsAdding(true);
+                  }}
+                  className="px-6 py-3.5 bg-white text-slate-900 border-2 border-slate-900 rounded-2xl font-black text-xs uppercase tracking-widest hover:bg-indigo-50 hover:shadow-lg transition-all shadow-[4px_4px_0px_0px_rgba(15,23,42,1)] flex items-center gap-2 cursor-pointer"
+                >
+                  <UserPlus size={16} className="text-indigo-600" />
+                  <span>Add Teacher / Invite Staff</span>
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* 3-Level Access Matrix Reference */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {ACCESS_LEVEL_MATRIX.map((tier) => (
+              <div
+                key={tier.levelKey}
+                className={`p-5 rounded-2xl border-2 bg-white space-y-2.5 shadow-[3px_3px_0px_0px_rgba(15,23,42,1)] ${
+                  tier.levelKey === accessLevel ? 'border-indigo-600 ring-2 ring-indigo-200' : 'border-slate-900'
+                }`}
               >
-                <UserPlus size={16} className="text-indigo-600" />
-                <span>Add Teacher / Invite Staff</span>
-              </button>
-            </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-black uppercase tracking-wider text-slate-900">{tier.title}</span>
+                  {tier.levelKey === accessLevel && (
+                    <span className="px-2 py-0.5 bg-indigo-600 text-white rounded-md text-[9px] font-black uppercase">Your Level</span>
+                  )}
+                </div>
+                <p className="text-[11px] font-bold text-indigo-700">{tier.emailAssignmentRule}</p>
+                <ul className="space-y-1 text-[11px] text-slate-600 font-medium list-disc pl-4">
+                  {tier.capabilities.slice(0, 2).map((cap, idx) => (
+                    <li key={idx}>{cap}</li>
+                  ))}
+                </ul>
+              </div>
+            ))}
           </div>
 
           {/* Search bar & count */}
@@ -1340,11 +1469,27 @@ Friday Period 3: Grade 7B - Fitness`;
                           <span className="font-bold text-slate-600 text-xs">{member.email}</span>
                         </td>
                         <td className="p-6">
-                          <span className={`inline-flex px-3 py-1 border border-slate-900 rounded-lg text-[10px] font-black uppercase tracking-widest ${
-                            member.role === 'admin' ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-700'
-                          }`}>
-                            {member.role}
-                          </span>
+                          {isSchoolAdminUser && currentSchool?.adminId !== member.uid && !isCurrentUser ? (
+                            <div className="flex items-center gap-2">
+                              <select
+                                value={member.role}
+                                disabled={updatingRoleUid === member.uid}
+                                onChange={(e) => handleUpdateMemberRole(member, e.target.value as 'teacher' | 'admin')}
+                                aria-label={`Role for ${member.displayName || member.email}`}
+                                className="px-3 py-1.5 border-2 border-slate-900 rounded-xl text-[11px] font-black uppercase bg-white text-slate-900 cursor-pointer disabled:opacity-50"
+                              >
+                                <option value="teacher">Level 1 · Teacher</option>
+                                <option value="admin">Level 2 · School Admin</option>
+                              </select>
+                              {updatingRoleUid === member.uid && <Loader2 size={14} className="animate-spin text-indigo-600" />}
+                            </div>
+                          ) : (
+                            <span className={`inline-flex px-3 py-1 border border-slate-900 rounded-lg text-[10px] font-black uppercase tracking-widest ${
+                              member.role === 'admin' ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-700'
+                            }`}>
+                              {member.role === 'admin' ? 'Level 2 · School Admin' : 'Level 1 · Teacher'}
+                            </span>
+                          )}
                         </td>
                         <td className="p-6">
                           {isPending ? (
@@ -1363,8 +1508,10 @@ Friday Period 3: Grade 7B - Fitness`;
                           {isCurrentUser ? (
                             <span className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 border border-slate-200 text-slate-600 rounded-xl text-xs font-bold">
                               <ShieldCheck size={14} className="text-indigo-600" />
-                              <span>You (School Admin)</span>
+                              <span>{member.role === 'admin' ? 'You (Level 2 Admin)' : 'You (Level 1 Teacher)'}</span>
                             </span>
+                          ) : !isSchoolAdminUser ? (
+                            <span className="text-[10px] font-bold uppercase text-slate-400">Read-Only</span>
                           ) : (
                             <button 
                               onClick={() => handleDeleteMember(member)}
@@ -2657,7 +2804,7 @@ Friday Period 3: Grade 7B - Fitness`;
         <DataPrivacyTab
           schoolId={currentSchool?.id || userProfile?.schoolId || (auth.currentUser?.uid ? `personal_${auth.currentUser.uid}` : 'default')}
           schoolName={currentSchool?.name || schoolNameInput || userProfile?.schoolName || 'Partner Educational Institution'}
-          isAdmin={userProfile?.role === 'admin' || isSuperAdmin}
+          isAdmin={accessLevel === 'school_admin' || isSuperAdmin}
         />
       )}
 
@@ -2699,14 +2846,14 @@ Friday Period 3: Grade 7B - Fitness`;
                   </div>
                 </div>
                 <div>
-                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2 block">Role</label>
+                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2 block">Access Level &amp; Role</label>
                   <select 
                     className="w-full p-4 bg-slate-50 border-2 border-transparent rounded-2xl font-bold outline-none focus:border-indigo-600 transition-all"
                     value={newMember.role}
                     onChange={e => setNewMember({...newMember, role: e.target.value as 'teacher' | 'admin'})}
                   >
-                    <option value="teacher">Teacher</option>
-                    <option value="admin">Admin</option>
+                    <option value="teacher">Level 1 · PE Teacher (Assessments, Students, Lesson Plans)</option>
+                    <option value="admin">Level 2 · School Admin / HoD (Branding, Staff Roles, OCR, Privacy)</option>
                   </select>
                 </div>
               </div>

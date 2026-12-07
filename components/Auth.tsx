@@ -21,6 +21,8 @@ import { academicCoachingCloudService, AcademicCoachingProgram } from '../servic
 import { PrivacyNoticeModal } from './privacy/PrivacyNoticeModal.tsx';
 import { userActivityService } from '../services/userActivityService.ts';
 import { reportAuthFailure, buildWhatsAppSupportUrl } from '../services/telemetryService.ts';
+import { fitnessService } from '../services/fitnessService.ts';
+import { isBrandSuperAdmin } from '../types.ts';
 
 interface AuthProps {
   onBack?: () => void;
@@ -97,8 +99,24 @@ const Auth: React.FC<AuthProps> = ({ onBack }) => {
         const nowIso = new Date().toISOString();
         const cleanEmail = (user.email || '').trim().toLowerCase();
         const cleanName = user.displayName?.trim() || cleanEmail.split('@')[0] || 'Coach';
+        const isSuperAdminAccount = Boolean(user.emailVerified && isBrandSuperAdmin(cleanEmail));
         let resolvedOrgName = '';
         let resolvedRole = 'admin';
+
+        if (isSuperAdminAccount) {
+          resolvedOrgName = 'SmartPE Platform Oversight';
+          resolvedRole = 'super_admin';
+          localStorage.setItem('smartpe_active_workspace', 'school');
+          await userActivityService.recordUserLogin(user, {
+            workspaceType: 'school',
+            orgName: resolvedOrgName,
+            role: resolvedRole,
+            privacyAcceptedAt: nowIso,
+            privacyVersion: '2026-11'
+          });
+          trackEvent('sign_up', { method: 'google', workspace: 'school' });
+          return;
+        }
 
         if (workspaceType === 'academy') {
           // Check if coach was invited to an existing academy
@@ -255,6 +273,20 @@ const Auth: React.FC<AuthProps> = ({ onBack }) => {
         const uData = userSnap.data();
         const activeWs = uData.activeWorkspace || (uData.academyId && !uData.schoolId ? 'academy' : 'school');
         localStorage.setItem('smartpe_active_workspace', activeWs);
+        const cleanGoogleEmail = (user.email || '').trim().toLowerCase();
+        const isSuperAdminAccount = Boolean(user.emailVerified && isBrandSuperAdmin(cleanGoogleEmail));
+
+        let resolvedOrgName = uData.schoolName || uData.academyName;
+        let resolvedRole = uData.role;
+
+        if (!isSuperAdminAccount && user.emailVerified && activeWs === 'school') {
+          const claimedMember = await fitnessService.getSchoolMember(user.uid).catch(() => null);
+          if (claimedMember && claimedMember.schoolId && !claimedMember.schoolId.startsWith('personal_')) {
+            resolvedOrgName = claimedMember.schoolName || resolvedOrgName;
+            resolvedRole = claimedMember.role || resolvedRole;
+          }
+        }
+
         // Pre-fetch program if academy
         if (activeWs === 'academy' || uData.academyId) {
           academicCoachingCloudService.getOrFetchProgramForCurrentUser().catch(() => {});
@@ -263,8 +295,8 @@ const Auth: React.FC<AuthProps> = ({ onBack }) => {
         // Record existing user login event for Super Admin tracking and record latest Terms acceptance
         await userActivityService.recordUserLogin(user, {
           workspaceType: activeWs,
-          orgName: uData.schoolName || uData.academyName,
-          role: uData.role,
+          orgName: isSuperAdminAccount ? 'SmartPE Platform Oversight' : resolvedOrgName,
+          role: isSuperAdminAccount ? 'super_admin' : resolvedRole,
           privacyAcceptedAt: new Date().toISOString(),
           privacyVersion: '2026-11'
         });
@@ -310,25 +342,36 @@ const Auth: React.FC<AuthProps> = ({ onBack }) => {
       if (isLogin) {
         const userCredential = await signInWithEmailAndPassword(auth, cleanInputEmail, password);
         const user = userCredential.user;
+        const isSuperAdminAccount = Boolean(user.emailVerified && isBrandSuperAdmin(cleanInputEmail));
+
         // Determine active workspace from user document
         const userDocRef = doc(db, 'users', user.uid);
         const userSnap = await getDoc(userDocRef);
         let activeWs: WorkspaceType = 'school';
         let orgName = '';
-        let userRole = 'admin';
+        let userRole = isSuperAdminAccount ? 'super_admin' : 'admin';
 
         if (userSnap.exists()) {
           const uData = userSnap.data();
           activeWs = (uData.activeWorkspace || (uData.academyId && !uData.schoolId ? 'academy' : 'school')) as WorkspaceType;
           orgName = uData.schoolName || uData.academyName || '';
-          userRole = uData.role || 'teacher';
+          userRole = isSuperAdminAccount ? 'super_admin' : (uData.role || 'teacher');
           localStorage.setItem('smartpe_active_workspace', activeWs);
+        }
+
+        // Auto-claim pending school invite upon verified email login
+        if (!isSuperAdminAccount && user.emailVerified && activeWs === 'school') {
+          const claimedMember = await fitnessService.getSchoolMember(user.uid).catch(() => null);
+          if (claimedMember && claimedMember.schoolId && !claimedMember.schoolId.startsWith('personal_')) {
+            orgName = claimedMember.schoolName || orgName;
+            userRole = claimedMember.role || userRole;
+          }
         }
 
         // Record user login event and latest Terms/Privacy acceptance (also backfills missing profile)
         await userActivityService.recordUserLogin(user, {
           workspaceType: activeWs,
-          orgName,
+          orgName: isSuperAdminAccount ? 'SmartPE Platform Oversight' : orgName,
           role: userRole,
           privacyAcceptedAt: new Date().toISOString(),
           privacyVersion: '2026-11'
@@ -434,6 +477,7 @@ const Auth: React.FC<AuthProps> = ({ onBack }) => {
           }
           
           const finalSchoolName = customSchoolName || schoolName.trim() || (displayName ? `${displayName}'s School` : 'SmartPE Member School');
+          const needsEmailVerificationToClaimInvite = Boolean(claimedInviteDocId && !user.emailVerified);
 
           // Create user document in Firestore
           await setDoc(doc(db, 'users', user.uid), {
@@ -446,6 +490,7 @@ const Auth: React.FC<AuthProps> = ({ onBack }) => {
             schoolLogo: customSchoolLogo,
             schoolId,
             role,
+            ...(needsEmailVerificationToClaimInvite && claimedInviteDocId ? { pendingInviteDocId: claimedInviteDocId } : {}),
             createdAt: nowIso,
             registrationDate: nowIso,
             privacyAcceptedAt: nowIso,
@@ -453,23 +498,28 @@ const Auth: React.FC<AuthProps> = ({ onBack }) => {
             nurtureStep1SentAt: nowIso
           });
 
-          // Add as proper school member
-          await setDoc(doc(db, 'schoolMembers', user.uid), {
-            uid: user.uid,
-            schoolId: schoolId,
-            role,
-            displayName: displayName.trim() || cleanInputEmail.split('@')[0],
-            email: cleanInputEmail,
-            schoolName: finalSchoolName,
-            schoolLogo: customSchoolLogo,
-            ...(claimedInviteDocId ? { inviteDocId: claimedInviteDocId } : {})
-          });
+          if (needsEmailVerificationToClaimInvite) {
+            // Firestore rules require verified email to claim pending school invites: keep pending invite intact until login after verification
+            toast.success(`Account created! Verify the link sent to ${cleanInputEmail} and sign in to activate access to ${finalSchoolName}.`);
+          } else {
+            // Add as proper school member
+            await setDoc(doc(db, 'schoolMembers', user.uid), {
+              uid: user.uid,
+              schoolId: schoolId,
+              role,
+              displayName: displayName.trim() || cleanInputEmail.split('@')[0],
+              email: cleanInputEmail,
+              schoolName: finalSchoolName,
+              schoolLogo: customSchoolLogo,
+              ...(claimedInviteDocId ? { inviteDocId: claimedInviteDocId } : {})
+            });
 
-          if (pendingRefToDelete) {
-            try {
-              await deleteDoc(pendingRefToDelete);
-            } catch (e) {
-              console.warn("Could not delete pending doc:", e);
+            if (pendingRefToDelete) {
+              try {
+                await deleteDoc(pendingRefToDelete);
+              } catch (e) {
+                console.warn("Could not delete pending doc:", e);
+              }
             }
           }
 

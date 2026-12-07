@@ -276,6 +276,8 @@ export interface School {
   };
 }
 
+export type UserAccessRole = 'teacher' | 'admin' | 'super_admin';
+
 export interface SchoolMember {
   uid: string;
   schoolId: string;

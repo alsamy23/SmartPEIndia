@@ -15,7 +15,9 @@ import {
   ShieldCheck,
   X,
   BarChart3,
-  School
+  School,
+  Terminal,
+  Sparkles
 } from 'lucide-react';
 import { auth } from '../services/firebase.ts';
 import { isBrandSuperAdmin } from '../types.ts';
@@ -285,14 +287,32 @@ export const SuperAdminDashboard: React.FC<SuperAdminDashboardProps> = ({ onNavi
               <span>Export Registry CSV</span>
             </button>
             {onNavigate && (
-              <button
-                type="button"
-                onClick={() => onNavigate('school-admin')}
-                className="px-4 py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-2 shadow-md transition-all cursor-pointer"
-              >
-                <Shield size={14} />
-                <span>School Settings</span>
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={() => onNavigate('school-admin')}
+                  className="px-4 py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-2 shadow-md transition-all cursor-pointer"
+                >
+                  <Shield size={14} />
+                  <span>Platform Registry</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onNavigate('logs')}
+                  className="px-4 py-2.5 bg-white/10 hover:bg-white/20 border border-white/20 text-white rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-2 transition-all cursor-pointer"
+                >
+                  <Terminal size={14} />
+                  <span>System Logs</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onNavigate('brand-welcome')}
+                  className="px-4 py-2.5 bg-indigo-500/30 hover:bg-indigo-500/45 border border-indigo-400/40 text-indigo-100 rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-2 transition-all cursor-pointer"
+                >
+                  <Sparkles size={14} />
+                  <span>Brand &amp; Email Console</span>
+                </button>
+              </>
             )}
           </div>
         </div>
