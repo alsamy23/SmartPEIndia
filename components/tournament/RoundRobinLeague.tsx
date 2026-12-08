@@ -6,7 +6,7 @@ import {
   CheckCircle2, Share2, FileText, Check, Copy, Table, ListFilter, Activity,
   FileSpreadsheet, Image as ImageIcon, Radio, Save
 } from 'lucide-react';
-import html2canvas from 'html2canvas';
+import { toPng } from 'html-to-image';
 import { User as FirebaseUser } from 'firebase/auth';
 import { toast } from '../../services/toast.ts';
 import { trackEvent } from '../../services/analytics.ts';
@@ -19,7 +19,11 @@ import {
   extractAvailableCourts
 } from './liveBracketResolver.ts';
 import {
+  buildLiveShareUrl,
+  formatTournamentErrorMessage,
+  getActiveLiveTournamentId,
   publishRoundRobinTournament,
+  setActiveLiveTournamentId,
   subscribeToLiveTournament,
   updateMatchLiveResult,
   updateTournamentVisibilityAndStatus
@@ -129,9 +133,28 @@ export const RoundRobinLeague: React.FC<RoundRobinLeagueProps> = ({
   const [liveMatches, setLiveMatches] = useState<LiveTournamentMatch[]>([]);
   const [isPublishingLive, setIsPublishingLive] = useState(false);
   const [savingMatchId, setSavingMatchId] = useState<number | null>(null);
+  const [autoSyncedMatchId, setAutoSyncedMatchId] = useState<number | null>(null);
 
   const printAreaRef = useRef<HTMLDivElement>(null);
   const captureRef = useRef<HTMLDivElement>(null);
+  const scoreSyncTimersRef = useRef<Record<number, ReturnType<typeof setTimeout>>>({});
+
+  useEffect(() => {
+    return () => {
+      Object.values(scoreSyncTimersRef.current).forEach((timer) => clearTimeout(timer));
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!user?.uid) {
+      setLiveTournamentId(null);
+      return;
+    }
+    const savedId = getActiveLiveTournamentId(user.uid, 'roundrobin');
+    if (savedId) {
+      setLiveTournamentId(savedId);
+    }
+  }, [user?.uid]);
 
   useEffect(() => {
     if (!liveTournamentId) {
@@ -140,7 +163,13 @@ export const RoundRobinLeague: React.FC<RoundRobinLeagueProps> = ({
       return;
     }
     const unsub = subscribeToLiveTournament(liveTournamentId, {
-      onTournament: (docData) => setLiveTournament(docData),
+      onTournament: (docData) => {
+        setLiveTournament(docData);
+        if (!docData && user?.uid) {
+          setActiveLiveTournamentId(user.uid, 'roundrobin', null);
+          setLiveTournamentId(null);
+        }
+      },
       onMatches: (matchesData) => {
         setLiveMatches(matchesData);
         if (matchesData.length > 0) {
@@ -167,7 +196,7 @@ export const RoundRobinLeague: React.FC<RoundRobinLeagueProps> = ({
       }
     });
     return () => unsub();
-  }, [liveTournamentId]);
+  }, [liveTournamentId, user?.uid]);
 
   const availableLiveCourts = React.useMemo(() => {
     if (liveMatches.length > 0) {
@@ -187,20 +216,29 @@ export const RoundRobinLeague: React.FC<RoundRobinLeagueProps> = ({
     return Array.from(seen).sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }));
   }, [liveMatches, matches, courtsCount, sport]);
 
-  const handlePublishOrSyncLive = async () => {
+  const handlePublishOrSyncLive = async (
+    overrideMatches?: RoundRobinMatch[],
+    forceCreateNew = false
+  ): Promise<boolean> => {
     if (!user) {
-      toast.error('Please sign in first to publish a live league link.');
+      toast.error('Please sign in first to save & publish a live league link.');
       onOpenAuth?.();
-      return;
+      return false;
     }
-    if (matches.length === 0) {
+    if (!user.emailVerified) {
+      toast.error('Please verify your email first (click "Send Verification Email" in the Live Sync bar) to save to Firebase.');
+      return false;
+    }
+    const targetMatches = overrideMatches ?? matches;
+    if (targetMatches.length === 0) {
       toast.error('Generate the league fixtures first before publishing.');
-      return;
+      return false;
     }
     setIsPublishingLive(true);
     try {
+      const targetExistingId = forceCreateNew ? null : liveTournamentId;
       const published = await publishRoundRobinTournament({
-        existingTournamentId: liveTournamentId,
+        existingTournamentId: targetExistingId,
         tournamentName,
         subTitle,
         sport,
@@ -214,21 +252,27 @@ export const RoundRobinLeague: React.FC<RoundRobinLeagueProps> = ({
         lossPoints,
         courtsCount,
         teamsList,
-        matches
+        matches: targetMatches
       });
       setLiveTournamentId(published.id);
       setLiveTournament(published);
       toast.success(
-        liveTournamentId
-          ? 'Live league fixtures synced!'
-          : 'Live League published! Share the link with participating schools.'
+        targetExistingId
+          ? 'League fixtures & scores saved to Firebase!'
+          : 'League auto-saved to Firebase! Share the Live Link with schools & referees.'
       );
       trackEvent('tool_used', { tool_name: 'Live League Publisher' });
-    } catch (err: any) {
-      toast.error(err?.message || 'Failed to publish live league.');
+      return true;
+    } catch (err: unknown) {
+      toast.error(formatTournamentErrorMessage(err, 'Failed to publish live league.'));
+      return false;
     } finally {
       setIsPublishingLive(false);
     }
+  };
+
+  const handleCreateNewLiveLink = async () => {
+    await handlePublishOrSyncLive(undefined, true);
   };
 
   const handleTogglePublicLive = async (nextPublic: boolean) => {
@@ -239,14 +283,15 @@ export const RoundRobinLeague: React.FC<RoundRobinLeagueProps> = ({
         status: nextPublic ? 'live' : 'paused'
       });
       toast.success(nextPublic ? 'Public live link resumed.' : 'Public live link paused.');
-    } catch (err: any) {
-      toast.error(err?.message || 'Failed to update public visibility.');
+    } catch (err: unknown) {
+      toast.error(formatTournamentErrorMessage(err, 'Failed to update public visibility.'));
     }
   };
 
   const handleSaveLiveLeagueMatch = async (
     m: RoundRobinMatch,
-    nextStatus?: 'upcoming' | 'live' | 'completed'
+    nextStatus?: 'upcoming' | 'live' | 'completed',
+    silent = false
   ) => {
     if (!liveTournamentId) return;
     const statusToSave =
@@ -275,9 +320,12 @@ export const RoundRobinLeague: React.FC<RoundRobinLeagueProps> = ({
         status: statusToSave,
         updatedByName: user?.displayName || user?.email?.split('@')[0] || 'Organizer'
       });
-      toast.success(`Match #${m.id} synced live!`);
-    } catch (err: any) {
-      toast.error(err?.message || `Failed to save Match #${m.id}.`);
+      setAutoSyncedMatchId(m.id);
+      if (!silent) {
+        toast.success(`Match #${m.id} synced live in Firebase!`);
+      }
+    } catch (err: unknown) {
+      toast.error(formatTournamentErrorMessage(err, `Failed to save Match #${m.id}.`));
     } finally {
       setSavingMatchId(null);
     }
@@ -371,17 +419,18 @@ export const RoundRobinLeague: React.FC<RoundRobinLeagueProps> = ({
     }
     setIsExporting(true);
     try {
-      const canvas = await html2canvas(captureRef.current, {
-        scale: 2,
+      const dataUrl = await toPng(captureRef.current, {
+        cacheBust: true,
+        pixelRatio: 2,
         backgroundColor: '#ffffff',
-        useCORS: true,
-        logging: false,
-        windowWidth: 1200
+        width: 1200,
+        skipFonts: true
       });
-      const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
-      if (!blob) throw new Error('PNG generation failed');
       const safeName = (tournamentName || 'League').replace(/[^a-z0-9]+/gi, '_');
-      downloadBlobFile(blob, `${safeName}_RoundRobin.png`);
+      const link = document.createElement('a');
+      link.download = `${safeName}_RoundRobin.png`;
+      link.href = dataUrl;
+      link.click();
       toast.success('High-res PNG downloaded!');
       trackEvent('resource_downloaded', {
         resource_name: `${tournamentName || 'League'} Sheet`,
@@ -431,6 +480,9 @@ export const RoundRobinLeague: React.FC<RoundRobinLeagueProps> = ({
 
   const handleWhatsAppQuickShare = () => {
     const sample = matches.slice(0, 5).map((m) => `• *Match ${m.id}* (${m.time}): ${m.team1} vs ${m.team2}`).join('\n');
+    const liveShareLine = liveTournament
+      ? `\n\n🔴 *LIVE SCORES & STANDINGS LINK:*\n${buildLiveShareUrl(liveTournament.id)}`
+      : '';
     const msg = 
 `🏆 *ROUND ROBIN LEAGUE FIXTURES*
 📌 *Tournament:* ${tournamentName} (${category})
@@ -440,7 +492,7 @@ export const RoundRobinLeague: React.FC<RoundRobinLeagueProps> = ({
 
 📋 *OPENING MATCHES:*
 ${sample}
-${matches.length > 5 ? `\n• ... and ${matches.length - 5} more matches.` : ''}
+${matches.length > 5 ? `\n• ... and ${matches.length - 5} more matches.` : ''}${liveShareLine}
 
 Generated via SmartPE India Official Tournament Studio.`;
     safeOpenExternal(`https://api.whatsapp.com/send?text=${encodeURIComponent(msg)}`, "Opening WhatsApp with league schedule!");
@@ -485,14 +537,12 @@ Generated via SmartPE India Official Tournament Studio.`;
   };
 
   // Generate Round Robin Fixtures using standard Cyclic Method algorithm
-  const generateRoundRobin = () => {
+  const generateRoundRobin = async (shouldAutoPublishToFirebase = false) => {
     const N = teamsList.length;
     if (N < 2) return;
 
     let teams = [...teamsList];
-    let isOdd = false;
     if (N % 2 !== 0) {
-      isOdd = true;
       teams.push("BYE");
     }
 
@@ -569,32 +619,76 @@ Generated via SmartPE India Official Tournament Studio.`;
 
     setMatches(generatedMatches);
     setHasGenerated(true);
-    toast.success("Round Robin League fixtures generated!");
     trackEvent('tool_used', { tool_name: 'Round Robin League Generator' });
+
+    if (shouldAutoPublishToFirebase) {
+      if (user?.emailVerified) {
+        await handlePublishOrSyncLive(generatedMatches);
+      } else if (user && !user.emailVerified) {
+        toast.success("Fixtures generated locally! Verify your email in the Live Sync bar to auto-save & share.");
+      } else {
+        toast.success("Round Robin League fixtures generated! Sign in below to auto-save to Firebase & share.");
+      }
+    } else {
+      toast.success("Round Robin League fixtures generated!");
+    }
   };
 
   useEffect(() => {
     if (!hasGenerated && teamsList.length >= 2) {
-      generateRoundRobin();
+      generateRoundRobin(false);
     }
   }, []);
 
-  // Update match score and recalculate standings live
+  // Update match score, recalculate standings live, and auto-sync to Firebase if live
   const handleScoreChange = (matchId: number, team1Score: string, team2Score: string) => {
-    setMatches(prev => prev.map(m => {
-      if (m.id === matchId) {
-        const s1 = team1Score === '' ? null : parseInt(team1Score);
-        const s2 = team2Score === '' ? null : parseInt(team2Score);
-        const isCompleted = s1 !== null && !isNaN(s1) && s2 !== null && !isNaN(s2);
-        return {
-          ...m,
-          score1: s1,
-          score2: s2,
-          completed: isCompleted
-        };
+    const s1 = team1Score === '' ? null : parseInt(team1Score, 10);
+    const s2 = team2Score === '' ? null : parseInt(team2Score, 10);
+    const cleanS1 = s1 !== null && !Number.isNaN(s1) ? Math.max(0, Math.min(999, s1)) : null;
+    const cleanS2 = s2 !== null && !Number.isNaN(s2) ? Math.max(0, Math.min(999, s2)) : null;
+    const isCompleted = cleanS1 !== null && cleanS2 !== null;
+
+    const nextStatus: 'upcoming' | 'live' | 'completed' = isCompleted
+      ? 'completed'
+      : cleanS1 !== null || cleanS2 !== null
+        ? 'live'
+        : 'upcoming';
+
+    const existingMatch = matches.find((m) => m.id === matchId);
+    const updatedMatchSnapshot: RoundRobinMatch | null = existingMatch
+      ? {
+          ...existingMatch,
+          score1: cleanS1,
+          score2: cleanS2,
+          completed: isCompleted,
+          liveStatus: nextStatus
+        }
+      : null;
+
+    setMatches((prev) =>
+      prev.map((m) => {
+        if (m.id === matchId) {
+          return {
+            ...m,
+            score1: cleanS1,
+            score2: cleanS2,
+            completed: isCompleted,
+            liveStatus: nextStatus
+          };
+        }
+        return m;
+      })
+    );
+
+    if (liveTournament && user?.emailVerified && liveTournament.ownerUid === user.uid && updatedMatchSnapshot) {
+      if (scoreSyncTimersRef.current[matchId]) {
+        clearTimeout(scoreSyncTimersRef.current[matchId]);
       }
-      return m;
-    }));
+      const targetSnapshot = updatedMatchSnapshot;
+      scoreSyncTimersRef.current[matchId] = setTimeout(() => {
+        handleSaveLiveLeagueMatch(targetSnapshot, targetSnapshot.liveStatus, true);
+      }, 900);
+    }
   };
 
   // Calculate League Standings Table live from matches
@@ -840,11 +934,13 @@ Generated via SmartPE India Official Tournament Studio.`;
         </div>
 
         <button 
-          onClick={generateRoundRobin}
-          className="w-full py-5 bg-indigo-600 hover:bg-indigo-700 text-white border-2 border-slate-900 rounded-2xl font-black text-sm uppercase tracking-widest transition-all shadow-[4px_4px_0px_0px_rgba(15,23,42,1)] flex items-center justify-center gap-3"
+          type="button"
+          onClick={() => generateRoundRobin(true)}
+          disabled={isPublishingLive}
+          className="w-full py-5 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white border-2 border-slate-900 rounded-2xl font-black text-sm uppercase tracking-widest transition-all shadow-[4px_4px_0px_0px_rgba(15,23,42,1)] flex items-center justify-center gap-3"
         >
           <Sparkles size={20} />
-          <span>Generate Round Robin League Fixtures</span>
+          <span>{user?.emailVerified ? 'Generate & Save Live League Fixtures' : 'Generate Round Robin League Fixtures'}</span>
         </button>
       </div>
 
@@ -880,7 +976,8 @@ Generated via SmartPE India Official Tournament Studio.`;
             onOpenLiveView={(id) => onOpenLiveView?.(id)}
             liveTournament={liveTournament}
             isPublishing={isPublishingLive}
-            onPublishOrSync={handlePublishOrSyncLive}
+            onPublishOrSync={() => handlePublishOrSyncLive().then(() => undefined)}
+            onCreateNewLiveLink={handleCreateNewLiveLink}
             onTogglePublicLive={handleTogglePublicLive}
             availableCourts={availableLiveCourts}
             formatLabel={leagueType === 'double' ? 'Double Round Robin League' : 'Round Robin League'}
@@ -1059,11 +1156,15 @@ Generated via SmartPE India Official Tournament Studio.`;
                           {liveTournament && (
                             <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200/70">
                               <span className="text-[10px] font-black uppercase tracking-wider text-slate-500">
-                                {m.liveStatus === 'live'
+                                {savingMatchId === m.id
+                                  ? 'Auto-saving to Firebase...'
+                                  : autoSyncedMatchId === m.id
+                                  ? 'Saved in Firebase'
+                                  : m.liveStatus === 'live'
                                   ? 'Live on Match Center'
                                   : m.liveStatus === 'completed' || m.completed
                                   ? 'Synced as Final'
-                                  : 'Pending Score'}
+                                  : 'Auto-saves when scored'}
                               </span>
                               <div className="flex items-center gap-1.5">
                                 <button

@@ -215,7 +215,8 @@ Generated via SmartPE India (smartpeindia.app).`;
         cacheBust: true,
         pixelRatio: 2,
         backgroundColor: '#ffffff',
-        width: 1200
+        width: 1200,
+        skipFonts: true
       });
       const link = document.createElement('a');
       const cleanFileName = `${(sport || 'Tournament').toLowerCase()}_fixture_bracket_${formattedDateTag || 'sheet'}.png`.replace(/[^a-z0-9_.]/gi, '_');
@@ -256,7 +257,8 @@ Generated via SmartPE India (smartpeindia.app).`;
         cacheBust: true,
         pixelRatio: 2,
         backgroundColor: '#ffffff',
-        width: 1200
+        width: 1200,
+        skipFonts: true
       });
 
       // Construct matches table directly from unified drawTree so pairings & timings match 100%

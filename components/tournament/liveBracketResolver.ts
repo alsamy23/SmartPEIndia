@@ -1,7 +1,7 @@
 // Pure TypeScript resolver for Live Tournament Brackets, Advancement & Standings.
 // Kept free of Firebase SDK imports so both browser UI and Node tests can reuse it cleanly.
 
-export type LiveTournamentFormat = 'knockout' | 'roundrobin';
+export type LiveTournamentFormat = 'knockout' | 'roundrobin' | 'combination';
 export type LiveTournamentStatus = 'live' | 'paused' | 'completed';
 export type LiveMatchStatus = 'upcoming' | 'live' | 'completed';
 
@@ -19,6 +19,7 @@ export interface LiveTournament {
   format: LiveTournamentFormat;
   eliminationType?: 'single' | 'double';
   leagueType?: 'single' | 'double';
+  combinationType?: 'league-knockout' | 'knockout-league';
   winPoints?: number;
   drawPoints?: number;
   lossPoints?: number;
@@ -37,6 +38,7 @@ export interface LiveTournamentMatch {
   matchNumber: number;
   matchCode: string;
   stage: string;
+  poolName?: string | null;
   roundIndex: number;
   roundNumber: number;
   matchIndexInRound: number;
@@ -92,6 +94,7 @@ export interface TournamentScorekeeper {
 }
 
 const SOURCE_SLOT_REGEX = /^(Winner|Loser)\s+(?:of\s+)?([A-Za-z0-9_-]+)$/i;
+const POOL_SLOT_REGEX = /^(Winner|Runner-up)\s+(?:of\s+)?(Pool\s+[A-Z0-9]+)$/i;
 
 export const parseFeederSlot = (
   slotLabel: string
@@ -114,8 +117,8 @@ export const stripSeedPrefix = (teamLabel: string): string => {
 export const isPlaceholderTeamLabel = (label: string): boolean => {
   const clean = (label || '').trim();
   if (!clean) return true;
-  if (SOURCE_SLOT_REGEX.test(clean)) return true;
-  return /^(winner|loser)\s+/i.test(clean) || /^tbd$/i.test(clean);
+  if (SOURCE_SLOT_REGEX.test(clean) || POOL_SLOT_REGEX.test(clean)) return true;
+  return /^(winner|loser|runner-up)\s+/i.test(clean) || /^tbd$/i.test(clean);
 };
 
 /**
@@ -197,6 +200,76 @@ export const resolveKnockoutLiveMatches = (matches: LiveTournamentMatch[]): Reso
   });
 
   return resolvedList;
+};
+
+/**
+ * Resolves Combination tournaments (Intra-pool League + Playoff Knockout bracket).
+ * When all matches in a Pool are completed, the top 2 teams automatically advance into Quarter-Finals.
+ */
+export const resolveCombinationLiveMatches = (
+  matches: LiveTournamentMatch[],
+  winPoints = 3,
+  drawPoints = 1,
+  lossPoints = 0
+): ResolvedLiveMatch[] => {
+  const poolMatches = matches.filter((m) => Boolean(m.poolName && m.poolName.trim()));
+  const playoffMatches = matches.filter((m) => !m.poolName || !m.poolName.trim());
+
+  const poolGroups = new Map<string, LiveTournamentMatch[]>();
+  poolMatches.forEach((m) => {
+    const keyMatch = /Pool\s+[A-Z0-9]+/i.exec(m.poolName || '');
+    const key = (keyMatch ? keyMatch[0] : (m.poolName || '')).toLowerCase();
+    if (!key) return;
+    const list = poolGroups.get(key) || [];
+    list.push(m);
+    poolGroups.set(key, list);
+  });
+
+  const poolQualifiers = new Map<string, { winner: string | null; runnerUp: string | null }>();
+  poolGroups.forEach((groupMatches, poolKey) => {
+    if (groupMatches.length === 0) return;
+    const allCompleted = groupMatches.every((m) => m.status === 'completed');
+    if (!allCompleted) return;
+    const poolTeams = Array.from(
+      new Set(groupMatches.flatMap((m) => [stripSeedPrefix(m.team1), stripSeedPrefix(m.team2)]).filter(Boolean))
+    );
+    const table = computeLiveRoundRobinStandings(poolTeams, groupMatches, winPoints, drawPoints, lossPoints);
+    poolQualifiers.set(poolKey, {
+      winner: table[0]?.team || null,
+      runnerUp: table[1]?.team || null
+    });
+  });
+
+  const substitutePoolSlot = (label: string): string => {
+    const m = POOL_SLOT_REGEX.exec((label || '').trim());
+    if (!m) return label;
+    const role = m[1].toLowerCase();
+    const poolKey = m[2].toLowerCase();
+    const qualifiers = poolQualifiers.get(poolKey);
+    if (!qualifiers) return label;
+    if (role === 'winner' && qualifiers.winner) return qualifiers.winner;
+    if (role === 'runner-up' && qualifiers.runnerUp) return qualifiers.runnerUp;
+    return label;
+  };
+
+  const hydratedPlayoffs = playoffMatches.map((m) => ({
+    ...m,
+    team1: substitutePoolSlot(m.team1),
+    team2: substitutePoolSlot(m.team2)
+  }));
+
+  const resolvedPoolMatches: ResolvedLiveMatch[] = poolMatches
+    .sort((a, b) => a.matchNumber - b.matchNumber)
+    .map((m) => ({
+      ...m,
+      resolvedTeam1: m.team1,
+      resolvedTeam2: m.team2,
+      isTeam1Ready: !isPlaceholderTeamLabel(m.team1),
+      isTeam2Ready: !isPlaceholderTeamLabel(m.team2)
+    }));
+
+  const resolvedPlayoffs = resolveKnockoutLiveMatches(hydratedPlayoffs);
+  return [...resolvedPoolMatches, ...resolvedPlayoffs];
 };
 
 /**

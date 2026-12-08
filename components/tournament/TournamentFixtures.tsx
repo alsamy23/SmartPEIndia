@@ -229,7 +229,7 @@ https://smartpeindia.app/tournament-fixtures`;
                 <div className="min-w-0">
                   <div className="text-xs font-black text-slate-900 truncate">{t.tournamentName}</div>
                   <div className="text-[11px] font-semibold text-slate-500 truncate">
-                    {t.sport} • {t.format === 'knockout' ? 'Knockout' : 'League'} • {t.isPublicLive ? 'Public Live' : 'Paused'}
+                    {t.sport} • {t.format === 'knockout' ? 'Knockout' : t.format === 'combination' ? 'Combination' : 'League'} • {t.isPublicLive ? 'Public Live' : 'Paused'}
                   </div>
                 </div>
                 <ExternalLink size={15} className="text-[#0D2B52] shrink-0" />
@@ -313,6 +313,9 @@ https://smartpeindia.app/tournament-fixtures`;
 
       {fixtureMode === 'combination' && (
         <CombinationTournament
+          user={user}
+          onOpenAuth={onOpenAuth}
+          onOpenLiveView={onOpenLiveView}
           tournamentName={tournamentName}
           setTournamentName={setTournamentName}
           subTitle={subTitle}

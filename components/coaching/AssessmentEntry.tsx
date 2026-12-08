@@ -21,7 +21,10 @@ import {
   Sliders,
   CheckCircle2,
   Filter,
-  Search
+  Search,
+  Video,
+  HardDrive,
+  Star
 } from 'lucide-react';
 import { VoiceTranscribeButton } from '../VoiceTranscribeButton';
 import { 
@@ -44,12 +47,27 @@ import {
   SKILL_PRESETS_META 
 } from '../../services/coachingSkillsDatabase';
 import { SkillSelectionModal } from './SkillSelectionModal';
-import { generateAiCoachingRecommendations } from '../../services/coachingAiService';
+import {
+  MultiSportVideoAssessmentModal,
+  CapturedVideoAssessmentResult
+} from './MultiSportVideoAssessmentModal';
+import {
+  localAcademyStore,
+  LocalAcademyStorageStats,
+  StoredSkillAssessmentRecord
+} from '../../services/localAcademyStore';
+import { SportSkillVideoTestDefinition } from '../../services/sportSkillVideoTests';
+import {
+  generateAiCoachingRecommendations,
+  evaluateStudentSkillProgress,
+  StudentSkillProgressEvaluationResult
+} from '../../services/coachingAiService';
 import { showToast } from '../../services/toast';
 
 interface AssessmentEntryProps {
   initialPlayerId?: string;
   initialAssessmentId?: string;
+  initialVideoMode?: boolean;
   onSaved?: (assessment: PlayerAssessmentRecord) => void;
   onCancel?: () => void;
   onViewReport?: (player: PlayerProfileData, assessment: PlayerAssessmentRecord) => void;
@@ -58,6 +76,7 @@ interface AssessmentEntryProps {
 export const AssessmentEntry: React.FC<AssessmentEntryProps> = ({
   initialPlayerId,
   initialAssessmentId,
+  initialVideoMode = false,
   onSaved,
   onCancel,
   onViewReport
@@ -96,6 +115,35 @@ export const AssessmentEntry: React.FC<AssessmentEntryProps> = ({
   const [isGeneratingAi, setIsGeneratingAi] = useState<boolean>(false);
   const [aiSuggestions, setAiSuggestions] = useState<PlayerAssessmentRecord['aiSuggestions'] | null>(null);
 
+  // Task 2: Standardized Objective Metric + Mobile AI Form Score + Sports Scientist Progress Evaluation
+  const [stdTestName, setStdTestName] = useState<string>('Slalom Dribble & Ball Control');
+  const [stdSkillName, setStdSkillName] = useState<string>('Ball Control & Agility');
+  const [stdTestScore, setStdTestScore] = useState<string>('14.2');
+  const [stdTestUnit, setStdTestUnit] = useState<string>('seconds');
+  const [stdLowerIsBetter, setStdLowerIsBetter] = useState<boolean>(true);
+  const [mobileAiFormScore, setMobileAiFormScore] = useState<string>('');
+  const [mobileAiTestName, setMobileAiTestName] = useState<string>('SAI AI Form Check');
+  const [isEvaluatingProgress, setIsEvaluatingProgress] = useState<boolean>(false);
+  const [scientistEval, setScientistEval] = useState<StudentSkillProgressEvaluationResult | null>(null);
+
+  // Multi-Sport Video Assessment & Browser IndexedDB State (Never Cloud Video)
+  const [isVideoModalOpen, setIsVideoModalOpen] = useState<boolean>(Boolean(initialVideoMode));
+  const [capturedTestDef, setCapturedTestDef] = useState<SportSkillVideoTestDefinition | null>(null);
+  const [capturedScoringMode, setCapturedScoringMode] = useState<'virtual_gate' | 'rep_posture' | 'manual'>('manual');
+  const [pendingVideoBlob, setPendingVideoBlob] = useState<Blob | null>(null);
+  const [pendingVideoMimeType, setPendingVideoMimeType] = useState<string>('video/webm');
+  const [pendingVideoDurationSec, setPendingVideoDurationSec] = useState<number>(30);
+  const [pendingVideoPreviewUrl, setPendingVideoPreviewUrl] = useState<string | null>(null);
+  const [highlightedSkillIds, setHighlightedSkillIds] = useState<string[]>([]);
+  const [storageStats, setStorageStats] = useState<LocalAcademyStorageStats>({
+    clipCount: 0,
+    totalBytes: 0,
+    totalMB: 0,
+    guidelineCount: 0,
+    assessmentCount: 0
+  });
+  const [savedAssessmentRecord, setSavedAssessmentRecord] = useState<StoredSkillAssessmentRecord | null>(null);
+
   // Goals
   const [nextGoals, setNextGoals] = useState<TrainingGoal[]>([]);
 
@@ -103,14 +151,23 @@ export const AssessmentEntry: React.FC<AssessmentEntryProps> = ({
   const [activePillarFilter, setActivePillarFilter] = useState<'all' | 'technical' | 'tactical' | 'physical' | 'gameBehaviour'>('all');
   const [searchSkillQuery, setSearchSkillQuery] = useState<string>('');
 
-  // Load players
+  // Load players & local IndexedDB stats
   useEffect(() => {
     const list = academyService.getPlayers();
     setPlayers(list);
     if (!selectedPlayerId && list.length > 0) {
       setSelectedPlayerId(list[0].id);
     }
+    localAcademyStore.getStorageStats().then(setStorageStats).catch(() => {});
   }, []);
+
+  useEffect(() => {
+    return () => {
+      if (pendingVideoPreviewUrl) {
+        URL.revokeObjectURL(pendingVideoPreviewUrl);
+      }
+    };
+  }, [pendingVideoPreviewUrl]);
 
   // Set default 3-month review date
   useEffect(() => {
@@ -161,6 +218,33 @@ export const AssessmentEntry: React.FC<AssessmentEntryProps> = ({
           setCoachRecommendation(existing.coachRecommendation || '');
           setNextGoals(existing.nextGoals || []);
           setNextAssessmentDate(existing.nextAssessmentDate || '');
+          if (existing.standardizedSkillTest) {
+            setStdTestName(existing.standardizedSkillTest.testName);
+            setStdSkillName(existing.standardizedSkillTest.skillName);
+            setStdTestScore(String(existing.standardizedSkillTest.score));
+            setStdTestUnit(existing.standardizedSkillTest.unit);
+            setStdLowerIsBetter(Boolean(existing.standardizedSkillTest.lowerIsBetter));
+            setMobileAiFormScore(
+              existing.standardizedSkillTest.mobileAiFormScore !== undefined
+                ? String(existing.standardizedSkillTest.mobileAiFormScore)
+                : ''
+            );
+            if (existing.standardizedSkillTest.mobileAiTestName) {
+              setMobileAiTestName(existing.standardizedSkillTest.mobileAiTestName);
+            }
+          }
+          if (existing.sportsScientistEvaluation) {
+            const ev = existing.sportsScientistEvaluation;
+            setScientistEval({
+              ...ev,
+              trajectoryStatus: ev.trajectoryStatus || ev.trajectory,
+              personalDeltaSummary: ev.personalDeltaSummary || ev.baselineComparisonSummary,
+              technicalDiagnosis: ev.technicalDiagnosis || ev.objectiveVsQualitativeCrossCheck,
+              recommendedDrill: ev.recommendedDrill || ev.prescribedCorrectiveDrill.setupAndExecution,
+              nextTestTarget: ev.nextTestTarget || ev.nextRetestTarget.targetScore,
+              parentReportNote: ev.parentReportNote || ev.encouragingParentNote
+            });
+          }
           
           if (existing.assessedSkillIds && existing.assessedSkillIds.length > 0) {
             setActiveSkillIds(existing.assessedSkillIds);
@@ -350,6 +434,248 @@ export const AssessmentEntry: React.FC<AssessmentEntryProps> = ({
     }
   };
 
+  const buildAssessmentRecord = (
+    evalOverride?: StudentSkillProgressEvaluationResult | null,
+    explicitId?: string,
+    hasClip?: boolean
+  ): StoredSkillAssessmentRecord => {
+    const filteredRatings: Record<string, number> = {};
+    const skillsToPersist = activeSkillIds.length > 0 ? activeSkillIds : Object.keys(skillRatings);
+    skillsToPersist.forEach((id) => {
+      filteredRatings[id] = skillRatings[id] || 3;
+    });
+
+    const recordId =
+      explicitId ||
+      initialAssessmentId ||
+      `assess-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    const activeEval = evalOverride !== undefined ? evalOverride : scientistEval;
+
+    return {
+      id: recordId,
+      playerId: selectedPlayer!.id,
+      playerName: selectedPlayer!.name,
+      sport,
+      position,
+      ageCategory: selectedPlayer!.ageCategory || detectAgeCategory(selectedPlayer!.age, selectedPlayer!.dob),
+      gradeOrClass: selectedPlayer!.gradeOrClass,
+      ageAtAssessment: selectedPlayer!.age,
+      assessmentType,
+      assessmentDate,
+      coachName,
+      skillRatings: filteredRatings,
+      skillObservations,
+      skillTargets,
+      includedPositionSkills,
+      assessedSkillIds: skillsToPersist,
+      domainScores,
+      overallScore,
+      developmentLevel,
+      strengths,
+      developmentPriorities,
+      coachObservation:
+        coachObservation ||
+        `Athlete evaluated across ${skillsToPersist.length} competencies. Overall development rating: ${overallScore}/100.`,
+      coachRecommendation:
+        coachRecommendation ||
+        activeEval?.recommendedDrill ||
+        'Continue regular academy practice focusing on high-tempo technical consistency.',
+      aiSuggestions: aiSuggestions || undefined,
+      testId: capturedTestDef?.id,
+      testName: stdTestName.trim() || 'Standardized Skill Test',
+      score: Number.isFinite(parseFloat(stdTestScore)) ? parseFloat(stdTestScore) : undefined,
+      unit: stdTestUnit.trim() || 'points',
+      lowerIsBetter: stdLowerIsBetter,
+      formScore: Number.isFinite(parseFloat(mobileAiFormScore)) ? parseFloat(mobileAiFormScore) : undefined,
+      scoringMode: capturedScoringMode,
+      hasLocalClip: Boolean(hasClip),
+      videoClipAssessmentId: hasClip ? recordId : undefined,
+      standardizedSkillTest: Number.isFinite(parseFloat(stdTestScore))
+        ? {
+            testName: stdTestName.trim() || 'Standardized Skill Test',
+            skillName: stdSkillName.trim() || stdTestName.trim() || 'Core Skill',
+            score: parseFloat(stdTestScore),
+            unit: stdTestUnit.trim() || 'points',
+            lowerIsBetter: stdLowerIsBetter,
+            scoringMode: capturedScoringMode,
+            ...(Number.isFinite(parseFloat(mobileAiFormScore))
+              ? {
+                  mobileAiFormScore: parseFloat(mobileAiFormScore),
+                  mobileAiTestName: mobileAiTestName.trim() || 'AI Video Form Score'
+                }
+              : {})
+          }
+        : undefined,
+      sportsScientistEvaluation: activeEval || undefined,
+      nextGoals,
+      nextAssessmentDate,
+      createdAt: new Date().toISOString()
+    };
+  };
+
+  // Pre-fill numeric scores & local video clip when Multi-Sport Video Assessment finishes
+  const handleVideoAssessmentCaptured = (result: CapturedVideoAssessmentResult) => {
+    setSport(result.test.sport);
+    setCapturedTestDef(result.test);
+    setCapturedScoringMode(result.test.scoringMode);
+    setStdTestName(result.test.testName);
+    setStdSkillName(result.test.skillName);
+    setStdTestScore(
+      result.test.scoringMode === 'virtual_gate' ? result.score.toFixed(2) : String(Math.round(result.score))
+    );
+    setStdTestUnit(result.unit);
+    setStdLowerIsBetter(result.lowerIsBetter);
+    setMobileAiFormScore(String(Math.round(result.formScore)));
+    setMobileAiTestName(`${result.test.shortName} AI Video Check`);
+
+    // Ensure the 3-4 matching qualitative skills are active and visible
+    const matchedIds = result.test.qualitativeSkillIds || [];
+    setHighlightedSkillIds(matchedIds);
+    if (matchedIds.length > 0) {
+      setActiveSkillIds((prev) => Array.from(new Set([...prev, ...matchedIds])));
+      setSkillRatings((prev) => {
+        const next = { ...prev };
+        matchedIds.forEach((id) => {
+          if (next[id] === undefined) next[id] = 3;
+        });
+        return next;
+      });
+    }
+
+    setPendingVideoBlob(result.recordedBlob);
+    setPendingVideoMimeType(result.mimeType);
+    setPendingVideoDurationSec(result.durationSec);
+    if (pendingVideoPreviewUrl) {
+      URL.revokeObjectURL(pendingVideoPreviewUrl);
+    }
+    setPendingVideoPreviewUrl(result.recordedBlob ? URL.createObjectURL(result.recordedBlob) : null);
+    showToast(
+      `Captured ${result.test.shortName}: ${result.score} ${result.unit} (Form ${result.formScore}/100). Rate qualitative stars & save!`,
+      'success'
+    );
+  };
+
+  // Task 2 + Unified Browser IndexedDB Save: Sends ONLY numeric metrics, baselines & ratings (zero video)
+  const handleRunScientistEvaluation = async (persistCompleteRecord = false) => {
+    if (!selectedPlayer) {
+      showToast('Please select a player first', 'warning');
+      return;
+    }
+
+    const numericScore = parseFloat(stdTestScore);
+    if (!Number.isFinite(numericScore)) {
+      showToast('Enter a valid numeric test score before running AI evaluation.', 'warning');
+      return;
+    }
+
+    setIsEvaluatingProgress(true);
+    try {
+      const [idbPrior, lsPrior] = await Promise.all([
+        localAcademyStore.getSkillAssessmentsForPlayer(selectedPlayer.id),
+        Promise.resolve(academyService.getAssessmentsForPlayer(selectedPlayer.id))
+      ]);
+      const priorMap = new Map<string, StoredSkillAssessmentRecord>();
+      [...lsPrior, ...idbPrior].forEach((rec) => {
+        if (rec.id !== initialAssessmentId) priorMap.set(rec.id, rec);
+      });
+      const priorAssessments = Array.from(priorMap.values()).sort(
+        (a, b) => new Date(a.assessmentDate).getTime() - new Date(b.assessmentDate).getTime()
+      );
+
+      const historyEntries = priorAssessments.map((a, idx) => {
+        const ratingsArr = Object.values(a.skillRatings || {});
+        const qualAvg =
+          ratingsArr.length > 0
+            ? Number((ratingsArr.reduce((acc, v) => acc + v, 0) / ratingsArr.length).toFixed(1))
+            : undefined;
+        return {
+          cycleLabel: a.assessmentType || `Session ${idx + 1}`,
+          date: a.assessmentDate,
+          score: a.standardizedSkillTest?.score ?? a.score ?? a.overallScore,
+          unit: a.standardizedSkillTest?.unit ?? a.unit ?? '/100 dev score',
+          overallQualitativeAvg: qualAvg
+        };
+      });
+
+      const formScoreNum = parseFloat(mobileAiFormScore);
+
+      // Strictly numeric/redacted payload — zero video Blobs or URLs sent to AI
+      const result = await evaluateStudentSkillProgress({
+        studentProfile: {
+          age: selectedPlayer.age,
+          gender: selectedPlayer.gender,
+          sport,
+          skill: stdSkillName || stdTestName,
+          position
+        },
+        currentStandardizedScore: {
+          testName: stdTestName || 'Standardized Skill Test',
+          score: numericScore,
+          unit: stdTestUnit || 'points',
+          lowerIsBetter: stdLowerIsBetter
+        },
+        historicalTestScores: historyEntries,
+        mobileAiFitnessMetrics: Number.isFinite(formScoreNum)
+          ? {
+              testName: mobileAiTestName || 'Mobile AI Form Check',
+              formStabilityScore: formScoreNum
+            }
+          : undefined,
+        qualitativeRatings: skillRatings,
+        coachObservation
+      });
+
+      setScientistEval(result);
+
+      if (persistCompleteRecord) {
+        const assessmentId =
+          initialAssessmentId || `assess-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+        const hasClip = Boolean(pendingVideoBlob);
+        const completeRecord = buildAssessmentRecord(result, assessmentId, hasClip);
+
+        if (pendingVideoBlob) {
+          await localAcademyStore.saveVideoClip({
+            assessmentId,
+            playerId: selectedPlayer.id,
+            playerName: selectedPlayer.name,
+            sport,
+            testId: capturedTestDef?.id || stdTestName,
+            testName: stdTestName || 'Skill Video Assessment',
+            mimeType: pendingVideoMimeType,
+            durationSec: pendingVideoDurationSec,
+            sizeBytes: pendingVideoBlob.size,
+            blob: pendingVideoBlob,
+            createdAt: new Date().toISOString()
+          });
+        }
+
+        await localAcademyStore.saveSkillAssessment(completeRecord);
+        academyService.saveAssessment(completeRecord);
+        setSavedAssessmentRecord(completeRecord);
+        localAcademyStore.getStorageStats().then(setStorageStats).catch(() => {});
+
+        if (syncToAthleteProfile) {
+          academyService.savePlayer({
+            ...selectedPlayer,
+            selectedSkillIds: completeRecord.assessedSkillIds,
+            skillPlanPreset: skillScope
+          });
+        }
+        showToast(
+          `AI Assessment generated & saved to IndexedDB (${result.trajectoryStatus})!`,
+          'success'
+        );
+      } else {
+        showToast(`Progress Evaluation Ready: ${result.trajectory}`, 'success');
+      }
+    } catch (e) {
+      console.error(e);
+      showToast('Could not complete Sports Scientist evaluation.', 'error');
+    } finally {
+      setIsEvaluatingProgress(false);
+    }
+  };
+
   // Add a manual goal
   const handleAddGoal = () => {
     const newGoal: TrainingGoal = {
@@ -411,7 +737,7 @@ export const AssessmentEntry: React.FC<AssessmentEntryProps> = ({
     setNextGoals(prev => prev.filter(g => g.id !== id));
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
     if (!selectedPlayer) {
       showToast('Please select a player to evaluate', 'error');
       return;
@@ -422,42 +748,30 @@ export const AssessmentEntry: React.FC<AssessmentEntryProps> = ({
       return;
     }
 
-    // Filter skill ratings to only active skills
-    const filteredRatings: Record<string, number> = {};
-    activeSkillIds.forEach(id => {
-      filteredRatings[id] = skillRatings[id] || 3;
-    });
+    const recordId =
+      savedAssessmentRecord?.id ||
+      initialAssessmentId ||
+      `assess-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    const hasClip = Boolean(pendingVideoBlob || savedAssessmentRecord?.hasLocalClip);
+    const newRecord = buildAssessmentRecord(scientistEval, recordId, hasClip);
 
-    const newRecord: PlayerAssessmentRecord = {
-      id: initialAssessmentId || `assess-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
-      playerId: selectedPlayer.id,
-      playerName: selectedPlayer.name,
-      sport,
-      position,
-      ageCategory: selectedPlayer.ageCategory || detectAgeCategory(selectedPlayer.age, selectedPlayer.dob),
-      gradeOrClass: selectedPlayer.gradeOrClass,
-      ageAtAssessment: selectedPlayer.age,
-      assessmentType,
-      assessmentDate,
-      coachName,
-      skillRatings: filteredRatings,
-      skillObservations,
-      skillTargets,
-      includedPositionSkills,
-      assessedSkillIds: activeSkillIds,
-      domainScores,
-      overallScore,
-      developmentLevel,
-      strengths,
-      developmentPriorities,
-      coachObservation: coachObservation || `Athlete evaluated across ${activeSkillIds.length} competencies. Overall development rating: ${overallScore}/100.`,
-      coachRecommendation: coachRecommendation || 'Continue regular academy practice focusing on high-tempo technical consistency.',
-      aiSuggestions: aiSuggestions || undefined,
-      nextGoals,
-      nextAssessmentDate,
-      createdAt: new Date().toISOString()
-    };
+    if (pendingVideoBlob) {
+      await localAcademyStore.saveVideoClip({
+        assessmentId: recordId,
+        playerId: selectedPlayer.id,
+        playerName: selectedPlayer.name,
+        sport,
+        testId: capturedTestDef?.id || stdTestName,
+        testName: stdTestName || 'Skill Video Assessment',
+        mimeType: pendingVideoMimeType,
+        durationSec: pendingVideoDurationSec,
+        sizeBytes: pendingVideoBlob.size,
+        blob: pendingVideoBlob,
+        createdAt: new Date().toISOString()
+      });
+    }
 
+    await localAcademyStore.saveSkillAssessment(newRecord);
     academyService.saveAssessment(newRecord);
 
     // Optionally sync active skills to player's permanent profile
@@ -525,22 +839,33 @@ export const AssessmentEntry: React.FC<AssessmentEntryProps> = ({
           </p>
         </div>
 
-        {/* Real-time calculated score widget */}
-        <div className="flex items-center space-x-4 bg-slate-800/80 p-4 rounded-2xl border border-slate-700">
-          <div className="text-right">
-            <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 block">
-              Development Level
-            </span>
-            <span className={`text-base font-black px-2.5 py-0.5 rounded-lg border ${levelColor.bg} ${levelColor.text} ${levelColor.border}`}>
-              {developmentLevel}
-            </span>
-          </div>
+        {/* Real-time calculated score widget + Video Launcher */}
+        <div className="flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            onClick={() => setIsVideoModalOpen(true)}
+            className="px-4 py-3 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black rounded-2xl text-xs uppercase tracking-wider flex items-center gap-2 transition shadow-md"
+          >
+            <Video className="w-4 h-4" />
+            <span>Launch AI Video Skill Test (6 Sports)</span>
+          </button>
 
-          <div className="h-10 w-px bg-slate-700" />
+          <div className="flex items-center space-x-4 bg-slate-800/80 p-4 rounded-2xl border border-slate-700">
+            <div className="text-right">
+              <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 block">
+                Development Level
+              </span>
+              <span className={`text-base font-black px-2.5 py-0.5 rounded-lg border ${levelColor.bg} ${levelColor.text} ${levelColor.border}`}>
+                {developmentLevel}
+              </span>
+            </div>
 
-          <div className="text-center">
-            <span className="text-3xl font-black text-amber-400 tracking-tight">{overallScore}</span>
-            <span className="text-[10px] font-bold text-slate-400 block uppercase">/ 100 Score</span>
+            <div className="h-10 w-px bg-slate-700" />
+
+            <div className="text-center tabular-nums">
+              <span className="text-3xl font-black text-amber-400 tracking-tight">{overallScore}</span>
+              <span className="text-[10px] font-bold text-slate-400 block uppercase">/ 100 Score</span>
+            </div>
           </div>
         </div>
       </div>
@@ -1030,15 +1355,246 @@ export const AssessmentEntry: React.FC<AssessmentEntryProps> = ({
             </p>
           </div>
 
-          <button
-            type="button"
-            onClick={handleGenerateAi}
-            disabled={isGeneratingAi}
-            className="px-5 py-2.5 bg-amber-400 hover:bg-amber-300 text-slate-950 font-black rounded-2xl text-xs uppercase tracking-wider transition shadow-md flex items-center justify-center space-x-2 disabled:opacity-50"
-          >
-            <Sparkles className="w-4 h-4" />
-            <span>{isGeneratingAi ? 'Synthesizing...' : 'Generate AI Report & Goals'}</span>
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => setIsVideoModalOpen(true)}
+              className="px-4 py-2.5 bg-slate-800 hover:bg-slate-700 border border-slate-600 text-emerald-300 font-black rounded-2xl text-xs uppercase tracking-wider transition flex items-center justify-center space-x-2"
+            >
+              <Video className="w-4 h-4" />
+              <span>Record Skill Video</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleRunScientistEvaluation(true)}
+              disabled={isEvaluatingProgress}
+              className="px-4 py-2.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black rounded-2xl text-xs uppercase tracking-wider transition shadow-md flex items-center justify-center space-x-2 disabled:opacity-50"
+            >
+              <TrendingUp className="w-4 h-4" />
+              <span>{isEvaluatingProgress ? 'Evaluating & Saving...' : 'Generate & Save AI Assessment'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleGenerateAi}
+              disabled={isGeneratingAi}
+              className="px-5 py-2.5 bg-amber-400 hover:bg-amber-300 text-slate-950 font-black rounded-2xl text-xs uppercase tracking-wider transition shadow-md flex items-center justify-center space-x-2 disabled:opacity-50"
+            >
+              <Sparkles className="w-4 h-4" />
+              <span>{isGeneratingAi ? 'Synthesizing...' : 'Generate AI Report & Goals'}</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Task 2: Unified AI Video & Objective Test Card (Numeric + 3-4 Star Rubrics, Zero Video Uploaded) */}
+        <div className="bg-slate-800/70 border border-slate-700 rounded-2xl p-4 space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <span className="text-xs font-black uppercase tracking-wider text-emerald-400">
+                Standardized Objective Test Score &amp; Coach Star Rubric
+              </span>
+              <span className="text-[11px] text-slate-400 block mt-0.5">
+                Browser Clips: {storageStats.clipCount} stored locally ({storageStats.totalMB} MB) · Never sent to Firebase or AI
+              </span>
+            </div>
+            <label className="flex items-center space-x-2 text-[11px] font-bold text-slate-300 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={stdLowerIsBetter}
+                onChange={(e) => setStdLowerIsBetter(e.target.checked)}
+                className="rounded border-slate-600 bg-slate-900 text-emerald-500"
+              />
+              <span>Lower Score/Time is Better (e.g., seconds)</span>
+            </label>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+            <div>
+              <label className="text-[10px] font-bold uppercase text-slate-400 block mb-1">Standardized Test</label>
+              <input
+                type="text"
+                value={stdTestName}
+                onChange={(e) => setStdTestName(e.target.value)}
+                placeholder="e.g. Slalom Dribble"
+                className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:border-emerald-400 outline-none"
+              />
+            </div>
+            <div>
+              <label className="text-[10px] font-bold uppercase text-slate-400 block mb-1">Target Skill</label>
+              <input
+                type="text"
+                value={stdSkillName}
+                onChange={(e) => setStdSkillName(e.target.value)}
+                placeholder="e.g. Ball Control"
+                className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:border-emerald-400 outline-none"
+              />
+            </div>
+            <div>
+              <label className="text-[10px] font-bold uppercase text-slate-400 block mb-1">Measured Score</label>
+              <input
+                type="number"
+                step="0.01"
+                value={stdTestScore}
+                onChange={(e) => setStdTestScore(e.target.value)}
+                placeholder="e.g. 14.2"
+                className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:border-emerald-400 outline-none tabular-nums"
+              />
+            </div>
+            <div>
+              <label className="text-[10px] font-bold uppercase text-slate-400 block mb-1">Unit</label>
+              <input
+                type="text"
+                value={stdTestUnit}
+                onChange={(e) => setStdTestUnit(e.target.value)}
+                placeholder="seconds / pts"
+                className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:border-emerald-400 outline-none"
+              />
+            </div>
+            <div>
+              <label className="text-[10px] font-bold uppercase text-slate-400 block mb-1">Form / Head-Up %</label>
+              <input
+                type="number"
+                min={0}
+                max={100}
+                value={mobileAiFormScore}
+                onChange={(e) => setMobileAiFormScore(e.target.value)}
+                placeholder="0–100 stability"
+                className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:border-emerald-400 outline-none tabular-nums"
+              />
+            </div>
+          </div>
+
+          {/* Inline 3-4 Qualitative 1-5 Star Ratings inside Unified AI Entry Card */}
+          {(() => {
+            const quickIds =
+              highlightedSkillIds.length > 0
+                ? highlightedSkillIds.slice(0, 4)
+                : activeSkillIds.slice(0, 4);
+            const quickSkills = quickIds
+              .map((id) => allSportSkills.find((s) => s.id === id))
+              .filter((s): s is NonNullable<typeof s> => Boolean(s));
+
+            if (quickSkills.length === 0) return null;
+            return (
+              <div className="pt-2 border-t border-slate-700/80 space-y-2">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-300">
+                  Quick Coach Qualitative Ratings (1–5 Stars · Synced with Matrix)
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {quickSkills.map((sk) => {
+                    const currentStar = skillRatings[sk.id] || 3;
+                    return (
+                      <div
+                        key={sk.id}
+                        className="bg-slate-900/80 border border-slate-700 rounded-xl px-3 py-2 flex items-center justify-between gap-2"
+                      >
+                        <span className="text-xs font-bold text-white truncate">{sk.name}</span>
+                        <div className="flex items-center gap-1 shrink-0">
+                          {[1, 2, 3, 4, 5].map((starVal) => (
+                            <button
+                              key={starVal}
+                              type="button"
+                              onClick={() => handleRatingChange(sk.id, starVal)}
+                              className="p-1 rounded hover:bg-slate-800 transition"
+                              aria-label={`Rate ${sk.name} ${starVal} out of 5`}
+                            >
+                              <Star
+                                className={`w-4 h-4 ${
+                                  starVal <= currentStar
+                                    ? 'text-amber-400 fill-amber-400'
+                                    : 'text-slate-600'
+                                }`}
+                              />
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })()}
+
+          {/* Local Browser Video Clip Preview (Same-device IndexedDB only) */}
+          {pendingVideoPreviewUrl && (
+            <div className="bg-slate-900/90 border border-emerald-500/40 rounded-xl p-3 space-y-2">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-bold text-emerald-300 flex items-center gap-1.5">
+                  <HardDrive className="w-3.5 h-3.5" />
+                  <span>Recorded Video Clip Ready (Browser IndexedDB Only)</span>
+                </span>
+                <span className="text-slate-400 tabular-nums">
+                  {pendingVideoDurationSec}s · {pendingVideoBlob ? `${(pendingVideoBlob.size / 1024).toFixed(0)} KB` : ''}
+                </span>
+              </div>
+              <video src={pendingVideoPreviewUrl} controls className="w-full max-h-48 rounded-lg bg-black" />
+            </div>
+          )}
+
+          {scientistEval && (
+            <div className="mt-3 bg-slate-900/90 border border-emerald-500/40 rounded-2xl p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center space-x-2">
+                  <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">Trajectory:</span>
+                  <span className={`px-2.5 py-0.5 rounded-lg text-xs font-black ${
+                    (scientistEval.trajectoryStatus || scientistEval.trajectory) === 'Significant Improvement'
+                      ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/40'
+                      : (scientistEval.trajectoryStatus || scientistEval.trajectory) === 'Steady Progress'
+                      ? 'bg-blue-500/20 text-blue-300 border border-blue-400/40'
+                      : (scientistEval.trajectoryStatus || scientistEval.trajectory) === 'Plateaued'
+                      ? 'bg-amber-500/20 text-amber-300 border border-amber-400/40'
+                      : 'bg-rose-500/20 text-rose-300 border border-rose-400/40'
+                  }`}>
+                    {scientistEval.trajectoryStatus || scientistEval.trajectory}
+                  </span>
+                </div>
+                <span className="text-xs font-black text-emerald-300 tabular-nums">
+                  Curve Delta: {scientistEval.curveDeltaPercent > 0 ? `+${scientistEval.curveDeltaPercent}%` : `${scientistEval.curveDeltaPercent}%`}
+                </span>
+              </div>
+
+              <p className="text-xs text-slate-200 leading-relaxed">
+                <strong className="text-amber-300">Personal Delta Summary:</strong> {scientistEval.personalDeltaSummary || scientistEval.baselineComparisonSummary}
+              </p>
+              <p className="text-xs text-slate-200 leading-relaxed">
+                <strong className="text-cyan-300">Technical Diagnosis:</strong> {scientistEval.technicalDiagnosis || scientistEval.objectiveVsQualitativeCrossCheck}
+              </p>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
+                <div className="p-3 bg-slate-800 rounded-xl border border-slate-700 space-y-1">
+                  <span className="text-[10px] font-black uppercase text-amber-400 block">Recommended Corrective Drill</span>
+                  <p className="text-xs font-black text-white">{scientistEval.prescribedCorrectiveDrill.drillName}</p>
+                  <p className="text-[11px] text-slate-300">{scientistEval.recommendedDrill || scientistEval.prescribedCorrectiveDrill.setupAndExecution}</p>
+                  <p className="text-[10px] font-bold text-emerald-300">{scientistEval.prescribedCorrectiveDrill.frequency}</p>
+                </div>
+                <div className="p-3 bg-slate-800 rounded-xl border border-slate-700 space-y-1">
+                  <span className="text-[10px] font-black uppercase text-emerald-400 block">
+                    Next Test Target ({scientistEval.nextRetestTarget.targetHorizon})
+                  </span>
+                  <p className="text-sm font-black text-white">{scientistEval.nextTestTarget || scientistEval.nextRetestTarget.targetScore}</p>
+                  <p className="text-[11px] text-slate-300">{scientistEval.nextRetestTarget.measurableMilestone}</p>
+                  <p className="text-[10px] italic text-slate-400 pt-0.5">{scientistEval.parentReportNote || scientistEval.encouragingParentNote}</p>
+                </div>
+              </div>
+
+              {savedAssessmentRecord && onViewReport && selectedPlayer && (
+                <div className="pt-2 border-t border-slate-800 flex items-center justify-between">
+                  <span className="text-[11px] font-bold text-emerald-400">
+                    Saved in IndexedDB (skillAssessments){savedAssessmentRecord.hasLocalClip ? ' + Local Video Clip' : ''}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => onViewReport(selectedPlayer, savedAssessmentRecord)}
+                    className="px-3 py-1.5 bg-amber-400 hover:bg-amber-300 text-slate-950 font-black rounded-xl text-xs"
+                  >
+                    Preview Parent Report
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Qualitative Notes Inputs */}
@@ -1185,6 +1741,18 @@ export const AssessmentEntry: React.FC<AssessmentEntryProps> = ({
           title={`Configure Skills for ${selectedPlayer?.name || 'Athlete'}`}
         />
       )}
+
+      {/* Multi-Sport Video Assessment Modal (6 Sports · Strictly Local Browser Video) */}
+      <MultiSportVideoAssessmentModal
+        isOpen={isVideoModalOpen}
+        onClose={() => {
+          setIsVideoModalOpen(false);
+          localAcademyStore.getStorageStats().then(setStorageStats).catch(() => {});
+        }}
+        player={selectedPlayer}
+        initialSport={sport}
+        onAssessmentCaptured={handleVideoAssessmentCaptured}
+      />
 
     </div>
   );

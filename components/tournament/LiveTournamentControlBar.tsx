@@ -14,18 +14,21 @@ import {
   Eye,
   EyeOff,
   Loader2,
-  Users
+  Users,
+  MailCheck,
+  PlusCircle
 } from 'lucide-react';
-import { User as FirebaseUser } from 'firebase/auth';
+import { sendEmailVerification, User as FirebaseUser } from 'firebase/auth';
 import {
   addScorekeeper,
   buildLiveShareUrl,
+  formatTournamentErrorMessage,
   listScorekeepers,
   removeScorekeeper
 } from '../../services/tournamentLiveService.ts';
 import { LiveTournament, TournamentScorekeeper } from './liveBracketResolver.ts';
 import { toast } from '../../services/toast.ts';
-import { safeOpenExternal } from '../../utils/safeBrowser.ts';
+import { safeCopyToClipboard, safeOpenExternal } from '../../utils/safeBrowser.ts';
 
 interface LiveTournamentControlBarProps {
   user: FirebaseUser | null;
@@ -34,6 +37,7 @@ interface LiveTournamentControlBarProps {
   liveTournament: LiveTournament | null;
   isPublishing: boolean;
   onPublishOrSync: () => Promise<void>;
+  onCreateNewLiveLink?: () => Promise<void>;
   onTogglePublicLive: (nextPublic: boolean) => Promise<void>;
   availableCourts: string[];
   formatLabel: string;
@@ -48,6 +52,7 @@ export const LiveTournamentControlBar: React.FC<LiveTournamentControlBarProps> =
   liveTournament,
   isPublishing,
   onPublishOrSync,
+  onCreateNewLiveLink,
   onTogglePublicLive,
   availableCourts,
   formatLabel,
@@ -63,9 +68,12 @@ export const LiveTournamentControlBar: React.FC<LiveTournamentControlBarProps> =
   const [skName, setSkName] = useState('');
   const [skCourt, setSkCourt] = useState('All Courts');
   const [togglingVisibility, setTogglingVisibility] = useState(false);
+  const [sendingVerify, setSendingVerify] = useState(false);
+  const [refreshingVerify, setRefreshingVerify] = useState(false);
 
   const shareUrl = liveTournament ? buildLiveShareUrl(liveTournament.id) : '';
   const isOwner = Boolean(user && liveTournament && liveTournament.ownerUid === user.uid);
+  const needsEmailVerification = Boolean(user && !user.emailVerified);
 
   useEffect(() => {
     if (!liveTournament || !showScorekeepers || !isOwner) return;
@@ -88,13 +96,13 @@ export const LiveTournamentControlBar: React.FC<LiveTournamentControlBarProps> =
 
   const handleCopyLink = async () => {
     if (!shareUrl) return;
-    try {
-      await navigator.clipboard.writeText(shareUrl);
+    const ok = await safeCopyToClipboard(
+      shareUrl,
+      'Live results link copied! Share it with participating schools or court referees.'
+    );
+    if (ok) {
       setCopied(true);
-      toast.success('Live results link copied! Share it with participating schools.');
       setTimeout(() => setCopied(false), 2500);
-    } catch {
-      toast.error('Unable to copy link automatically. Please select and copy the URL.');
     }
   };
 
@@ -105,12 +113,43 @@ export const LiveTournamentControlBar: React.FC<LiveTournamentControlBarProps> =
       `Tournament: ${liveTournament.tournamentName}${liveTournament.category ? ` (${liveTournament.category})` : ''}\n` +
       `Sport: ${liveTournament.sport} | Format: ${formatLabel}\n` +
       `${liveTournament.venue ? `Venue: ${liveTournament.venue}\n` : ''}` +
-      `\nSchools & coaches can follow live match results & next round updates here (no login needed):\n` +
-      `${shareUrl}`;
+      `\nView live match results & fixtures (no login needed for spectators):\n` +
+      `${shareUrl}\n` +
+      `\n(Organizer / assigned Court Scorekeepers: Sign in on that page to enter match scores live.)`;
     safeOpenExternal(
       `https://api.whatsapp.com/send?text=${encodeURIComponent(msg)}`,
       'Opening WhatsApp with Live Match Center link!'
     );
+  };
+
+  const handleSendVerification = async () => {
+    if (!user) return;
+    setSendingVerify(true);
+    try {
+      await sendEmailVerification(user);
+      toast.success(`Verification email sent to ${user.email}. Open your inbox and click the link.`);
+    } catch (err) {
+      toast.error(formatTournamentErrorMessage(err, 'Could not send verification email right now.'));
+    } finally {
+      setSendingVerify(false);
+    }
+  };
+
+  const handleRefreshVerification = async () => {
+    if (!user) return;
+    setRefreshingVerify(true);
+    try {
+      await user.reload();
+      if (user.emailVerified) {
+        toast.success('Email verified! You can now auto-save and publish live scores.');
+      } else {
+        toast.info('Verification not detected yet. Check your email inbox/spam and click the verification link.');
+      }
+    } catch (err) {
+      toast.error(formatTournamentErrorMessage(err, 'Could not refresh account status.'));
+    } finally {
+      setRefreshingVerify(false);
+    }
   };
 
   const handleAddScorekeeper = async (e: React.FormEvent) => {
@@ -134,8 +173,8 @@ export const LiveTournamentControlBar: React.FC<LiveTournamentControlBarProps> =
       setSkEmail('');
       setSkName('');
       toast.success(`Scorekeeper ${added.email} assigned to ${added.assignedCourt}.`);
-    } catch (err: any) {
-      toast.error(err?.message || 'Could not add scorekeeper.');
+    } catch (err: unknown) {
+      toast.error(formatTournamentErrorMessage(err, 'Could not add scorekeeper.'));
     } finally {
       setIsSavingSk(false);
     }
@@ -147,8 +186,8 @@ export const LiveTournamentControlBar: React.FC<LiveTournamentControlBarProps> =
       await removeScorekeeper(liveTournament.id, email);
       setScorekeepers((prev) => prev.filter((item) => item.email !== email));
       toast.success(`Removed ${email} from live scorekeepers.`);
-    } catch (err: any) {
-      toast.error(err?.message || 'Could not remove scorekeeper.');
+    } catch (err: unknown) {
+      toast.error(formatTournamentErrorMessage(err, 'Could not remove scorekeeper.'));
     }
   };
 
@@ -172,7 +211,7 @@ export const LiveTournamentControlBar: React.FC<LiveTournamentControlBarProps> =
           <div className="flex flex-wrap items-center gap-2.5">
             <span className="inline-flex items-center gap-1.5 text-[11px] font-black uppercase tracking-[0.18em] text-[#D4A017]">
               <Radio size={14} className={liveTournament?.isPublicLive ? 'text-emerald-400 animate-pulse' : 'text-[#D4A017]'} />
-              <span>Live Match Publishing</span>
+              <span>Live Firebase Sync & Share Link</span>
             </span>
             {liveTournament && (
               <span
@@ -182,14 +221,14 @@ export const LiveTournamentControlBar: React.FC<LiveTournamentControlBarProps> =
                     : 'bg-amber-500/20 border-amber-400/40 text-amber-200'
                 }`}
               >
-                {liveTournament.isPublicLive ? 'Public Link Active' : 'Paused (Private)'}
+                {liveTournament.isPublicLive ? 'Auto-Saved • Live Link Active' : 'Paused (Owner Only)'}
               </span>
             )}
           </div>
           <p className="text-xs sm:text-sm text-slate-200 font-medium">
             {liveTournament
-              ? `Schools open one read-only link for live ${formatLabel} scores (${teamsCount} teams, ${matchesCount} matches).`
-              : `Publish this ${formatLabel} draw to generate a live link for all ${teamsCount} participating schools and court referees.`}
+              ? `Stored in Firebase (${teamsCount} teams, ${matchesCount} matches). Sign in with this same account on any device to enter scores, or add other coaches below.`
+              : `When signed in, clicking Generate auto-saves this ${formatLabel} draw to Firebase and creates a live link for ${teamsCount} teams.`}
           </p>
         </div>
 
@@ -202,35 +241,80 @@ export const LiveTournamentControlBar: React.FC<LiveTournamentControlBarProps> =
               className="min-h-[44px] px-4 py-2.5 bg-[#D4A017] hover:bg-[#b88b14] text-[#0D2B52] rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-2 shadow-sm transition-all active:scale-95"
             >
               <Lock size={14} />
-              <span>Sign In to Publish Live Link</span>
+              <span>Sign In to Auto-Save & Share Live</span>
             </button>
           ) : (
-            <button
-              type="button"
-              onClick={onPublishOrSync}
-              disabled={isPublishing || matchesCount === 0}
-              className="min-h-[44px] px-4 py-2.5 bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-slate-950 rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-2 shadow-sm transition-all active:scale-95"
-            >
-              {isPublishing ? (
-                <>
-                  <Loader2 size={14} className="animate-spin" />
-                  <span>{liveTournament ? 'Updating Live Draw...' : 'Publishing Live...'}</span>
-                </>
-              ) : liveTournament ? (
-                <>
-                  <RefreshCw size={14} />
-                  <span>Sync Updated Fixtures</span>
-                </>
-              ) : (
-                <>
-                  <Radio size={14} />
-                  <span>Publish Live & Create Share Link</span>
-                </>
+            <>
+              <button
+                type="button"
+                onClick={onPublishOrSync}
+                disabled={isPublishing || matchesCount === 0}
+                className="min-h-[44px] px-4 py-2.5 bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-slate-950 rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-2 shadow-sm transition-all active:scale-95"
+              >
+                {isPublishing ? (
+                  <>
+                    <Loader2 size={14} className="animate-spin" />
+                    <span>{liveTournament ? 'Saving to Firebase...' : 'Publishing Live...'}</span>
+                  </>
+                ) : liveTournament ? (
+                  <>
+                    <RefreshCw size={14} />
+                    <span>Sync Updated Fixtures</span>
+                  </>
+                ) : (
+                  <>
+                    <Radio size={14} />
+                    <span>Save Live & Create Share Link</span>
+                  </>
+                )}
+              </button>
+
+              {liveTournament && onCreateNewLiveLink && (
+                <button
+                  type="button"
+                  onClick={onCreateNewLiveLink}
+                  disabled={isPublishing || matchesCount === 0}
+                  className="min-h-[44px] px-3.5 py-2.5 bg-white/10 hover:bg-white/20 disabled:opacity-50 text-white rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-1.5 transition-all"
+                  title="Publish as a brand-new separate tournament link without overwriting the previous link"
+                >
+                  <PlusCircle size={14} />
+                  <span>New Link</span>
+                </button>
               )}
-            </button>
+            </>
           )}
         </div>
       </div>
+
+      {/* Email verification helper strip for password accounts that haven't verified yet */}
+      {needsEmailVerification && (
+        <div className="bg-amber-50 border-b border-amber-200 px-5 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-start gap-2.5 text-xs text-amber-950">
+            <MailCheck size={16} className="text-amber-700 shrink-0 mt-0.5" />
+            <p className="font-medium">
+              Your account (<strong className="font-black">{user?.email}</strong>) is not verified yet. Firebase requires email verification (or Google Sign-In) before saving live tournament links.
+            </p>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={handleSendVerification}
+              disabled={sendingVerify}
+              className="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-[11px] font-black uppercase tracking-wider disabled:opacity-50"
+            >
+              {sendingVerify ? 'Sending...' : 'Send Verification Email'}
+            </button>
+            <button
+              type="button"
+              onClick={handleRefreshVerification}
+              disabled={refreshingVerify}
+              className="px-3 py-1.5 bg-white border border-amber-300 hover:bg-amber-100 text-amber-900 rounded-lg text-[11px] font-black uppercase tracking-wider disabled:opacity-50"
+            >
+              {refreshingVerify ? 'Checking...' : "I've Verified"}
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Share Bar & Multi-Court Scorekeeper Controls when Live */}
       {liveTournament && (
@@ -305,10 +389,10 @@ export const LiveTournamentControlBar: React.FC<LiveTournamentControlBarProps> =
                 >
                   <Users size={15} />
                   <span>
-                    Multi-Court Scorekeepers ({liveTournament.scorekeeperCount ?? scorekeepers.length})
+                    Let Other Coaches Enter Scores ({liveTournament.scorekeeperCount ?? scorekeepers.length})
                   </span>
                   <span className="text-[11px] font-bold text-slate-500 normal-case tracking-normal">
-                    — {showScorekeepers ? 'Hide panel' : 'Assign court referees to enter live scores'}
+                    — {showScorekeepers ? 'Hide panel' : 'Same account already works everywhere; add court referee emails here'}
                   </span>
                 </button>
               </div>
@@ -318,8 +402,11 @@ export const LiveTournamentControlBar: React.FC<LiveTournamentControlBarProps> =
                   <div className="flex items-start gap-2.5 text-xs text-slate-600 bg-blue-50/70 border border-blue-200/80 rounded-xl p-3">
                     <ShieldCheck size={16} className="text-blue-700 shrink-0 mt-0.5" />
                     <p>
-                      Assign verified Google emails of your Court Referees or Coaches below. When they open the shared{' '}
-                      <strong className="text-slate-900">Live Center Link</strong> and sign in, they can update scores strictly for their assigned court simultaneously without changing teams or draws.
+                      <strong className="text-slate-900">Your Same Account:</strong> Open the shared{' '}
+                      <strong className="text-slate-900">Live Center Link</strong> on any phone/laptop and sign in with{' '}
+                      <span className="font-mono text-slate-800">{user?.email}</span> to enter scores for all matches.
+                      <br />
+                      <strong className="text-slate-900">Other Teachers / Referees:</strong> Add their verified email below and assign a Court (or All Courts) so they can also enter scores when they sign in on the shared link.
                     </p>
                   </div>
 

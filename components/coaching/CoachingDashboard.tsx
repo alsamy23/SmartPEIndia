@@ -22,7 +22,8 @@ import {
   Trash2,
   DollarSign,
   CreditCard,
-  Award
+  Award,
+  Video
 } from 'lucide-react';
 import { 
   academyService, 
@@ -37,7 +38,7 @@ import { showToast, toast } from '../../services/toast';
 
 interface CoachingDashboardProps {
   onNavigateTab: (subTab: string, contextId?: string) => void;
-  onNewAssessment: (playerId?: string) => void;
+  onNewAssessment: (playerId?: string, videoMode?: boolean) => void;
   onNewPlayer: () => void;
   onViewReport: (player: PlayerProfileData, assessment: PlayerAssessmentRecord) => void;
 }
@@ -235,6 +236,13 @@ export const CoachingDashboard: React.FC<CoachingDashboardProps> = ({
             >
               <FileText size={18} className="text-amber-500" />
               <span>Preview Report</span>
+            </button>
+            <button
+              onClick={() => onNewAssessment(undefined, true)}
+              className="w-full sm:w-auto px-5 py-3 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black rounded-2xl text-xs uppercase tracking-wider transition shadow-lg shadow-emerald-500/20 flex items-center justify-center space-x-2 active:scale-95"
+            >
+              <Video size={18} />
+              <span>AI Video Skill Test</span>
             </button>
             <button
               onClick={() => onNewAssessment()}
@@ -604,6 +612,15 @@ export const CoachingDashboard: React.FC<CoachingDashboardProps> = ({
                       {/* Action Buttons */}
                       <td className="py-3.5 px-3 text-right">
                         <div className="flex items-center justify-end space-x-1.5">
+                          <button
+                            onClick={() => onNewAssessment(student.id, true)}
+                            className="px-2.5 py-1.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black rounded-xl text-[11px] uppercase tracking-wider transition shadow-sm flex items-center space-x-1"
+                            title="Launch AI Video Skill Test for student"
+                          >
+                            <Video size={12} />
+                            <span className="hidden sm:inline">Video</span>
+                          </button>
+
                           <button
                             onClick={() => onNewAssessment(student.id)}
                             className="px-3 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black rounded-xl text-[11px] uppercase tracking-wider transition shadow-sm"

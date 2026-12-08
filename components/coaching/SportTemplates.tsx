@@ -14,7 +14,12 @@ import {
   Filter,
   Sparkles,
   Sliders,
-  Check
+  Check,
+  Clock,
+  Ruler,
+  Gamepad2,
+  ClipboardList,
+  Copy
 } from 'lucide-react';
 import { 
   SPORT_TEMPLATES, 
@@ -23,6 +28,17 @@ import {
   SportTemplate 
 } from '../../services/academyService';
 import { SKILL_PRESETS_META } from '../../services/coachingSkillsDatabase';
+import {
+  generateStandardizedTestSetupGuideline,
+  InternationalAssessmentStandard,
+  StandardizedTestGuidelineResult
+} from '../../services/coachingAiService';
+import {
+  localAcademyStore,
+  buildGuidelineCacheKey
+} from '../../services/localAcademyStore';
+import { safeCopyToClipboard } from '../../utils/safeBrowser';
+import { showToast } from '../../services/toast';
 
 export const SportTemplates: React.FC = () => {
   const [selectedSport, setSelectedSport] = useState<CoachingSportId>('football');
@@ -30,7 +46,68 @@ export const SportTemplates: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedPresetFilter, setSelectedPresetFilter] = useState<'all' | 'core' | 'development' | 'master40'>('all');
 
+  // Task 1: Head Sports Scientist Standardized Test Setup & Coach Guideline state
+  const [protocolSkillName, setProtocolSkillName] = useState<string>('Slalom Dribble & Ball Control');
+  const [protocolAge, setProtocolAge] = useState<number>(12);
+  const [protocolStandard, setProtocolStandard] = useState<InternationalAssessmentStandard | 'Auto-Select Best Standard'>('Auto-Select Best Standard');
+  const [isGeneratingProtocol, setIsGeneratingProtocol] = useState(false);
+  const [generatedProtocol, setGeneratedProtocol] = useState<StandardizedTestGuidelineResult | null>(null);
+  const [cachedOfflineIndicator, setCachedOfflineIndicator] = useState(false);
+
   const currentTemplate: SportTemplate = SPORT_TEMPLATES[selectedSport] || SPORT_TEMPLATES.football;
+
+  const handleGenerateProtocol = async () => {
+    setIsGeneratingProtocol(true);
+    const skillInput = protocolSkillName || currentTemplate.skills[0]?.name || 'Core Skill';
+    const cacheKey = buildGuidelineCacheKey(selectedSport, skillInput, protocolAge);
+    try {
+      const res = await generateStandardizedTestSetupGuideline({
+        sport: selectedSport,
+        skillName: skillInput,
+        age: protocolAge,
+        standardReference: protocolStandard
+      });
+      await localAcademyStore.saveGuideline({
+        key: cacheKey,
+        sport: selectedSport,
+        testId: skillInput,
+        age: protocolAge,
+        guideline: res,
+        updatedAt: new Date().toISOString()
+      });
+      setGeneratedProtocol(res);
+      setCachedOfflineIndicator(true);
+      showToast('Standardized ground-ready protocol generated & cached offline!', 'success');
+    } catch {
+      const cached = await localAcademyStore.getGuideline(cacheKey);
+      if (cached?.guideline) {
+        setGeneratedProtocol(cached.guideline);
+        setCachedOfflineIndicator(true);
+        showToast('Loaded offline cached protocol from browser storage.', 'info');
+      } else {
+        showToast('Could not generate protocol right now.', 'error');
+      }
+    } finally {
+      setIsGeneratingProtocol(false);
+    }
+  };
+
+  const handleCopyProtocol = async () => {
+    if (!generatedProtocol) return;
+    const summary = [
+      `${generatedProtocol.officialTestName} (${generatedProtocol.internationalStandardReference})`,
+      `Setup Time: <= ${generatedProtocol.setupTimeMinutes} mins`,
+      `Equipment: ${generatedProtocol.equipmentAndMeasurements.equipmentList.join(', ')}`,
+      `Measurements: ${generatedProtocol.equipmentAndMeasurements.groundMeasurementsMetricAndFeet.join(' | ')}`,
+      `Warm-Up: ${generatedProtocol.executionRules.warmUpTrial}`,
+      `Official Trials: ${generatedProtocol.executionRules.officialTrials}`,
+      `Scoring (${generatedProtocol.scoringAndBenchmarks.ageBand}): ${generatedProtocol.scoringAndBenchmarks.scoringFormula}`,
+      `Benchmarks -> Beginner: ${generatedProtocol.scoringAndBenchmarks.ranges.beginner} | Developing: ${generatedProtocol.scoringAndBenchmarks.ranges.developing} | Proficient: ${generatedProtocol.scoringAndBenchmarks.ranges.proficient} | Advanced: ${generatedProtocol.scoringAndBenchmarks.ranges.advanced}`,
+      `5-Min Lead-Up Game (${generatedProtocol.beginnerLeadUpGame.gameName}): ${generatedProtocol.beginnerLeadUpGame.objective}`
+    ].join('\n');
+    await safeCopyToClipboard(summary);
+    showToast('Protocol copied for ground reference!', 'success');
+  };
 
   const pillarCounts = useMemo(() => {
     const counts = { technical: 0, tactical: 0, physical: 0, gameBehaviour: 0 };
@@ -158,6 +235,221 @@ export const SportTemplates: React.FC = () => {
             ))}
           </div>
         </div>
+      </div>
+
+      {/* TASK 1: Head Sports Scientist Standardized Test Setup & Coach Guideline Generator */}
+      <div className="bg-white border-2 border-slate-900 rounded-3xl p-6 sm:p-8 shadow-md space-y-5">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b-2 border-slate-100 pb-4">
+          <div>
+            <div className="flex items-center space-x-2 mb-1">
+              <span className="px-2.5 py-0.5 bg-indigo-100 text-indigo-900 rounded-md text-[10px] font-black uppercase tracking-wider">
+                Head Sports Scientist AI • Task 1
+              </span>
+              <span className="px-2 py-0.5 bg-emerald-100 text-emerald-800 rounded-md text-[10px] font-black uppercase flex items-center gap-1">
+                <Clock className="w-3 h-3" /> &lt;3 Min School Ground Setup
+              </span>
+            </div>
+            <h3 className="text-lg sm:text-xl font-black text-slate-900 tracking-tight">
+              Standardized Test Setup &amp; Coach Guideline
+            </h3>
+            <p className="text-xs text-slate-500 font-medium mt-0.5">
+              FIFA Grassroots/TDS, AAHPERD, Miller, Mor-Christian &amp; SAI Khelo India protocols using basic cones, whistle, stopwatch, chalk &amp; balls.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleGenerateProtocol}
+            disabled={isGeneratingProtocol}
+            className="px-5 py-2.5 bg-slate-900 hover:bg-slate-800 text-amber-400 font-black rounded-2xl text-xs uppercase tracking-wider shadow-md flex items-center justify-center space-x-2 transition disabled:opacity-50"
+          >
+            <Sparkles className="w-4 h-4" />
+            <span>{isGeneratingProtocol ? 'Building Protocol...' : 'Generate Ground Protocol'}</span>
+          </button>
+        </div>
+
+        {/* Inputs: Skill, Age (6-18), International Standard */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label className="text-[10px] font-black uppercase tracking-wider text-slate-500 block mb-1">
+              Skill / Test Focus ({currentTemplate.name})
+            </label>
+            <input
+              type="text"
+              list="sport-skills-datalist"
+              value={protocolSkillName}
+              onChange={(e) => setProtocolSkillName(e.target.value)}
+              placeholder="e.g. Slalom Dribble, Chest Pass, Wall Volley"
+              className="w-full bg-slate-50 border-2 border-slate-200 focus:border-slate-900 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 outline-none"
+            />
+            <datalist id="sport-skills-datalist">
+              {currentTemplate.skills.slice(0, 20).map((sk) => (
+                <option key={sk.id} value={sk.name} />
+              ))}
+            </datalist>
+          </div>
+
+          <div>
+            <label className="text-[10px] font-black uppercase tracking-wider text-slate-500 block mb-1">
+              Student Age (6–18 Years)
+            </label>
+            <input
+              type="number"
+              min={6}
+              max={18}
+              value={protocolAge}
+              onChange={(e) => setProtocolAge(Math.max(6, Math.min(18, parseInt(e.target.value, 10) || 12)))}
+              className="w-full bg-slate-50 border-2 border-slate-200 focus:border-slate-900 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 outline-none"
+            />
+          </div>
+
+          <div>
+            <label className="text-[10px] font-black uppercase tracking-wider text-slate-500 block mb-1">
+              International Standard Reference
+            </label>
+            <select
+              value={protocolStandard}
+              onChange={(e) => setProtocolStandard(e.target.value as any)}
+              className="w-full bg-slate-50 border-2 border-slate-200 focus:border-slate-900 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 outline-none"
+            >
+              <option value="Auto-Select Best Standard">Auto-Select Best Standard</option>
+              <option value="FIFA Grassroots/TDS">FIFA Grassroots / TDS</option>
+              <option value="Mor-Christian">Mor-Christian Skill Battery</option>
+              <option value="AAHPERD">AAHPERD Youth Skill Standard</option>
+              <option value="Miller">Miller Wall Volley Standard</option>
+              <option value="SAI Khelo India">SAI Khelo India National Battery</option>
+            </select>
+          </div>
+        </div>
+
+        {/* Rendered Ground-Ready Guideline Card */}
+        {generatedProtocol && (
+          <div className="bg-slate-50 border-2 border-slate-900 rounded-2xl p-5 space-y-4 animate-in fade-in duration-200">
+            <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 border-b border-slate-200 pb-3">
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="px-2 py-0.5 bg-slate-900 text-amber-400 rounded text-[10px] font-black uppercase">
+                    {generatedProtocol.internationalStandardReference}
+                  </span>
+                  <span className="px-2 py-0.5 bg-emerald-100 text-emerald-800 rounded text-[10px] font-black uppercase">
+                    Setup: &le;{generatedProtocol.setupTimeMinutes} Min
+                  </span>
+                  <span className="px-2 py-0.5 bg-blue-100 text-blue-800 rounded text-[10px] font-black uppercase">
+                    {generatedProtocol.scoringAndBenchmarks.ageBand}
+                  </span>
+                  {cachedOfflineIndicator && (
+                    <span className="text-[10px] font-bold text-emerald-700">
+                      · Cached Offline
+                    </span>
+                  )}
+                </div>
+                <h4 className="text-base sm:text-lg font-black text-slate-900 mt-1.5">
+                  {generatedProtocol.officialTestName}
+                </h4>
+              </div>
+
+              <button
+                type="button"
+                onClick={handleCopyProtocol}
+                className="px-3 py-1.5 bg-white hover:bg-slate-100 border border-slate-300 rounded-xl text-xs font-bold text-slate-700 flex items-center space-x-1.5 self-start shrink-0"
+              >
+                <Copy className="w-3.5 h-3.5" />
+                <span>Copy Card</span>
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {/* Equipment & Ground Measurements */}
+              <div className="bg-white p-4 rounded-xl border border-slate-200 space-y-2">
+                <h5 className="text-xs font-black uppercase tracking-wider text-slate-900 flex items-center gap-1.5">
+                  <Ruler className="w-4 h-4 text-indigo-600" />
+                  <span>Equipment &amp; Ground Measurements (m / ft)</span>
+                </h5>
+                <p className="text-xs text-slate-600 font-medium">{generatedProtocol.equipmentAndMeasurements.layoutSummary}</p>
+                <ul className="text-xs text-slate-700 space-y-1 list-disc list-inside">
+                  {generatedProtocol.equipmentAndMeasurements.groundMeasurementsMetricAndFeet.map((m, i) => (
+                    <li key={i} className="font-semibold">{m}</li>
+                  ))}
+                </ul>
+                <div className="flex flex-wrap gap-1.5 pt-1">
+                  {generatedProtocol.equipmentAndMeasurements.equipmentList.map((eq, i) => (
+                    <span key={i} className="px-2 py-0.5 bg-slate-100 text-slate-700 rounded text-[11px] font-bold">
+                      {eq}
+                    </span>
+                  ))}
+                </div>
+              </div>
+
+              {/* Execution Rules & Fouls */}
+              <div className="bg-white p-4 rounded-xl border border-slate-200 space-y-2">
+                <h5 className="text-xs font-black uppercase tracking-wider text-slate-900 flex items-center gap-1.5">
+                  <ClipboardList className="w-4 h-4 text-emerald-600" />
+                  <span>Execution Rules &amp; Fouls</span>
+                </h5>
+                <p className="text-xs text-slate-700"><strong>Warm-Up Trial:</strong> {generatedProtocol.executionRules.warmUpTrial}</p>
+                <p className="text-xs text-slate-700"><strong>Official Trials:</strong> {generatedProtocol.executionRules.officialTrials}</p>
+                <div className="pt-1">
+                  <span className="text-[10px] font-black uppercase text-rose-700 block mb-1">Fouls &amp; Penalties:</span>
+                  <ul className="text-xs text-slate-700 space-y-1 list-disc list-inside">
+                    {generatedProtocol.executionRules.foulsAndPenalties.map((f, i) => (
+                      <li key={i}>{f}</li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+            </div>
+
+            {/* Scoring Formula & Age-Group Benchmark Ranges */}
+            <div className="bg-white p-4 rounded-xl border border-slate-200 space-y-3">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <h5 className="text-xs font-black uppercase tracking-wider text-slate-900">
+                  Scoring Formula &amp; {generatedProtocol.scoringAndBenchmarks.ageBand} Benchmarks
+                </h5>
+                <span className="text-[11px] font-bold text-slate-500">
+                  Unit: {generatedProtocol.scoringAndBenchmarks.unit} ({generatedProtocol.scoringAndBenchmarks.lowerIsBetter ? 'Lower is Better' : 'Higher is Better'})
+                </span>
+              </div>
+              <p className="text-xs text-slate-700 font-medium">{generatedProtocol.scoringAndBenchmarks.scoringFormula}</p>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                <div className="p-2.5 bg-slate-100 rounded-xl border border-slate-200">
+                  <span className="text-[10px] font-black uppercase text-slate-500 block">Beginner</span>
+                  <span className="text-xs font-black text-slate-900">{generatedProtocol.scoringAndBenchmarks.ranges.beginner}</span>
+                </div>
+                <div className="p-2.5 bg-amber-50 rounded-xl border border-amber-200">
+                  <span className="text-[10px] font-black uppercase text-amber-700 block">Developing</span>
+                  <span className="text-xs font-black text-amber-950">{generatedProtocol.scoringAndBenchmarks.ranges.developing}</span>
+                </div>
+                <div className="p-2.5 bg-blue-50 rounded-xl border border-blue-200">
+                  <span className="text-[10px] font-black uppercase text-blue-700 block">Proficient</span>
+                  <span className="text-xs font-black text-blue-950">{generatedProtocol.scoringAndBenchmarks.ranges.proficient}</span>
+                </div>
+                <div className="p-2.5 bg-emerald-50 rounded-xl border border-emerald-200">
+                  <span className="text-[10px] font-black uppercase text-emerald-700 block">Advanced</span>
+                  <span className="text-xs font-black text-emerald-950">{generatedProtocol.scoringAndBenchmarks.ranges.advanced}</span>
+                </div>
+              </div>
+            </div>
+
+            {/* 5-Minute Beginner Lead-Up Game */}
+            <div className="bg-amber-50 border border-amber-300 rounded-xl p-4 space-y-2">
+              <div className="flex items-center justify-between">
+                <h5 className="text-xs font-black uppercase tracking-wider text-amber-950 flex items-center gap-1.5">
+                  <Gamepad2 className="w-4 h-4 text-amber-700" />
+                  <span>Beginner Lead-Up Game: {generatedProtocol.beginnerLeadUpGame.gameName}</span>
+                </h5>
+                <span className="px-2 py-0.5 bg-amber-200 text-amber-950 rounded text-[10px] font-black">
+                  {generatedProtocol.beginnerLeadUpGame.durationMinutes} Mins Warm-Up
+                </span>
+              </div>
+              <p className="text-xs font-bold text-amber-900">{generatedProtocol.beginnerLeadUpGame.objective}</p>
+              <ul className="text-xs text-amber-900/90 space-y-1 list-disc list-inside">
+                {generatedProtocol.beginnerLeadUpGame.rules.map((r, i) => (
+                  <li key={i}>{r}</li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Preset Syllabus Packages Overview */}

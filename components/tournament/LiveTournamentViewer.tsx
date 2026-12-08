@@ -4,44 +4,59 @@ import {
   Calendar,
   Check,
   Copy,
+  Eye,
+  EyeOff,
   Filter,
   Loader2,
   LogIn,
+  LogOut,
+  MailCheck,
   MapPin,
   Radio,
   Share2,
   ShieldCheck,
   Table,
+  Trash2,
   Trophy,
+  UserPlus,
   Users
 } from 'lucide-react';
-import { User as FirebaseUser } from 'firebase/auth';
+import { sendEmailVerification, signOut, User as FirebaseUser } from 'firebase/auth';
+import { auth } from '../../services/firebase.ts';
 import {
   LiveMatchStatus,
   LiveTournament,
   LiveTournamentMatch,
   ResolvedLiveMatch,
+  TournamentScorekeeper,
   computeLiveRoundRobinStandings,
   extractAvailableCourts,
   findTeamHighlightMatch,
   isPlaceholderTeamLabel,
+  resolveCombinationLiveMatches,
   resolveKnockoutLiveMatches,
   stripSeedPrefix
 } from './liveBracketResolver.ts';
 import {
   ScorekeeperAccessResult,
+  addScorekeeper,
   buildLiveShareUrl,
   checkScorekeeperAccess,
+  formatTournamentErrorMessage,
+  listScorekeepers,
+  removeScorekeeper,
   subscribeToLiveTournament,
-  updateMatchLiveResult
+  updateMatchLiveResult,
+  updateTournamentVisibilityAndStatus
 } from '../../services/tournamentLiveService.ts';
 import LiveMatchScoreEditor from './LiveMatchScoreRow.tsx';
 import { toast } from '../../services/toast.ts';
-import { safeOpenExternal } from '../../utils/safeBrowser.ts';
+import { safeCopyToClipboard, safeOpenExternal } from '../../utils/safeBrowser.ts';
 
 interface LiveTournamentViewerProps {
   tournamentId: string;
   user: FirebaseUser | null;
+  isAuthReady?: boolean;
   onOpenAuth: () => void;
   onExitLive: () => void;
 }
@@ -49,6 +64,7 @@ interface LiveTournamentViewerProps {
 export const LiveTournamentViewer: React.FC<LiveTournamentViewerProps> = ({
   tournamentId,
   user,
+  isAuthReady = true,
   onOpenAuth,
   onExitLive
 }) => {
@@ -67,9 +83,28 @@ export const LiveTournamentViewer: React.FC<LiveTournamentViewerProps> = ({
   const [selectedTeam, setSelectedTeam] = useState<string>('');
   const [selectedCourt, setSelectedCourt] = useState<string>('ALL');
   const [activeLeagueTab, setActiveLeagueTab] = useState<'matches' | 'standings'>('matches');
+  const [activeComboTab, setActiveComboTab] = useState<'pool-matches' | 'pool-standings' | 'playoffs'>('pool-matches');
   const [copied, setCopied] = useState(false);
 
+  // Email verification & organizer inline management states
+  const [verifyTick, setVerifyTick] = useState(0);
+  const [sendingVerify, setSendingVerify] = useState(false);
+  const [refreshingVerify, setRefreshingVerify] = useState(false);
+  const [showOrganizerPanel, setShowOrganizerPanel] = useState(false);
+  const [scorekeepers, setScorekeepers] = useState<TournamentScorekeeper[]>([]);
+  const [isLoadingSk, setIsLoadingSk] = useState(false);
+  const [isSavingSk, setIsSavingSk] = useState(false);
+  const [skEmail, setSkEmail] = useState('');
+  const [skName, setSkName] = useState('');
+  const [skCourt, setSkCourt] = useState('All Courts');
+  const [togglingVisibility, setTogglingVisibility] = useState(false);
+
   useEffect(() => {
+    if (!isAuthReady) {
+      setIsLoading(true);
+      return;
+    }
+
     setIsLoading(true);
     setAccessError(null);
 
@@ -91,7 +126,7 @@ export const LiveTournamentViewer: React.FC<LiveTournamentViewerProps> = ({
         const msg = err?.message || '';
         if (msg.toLowerCase().includes('permission') || msg.toLowerCase().includes('insufficient')) {
           setAccessError(
-            'Public live viewing is currently paused by the tournament organizer, or you need to sign in with an authorized account.'
+            'Public live viewing is currently paused by the tournament organizer, or you need to sign in with the organizer / authorized scorekeeper account.'
           );
         } else {
           setAccessError('Unable to connect to live tournament feed. Please check your internet connection.');
@@ -100,7 +135,7 @@ export const LiveTournamentViewer: React.FC<LiveTournamentViewerProps> = ({
     });
 
     return () => unsubscribe();
-  }, [tournamentId, user?.uid]);
+  }, [tournamentId, user?.uid, isAuthReady]);
 
   useEffect(() => {
     let active = true;
@@ -112,12 +147,39 @@ export const LiveTournamentViewer: React.FC<LiveTournamentViewerProps> = ({
     return () => {
       active = false;
     };
-  }, [tournament?.id, tournament?.ownerUid, user?.uid, user?.email, user?.emailVerified]);
+  }, [tournament?.id, tournament?.ownerUid, user?.uid, user?.email, user?.emailVerified, verifyTick]);
+
+  useEffect(() => {
+    if (!tournament || access.role !== 'owner' || !showOrganizerPanel) return;
+    let active = true;
+    setIsLoadingSk(true);
+    listScorekeepers(tournament.id)
+      .then((list) => {
+        if (active) setScorekeepers(list);
+      })
+      .catch((err) => {
+        console.error('Failed to load scorekeepers:', err);
+      })
+      .finally(() => {
+        if (active) setIsLoadingSk(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [tournament?.id, access.role, showOrganizerPanel]);
 
   const resolvedMatches = useMemo(() => {
     if (!tournament) return [];
     if (tournament.format === 'knockout') {
       return resolveKnockoutLiveMatches(matches);
+    }
+    if (tournament.format === 'combination') {
+      return resolveCombinationLiveMatches(
+        matches,
+        tournament.winPoints ?? 3,
+        tournament.drawPoints ?? 1,
+        tournament.lossPoints ?? 0
+      );
     }
     return matches.map((m) => ({
       ...m,
@@ -143,15 +205,55 @@ export const LiveTournamentViewer: React.FC<LiveTournamentViewerProps> = ({
     );
   }, [tournament, matches]);
 
-  // Determine Knockout Champion when Final completes
+  // Pool-by-pool standings & playoff groups for Combination Tournaments
+  const combinationPoolStandings = useMemo(() => {
+    if (!tournament || tournament.format !== 'combination') return [];
+    const poolGroups = new Map<string, LiveTournamentMatch[]>();
+    matches
+      .filter((m) => Boolean(m.poolName && m.poolName.trim()))
+      .forEach((m) => {
+        const name = (m.poolName || '').trim();
+        const existing = poolGroups.get(name) || [];
+        existing.push(m);
+        poolGroups.set(name, existing);
+      });
+
+    return Array.from(poolGroups.entries())
+      .sort(([a], [b]) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }))
+      .map(([poolName, groupMatches]) => {
+        const poolTeams = Array.from(
+          new Set(groupMatches.flatMap((m) => [stripSeedPrefix(m.team1), stripSeedPrefix(m.team2)]).filter(Boolean))
+        );
+        return {
+          poolName,
+          standings: computeLiveRoundRobinStandings(
+            poolTeams,
+            groupMatches,
+            tournament.winPoints ?? 3,
+            tournament.drawPoints ?? 1,
+            tournament.lossPoints ?? 0
+          )
+        };
+      });
+  }, [tournament, matches]);
+
+  // Determine Championship Winner when Final completes (Knockout or Combination)
   const knockoutChampion = useMemo(() => {
-    if (!tournament || tournament.format !== 'knockout' || resolvedMatches.length === 0) return null;
+    if (
+      !tournament ||
+      (tournament.format !== 'knockout' && tournament.format !== 'combination') ||
+      resolvedMatches.length === 0
+    ) {
+      return null;
+    }
     const finalMatches = resolvedMatches.filter(
       (m) =>
         !m.isThirdPlace &&
         (m.stage.toLowerCase().includes('grand final') ||
+          m.stage.toLowerCase().includes('championship final') ||
           m.stage.toLowerCase() === 'final' ||
-          m.matchCode === 'GF')
+          m.matchCode === 'GF' ||
+          m.matchCode === 'FINAL')
     );
     const completedFinal = finalMatches.find((m) => m.status === 'completed' && m.winner);
     if (completedFinal?.winner) return stripSeedPrefix(completedFinal.winner);
@@ -166,11 +268,16 @@ export const LiveTournamentViewer: React.FC<LiveTournamentViewerProps> = ({
     return null;
   }, [tournament, resolvedMatches]);
 
-  // Group Knockout matches by Round for Bracket visualization
+  // Group Knockout / Combination Playoff matches by Round for Bracket visualization
   const knockoutRoundGroups = useMemo(() => {
-    if (!tournament || tournament.format !== 'knockout') return [];
+    if (!tournament || (tournament.format !== 'knockout' && tournament.format !== 'combination')) return [];
+    const targetMatches =
+      tournament.format === 'combination'
+        ? resolvedMatches.filter((m) => !m.poolName || !m.poolName.trim())
+        : resolvedMatches;
+
     const groups = new Map<number, { roundIndex: number; stage: string; matches: ResolvedLiveMatch[] }>();
-    resolvedMatches.forEach((m) => {
+    targetMatches.forEach((m) => {
       const key = m.isThirdPlace ? m.roundIndex + 0.5 : m.roundIndex;
       const existing = groups.get(key);
       if (existing) {
@@ -204,6 +311,16 @@ export const LiveTournamentViewer: React.FC<LiveTournamentViewerProps> = ({
     });
   }, [resolvedMatches, selectedCourt, selectedTeam]);
 
+  const filteredPoolMatches = useMemo(
+    () => filteredMatches.filter((m) => Boolean(m.poolName && m.poolName.trim())),
+    [filteredMatches]
+  );
+
+  const filteredPlayoffMatches = useMemo(
+    () => filteredMatches.filter((m) => !m.poolName || !m.poolName.trim()),
+    [filteredMatches]
+  );
+
   const canEditSpecificMatch = (m: ResolvedLiveMatch): boolean => {
     if (!access.canScoreAnyMatch || !scorekeeperModeEnabled) return false;
     if (access.role === 'owner' || access.assignedCourt === 'All Courts') return true;
@@ -225,21 +342,18 @@ export const LiveTournamentViewer: React.FC<LiveTournamentViewerProps> = ({
         ...payload,
         updatedByName: user?.displayName || user?.email?.split('@')[0] || 'Court Scorekeeper'
       });
-      toast.success(`${match.matchCode} (${match.court}) updated live!`);
-    } catch (err: any) {
-      toast.error(err?.message || `Permission error updating ${match.matchCode}.`);
+      toast.success(`${match.matchCode} (${match.court}) updated live in Firebase!`);
+    } catch (err: unknown) {
+      toast.error(formatTournamentErrorMessage(err, `Permission error updating ${match.matchCode}.`));
     }
   };
 
   const handleCopyShareLink = async () => {
     const url = buildLiveShareUrl(tournamentId);
-    try {
-      await navigator.clipboard.writeText(url);
+    const ok = await safeCopyToClipboard(url, 'Live results link copied!');
+    if (ok) {
       setCopied(true);
-      toast.success('Live results link copied!');
       setTimeout(() => setCopied(false), 2500);
-    } catch {
-      toast.error('Unable to copy automatically.');
     }
   };
 
@@ -249,11 +363,108 @@ export const LiveTournamentViewer: React.FC<LiveTournamentViewerProps> = ({
     const msg =
       `LIVE MATCH UPDATES — ${tournament.tournamentName}\n` +
       `Sport: ${tournament.sport}${tournament.category ? ` (${tournament.category})` : ''}\n` +
-      `Follow live scores and fixtures here (no login needed):\n${url}`;
+      `View live scores & fixtures (no login needed for spectators):\n${url}\n` +
+      `(Organizer / assigned referees: Sign in on that page to enter match scores live.)`;
     safeOpenExternal(
       `https://api.whatsapp.com/send?text=${encodeURIComponent(msg)}`,
       'Opening WhatsApp with Live Match Center link!'
     );
+  };
+
+  const handleSwitchAccount = async () => {
+    try {
+      await signOut(auth);
+      onOpenAuth();
+    } catch (err) {
+      toast.error(formatTournamentErrorMessage(err, 'Could not switch account.'));
+    }
+  };
+
+  const handleSendVerification = async () => {
+    if (!user) return;
+    setSendingVerify(true);
+    try {
+      await sendEmailVerification(user);
+      toast.success(`Verification email sent to ${user.email}. Click the link in your inbox.`);
+    } catch (err) {
+      toast.error(formatTournamentErrorMessage(err, 'Could not send verification email.'));
+    } finally {
+      setSendingVerify(false);
+    }
+  };
+
+  const handleRefreshVerification = async () => {
+    if (!user) return;
+    setRefreshingVerify(true);
+    try {
+      await user.reload();
+      setVerifyTick((t) => t + 1);
+      if (user.emailVerified) {
+        toast.success('Email verified! Live scoring controls are now unlocked.');
+      } else {
+        toast.info('Verification not detected yet. Check your inbox/spam and click the verification link.');
+      }
+    } catch (err) {
+      toast.error(formatTournamentErrorMessage(err, 'Could not refresh account status.'));
+    } finally {
+      setRefreshingVerify(false);
+    }
+  };
+
+  const handleAddScorekeeper = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!tournament) return;
+    if (!skEmail.trim()) {
+      toast.error('Please enter the coach / referee email address.');
+      return;
+    }
+    setIsSavingSk(true);
+    try {
+      const added = await addScorekeeper(tournament.id, {
+        email: skEmail,
+        name: skName,
+        assignedCourt: skCourt
+      });
+      setScorekeepers((prev) => {
+        const filtered = prev.filter((item) => item.email !== added.email);
+        return [...filtered, added].sort((a, b) => a.assignedCourt.localeCompare(b.assignedCourt));
+      });
+      setSkEmail('');
+      setSkName('');
+      toast.success(`Scorekeeper ${added.email} assigned to ${added.assignedCourt}.`);
+    } catch (err) {
+      toast.error(formatTournamentErrorMessage(err, 'Could not add scorekeeper.'));
+    } finally {
+      setIsSavingSk(false);
+    }
+  };
+
+  const handleRemoveScorekeeper = async (email: string) => {
+    if (!tournament) return;
+    try {
+      await removeScorekeeper(tournament.id, email);
+      setScorekeepers((prev) => prev.filter((item) => item.email !== email));
+      toast.success(`Removed ${email} from live scorekeepers.`);
+    } catch (err) {
+      toast.error(formatTournamentErrorMessage(err, 'Could not remove scorekeeper.'));
+    }
+  };
+
+  const handleToggleVisibility = async () => {
+    if (!tournament) return;
+    setTogglingVisibility(true);
+    try {
+      const nextPublic = !tournament.isPublicLive;
+      await updateTournamentVisibilityAndStatus(tournament.id, {
+        isPublicLive: nextPublic,
+        status: nextPublic ? 'live' : 'paused'
+      });
+      toast.success(nextPublic ? 'Public live link resumed.' : 'Public live link paused.');
+    } catch (err) {
+      toast.error(formatTournamentErrorMessage(err, 'Could not update public visibility.'));
+    } finally {
+      setTogglingVisibility(false);
+    }
   };
 
   const completedCount = resolvedMatches.filter((m) => m.status === 'completed').length;
@@ -306,9 +517,20 @@ export const LiveTournamentViewer: React.FC<LiveTournamentViewerProps> = ({
                   <span>Scorekeeper Sign In</span>
                 </button>
               ) : (
-                <span className="px-3 py-2 rounded-xl bg-white/10 text-xs font-bold text-slate-200">
-                  Signed in: {user.email}
-                </span>
+                <div className="flex items-center gap-1.5">
+                  <span className="px-3 py-2 rounded-xl bg-white/10 text-xs font-bold text-slate-200 max-w-[200px] truncate">
+                    {user.email}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleSwitchAccount}
+                    className="min-h-[40px] px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-black uppercase tracking-wider text-white flex items-center gap-1.5"
+                    title="Sign out and switch to another account"
+                  >
+                    <LogOut size={13} />
+                    <span className="hidden sm:inline">Switch</span>
+                  </button>
+                </div>
               )}
             </div>
           </div>
@@ -323,7 +545,11 @@ export const LiveTournamentViewer: React.FC<LiveTournamentViewerProps> = ({
                   </span>
                   <span className="text-slate-400">•</span>
                   <span className="text-[#D4A017]">
-                    {tournament.format === 'knockout' ? 'Knockout Championship' : 'Round Robin League'}
+                    {tournament.format === 'knockout'
+                      ? 'Knockout Championship'
+                      : tournament.format === 'combination'
+                      ? 'Combination Championship'
+                      : 'Round Robin League'}
                   </span>
                 </div>
                 <h1 className="text-2xl sm:text-4xl font-black uppercase tracking-tight text-white">
@@ -387,13 +613,21 @@ export const LiveTournamentViewer: React.FC<LiveTournamentViewerProps> = ({
               {accessError || 'Unable to load this tournament.'}
             </p>
             <div className="flex flex-wrap justify-center gap-3 pt-2">
-              {!user && (
+              {!user ? (
                 <button
                   type="button"
                   onClick={onOpenAuth}
                   className="px-5 py-2.5 bg-[#0D2B52] text-white rounded-xl text-xs font-black uppercase tracking-wider"
                 >
                   Sign In
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleSwitchAccount}
+                  className="px-5 py-2.5 bg-[#0D2B52] text-white rounded-xl text-xs font-black uppercase tracking-wider"
+                >
+                  Switch Account
                 </button>
               )}
               <button
@@ -407,35 +641,190 @@ export const LiveTournamentViewer: React.FC<LiveTournamentViewerProps> = ({
           </div>
         ) : (
           <>
-            {/* Scorekeeper Role Banner (Phase 3 Multi-Court) */}
-            {access.canScoreAnyMatch && (
-              <div className="bg-emerald-50 border-2 border-emerald-300 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div className="flex items-start sm:items-center gap-3">
-                  <ShieldCheck size={20} className="text-emerald-700 shrink-0 mt-0.5 sm:mt-0" />
+            {/* Email verification warning if signed-in user isn't verified */}
+            {user && !user.emailVerified && (
+              <div className="bg-amber-50 border-2 border-amber-300 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-start gap-2.5 text-xs text-amber-950">
+                  <MailCheck size={18} className="text-amber-700 shrink-0 mt-0.5" />
                   <div>
-                    <div className="text-xs font-black uppercase tracking-wider text-emerald-950">
-                      {access.role === 'owner'
-                        ? 'Tournament Organizer Access — All Courts'
-                        : `Authorized Court Scorekeeper — ${access.assignedCourt}`}
-                    </div>
-                    <p className="text-xs text-emerald-800 font-medium">
-                      {access.assignedCourt === 'All Courts'
-                        ? 'You can update live scores across every court simultaneously.'
-                        : `You can enter live scores on ${access.assignedCourt}. Other courts remain read-only.`}
+                    <div className="font-black uppercase tracking-wider">Verify Your Email to Enter Scores</div>
+                    <p className="font-medium text-amber-900">
+                      Signed in as <strong>{user.email}</strong>, but your email is not verified yet. Verify via inbox link (or use Google Sign-In) to unlock live score entry.
                     </p>
                   </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setScorekeeperModeEnabled((prev) => !prev)}
-                  className={`min-h-[40px] px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider border transition-colors shrink-0 ${
-                    scorekeeperModeEnabled
-                      ? 'bg-emerald-700 text-white border-emerald-700'
-                      : 'bg-white text-emerald-900 border-emerald-300'
-                  }`}
-                >
-                  {scorekeeperModeEnabled ? 'Scoring Mode: ON' : 'Scoring Mode: OFF (Preview)'}
-                </button>
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={handleSendVerification}
+                    disabled={sendingVerify}
+                    className="px-3.5 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-black uppercase tracking-wider disabled:opacity-50"
+                  >
+                    {sendingVerify ? 'Sending...' : 'Send Verification'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleRefreshVerification}
+                    disabled={refreshingVerify}
+                    className="px-3.5 py-2 bg-white border border-amber-300 hover:bg-amber-100 text-amber-900 rounded-xl text-xs font-black uppercase tracking-wider disabled:opacity-50"
+                  >
+                    {refreshingVerify ? 'Checking...' : "I've Verified"}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Spectator / How-to-Score Guide Banner when viewing read-only */}
+            {!access.canScoreAnyMatch && (
+              <div className="bg-blue-50/80 border border-blue-200 rounded-2xl px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-slate-700">
+                <p className="font-medium">
+                  <strong className="text-[#0D2B52] font-black">Live Spectator Mode:</strong> Scores update automatically.{' '}
+                  {user
+                    ? `Signed in as ${user.email}. If you are the organizer or an assigned court referee, make sure your exact email is added in Multi-Court Scorekeepers.`
+                    : 'Are you the organizer or a court referee? Click "Scorekeeper Sign In" above with your authorized email to enter match results.'}
+                </p>
+              </div>
+            )}
+
+            {/* Scorekeeper Role Banner + Inline Owner Management */}
+            {access.canScoreAnyMatch && (
+              <div className="bg-emerald-50 border-2 border-emerald-300 rounded-2xl p-4 space-y-3">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="flex items-start sm:items-center gap-3">
+                    <ShieldCheck size={20} className="text-emerald-700 shrink-0 mt-0.5 sm:mt-0" />
+                    <div>
+                      <div className="text-xs font-black uppercase tracking-wider text-emerald-950">
+                        {access.role === 'owner'
+                          ? 'Tournament Organizer Access — All Courts'
+                          : `Authorized Court Scorekeeper — ${access.assignedCourt}`}
+                      </div>
+                      <p className="text-xs text-emerald-800 font-medium">
+                        {access.assignedCourt === 'All Courts'
+                          ? 'You can update live scores across every match and court on any device.'
+                          : `You can enter live scores on ${access.assignedCourt}. Other courts remain read-only.`}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    {access.role === 'owner' && (
+                      <button
+                        type="button"
+                        onClick={() => setShowOrganizerPanel((prev) => !prev)}
+                        className="min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-black uppercase tracking-wider border border-emerald-300 bg-white text-emerald-900 hover:bg-emerald-100 flex items-center gap-1.5"
+                      >
+                        <Users size={14} />
+                        <span>{showOrganizerPanel ? 'Hide Coaches' : 'Manage Coaches & Link'}</span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setScorekeeperModeEnabled((prev) => !prev)}
+                      className={`min-h-[40px] px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider border transition-colors ${
+                        scorekeeperModeEnabled
+                          ? 'bg-emerald-700 text-white border-emerald-700'
+                          : 'bg-white text-emerald-900 border-emerald-300'
+                      }`}
+                    >
+                      {scorekeeperModeEnabled ? 'Scoring Mode: ON' : 'Scoring Mode: OFF (Preview)'}
+                    </button>
+                  </div>
+                </div>
+
+                {/* Inline Owner Management for Scorekeepers & Public Visibility */}
+                {access.role === 'owner' && showOrganizerPanel && (
+                  <div className="bg-white border border-emerald-200 rounded-xl p-4 space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                      <div className="text-xs text-slate-600 font-medium">
+                        <strong className="text-slate-900">Public Link Status:</strong>{' '}
+                        {tournament.isPublicLive
+                          ? 'Active — any school with this link can watch scores.'
+                          : 'Paused — only you & assigned scorekeepers can view.'}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={handleToggleVisibility}
+                        disabled={togglingVisibility}
+                        className="px-3.5 py-2 rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-800 text-xs font-black uppercase tracking-wider flex items-center gap-1.5"
+                      >
+                        {tournament.isPublicLive ? <EyeOff size={14} /> : <Eye size={14} />}
+                        <span>{tournament.isPublicLive ? 'Pause Public Link' : 'Resume Public Link'}</span>
+                      </button>
+                    </div>
+
+                    <form onSubmit={handleAddScorekeeper} className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+                      <input
+                        type="email"
+                        required
+                        value={skEmail}
+                        onChange={(e) => setSkEmail(e.target.value)}
+                        placeholder="Other Coach / Referee Email"
+                        className="sm:col-span-5 px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-semibold text-slate-900 outline-none focus:border-[#0D2B52]"
+                      />
+                      <input
+                        type="text"
+                        value={skName}
+                        onChange={(e) => setSkName(e.target.value)}
+                        placeholder="Name (optional)"
+                        className="sm:col-span-3 px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-semibold text-slate-900 outline-none focus:border-[#0D2B52]"
+                      />
+                      <select
+                        value={skCourt}
+                        onChange={(e) => setSkCourt(e.target.value)}
+                        aria-label="Assigned Court"
+                        className="sm:col-span-2 px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold text-slate-900 outline-none focus:border-[#0D2B52]"
+                      >
+                        {['All Courts', ...availableCourts].map((c) => (
+                          <option key={c} value={c}>
+                            {c}
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        type="submit"
+                        disabled={isSavingSk}
+                        className="sm:col-span-2 min-h-[38px] px-3 py-2 bg-[#0D2B52] hover:bg-[#164077] disabled:opacity-50 text-white rounded-xl text-xs font-black uppercase tracking-wider flex items-center justify-center gap-1.5"
+                      >
+                        {isSavingSk ? <Loader2 size={14} className="animate-spin" /> : <UserPlus size={14} />}
+                        <span>Add Coach</span>
+                      </button>
+                    </form>
+
+                    {isLoadingSk ? (
+                      <div className="flex items-center gap-2 text-xs text-slate-500">
+                        <Loader2 size={14} className="animate-spin" />
+                        <span>Loading assigned scorekeepers...</span>
+                      </div>
+                    ) : scorekeepers.length > 0 ? (
+                      <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden">
+                        {scorekeepers.map((sk) => (
+                          <div key={sk.email} className="flex items-center justify-between gap-3 px-3 py-2 text-xs bg-white">
+                            <div className="min-w-0">
+                              <div className="font-bold text-slate-900 truncate">{sk.name || sk.email}</div>
+                              <div className="text-[11px] text-slate-500 truncate">{sk.email}</div>
+                            </div>
+                            <div className="flex items-center gap-2 shrink-0">
+                              <span className="px-2 py-0.5 bg-slate-100 border border-slate-200 rounded text-[10px] font-black uppercase text-slate-700">
+                                {sk.assignedCourt}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => handleRemoveScorekeeper(sk.email)}
+                                className="p-1.5 text-rose-600 hover:bg-rose-50 rounded-lg"
+                                aria-label={`Remove scorekeeper ${sk.email}`}
+                              >
+                                <Trash2 size={14} />
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="text-[11px] text-slate-500 font-medium">
+                        No other coaches added yet. Add a referee email above so they can sign in on this link and enter scores too.
+                      </p>
+                    )}
+                  </div>
+                )}
               </div>
             )}
 
@@ -761,6 +1150,207 @@ export const LiveTournamentViewer: React.FC<LiveTournamentViewerProps> = ({
                     ))}
                   </div>
                 </section>
+              </div>
+            )}
+
+            {tournament.format === 'combination' && (
+              <div className="space-y-6">
+                <div className="flex flex-wrap items-center gap-2 bg-white p-1.5 rounded-2xl border border-slate-200 w-full sm:w-fit">
+                  <button
+                    type="button"
+                    onClick={() => setActiveComboTab('pool-matches')}
+                    className={`flex-1 sm:flex-initial min-h-[42px] px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-colors flex items-center justify-center gap-1.5 ${
+                      activeComboTab === 'pool-matches'
+                        ? 'bg-[#0D2B52] text-white'
+                        : 'text-slate-600 hover:bg-slate-100'
+                    }`}
+                  >
+                    <Radio size={14} />
+                    <span>Pool Matches ({filteredPoolMatches.length})</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveComboTab('pool-standings')}
+                    className={`flex-1 sm:flex-initial min-h-[42px] px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-colors flex items-center justify-center gap-1.5 ${
+                      activeComboTab === 'pool-standings'
+                        ? 'bg-[#059669] text-white'
+                        : 'text-slate-600 hover:bg-slate-100'
+                    }`}
+                  >
+                    <Table size={14} />
+                    <span>Pool Standings ({combinationPoolStandings.length})</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveComboTab('playoffs')}
+                    className={`flex-1 sm:flex-initial min-h-[42px] px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-colors flex items-center justify-center gap-1.5 ${
+                      activeComboTab === 'playoffs'
+                        ? 'bg-[#D4A017] text-[#0D2B52]'
+                        : 'text-slate-600 hover:bg-slate-100'
+                    }`}
+                  >
+                    <Trophy size={14} />
+                    <span>Playoff Bracket ({filteredPlayoffMatches.length})</span>
+                  </button>
+                </div>
+
+                {activeComboTab === 'pool-matches' && (
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    {filteredPoolMatches.map((m) => (
+                      <LiveMatchScoreEditor
+                        key={m.id}
+                        match={m}
+                        format="combination"
+                        canEdit={canEditSpecificMatch(m)}
+                        onSaveResult={handleSaveMatchResult}
+                      />
+                    ))}
+                  </div>
+                )}
+
+                {activeComboTab === 'pool-standings' && (
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                    {combinationPoolStandings.map((pool) => (
+                      <div key={pool.poolName} className="bg-white rounded-3xl border border-slate-200 p-5 shadow-sm space-y-3">
+                        <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
+                          <h3 className="text-base font-black text-[#0D2B52] uppercase flex items-center gap-2">
+                            <Trophy size={16} className="text-amber-500" />
+                            <span>{pool.poolName}</span>
+                          </h3>
+                          <span className="text-[10px] font-black uppercase tracking-wider text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded">
+                            Top 2 Qualify
+                          </span>
+                        </div>
+                        <div className="w-full overflow-x-auto">
+                          <table className="w-full min-w-[440px] text-left border-collapse text-xs tabular-nums">
+                            <thead>
+                              <tr className="border-b-2 border-slate-900 text-[10px] font-black uppercase text-slate-500">
+                                <th className="p-2 text-center w-10">Pos</th>
+                                <th className="p-2">Team</th>
+                                <th className="p-2 text-center">P</th>
+                                <th className="p-2 text-center">W</th>
+                                <th className="p-2 text-center">D</th>
+                                <th className="p-2 text-center">L</th>
+                                <th className="p-2 text-center">GD</th>
+                                <th className="p-2 text-center text-slate-900">PTS</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-100 font-semibold">
+                              {pool.standings.map((row) => (
+                                <tr key={row.team} className={row.pos <= 2 ? 'bg-emerald-50/40 font-bold' : ''}>
+                                  <td className="p-2 text-center">{row.pos}</td>
+                                  <td className="p-2 text-slate-900">{row.team}</td>
+                                  <td className="p-2 text-center text-slate-600">{row.played}</td>
+                                  <td className="p-2 text-center text-emerald-700">{row.won}</td>
+                                  <td className="p-2 text-center text-amber-700">{row.drawn}</td>
+                                  <td className="p-2 text-center text-rose-700">{row.lost}</td>
+                                  <td className="p-2 text-center">{row.gd > 0 ? `+${row.gd}` : row.gd}</td>
+                                  <td className="p-2 text-center font-black text-[#0D2B52]">{row.pts}</td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {activeComboTab === 'playoffs' && (
+                  <div className="space-y-6">
+                    <section className="bg-white rounded-3xl border border-slate-200 p-4 sm:p-6 shadow-sm space-y-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                        <h2 className="text-lg font-black text-slate-900 uppercase flex items-center gap-2">
+                          <Trophy size={18} className="text-[#D4A017]" />
+                          <span>Stage 2: Playoff Bracket Progression</span>
+                        </h2>
+                        <span className="text-xs font-medium text-slate-500">
+                          Pool Winners & Runners-up populate automatically once each pool finishes
+                        </span>
+                      </div>
+
+                      <div className="flex gap-5 overflow-x-auto pb-3">
+                        {knockoutRoundGroups.map((group) => (
+                          <div key={group.roundIndex} className="min-w-[260px] flex-1 space-y-3">
+                            <div className="px-3 py-2 bg-[#0D2B52] text-white rounded-xl text-xs font-black uppercase tracking-wider flex items-center justify-between">
+                              <span>{group.stage}</span>
+                              <span className="text-[#D4A017] tabular-nums">{group.matches.length}</span>
+                            </div>
+                            <div className="space-y-2.5">
+                              {group.matches.map((m) => {
+                                const t1Clean = stripSeedPrefix(m.resolvedTeam1);
+                                const t2Clean = stripSeedPrefix(m.resolvedTeam2);
+                                const winnerClean = m.winner ? stripSeedPrefix(m.winner) : '';
+                                return (
+                                  <div
+                                    key={m.id}
+                                    className={`rounded-xl border p-3 text-xs space-y-1.5 ${
+                                      m.status === 'live'
+                                        ? 'border-rose-300 bg-rose-50/40'
+                                        : m.status === 'completed'
+                                        ? 'border-emerald-200 bg-emerald-50/20'
+                                        : 'border-slate-200 bg-slate-50/70'
+                                    }`}
+                                  >
+                                    <div className="flex items-center justify-between text-[10px] font-black text-slate-500 uppercase">
+                                      <span>{m.matchCode} • {m.court}</span>
+                                      <span>{m.status === 'completed' ? 'Final' : m.status === 'live' ? 'Live' : m.time || 'Scheduled'}</span>
+                                    </div>
+                                    <div
+                                      className={`flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg ${
+                                        winnerClean && winnerClean === t1Clean
+                                          ? 'bg-emerald-100/80 font-black text-emerald-950'
+                                          : 'bg-white border border-slate-200'
+                                      }`}
+                                    >
+                                      <span className={`truncate ${isPlaceholderTeamLabel(m.resolvedTeam1) ? 'italic text-slate-400' : 'text-slate-900'}`}>
+                                        {m.resolvedTeam1}
+                                      </span>
+                                      <span className="font-black tabular-nums shrink-0">
+                                        {m.score1 !== null && m.score1 !== undefined ? m.score1 : '—'}
+                                      </span>
+                                    </div>
+                                    <div
+                                      className={`flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg ${
+                                        winnerClean && winnerClean === t2Clean
+                                          ? 'bg-emerald-100/80 font-black text-emerald-950'
+                                          : 'bg-white border border-slate-200'
+                                      }`}
+                                    >
+                                      <span className={`truncate ${isPlaceholderTeamLabel(m.resolvedTeam2) ? 'italic text-slate-400' : 'text-slate-900'}`}>
+                                        {m.resolvedTeam2}
+                                      </span>
+                                      <span className="font-black tabular-nums shrink-0">
+                                        {m.score2 !== null && m.score2 !== undefined ? m.score2 : '—'}
+                                      </span>
+                                    </div>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </section>
+
+                    <section className="space-y-3">
+                      <h2 className="text-base font-black text-slate-900 uppercase tracking-tight">
+                        Playoff Match Scorecards ({filteredPlayoffMatches.length})
+                      </h2>
+                      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                        {filteredPlayoffMatches.map((m) => (
+                          <LiveMatchScoreEditor
+                            key={m.id}
+                            match={m}
+                            format="knockout"
+                            canEdit={canEditSpecificMatch(m)}
+                            onSaveResult={handleSaveMatchResult}
+                          />
+                        ))}
+                      </div>
+                    </section>
+                  </div>
+                )}
               </div>
             )}
           </>

@@ -24,7 +24,11 @@ import {
 } from './liveBracketResolver.ts';
 import {
   KnockoutPublishMatchInput,
+  buildLiveShareUrl,
+  formatTournamentErrorMessage,
+  getActiveLiveTournamentId,
   publishKnockoutTournament,
+  setActiveLiveTournamentId,
   subscribeToLiveTournament,
   updateMatchLiveResult,
   updateTournamentVisibilityAndStatus
@@ -265,20 +269,37 @@ export const KnockoutBracket: React.FC<KnockoutBracketProps> = ({
   const printAreaRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    if (!user?.uid) {
+      setLiveTournamentId(null);
+      return;
+    }
+    const savedId = getActiveLiveTournamentId(user.uid, 'knockout');
+    if (savedId) {
+      setLiveTournamentId(savedId);
+    }
+  }, [user?.uid]);
+
+  useEffect(() => {
     if (!liveTournamentId) {
       setLiveTournament(null);
       setLiveMatches([]);
       return;
     }
     const unsub = subscribeToLiveTournament(liveTournamentId, {
-      onTournament: (docData) => setLiveTournament(docData),
+      onTournament: (docData) => {
+        setLiveTournament(docData);
+        if (!docData && user?.uid) {
+          setActiveLiveTournamentId(user.uid, 'knockout', null);
+          setLiveTournamentId(null);
+        }
+      },
       onMatches: (matchesData) => setLiveMatches(matchesData),
       onError: (err) => {
         console.error('Live knockout sync error:', err);
       }
     });
     return () => unsub();
-  }, [liveTournamentId]);
+  }, [liveTournamentId, user?.uid]);
 
   const resolvedLiveMatches = React.useMemo(
     () => resolveKnockoutLiveMatches(liveMatches),
@@ -296,20 +317,29 @@ export const KnockoutBracket: React.FC<KnockoutBracketProps> = ({
     return Array.from(seen).sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }));
   }, [liveMatches, playableLiveInputs, courtsCount]);
 
-  const handlePublishOrSyncLive = async () => {
+  const handlePublishOrSyncLive = async (
+    overrideMatches?: KnockoutPublishMatchInput[],
+    forceCreateNew = false
+  ): Promise<boolean> => {
     if (!user) {
-      toast.error('Please sign in first to publish a live tournament link.');
+      toast.error('Please sign in first to save & publish a live tournament link.');
       onOpenAuth?.();
-      return;
+      return false;
     }
-    if (playableLiveInputs.length === 0) {
+    if (!user.emailVerified) {
+      toast.error('Please verify your email first (click "Send Verification Email" in the Live Sync bar) to save to Firebase.');
+      return false;
+    }
+    const matchesToPublish = overrideMatches ?? playableLiveInputs;
+    if (matchesToPublish.length === 0) {
       toast.error('Generate the knockout draw first before publishing.');
-      return;
+      return false;
     }
     setIsPublishingLive(true);
     try {
+      const targetExistingId = forceCreateNew ? null : liveTournamentId;
       const published = await publishKnockoutTournament({
-        existingTournamentId: liveTournamentId,
+        existingTournamentId: targetExistingId,
         tournamentName,
         subTitle,
         sport,
@@ -320,21 +350,27 @@ export const KnockoutBracket: React.FC<KnockoutBracketProps> = ({
         eliminationType,
         courtsCount,
         teamsList,
-        matches: playableLiveInputs
+        matches: matchesToPublish
       });
       setLiveTournamentId(published.id);
       setLiveTournament(published);
       toast.success(
-        liveTournamentId
-          ? 'Live knockout fixtures synced!'
-          : 'Live Knockout published! Share the link with participating schools.'
+        targetExistingId
+          ? 'Knockout fixtures saved & synced live in Firebase!'
+          : 'Knockout auto-saved to Firebase! Share the Live Link with schools & referees.'
       );
       trackEvent('tool_used', { tool_name: 'Live Knockout Publisher' });
-    } catch (err: any) {
-      toast.error(err?.message || 'Failed to publish live knockout.');
+      return true;
+    } catch (err: unknown) {
+      toast.error(formatTournamentErrorMessage(err, 'Failed to publish live knockout.'));
+      return false;
     } finally {
       setIsPublishingLive(false);
     }
+  };
+
+  const handleCreateNewLiveLink = async () => {
+    await handlePublishOrSyncLive(undefined, true);
   };
 
   const handleTogglePublicLive = async (nextPublic: boolean) => {
@@ -345,8 +381,8 @@ export const KnockoutBracket: React.FC<KnockoutBracketProps> = ({
         status: nextPublic ? 'live' : 'paused'
       });
       toast.success(nextPublic ? 'Public live link resumed.' : 'Public live link paused.');
-    } catch (err: any) {
-      toast.error(err?.message || 'Failed to update public visibility.');
+    } catch (err: unknown) {
+      toast.error(formatTournamentErrorMessage(err, 'Failed to update public visibility.'));
     }
   };
 
@@ -366,9 +402,9 @@ export const KnockoutBracket: React.FC<KnockoutBracketProps> = ({
         ...payload,
         updatedByName: user?.displayName || user?.email?.split('@')[0] || 'Organizer'
       });
-      toast.success(`${match.matchCode} result updated live!`);
-    } catch (err: any) {
-      toast.error(err?.message || `Failed to save ${match.matchCode}.`);
+      toast.success(`${match.matchCode} result updated live in Firebase!`);
+    } catch (err: unknown) {
+      toast.error(formatTournamentErrorMessage(err, `Failed to save ${match.matchCode}.`));
     }
   };
 
@@ -414,6 +450,9 @@ export const KnockoutBracket: React.FC<KnockoutBracketProps> = ({
       .slice(0, 5)
       .map((m, i) => `• *${m.name || `M${i + 1}`}* (${m.time || startTime}): ${m.team1} vs ${m.team2}`)
       .join('\n');
+    const liveShareLine = liveTournament
+      ? `\n\n🔴 *LIVE MATCH SCORES & SCOREKEEPER LINK:*\n${buildLiveShareUrl(liveTournament.id)}`
+      : '';
     const msg =
 `🏆 *KNOCKOUT TOURNAMENT FIXTURES*
 📌 *Tournament:* ${tournamentName} (${category})
@@ -423,7 +462,7 @@ export const KnockoutBracket: React.FC<KnockoutBracketProps> = ({
 
 📋 *SCHEDULE PREVIEW:*
 ${sample}
-${allMatches.length > 5 ? `\n• ... and ${allMatches.length - 5} more official matches.` : ''}
+${allMatches.length > 5 ? `\n• ... and ${allMatches.length - 5} more official matches.` : ''}${liveShareLine}
 
 Official CBSE PE Code 048 format.
 Generated via SmartPE India Official Tournament Studio.`;
@@ -664,9 +703,10 @@ Generated via SmartPE India Official Tournament Studio.`;
     }
 
     setPlayableLiveInputs(publishList);
+    return publishList;
   };
 
-  const handleGenerate = () => {
+  const handleGenerate = async () => {
     try {
       if (teamsList.length < 2) {
         toast.error("Please add at least 2 teams to generate a tournament fixture.");
@@ -677,9 +717,16 @@ Generated via SmartPE India Official Tournament Studio.`;
         ).catch(() => {});
         return;
       }
-      buildKnockoutBrackets();
-      toast.success("Unified knockout fixture generated successfully!");
+      const freshPublishList = buildKnockoutBrackets();
       trackEvent('tool_used', { tool_name: 'Knockout Bracket Generator' });
+
+      if (user?.emailVerified && freshPublishList && freshPublishList.length > 0) {
+        await handlePublishOrSyncLive(freshPublishList);
+      } else if (user && !user.emailVerified) {
+        toast.success("Fixtures generated locally! Verify your email in the Live Sync bar to auto-save & share.");
+      } else {
+        toast.success("Unified knockout fixture generated! Sign in below to auto-save to Firebase & share live.");
+      }
     } catch (err: any) {
       console.error("Fixture generation error:", err);
       toast.error("Failed to generate fixture. Please check your team names and timings.");
@@ -1088,7 +1135,8 @@ Generated via SmartPE India Official Tournament Studio.`;
         onOpenLiveView={(id) => onOpenLiveView?.(id)}
         liveTournament={liveTournament}
         isPublishing={isPublishingLive}
-        onPublishOrSync={handlePublishOrSyncLive}
+        onPublishOrSync={() => handlePublishOrSyncLive().then(() => undefined)}
+        onCreateNewLiveLink={handleCreateNewLiveLink}
         onTogglePublicLive={handleTogglePublicLive}
         availableCourts={availableLiveCourts}
         formatLabel={eliminationType === 'double' ? 'Double Elimination Knockout' : 'Knockout Bracket'}
@@ -1471,29 +1519,36 @@ Generated via SmartPE India Official Tournament Studio.`;
           {!liveTournament ? (
             <div className="bg-slate-50 border border-slate-200 rounded-2xl p-6 text-center space-y-3">
               <p className="text-sm font-bold text-slate-700">
-                Publish this Knockout Bracket first to activate live scorekeeping and share the school results link.
+                Save & publish this Knockout Bracket to activate live scorekeeping and share the school results link.
               </p>
               <button
                 type="button"
-                onClick={handlePublishOrSyncLive}
+                onClick={() => handlePublishOrSyncLive()}
                 disabled={isPublishingLive}
                 className="min-h-[44px] px-5 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-black uppercase tracking-wider inline-flex items-center gap-2"
               >
                 <Radio size={14} />
-                <span>{user ? 'Publish Live & Start Scoring' : 'Sign In to Publish Live'}</span>
+                <span>{user ? 'Save Live & Start Scoring' : 'Sign In to Save Live'}</span>
               </button>
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {resolvedLiveMatches.map((m) => (
-                <LiveMatchScoreEditor
-                  key={m.id}
-                  match={m}
-                  format="knockout"
-                  canEdit={Boolean(user && liveTournament.ownerUid === user.uid)}
-                  onSaveResult={handleSaveLiveMatchResult}
-                />
-              ))}
+            <div className="space-y-4">
+              {user && !user.emailVerified && (
+                <div className="bg-amber-50 border border-amber-200 rounded-xl px-4 py-2.5 text-xs font-semibold text-amber-900">
+                  Please verify your email address in the Live Firebase Sync bar above before saving live match results.
+                </div>
+              )}
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {resolvedLiveMatches.map((m) => (
+                  <LiveMatchScoreEditor
+                    key={m.id}
+                    match={m}
+                    format="knockout"
+                    canEdit={Boolean(user && user.emailVerified && liveTournament.ownerUid === user.uid)}
+                    onSaveResult={handleSaveLiveMatchResult}
+                  />
+                ))}
+              </div>
             </div>
           )}
         </div>

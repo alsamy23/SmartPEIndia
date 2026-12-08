@@ -1538,6 +1538,7 @@ const App: React.FC = () => {
             <LiveTournamentViewer
               tournamentId={liveTournamentId}
               user={user}
+              isAuthReady={isAuthReady}
               onOpenAuth={openAuth}
               onExitLive={exitLiveTournament}
             />

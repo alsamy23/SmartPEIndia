@@ -66,6 +66,7 @@ export const CoachingAcademyHub: React.FC<CoachingAcademyHubProps> = ({
 }) => {
   const [activeTab, setActiveTab] = useState<CoachingSubTab>('dashboard');
   const [targetPlayerIdForAssessment, setTargetPlayerIdForAssessment] = useState<string | undefined>(undefined);
+  const [startVideoModeForAssessment, setStartVideoModeForAssessment] = useState<boolean>(false);
   const [isDatabaseModalOpen, setIsDatabaseModalOpen] = useState(false);
   const [isManagementExcelModalOpen, setIsManagementExcelModalOpen] = useState(false);
   const [activeProgram, setActiveProgram] = useState<AcademicCoachingProgram | null>(() => 
@@ -147,8 +148,9 @@ export const CoachingAcademyHub: React.FC<CoachingAcademyHubProps> = ({
     return () => window.removeEventListener('hashchange', checkHash);
   }, [initialReportId]);
 
-  const handleStartAssessment = (playerId?: string) => {
+  const handleStartAssessment = (playerId?: string, videoMode = false) => {
     setTargetPlayerIdForAssessment(playerId);
+    setStartVideoModeForAssessment(videoMode);
     setActiveTab('assessments');
   };
 
@@ -266,7 +268,10 @@ export const CoachingAcademyHub: React.FC<CoachingAcademyHubProps> = ({
             return (
               <button
                 key={tab.id}
-                onClick={() => setActiveTab(tab.id as CoachingSubTab)}
+                onClick={() => {
+                  setStartVideoModeForAssessment(false);
+                  setActiveTab(tab.id as CoachingSubTab);
+                }}
                 className={`py-2 px-3.5 rounded-xl text-xs font-black uppercase tracking-wider flex items-center space-x-2 transition whitespace-nowrap ${
                   isActive
                     ? 'bg-amber-500 text-slate-950 shadow-sm'
@@ -313,15 +318,21 @@ export const CoachingAcademyHub: React.FC<CoachingAcademyHubProps> = ({
 
         {activeTab === 'assessments' && (
           <AssessmentEntry
+            key={`${targetPlayerIdForAssessment || 'default'}-${startVideoModeForAssessment ? 'video' : 'manual'}`}
             initialPlayerId={targetPlayerIdForAssessment}
+            initialVideoMode={startVideoModeForAssessment}
             onSaved={record => {
+              setStartVideoModeForAssessment(false);
               const p = academyService.getPlayers().find(player => player.id === record.playerId);
               if (p) {
                 handleOpenReport(p, record);
               }
               setActiveTab('reports');
             }}
-            onCancel={() => setActiveTab('dashboard')}
+            onCancel={() => {
+              setStartVideoModeForAssessment(false);
+              setActiveTab('dashboard');
+            }}
             onViewReport={handleOpenReport}
           />
         )}

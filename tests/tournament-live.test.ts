@@ -8,6 +8,7 @@ import {
   computeLiveRoundRobinStandings,
   extractAvailableCourts,
   findTeamHighlightMatch,
+  resolveCombinationLiveMatches,
   resolveKnockoutLiveMatches
 } from '../components/tournament/liveBracketResolver.ts';
 
@@ -208,7 +209,146 @@ describe('Live Tournament Phase 1 & Phase 3 Logic', () => {
     assert.deepEqual(extractAvailableCourts(matches, 2), ['Field 1', 'Field 2']);
   });
 
-  it('enforces Phase 1 + Phase 3 Firestore rules and blueprint parity', () => {
+  it('resolves Combination pool standings into QF, SF, and Final dynamically', () => {
+    const combinationMatches: LiveTournamentMatch[] = [
+      // Pool A (3 teams)
+      {
+        id: 'pool_a_1',
+        tournamentId: 'trn_comb1',
+        matchNumber: 1,
+        matchCode: 'Pool A-M1',
+        stage: 'Pool A',
+        poolName: 'Pool A',
+        roundIndex: 0,
+        roundNumber: 1,
+        matchIndexInRound: 0,
+        team1: 'Lions FC',
+        team2: 'Tigers FC',
+        court: 'Field 1',
+        score1: 2,
+        score2: 0,
+        winner: 'Lions FC',
+        loser: 'Tigers FC',
+        status: 'completed',
+        updatedAt: '2026-12-06T09:00:00.000Z'
+      },
+      {
+        id: 'pool_a_2',
+        tournamentId: 'trn_comb1',
+        matchNumber: 2,
+        matchCode: 'Pool A-M2',
+        stage: 'Pool A',
+        poolName: 'Pool A',
+        roundIndex: 0,
+        roundNumber: 1,
+        matchIndexInRound: 1,
+        team1: 'Tigers FC',
+        team2: 'Eagles FC',
+        court: 'Field 2',
+        score1: 3,
+        score2: 1,
+        winner: 'Tigers FC',
+        loser: 'Eagles FC',
+        status: 'completed',
+        updatedAt: '2026-12-06T09:20:00.000Z'
+      },
+      // Pool B (2 teams)
+      {
+        id: 'pool_b_1',
+        tournamentId: 'trn_comb1',
+        matchNumber: 3,
+        matchCode: 'Pool B-M1',
+        stage: 'Pool B',
+        poolName: 'Pool B',
+        roundIndex: 0,
+        roundNumber: 1,
+        matchIndexInRound: 2,
+        team1: 'Sharks FC',
+        team2: 'Hawks FC',
+        court: 'Field 1',
+        score1: 1,
+        score2: 4,
+        winner: 'Hawks FC',
+        loser: 'Sharks FC',
+        status: 'completed',
+        updatedAt: '2026-12-06T09:40:00.000Z'
+      },
+      // Playoff QF-1 (Winner Pool A vs Runner-up Pool B)
+      {
+        id: 'po_qf_1',
+        tournamentId: 'trn_comb1',
+        matchNumber: 4,
+        matchCode: 'QF-1',
+        stage: 'Quarter-Finals',
+        roundIndex: 1,
+        roundNumber: 2,
+        matchIndexInRound: 0,
+        team1: 'Winner Pool A',
+        team2: 'Runner-up Pool B',
+        court: 'Field 1',
+        score1: 2,
+        score2: 1,
+        winner: 'Lions FC',
+        loser: 'Sharks FC',
+        status: 'completed',
+        updatedAt: '2026-12-06T10:20:00.000Z'
+      },
+      {
+        id: 'po_qf_2',
+        tournamentId: 'trn_comb1',
+        matchNumber: 5,
+        matchCode: 'QF-2',
+        stage: 'Quarter-Finals',
+        roundIndex: 1,
+        roundNumber: 2,
+        matchIndexInRound: 1,
+        team1: 'Winner Pool B',
+        team2: 'Runner-up Pool A',
+        court: 'Field 2',
+        score1: 0,
+        score2: 1,
+        winner: 'Tigers FC',
+        loser: 'Hawks FC',
+        status: 'completed',
+        updatedAt: '2026-12-06T10:30:00.000Z'
+      },
+      {
+        id: 'po_sf_1',
+        tournamentId: 'trn_comb1',
+        matchNumber: 6,
+        matchCode: 'SF-1',
+        stage: 'Semi-Finals',
+        roundIndex: 2,
+        roundNumber: 3,
+        matchIndexInRound: 0,
+        team1: 'Winner QF-1',
+        team2: 'Winner QF-2',
+        court: 'Field 1',
+        score1: null,
+        score2: null,
+        winner: null,
+        loser: null,
+        status: 'upcoming',
+        updatedAt: '2026-12-06T11:00:00.000Z'
+      }
+    ];
+
+    const resolved = resolveCombinationLiveMatches(combinationMatches, 3, 1, 0);
+    const qf1 = resolved.find((m) => m.matchCode === 'QF-1')!;
+    const qf2 = resolved.find((m) => m.matchCode === 'QF-2')!;
+    const sf1 = resolved.find((m) => m.matchCode === 'SF-1')!;
+
+    assert.equal(qf1.resolvedTeam1, 'Lions FC');
+    assert.equal(qf1.resolvedTeam2, 'Sharks FC');
+    assert.equal(qf2.resolvedTeam1, 'Hawks FC');
+    assert.equal(qf2.resolvedTeam2, 'Tigers FC');
+    assert.equal(sf1.resolvedTeam1, 'Lions FC');
+    assert.equal(sf1.resolvedTeam2, 'Tigers FC');
+    assert.equal(sf1.isTeam1Ready, true);
+    assert.equal(sf1.isTeam2Ready, true);
+  });
+
+  it('enforces Phase 1 + Phase 3 + Combination Firestore rules and blueprint parity', () => {
     const rules = fs.readFileSync(path.join(process.cwd(), 'firestore.rules'), 'utf8');
     const blueprint = JSON.parse(
       fs.readFileSync(path.join(process.cwd(), 'firebase-blueprint.json'), 'utf8')
@@ -219,9 +359,13 @@ describe('Live Tournament Phase 1 & Phase 3 Logic', () => {
     assert.ok(rules.includes('match /matches/{matchId}'));
     assert.ok(rules.includes('isScorekeeperForCourt(tournamentId, resource.data.court)'));
     assert.ok(rules.includes('resource.data.isPublicLive == true'));
+    assert.ok(rules.includes("'combination'"));
+    assert.ok(rules.includes("'poolName'"));
 
     assert.ok(blueprint.entities.LiveTournament);
+    assert.ok(blueprint.entities.LiveTournament.properties.format.enum.includes('combination'));
     assert.ok(blueprint.entities.LiveTournamentMatch);
+    assert.ok(blueprint.entities.LiveTournamentMatch.properties.poolName);
     assert.ok(blueprint.entities.TournamentScorekeeper);
     assert.ok(blueprint.firestore['/tournaments/{tournamentId}']);
     assert.ok(blueprint.firestore['/tournaments/{tournamentId}/matches/{matchId}']);

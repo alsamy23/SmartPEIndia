@@ -1,22 +1,46 @@
-import React, { useState, useMemo, useRef } from 'react';
+import React, { useEffect, useState, useMemo, useRef } from 'react';
 import { 
   Layers, Trophy, RefreshCw, Calendar, Clock, Printer, 
-  Share2, FileText, Sparkles, Shield, ChevronRight, CheckCircle2,
-  Users, AlertCircle, Download, FileSpreadsheet, Image as ImageIcon
+  Share2, FileText, Sparkles, CheckCircle2,
+  Users, AlertCircle, Download, FileSpreadsheet, Image as ImageIcon, Save
 } from 'lucide-react';
-import html2canvas from 'html2canvas';
+import { toPng } from 'html-to-image';
+import { User as FirebaseUser } from 'firebase/auth';
 import { toast } from '../../services/toast.ts';
-import TournamentPrintPreviewModal from './TournamentPrintPreviewModal.tsx';
-import { safeOpenExternal, downloadBlobFile } from '../../utils/safeBrowser.ts';
 import { trackEvent } from '../../services/analytics.ts';
+import TournamentPrintPreviewModal from './TournamentPrintPreviewModal.tsx';
+import LiveTournamentControlBar from './LiveTournamentControlBar.tsx';
+import {
+  LiveTournament,
+  LiveTournamentMatch,
+  extractAvailableCourts,
+  resolveCombinationLiveMatches,
+  stripSeedPrefix
+} from './liveBracketResolver.ts';
+import {
+  buildLiveShareUrl,
+  formatTournamentErrorMessage,
+  getActiveLiveTournamentId,
+  publishCombinationTournament,
+  setActiveLiveTournamentId,
+  subscribeToLiveTournament,
+  updateMatchLiveResult,
+  updateTournamentVisibilityAndStatus
+} from '../../services/tournamentLiveService.ts';
+import { safeOpenExternal, downloadBlobFile } from '../../utils/safeBrowser.ts';
 import {
   TournamentPdfConfig,
   exportTournamentToCsv,
-  formatDisplayDate
+  formatDisplayDate,
+  getCourtLabel,
+  inferCourtPrefix
 } from './tournamentDrawEngine.ts';
 import { buildTournamentVectorPdf } from './TournamentVectorPdf.ts';
 
 interface CombinationTournamentProps {
+  user?: FirebaseUser | null;
+  onOpenAuth?: () => void;
+  onOpenLiveView?: (tournamentId: string) => void;
   sport?: string;
   setSport?: (val: string) => void;
   venue?: string;
@@ -36,6 +60,9 @@ interface CombinationTournamentProps {
 }
 
 export const CombinationTournament: React.FC<CombinationTournamentProps> = ({
+  user = null,
+  onOpenAuth,
+  onOpenLiveView,
   sport: controlledSport,
   setSport: setControlledSport,
   venue = 'School Main Sports Ground',
@@ -61,6 +88,67 @@ export const CombinationTournament: React.FC<CombinationTournamentProps> = ({
   const [isPrintModalOpen, setIsPrintModalOpen] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
   const captureRef = useRef<HTMLDivElement>(null);
+
+  // Live Firebase Tournament State
+  const [liveTournamentId, setLiveTournamentId] = useState<string | null>(null);
+  const [liveTournament, setLiveTournament] = useState<LiveTournament | null>(null);
+  const [liveMatches, setLiveMatches] = useState<LiveTournamentMatch[]>([]);
+  const [isPublishingLive, setIsPublishingLive] = useState(false);
+  const [localScores, setLocalScores] = useState<Record<string, { score1: number | null; score2: number | null }>>({});
+  const [savingMatchKey, setSavingMatchKey] = useState<string | null>(null);
+  const syncTimersRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+
+  useEffect(() => {
+    return () => {
+      Object.values(syncTimersRef.current).forEach((t) => clearTimeout(t));
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!user?.uid) {
+      setLiveTournamentId(null);
+      return;
+    }
+    const savedId = getActiveLiveTournamentId(user.uid, 'combination');
+    if (savedId) {
+      setLiveTournamentId(savedId);
+    }
+  }, [user?.uid]);
+
+  useEffect(() => {
+    if (!liveTournamentId) {
+      setLiveTournament(null);
+      setLiveMatches([]);
+      return;
+    }
+    const unsub = subscribeToLiveTournament(liveTournamentId, {
+      onTournament: (docData) => {
+        setLiveTournament(docData);
+        if (!docData && user?.uid) {
+          setActiveLiveTournamentId(user.uid, 'combination', null);
+          setLiveTournamentId(null);
+        }
+      },
+      onMatches: (matchesData) => {
+        setLiveMatches(matchesData);
+        if (matchesData.length > 0) {
+          setLocalScores((prev) => {
+            const next = { ...prev };
+            matchesData.forEach((m) => {
+              if (m.score1 !== null || m.score2 !== null) {
+                next[m.id] = { score1: m.score1, score2: m.score2 };
+              }
+            });
+            return next;
+          });
+        }
+      },
+      onError: (err) => {
+        console.error('Live combination sync error:', err);
+      }
+    });
+    return () => unsub();
+  }, [liveTournamentId, user?.uid]);
 
   const getSchoolName = () => {
     try {
@@ -95,81 +183,148 @@ export const CombinationTournament: React.FC<CombinationTournamentProps> = ({
 
   // Generate round-robin match fixtures for each pool
   const poolMatches = useMemo(() => {
-    const list: Array<{ poolName: string; matchId: string; team1: string; team2: string; time: string }> = [];
+    const list: Array<{
+      id: number;
+      docId: string;
+      poolName: string;
+      matchId: string;
+      team1: string;
+      team2: string;
+      time: string;
+      court: string;
+      score1: number | null;
+      score2: number | null;
+      completed: boolean;
+    }> = [];
     let counter = 1;
+    const courtPrefix = inferCourtPrefix(sport);
 
     pools.forEach((pool) => {
       const ts = pool.teams;
       for (let i = 0; i < ts.length; i++) {
         for (let j = i + 1; j < ts.length; j++) {
+          const idNum = counter++;
+          const docId = `m_pool_${idNum}`;
+          const saved = localScores[docId];
+          const s1 = saved?.score1 ?? null;
+          const s2 = saved?.score2 ?? null;
           list.push({
+            id: idNum,
+            docId,
             poolName: pool.name,
-            matchId: `Match ${counter++}`,
+            matchId: `M${idNum}`,
             team1: ts[i],
             team2: ts[j],
-            time: `${8 + Math.floor((counter * 35) / 60)}:${String((counter * 35) % 60).padStart(2, '0')} AM`
+            time: `${8 + Math.floor((idNum * 35) / 60)}:${String((idNum * 35) % 60).padStart(2, '0')} AM`,
+            court: getCourtLabel(idNum - 1, courtsCount, courtPrefix),
+            score1: s1,
+            score2: s2,
+            completed: s1 !== null && s2 !== null
           });
         }
       }
     });
 
     return list;
-  }, [pools]);
+  }, [pools, sport, courtsCount, localScores]);
 
-  // Knockout Stage Matches (Quarter-Finals & Semi-Finals)
-  const playoffMatches = useMemo(() => {
-    return [
-      {
-        roundName: 'Quarter-Finals',
-        name: 'QF-1',
-        team1: 'Winner Pool A',
-        team2: 'Runner-up Pool B',
-        time: '02:00 PM'
-      },
-      {
-        roundName: 'Quarter-Finals',
-        name: 'QF-2',
-        team1: 'Winner Pool C',
-        team2: 'Runner-up Pool D',
-        time: '02:45 PM'
-      },
-      {
-        roundName: 'Quarter-Finals',
-        name: 'QF-3',
-        team1: 'Winner Pool B',
-        team2: 'Runner-up Pool A',
-        time: '03:30 PM'
-      },
-      {
-        roundName: 'Quarter-Finals',
-        name: 'QF-4',
-        team1: 'Winner Pool D',
-        team2: 'Runner-up Pool C',
-        time: '04:15 PM'
-      },
-      {
-        roundName: 'Semi-Finals',
-        name: 'SF-1',
-        team1: 'Winner QF-1',
-        team2: 'Winner QF-2',
-        time: '05:00 PM'
-      },
-      {
-        roundName: 'Semi-Finals',
-        name: 'SF-2',
-        team1: 'Winner QF-3',
-        team2: 'Winner QF-4',
-        time: '05:45 PM'
-      },
-      {
-        roundName: 'Championship Final',
-        name: 'FINAL',
-        team1: 'Winner SF-1',
-        team2: 'Winner SF-2',
-        time: '06:45 PM'
-      }
+  // Base Playoff Stage Matches (Quarter-Finals, Semi-Finals, Championship Final)
+  const basePlayoffMatches = useMemo(() => {
+    const courtPrefix = inferCourtPrefix(sport);
+    const defs = [
+      { id: 901, roundIndex: 1, matchIndexInRound: 0, roundName: 'Quarter-Finals', name: 'QF-1', team1: 'Winner Pool A', team2: 'Runner-up Pool B', time: '02:00 PM' },
+      { id: 902, roundIndex: 1, matchIndexInRound: 1, roundName: 'Quarter-Finals', name: 'QF-2', team1: 'Winner Pool C', team2: 'Runner-up Pool D', time: '02:45 PM' },
+      { id: 903, roundIndex: 1, matchIndexInRound: 2, roundName: 'Quarter-Finals', name: 'QF-3', team1: 'Winner Pool B', team2: 'Runner-up Pool A', time: '03:30 PM' },
+      { id: 904, roundIndex: 1, matchIndexInRound: 3, roundName: 'Quarter-Finals', name: 'QF-4', team1: 'Winner Pool D', team2: 'Runner-up Pool C', time: '04:15 PM' },
+      { id: 905, roundIndex: 2, matchIndexInRound: 0, roundName: 'Semi-Finals', name: 'SF-1', team1: 'Winner QF-1', team2: 'Winner QF-2', time: '05:00 PM' },
+      { id: 906, roundIndex: 2, matchIndexInRound: 1, roundName: 'Semi-Finals', name: 'SF-2', team1: 'Winner QF-3', team2: 'Winner QF-4', time: '05:45 PM' },
+      { id: 907, roundIndex: 3, matchIndexInRound: 0, roundName: 'Championship Final', name: 'FINAL', team1: 'Winner SF-1', team2: 'Winner SF-2', time: '06:45 PM' }
     ];
-  }, []);
+    return defs.map((d, idx) => {
+      const docId = `m_${d.name}`;
+      const saved = localScores[docId];
+      const s1 = saved?.score1 ?? null;
+      const s2 = saved?.score2 ?? null;
+      return {
+        ...d,
+        docId,
+        court: getCourtLabel(idx, courtsCount, courtPrefix),
+        score1: s1,
+        score2: s2,
+        completed: s1 !== null && s2 !== null
+      };
+    });
+  }, [sport, courtsCount, localScores]);
+
+  // Resolved playoff teams (auto-populated whenever pool or QF/SF matches finish!)
+  const playoffMatches = useMemo(() => {
+    const syntheticLive: LiveTournamentMatch[] = [
+      ...poolMatches.map((m, idx) => ({
+        id: m.docId,
+        tournamentId: liveTournamentId || 'local',
+        matchNumber: m.id,
+        matchCode: m.matchId,
+        stage: m.poolName,
+        poolName: m.poolName,
+        roundIndex: 0,
+        roundNumber: 1,
+        matchIndexInRound: idx,
+        team1: m.team1,
+        team2: m.team2,
+        date: startDate,
+        time: m.time,
+        court: m.court,
+        score1: m.score1,
+        score2: m.score2,
+        winner: m.completed && m.score1 !== null && m.score2 !== null ? (m.score1 > m.score2 ? m.team1 : m.score2 > m.score1 ? m.team2 : null) : null,
+        loser: null,
+        status: m.completed ? ('completed' as const) : ('upcoming' as const),
+        updatedAt: ''
+      })),
+      ...basePlayoffMatches.map((pm) => ({
+        id: pm.docId,
+        tournamentId: liveTournamentId || 'local',
+        matchNumber: pm.id,
+        matchCode: pm.name,
+        stage: pm.roundName,
+        poolName: null,
+        roundIndex: pm.roundIndex,
+        roundNumber: pm.roundIndex + 1,
+        matchIndexInRound: pm.matchIndexInRound,
+        team1: pm.team1,
+        team2: pm.team2,
+        date: startDate,
+        time: pm.time,
+        court: pm.court,
+        score1: pm.score1,
+        score2: pm.score2,
+        winner: null,
+        loser: null,
+        status: pm.completed ? ('completed' as const) : ('upcoming' as const),
+        updatedAt: ''
+      }))
+    ];
+    const resolved = resolveCombinationLiveMatches(syntheticLive, 3, 1, 0);
+    const byId = new Map(resolved.map((r) => [r.id, r]));
+    return basePlayoffMatches.map((pm) => {
+      const r = byId.get(pm.docId);
+      return {
+        ...pm,
+        resolvedTeam1: r?.resolvedTeam1 || pm.team1,
+        resolvedTeam2: r?.resolvedTeam2 || pm.team2,
+        isReady: Boolean(r?.isTeam1Ready && r?.isTeam2Ready)
+      };
+    });
+  }, [poolMatches, basePlayoffMatches, liveTournamentId, startDate]);
+
+  const availableLiveCourts = useMemo(() => {
+    if (liveMatches.length > 0) {
+      return extractAvailableCourts(liveMatches, courtsCount);
+    }
+    const seen = new Set<string>();
+    poolMatches.forEach((m) => seen.add(m.court));
+    return Array.from(seen).sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }));
+  }, [liveMatches, poolMatches, courtsCount]);
 
   const [selectedPoolFilter, setSelectedPoolFilter] = useState<string>('all');
 
@@ -181,6 +336,184 @@ export const CombinationTournament: React.FC<CombinationTournamentProps> = ({
   const qfMatches = useMemo(() => playoffMatches.filter(m => m.roundName === 'Quarter-Finals'), [playoffMatches]);
   const sfMatches = useMemo(() => playoffMatches.filter(m => m.roundName === 'Semi-Finals'), [playoffMatches]);
   const finalMatch = useMemo(() => playoffMatches.find(m => m.roundName === 'Championship Final'), [playoffMatches]);
+
+  const handlePublishOrSyncLive = async (forceCreateNew = false): Promise<boolean> => {
+    if (!user) {
+      toast.error('Please sign in first to save & publish a live combination tournament link.');
+      onOpenAuth?.();
+      return false;
+    }
+    if (!user.emailVerified) {
+      toast.error('Please verify your email first (click "Send Verification Email" in the Live Sync bar) to save to Firebase.');
+      return false;
+    }
+    if (poolMatches.length === 0) {
+      toast.error('Add at least 2 teams to generate combination fixtures first.');
+      return false;
+    }
+    setIsPublishingLive(true);
+    try {
+      const targetExistingId = forceCreateNew ? null : liveTournamentId;
+      const published = await publishCombinationTournament({
+        existingTournamentId: targetExistingId,
+        tournamentName,
+        subTitle,
+        sport,
+        category,
+        venue,
+        startDate,
+        startTime,
+        combinationType: combType,
+        winPoints: 3,
+        drawPoints: 1,
+        lossPoints: 0,
+        courtsCount,
+        teamsList,
+        poolMatches: poolMatches.map((m) => ({
+          id: m.id,
+          poolName: m.poolName,
+          matchCode: m.matchId,
+          team1: m.team1,
+          team2: m.team2,
+          time: m.time,
+          date: startDate,
+          court: m.court,
+          score1: m.score1,
+          score2: m.score2,
+          completed: m.completed
+        })),
+        playoffMatches: basePlayoffMatches.map((pm, idx) => {
+          const resolvedPm = playoffMatches[idx];
+          const t1 = resolvedPm?.resolvedTeam1 || pm.team1;
+          const t2 = resolvedPm?.resolvedTeam2 || pm.team2;
+          let winner: string | null = null;
+          let loser: string | null = null;
+          if (pm.completed && pm.score1 !== null && pm.score2 !== null) {
+            if (pm.score1 > pm.score2) {
+              winner = stripSeedPrefix(t1);
+              loser = stripSeedPrefix(t2);
+            } else if (pm.score2 > pm.score1) {
+              winner = stripSeedPrefix(t2);
+              loser = stripSeedPrefix(t1);
+            }
+          }
+          return {
+            id: pm.id,
+            matchCode: pm.name,
+            roundName: pm.roundName,
+            roundIndex: pm.roundIndex,
+            matchIndexInRound: pm.matchIndexInRound,
+            team1: pm.team1,
+            team2: pm.team2,
+            time: pm.time,
+            date: startDate,
+            court: pm.court,
+            score1: pm.score1,
+            score2: pm.score2,
+            winner,
+            loser,
+            completed: pm.completed
+          };
+        })
+      });
+      setLiveTournamentId(published.id);
+      setLiveTournament(published);
+      toast.success(
+        targetExistingId
+          ? 'Combination tournament fixtures & scores saved to Firebase!'
+          : 'Combination tournament auto-saved to Firebase! Share the Live Link with schools.'
+      );
+      trackEvent('tool_used', { tool_name: 'Live Combination Publisher' });
+      return true;
+    } catch (err: unknown) {
+      toast.error(formatTournamentErrorMessage(err, 'Failed to publish live combination tournament.'));
+      return false;
+    } finally {
+      setIsPublishingLive(false);
+    }
+  };
+
+  const handleTogglePublicLive = async (nextPublic: boolean) => {
+    if (!liveTournamentId) return;
+    try {
+      await updateTournamentVisibilityAndStatus(liveTournamentId, {
+        isPublicLive: nextPublic,
+        status: nextPublic ? 'live' : 'paused'
+      });
+      toast.success(nextPublic ? 'Public live link resumed.' : 'Public live link paused.');
+    } catch (err: unknown) {
+      toast.error(formatTournamentErrorMessage(err, 'Failed to update public visibility.'));
+    }
+  };
+
+  const syncMatchScoreToFirebase = async (
+    docId: string,
+    team1: string,
+    team2: string,
+    score1: number | null,
+    score2: number | null,
+    silent = false
+  ) => {
+    if (!liveTournamentId || !user?.emailVerified || liveTournament?.ownerUid !== user.uid) return;
+    const isCompleted = score1 !== null && score2 !== null;
+    const status = isCompleted ? 'completed' : score1 !== null || score2 !== null ? 'live' : 'upcoming';
+    let winner: string | null = null;
+    let loser: string | null = null;
+    if (isCompleted && score1 !== null && score2 !== null) {
+      if (score1 > score2) {
+        winner = stripSeedPrefix(team1);
+        loser = stripSeedPrefix(team2);
+      } else if (score2 > score1) {
+        winner = stripSeedPrefix(team2);
+        loser = stripSeedPrefix(team1);
+      }
+    }
+    setSavingMatchKey(docId);
+    try {
+      await updateMatchLiveResult(liveTournamentId, docId, {
+        score1,
+        score2,
+        winner,
+        loser,
+        status,
+        updatedByName: user.displayName || user.email?.split('@')[0] || 'Organizer'
+      });
+      if (!silent) {
+        toast.success('Match score saved live to Firebase!');
+      }
+    } catch (err: unknown) {
+      toast.error(formatTournamentErrorMessage(err, 'Failed to update match score.'));
+    } finally {
+      setSavingMatchKey(null);
+    }
+  };
+
+  const handleScoreInputChange = (
+    docId: string,
+    team1: string,
+    team2: string,
+    raw1: string,
+    raw2: string
+  ) => {
+    const p1 = raw1 === '' ? null : parseInt(raw1, 10);
+    const p2 = raw2 === '' ? null : parseInt(raw2, 10);
+    const clean1 = p1 !== null && !Number.isNaN(p1) ? Math.max(0, Math.min(999, p1)) : null;
+    const clean2 = p2 !== null && !Number.isNaN(p2) ? Math.max(0, Math.min(999, p2)) : null;
+
+    setLocalScores((prev) => ({
+      ...prev,
+      [docId]: { score1: clean1, score2: clean2 }
+    }));
+
+    if (liveTournament && user?.emailVerified && liveTournament.ownerUid === user.uid) {
+      if (syncTimersRef.current[docId]) {
+        clearTimeout(syncTimersRef.current[docId]);
+      }
+      syncTimersRef.current[docId] = setTimeout(() => {
+        syncMatchScoreToFirebase(docId, team1, team2, clean1, clean2, true);
+      }, 900);
+    }
+  };
 
   const buildPdfConfig = (): TournamentPdfConfig => ({
     organizationName: getSchoolName(),
@@ -246,17 +579,18 @@ export const CombinationTournament: React.FC<CombinationTournamentProps> = ({
     }
     setIsExporting(true);
     try {
-      const canvas = await html2canvas(captureRef.current, {
-        scale: 2,
+      const dataUrl = await toPng(captureRef.current, {
+        cacheBust: true,
+        pixelRatio: 2,
         backgroundColor: '#ffffff',
-        useCORS: true,
-        logging: false,
-        windowWidth: 1200
+        width: 1200,
+        skipFonts: true
       });
-      const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
-      if (!blob) throw new Error('PNG failed');
       const safeName = (tournamentName || 'Combination').replace(/[^a-z0-9]+/gi, '_');
-      downloadBlobFile(blob, `${safeName}_Combination.png`);
+      const link = document.createElement('a');
+      link.download = `${safeName}_Combination.png`;
+      link.href = dataUrl;
+      link.click();
       toast.success('High-res PNG downloaded!');
     } catch (err) {
       console.error('Combination PNG error:', err);
@@ -285,7 +619,7 @@ export const CombinationTournament: React.FC<CombinationTournamentProps> = ({
       const playoffRows = playoffMatches
         .map(
           (pm) =>
-            `<tr><td><b>${esc(pm.name)}</b></td><td>${esc(pm.roundName)}</td><td>${esc(pm.time)}</td><td>${esc(pm.team1)}</td><td>vs</td><td>${esc(pm.team2)}</td></tr>`
+            `<tr><td><b>${esc(pm.name)}</b></td><td>${esc(pm.roundName)}</td><td>${esc(pm.time)}</td><td>${esc(pm.resolvedTeam1)}</td><td>vs</td><td>${esc(pm.resolvedTeam2)}</td></tr>`
         )
         .join('');
       const html = `<!DOCTYPE html><html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"/><title>${esc(tournamentName)}</title><style>body{font-family:Calibri,Arial,sans-serif;color:#0f172a;padding:18px;}h1{color:#0D2B52;font-size:20px;margin-bottom:4px;}table{width:100%;border-collapse:collapse;margin:12px 0;font-size:11px;}th{background:#0D2B52;color:#fff;padding:6px;border:1px solid #cbd5e1;text-align:left;}td{padding:6px;border:1px solid #cbd5e1;}</style></head><body><h1>${esc(tournamentName)} (${esc(category)})</h1><p>${esc(getSchoolName())} | ${esc(sport)} | ${esc(venue)} | ${esc(formatDisplayDate(startDate))}</p><h3>Stage 1: Pool Division</h3>${poolHtml}<h3>Intra-Pool Schedule</h3><table><thead><tr><th>Match</th><th>Pool</th><th>Time</th><th>Team 1</th><th></th><th>Team 2</th></tr></thead><tbody>${matchRows}</tbody></table><h3>Stage 2: Playoff Bracket</h3><table><thead><tr><th>Code</th><th>Stage</th><th>Time</th><th>Team 1</th><th></th><th>Team 2</th></tr></thead><tbody>${playoffRows}</tbody></table></body></html>`;
@@ -300,6 +634,9 @@ export const CombinationTournament: React.FC<CombinationTournamentProps> = ({
   };
 
   const handleWhatsAppQuickShare = () => {
+    const liveShareLine = liveTournament
+      ? `\n\n🔴 *LIVE SCORES & PLAYOFF LINK:*\n${buildLiveShareUrl(liveTournament.id)}`
+      : '';
     const text = 
 `🏆 *COMBINATION TOURNAMENT FIXTURES (${combType === 'league-knockout' ? 'League-cum-Knockout' : 'Knockout-cum-League'})*
 📌 *Tournament:* ${tournamentName} (${category})
@@ -307,7 +644,7 @@ export const CombinationTournament: React.FC<CombinationTournamentProps> = ({
 👥 *Teams:* ${teamsList.length} divided into 4 Pools (Pool A, B, C, D)
 🎯 *Stage 1:* Intra-pool Round Robin League (${poolMatches.length} matches)
 🏅 *Stage 2:* Knockout Quarter-Finals, Semi-Finals & Championship Final
-Official CBSE PE Unit 1 format.`;
+Official CBSE PE Unit 1 format.${liveShareLine}`;
 
     const url = `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`;
     safeOpenExternal(url, "Opening WhatsApp with combination fixtures summary!");
@@ -436,6 +773,32 @@ Official CBSE PE Unit 1 format.`;
           </button>
         </div>
 
+        {/* Save & Publish Live Combination Button */}
+        <button
+          type="button"
+          onClick={() => handlePublishOrSyncLive(false)}
+          disabled={isPublishingLive}
+          className="w-full py-4 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white border-2 border-slate-900 rounded-2xl font-black text-sm uppercase tracking-widest transition-all shadow-[4px_4px_0px_0px_rgba(15,23,42,1)] flex items-center justify-center gap-3"
+        >
+          <Sparkles size={18} />
+          <span>{liveTournament ? 'Sync Combination Fixtures & Scores Live' : 'Generate & Save Live Combination Draw'}</span>
+        </button>
+
+        <LiveTournamentControlBar
+          user={user}
+          onOpenAuth={() => onOpenAuth?.()}
+          onOpenLiveView={(id) => onOpenLiveView?.(id)}
+          liveTournament={liveTournament}
+          isPublishing={isPublishingLive}
+          onPublishOrSync={() => handlePublishOrSyncLive(false).then(() => undefined)}
+          onCreateNewLiveLink={() => handlePublishOrSyncLive(true).then(() => undefined)}
+          onTogglePublicLive={handleTogglePublicLive}
+          availableCourts={availableLiveCourts}
+          formatLabel={combType === 'league-knockout' ? 'League-cum-Knockout' : 'Knockout-cum-League'}
+          teamsCount={teamsList.length}
+          matchesCount={poolMatches.length + playoffMatches.length}
+        />
+
         {/* 4 Pools Grid with horizontal swipe on mobile so no vertical sprawl */}
         <div className="space-y-3">
           <div className="flex items-center justify-between">
@@ -466,7 +829,7 @@ Official CBSE PE Unit 1 format.`;
           </div>
         </div>
 
-        {/* Intra-Pool League Match Schedule */}
+        {/* Intra-Pool League Match Schedule with Live Score Entry */}
         <div className="space-y-4 pt-2">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <h4 className="text-sm font-black uppercase tracking-wider text-slate-800">
@@ -499,20 +862,76 @@ Official CBSE PE Unit 1 format.`;
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-            {filteredPoolMatches.map((m, mIdx) => (
-              <div key={mIdx} className="p-3 bg-slate-50 hover:bg-slate-100/80 rounded-xl border border-slate-200 text-xs space-y-1.5 transition-colors">
+            {filteredPoolMatches.map((m) => (
+              <div key={m.docId} className="p-3 bg-slate-50 hover:bg-slate-100/80 rounded-xl border border-slate-200 text-xs space-y-2 transition-colors">
                 <div className="flex justify-between items-center text-[9px] font-black text-slate-400">
-                  <span className="text-[#0D2B52] font-black uppercase px-1.5 py-0.5 bg-white rounded border border-slate-200">{m.poolName}</span>
+                  <span className="text-[#0D2B52] font-black uppercase px-1.5 py-0.5 bg-white rounded border border-slate-200">
+                    {m.matchId} • {m.poolName}
+                  </span>
                   <span className="text-rose-600 font-bold flex items-center gap-1">
                     <Clock size={10} />
-                    <span>{m.time}</span>
+                    <span>{m.court} • {m.time}</span>
                   </span>
                 </div>
-                <div className="flex items-center justify-between gap-2 pt-1 font-bold text-slate-900">
+                <div className="flex items-center justify-between gap-2 pt-0.5 font-bold text-slate-900">
                   <span className="truncate flex-1 text-right">{m.team1}</span>
-                  <span className="text-[10px] text-slate-400 font-black px-1.5 py-0.5 bg-white rounded border border-slate-200 shrink-0">vs</span>
+                  <div className="shrink-0 flex items-center gap-1 bg-white border border-slate-200 rounded-lg px-1.5 py-0.5">
+                    <input
+                      type="number"
+                      min={0}
+                      max={999}
+                      placeholder="-"
+                      value={m.score1 !== null ? m.score1 : ''}
+                      onChange={(e) =>
+                        handleScoreInputChange(
+                          m.docId,
+                          m.team1,
+                          m.team2,
+                          e.target.value,
+                          m.score2 !== null ? String(m.score2) : ''
+                        )
+                      }
+                      aria-label={`${m.team1} score`}
+                      className="w-8 h-7 bg-slate-50 border border-slate-300 rounded text-center font-black text-xs tabular-nums outline-none focus:border-[#0D2B52]"
+                    />
+                    <span className="text-[10px] text-slate-400 font-black">:</span>
+                    <input
+                      type="number"
+                      min={0}
+                      max={999}
+                      placeholder="-"
+                      value={m.score2 !== null ? m.score2 : ''}
+                      onChange={(e) =>
+                        handleScoreInputChange(
+                          m.docId,
+                          m.team1,
+                          m.team2,
+                          m.score1 !== null ? String(m.score1) : '',
+                          e.target.value
+                        )
+                      }
+                      aria-label={`${m.team2} score`}
+                      className="w-8 h-7 bg-slate-50 border border-slate-300 rounded text-center font-black text-xs tabular-nums outline-none focus:border-[#0D2B52]"
+                    />
+                  </div>
                   <span className="truncate flex-1 text-left">{m.team2}</span>
                 </div>
+                {liveTournament && (
+                  <div className="flex items-center justify-between text-[10px] pt-1 border-t border-slate-200/60">
+                    <span className="font-bold text-slate-500">
+                      {savingMatchKey === m.docId ? 'Saving to Firebase...' : m.completed ? 'Synced Final' : 'Auto-saves when scored'}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={savingMatchKey === m.docId}
+                      onClick={() => syncMatchScoreToFirebase(m.docId, m.team1, m.team2, m.score1, m.score2)}
+                      className="px-2 py-0.5 bg-[#0D2B52] text-white rounded font-black uppercase tracking-wider flex items-center gap-1"
+                    >
+                      <Save size={10} />
+                      <span>Save</span>
+                    </button>
+                  </div>
+                )}
               </div>
             ))}
           </div>
@@ -526,7 +945,7 @@ Official CBSE PE Unit 1 format.`;
               <span>Stage 2: Championship Playoff Stage (Knockout Finals)</span>
             </h4>
             <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
-              Quarter-Finals → Semi-Finals → Championship Final
+              Quarter-Finals → Semi-Finals → Championship Final (auto-advances when pools finish)
             </span>
           </div>
 
@@ -545,15 +964,58 @@ Official CBSE PE Unit 1 format.`;
                   <span className="text-[10px] font-bold text-slate-400">4 Matches</span>
                 </div>
                 <div className="space-y-2.5">
-                  {qfMatches.map((pm, pIdx) => (
-                    <div key={pIdx} className="p-3 bg-white rounded-xl border border-slate-200 text-xs space-y-1 shadow-2xs">
+                  {qfMatches.map((pm) => (
+                    <div key={pm.docId} className="p-3 bg-white rounded-xl border border-slate-200 text-xs space-y-1.5 shadow-2xs">
                       <div className="flex justify-between items-center text-[9px] font-black">
                         <span className="text-[#0D2B52] uppercase font-black">{pm.name}</span>
                         <span className="text-rose-600 font-bold">{pm.time}</span>
                       </div>
-                      <div className="font-bold text-slate-900 text-[11px] truncate">{pm.team1}</div>
-                      <div className="text-[9px] text-slate-400 font-black text-center my-0.5">vs</div>
-                      <div className="font-bold text-slate-900 text-[11px] truncate">{pm.team2}</div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-bold text-slate-900 text-[11px] truncate">{pm.resolvedTeam1}</span>
+                        {pm.isReady && (
+                          <input
+                            type="number"
+                            min={0}
+                            max={999}
+                            placeholder="-"
+                            value={pm.score1 !== null ? pm.score1 : ''}
+                            onChange={(e) =>
+                              handleScoreInputChange(
+                                pm.docId,
+                                pm.resolvedTeam1,
+                                pm.resolvedTeam2,
+                                e.target.value,
+                                pm.score2 !== null ? String(pm.score2) : ''
+                              )
+                            }
+                            aria-label={`${pm.resolvedTeam1} score`}
+                            className="w-10 h-6 bg-slate-50 border border-slate-300 rounded text-center font-black text-[11px] tabular-nums"
+                          />
+                        )}
+                      </div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-bold text-slate-900 text-[11px] truncate">{pm.resolvedTeam2}</span>
+                        {pm.isReady && (
+                          <input
+                            type="number"
+                            min={0}
+                            max={999}
+                            placeholder="-"
+                            value={pm.score2 !== null ? pm.score2 : ''}
+                            onChange={(e) =>
+                              handleScoreInputChange(
+                                pm.docId,
+                                pm.resolvedTeam1,
+                                pm.resolvedTeam2,
+                                pm.score1 !== null ? String(pm.score1) : '',
+                                e.target.value
+                              )
+                            }
+                            aria-label={`${pm.resolvedTeam2} score`}
+                            className="w-10 h-6 bg-slate-50 border border-slate-300 rounded text-center font-black text-[11px] tabular-nums"
+                          />
+                        )}
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -566,15 +1028,58 @@ Official CBSE PE Unit 1 format.`;
                   <span className="text-[10px] font-bold text-indigo-500">2 Matches</span>
                 </div>
                 <div className="space-y-3 pt-3">
-                  {sfMatches.map((pm, pIdx) => (
-                    <div key={pIdx} className="p-3.5 bg-white rounded-xl border border-indigo-200 text-xs space-y-1.5 shadow-2xs">
+                  {sfMatches.map((pm) => (
+                    <div key={pm.docId} className="p-3.5 bg-white rounded-xl border border-indigo-200 text-xs space-y-1.5 shadow-2xs">
                       <div className="flex justify-between items-center text-[9px] font-black">
                         <span className="text-indigo-900 uppercase font-black">{pm.name}</span>
                         <span className="text-rose-600 font-bold">{pm.time}</span>
                       </div>
-                      <div className="font-bold text-slate-900 text-[11px] truncate">{pm.team1}</div>
-                      <div className="text-[9px] text-slate-400 font-black text-center my-0.5">vs</div>
-                      <div className="font-bold text-slate-900 text-[11px] truncate">{pm.team2}</div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-bold text-slate-900 text-[11px] truncate">{pm.resolvedTeam1}</span>
+                        {pm.isReady && (
+                          <input
+                            type="number"
+                            min={0}
+                            max={999}
+                            placeholder="-"
+                            value={pm.score1 !== null ? pm.score1 : ''}
+                            onChange={(e) =>
+                              handleScoreInputChange(
+                                pm.docId,
+                                pm.resolvedTeam1,
+                                pm.resolvedTeam2,
+                                e.target.value,
+                                pm.score2 !== null ? String(pm.score2) : ''
+                              )
+                            }
+                            aria-label={`${pm.resolvedTeam1} score`}
+                            className="w-10 h-6 bg-slate-50 border border-slate-300 rounded text-center font-black text-[11px] tabular-nums"
+                          />
+                        )}
+                      </div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-bold text-slate-900 text-[11px] truncate">{pm.resolvedTeam2}</span>
+                        {pm.isReady && (
+                          <input
+                            type="number"
+                            min={0}
+                            max={999}
+                            placeholder="-"
+                            value={pm.score2 !== null ? pm.score2 : ''}
+                            onChange={(e) =>
+                              handleScoreInputChange(
+                                pm.docId,
+                                pm.resolvedTeam1,
+                                pm.resolvedTeam2,
+                                pm.score1 !== null ? String(pm.score1) : '',
+                                e.target.value
+                              )
+                            }
+                            aria-label={`${pm.resolvedTeam2} score`}
+                            className="w-10 h-6 bg-slate-50 border border-slate-300 rounded text-center font-black text-[11px] tabular-nums"
+                          />
+                        )}
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -598,14 +1103,62 @@ Official CBSE PE Unit 1 format.`;
                         </span>
                         <span className="text-rose-600 font-bold">{finalMatch.time}</span>
                       </div>
-                      <div className="font-black text-slate-900 text-xs truncate pt-1">{finalMatch.team1}</div>
+                      <div className="flex items-center justify-between gap-2 pt-1">
+                        <span className="font-black text-slate-900 text-xs truncate">{finalMatch.resolvedTeam1}</span>
+                        {finalMatch.isReady && (
+                          <input
+                            type="number"
+                            min={0}
+                            max={999}
+                            placeholder="-"
+                            value={finalMatch.score1 !== null ? finalMatch.score1 : ''}
+                            onChange={(e) =>
+                              handleScoreInputChange(
+                                finalMatch.docId,
+                                finalMatch.resolvedTeam1,
+                                finalMatch.resolvedTeam2,
+                                e.target.value,
+                                finalMatch.score2 !== null ? String(finalMatch.score2) : ''
+                              )
+                            }
+                            aria-label={`${finalMatch.resolvedTeam1} score`}
+                            className="w-10 h-6 bg-slate-50 border border-slate-300 rounded text-center font-black text-xs tabular-nums"
+                          />
+                        )}
+                      </div>
                       <div className="text-[10px] text-amber-700 font-black text-center my-1 bg-amber-100/60 py-0.5 rounded">
                         VS (GOLD MEDAL MATCH)
                       </div>
-                      <div className="font-black text-slate-900 text-xs truncate">{finalMatch.team2}</div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-black text-slate-900 text-xs truncate">{finalMatch.resolvedTeam2}</span>
+                        {finalMatch.isReady && (
+                          <input
+                            type="number"
+                            min={0}
+                            max={999}
+                            placeholder="-"
+                            value={finalMatch.score2 !== null ? finalMatch.score2 : ''}
+                            onChange={(e) =>
+                              handleScoreInputChange(
+                                finalMatch.docId,
+                                finalMatch.resolvedTeam1,
+                                finalMatch.resolvedTeam2,
+                                finalMatch.score1 !== null ? String(finalMatch.score1) : '',
+                                e.target.value
+                              )
+                            }
+                            aria-label={`${finalMatch.resolvedTeam2} score`}
+                            className="w-10 h-6 bg-slate-50 border border-slate-300 rounded text-center font-black text-xs tabular-nums"
+                          />
+                        )}
+                      </div>
                       <div className="mt-2 pt-2 border-t border-slate-100 flex items-center justify-center gap-1 text-[10px] font-black text-emerald-600">
                         <CheckCircle2 size={12} />
-                        <span>TOURNAMENT CHAMPION</span>
+                        <span>
+                          {finalMatch.completed && finalMatch.score1 !== null && finalMatch.score2 !== null && finalMatch.score1 !== finalMatch.score2
+                            ? `CHAMPION: ${finalMatch.score1 > finalMatch.score2 ? finalMatch.resolvedTeam1 : finalMatch.resolvedTeam2}`
+                            : 'TOURNAMENT CHAMPION'}
+                        </span>
                       </div>
                     </div>
                   )}

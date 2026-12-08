@@ -46,18 +46,29 @@ export const callAIBase = async (payload: any, retries = 2): Promise<any> => {
     payload.model = "gemini-3.1-pro-preview";
   } else if (m.includes("3.8-flash") || m.includes("flash-large")) {
     payload.model = "gemini-3.8-flash";
+  } else if (m.includes("4-hydrogen") || m.includes("hydrogen")) {
+    payload.model = "gemini-4-hydrogen";
   } else {
     payload.model = "gemini-3.1-flash-lite";
   }
   
   // Add ThinkingLevel.LOW to config to minimize latency for speed (ONLY for Gemini 3 models that support it)
   if (!payload.config) payload.config = {};
+  const isGemini4 = payload.model && payload.model.includes("gemini-4");
   const supportsThinking = payload.model && payload.model.includes("gemini-3");
   
   if (supportsThinking && !payload.config.thinkingConfig) {
     payload.config.thinkingConfig = { thinkingLevel: 'LOW' };
   } else if (!supportsThinking && payload.config.thinkingConfig) {
     delete payload.config.thinkingConfig;
+  }
+
+  // Gemini 4 models disallow deprecated sampling parameters (temperature, topP, topK, candidateCount)
+  if (isGemini4) {
+    delete payload.config.temperature;
+    delete payload.config.topP;
+    delete payload.config.topK;
+    delete payload.config.candidateCount;
   }
   
   const controller = new AbortController();

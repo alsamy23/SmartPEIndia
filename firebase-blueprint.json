@@ -398,7 +398,7 @@
     },
     "LiveTournament": {
       "title": "LiveTournament",
-      "description": "Published live Knockout or Round Robin tournament metadata (zero PII)",
+      "description": "Published live Knockout, Round Robin, or Combination tournament metadata (zero PII)",
       "type": "object",
       "properties": {
         "id": { "type": "string", "maxLength": 160 },
@@ -411,9 +411,10 @@
         "venue": { "type": "string", "maxLength": 200 },
         "startDate": { "type": "string", "maxLength": 40 },
         "startTime": { "type": "string", "maxLength": 30 },
-        "format": { "type": "string", "enum": ["knockout", "roundrobin"] },
+        "format": { "type": "string", "enum": ["knockout", "roundrobin", "combination"] },
         "eliminationType": { "type": "string", "enum": ["single", "double"] },
         "leagueType": { "type": "string", "enum": ["single", "double"] },
+        "combinationType": { "type": "string", "enum": ["league-knockout", "knockout-league"] },
         "winPoints": { "type": "number" },
         "drawPoints": { "type": "number" },
         "lossPoints": { "type": "number" },
@@ -437,6 +438,7 @@
         "matchNumber": { "type": "number" },
         "matchCode": { "type": "string", "maxLength": 24 },
         "stage": { "type": "string", "maxLength": 120 },
+        "poolName": { "type": "string", "maxLength": 80 },
         "roundIndex": { "type": "number" },
         "roundNumber": { "type": "number" },
         "matchIndexInRound": { "type": "number" },

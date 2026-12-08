@@ -203,6 +203,45 @@ export interface PlayerAssessmentRecord {
     trainingFocus: string;
     suggestedGoals: string[];
   };
+
+  // Optional standardized objective test score & Head Sports Scientist AI Evaluation (numeric only, zero video)
+  standardizedSkillTest?: {
+    testName: string;
+    skillName: string;
+    score: number;
+    unit: string;
+    lowerIsBetter?: boolean;
+    mobileAiFormScore?: number;
+    mobileAiTestName?: string;
+    scoringMode?: 'virtual_gate' | 'rep_posture' | 'manual';
+  };
+  hasLocalClip?: boolean;
+  videoClipAssessmentId?: string;
+  sportsScientistEvaluation?: {
+    trajectory: 'Significant Improvement' | 'Steady Progress' | 'Plateaued' | 'Needs Focused Attention';
+    trajectoryStatus?: 'Significant Improvement' | 'Steady Progress' | 'Plateaued' | 'Needs Focused Attention';
+    baselineComparisonSummary: string;
+    personalDeltaSummary?: string;
+    curveDeltaPercent: number;
+    objectiveVsQualitativeCrossCheck: string;
+    technicalDiagnosis?: string;
+    coachSummary: string;
+    prescribedCorrectiveDrill: {
+      drillName: string;
+      focusArea: string;
+      setupAndExecution: string;
+      frequency: string;
+    };
+    recommendedDrill?: string;
+    nextRetestTarget: {
+      targetScore: string;
+      targetHorizon: 'Weekly Re-Test' | 'Monthly Re-Test';
+      measurableMilestone: string;
+    };
+    nextTestTarget?: string;
+    encouragingParentNote: string;
+    parentReportNote?: string;
+  };
   
   // Next goals & review
   nextGoals: TrainingGoal[];
