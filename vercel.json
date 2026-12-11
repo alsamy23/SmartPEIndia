@@ -38,24 +38,13 @@
   ],
   "redirects": [
     {
-      "source": "/(.*)",
-      "has": [
-        {
-          "type": "host",
-          "value": "smartpeindia.app"
-        }
-      ],
-      "destination": "https://www.smartpeindia.app/$1",
-      "permanent": true
-    },
-    {
       "source": "/home",
-      "destination": "https://www.smartpeindia.app/",
+      "destination": "/",
       "permanent": true
     },
     {
       "source": "/dashboard",
-      "destination": "https://www.smartpeindia.app/",
+      "destination": "/",
       "permanent": true
     }
   ],
