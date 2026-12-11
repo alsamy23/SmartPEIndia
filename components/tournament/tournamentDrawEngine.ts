@@ -791,11 +791,11 @@ export const buildCombinationStage2Tree = (
   };
 
   if (poolCount <= 1) {
-    const finalM = createMatch(idCounter++, 'FINAL', 'Championship Final', 0, 0, 'Winner Pool A', 'Runner-up Pool A', waveMins, 0);
+    const finalM = createMatch(idCounter++, 'FINAL', 'Championship Final', 0, 0, '1st Pool A (Winner)', '2nd Pool A (Runner-up)', waveMins, 0);
     pushRound(0, 'Grand Final', 'FINAL', [finalM]);
   } else if (poolCount === 2) {
-    const sf1 = createMatch(idCounter++, 'SF-1', 'Semi-Finals', 0, 0, 'Winner Pool A', 'Runner-up Pool B', waveMins, 0);
-    const sf2 = createMatch(idCounter++, 'SF-2', 'Semi-Finals', 0, 1, 'Winner Pool B', 'Runner-up Pool A', waveMins + Math.floor(1 / courtsCount) * matchStep, 1);
+    const sf1 = createMatch(idCounter++, 'SF-1', 'Semi-Finals', 0, 0, '1st Pool A (Winner)', '2nd Pool B (Runner-up)', waveMins, 0);
+    const sf2 = createMatch(idCounter++, 'SF-2', 'Semi-Finals', 0, 1, '1st Pool B (Winner)', '2nd Pool A (Runner-up)', waveMins + Math.floor(1 / courtsCount) * matchStep, 1);
     pushRound(0, 'Semifinals', 'SF', [sf1, sf2]);
 
     const finalM = createMatch(idCounter++, 'FINAL', 'Championship Final', 1, 0, 'Winner SF-1', 'Winner SF-2', waveMins, 0);
@@ -807,48 +807,48 @@ export const buildCombinationStage2Tree = (
       stage: 'Quarterfinals',
       roundIndex: 0,
       matchIndexInRound: 0,
-      team1: 'Winner Pool B',
+      team1: '1st Pool B (Winner)',
       team2: 'BYE',
       isBye: true,
       isTeam2Bye: true,
-      advancesTeam: 'Winner Pool B',
+      advancesTeam: '1st Pool B (Winner)',
       date: displayDate,
       time: 'BYE',
       timeMinutes: startTimeMins,
       court: 'Auto Advance'
     };
-    const qf1 = createMatch(idCounter++, 'QF-1', 'Quarter-Finals', 0, 1, 'Runner-up Pool A', 'Runner-up Pool C', waveMins, 0);
+    const qf1 = createMatch(idCounter++, 'QF-1', 'Quarter-Finals', 0, 1, '2nd Pool A (Runner-up)', '2nd Pool C (Runner-up)', waveMins, 0);
     const byeA: UnifiedMatch = {
       id: -902,
       matchCode: 'BYE',
       stage: 'Quarterfinals',
       roundIndex: 0,
       matchIndexInRound: 2,
-      team1: 'Winner Pool A',
+      team1: '1st Pool A (Winner)',
       team2: 'BYE',
       isBye: true,
       isTeam2Bye: true,
-      advancesTeam: 'Winner Pool A',
+      advancesTeam: '1st Pool A (Winner)',
       date: displayDate,
       time: 'BYE',
       timeMinutes: startTimeMins,
       court: 'Auto Advance'
     };
-    const qf2 = createMatch(idCounter++, 'QF-2', 'Quarter-Finals', 0, 3, 'Winner Pool C', 'Runner-up Pool B', waveMins + Math.floor(1 / courtsCount) * matchStep, 1);
+    const qf2 = createMatch(idCounter++, 'QF-2', 'Quarter-Finals', 0, 3, '1st Pool C (Winner)', '2nd Pool B (Runner-up)', waveMins + Math.floor(1 / courtsCount) * matchStep, 1);
     pushRound(0, 'Quarterfinals', 'QF', [byeB, qf1, byeA, qf2]);
 
-    const sf1 = createMatch(idCounter++, 'SF-1', 'Semi-Finals', 1, 0, 'Winner Pool B', 'Winner QF-1', waveMins, 0);
-    const sf2 = createMatch(idCounter++, 'SF-2', 'Semi-Finals', 1, 1, 'Winner Pool A', 'Winner QF-2', waveMins + Math.floor(1 / courtsCount) * matchStep, 1);
+    const sf1 = createMatch(idCounter++, 'SF-1', 'Semi-Finals', 1, 0, '1st Pool B (Winner)', 'Winner QF-1', waveMins, 0);
+    const sf2 = createMatch(idCounter++, 'SF-2', 'Semi-Finals', 1, 1, '1st Pool A (Winner)', 'Winner QF-2', waveMins + Math.floor(1 / courtsCount) * matchStep, 1);
     pushRound(1, 'Semifinals', 'SF', [sf1, sf2]);
 
     const finalM = createMatch(idCounter++, 'FINAL', 'Championship Final', 2, 0, 'Winner SF-1', 'Winner SF-2', waveMins, 0);
     pushRound(2, 'Grand Final', 'FINAL', [finalM]);
   } else if (poolCount === 4) {
     const qfs = [
-      createMatch(idCounter++, 'QF-1', 'Quarter-Finals', 0, 0, 'Winner Pool A', 'Runner-up Pool B', waveMins + Math.floor(0 / courtsCount) * matchStep, 0),
-      createMatch(idCounter++, 'QF-2', 'Quarter-Finals', 0, 1, 'Winner Pool C', 'Runner-up Pool D', waveMins + Math.floor(1 / courtsCount) * matchStep, 1),
-      createMatch(idCounter++, 'QF-3', 'Quarter-Finals', 0, 2, 'Winner Pool B', 'Runner-up Pool A', waveMins + Math.floor(2 / courtsCount) * matchStep, 2),
-      createMatch(idCounter++, 'QF-4', 'Quarter-Finals', 0, 3, 'Winner Pool D', 'Runner-up Pool C', waveMins + Math.floor(3 / courtsCount) * matchStep, 3)
+      createMatch(idCounter++, 'QF-1', 'Quarter-Finals', 0, 0, '1st Pool A (Winner)', '2nd Pool B (Runner-up)', waveMins + Math.floor(0 / courtsCount) * matchStep, 0),
+      createMatch(idCounter++, 'QF-2', 'Quarter-Finals', 0, 1, '1st Pool C (Winner)', '2nd Pool D (Runner-up)', waveMins + Math.floor(1 / courtsCount) * matchStep, 1),
+      createMatch(idCounter++, 'QF-3', 'Quarter-Finals', 0, 2, '1st Pool B (Winner)', '2nd Pool A (Runner-up)', waveMins + Math.floor(2 / courtsCount) * matchStep, 2),
+      createMatch(idCounter++, 'QF-4', 'Quarter-Finals', 0, 3, '1st Pool D (Winner)', '2nd Pool C (Runner-up)', waveMins + Math.floor(3 / courtsCount) * matchStep, 3)
     ];
     pushRound(0, 'Quarterfinals', 'QF', qfs);
 
@@ -863,14 +863,14 @@ export const buildCombinationStage2Tree = (
   } else {
     // 8 Pools -> Round of 16 -> Quarter-Finals -> Semi-Finals -> Championship Final
     const r16Pairs: Array<[string, string]> = [
-      ['Winner Pool A', 'Runner-up Pool B'],
-      ['Winner Pool C', 'Runner-up Pool D'],
-      ['Winner Pool E', 'Runner-up Pool F'],
-      ['Winner Pool G', 'Runner-up Pool H'],
-      ['Winner Pool B', 'Runner-up Pool A'],
-      ['Winner Pool D', 'Runner-up Pool C'],
-      ['Winner Pool F', 'Runner-up Pool E'],
-      ['Winner Pool H', 'Runner-up Pool G']
+      ['1st Pool A (Winner)', '2nd Pool B (Runner-up)'],
+      ['1st Pool C (Winner)', '2nd Pool D (Runner-up)'],
+      ['1st Pool E (Winner)', '2nd Pool F (Runner-up)'],
+      ['1st Pool G (Winner)', '2nd Pool H (Runner-up)'],
+      ['1st Pool B (Winner)', '2nd Pool A (Runner-up)'],
+      ['1st Pool D (Winner)', '2nd Pool C (Runner-up)'],
+      ['1st Pool F (Winner)', '2nd Pool E (Runner-up)'],
+      ['1st Pool H (Winner)', '2nd Pool G (Runner-up)']
     ];
     const r16Matches = r16Pairs.map(([t1, t2], idx) =>
       createMatch(idCounter++, `R16-${idx + 1}`, 'Round of 16', 0, idx, t1, t2, waveMins + Math.floor(idx / courtsCount) * matchStep, idx)

@@ -1377,6 +1377,21 @@ CBSE-aligned PE Unit 1 format.${liveShareLine}`;
             </span>
           </div>
 
+          <div className="flex flex-wrap items-center gap-2 px-3 py-2 bg-[#0D2B52]/5 border border-[#0D2B52]/15 rounded-xl text-[11px] font-bold text-[#0D2B52]">
+            <span className="px-2 py-0.5 bg-[#0D2B52] text-[#D4A017] rounded text-[10px] font-black uppercase tracking-wider">
+              Top 2 Qualify per Pool
+            </span>
+            <span>
+              {pools.length === 1
+                ? '1st (Winner) & 2nd (Runner-up) of Pool A advance to the Grand Final'
+                : pools.length === 2
+                ? 'Pool A (#1 & #2) + Pool B (#1 & #2) → Cross Semi-Finals: 1st Pool A vs 2nd Pool B • 1st Pool B vs 2nd Pool A'
+                : pools.length === 3
+                ? 'Pools A, B, C (#1 & #2 each = 6 teams) → 1st Pool A & 1st Pool B get SF Byes; Play-In QFs fill remaining 2 SF spots'
+                : `${pools.map((p) => `${p.shortLabel} (#1 & #2)`).join(' • ')} advance to ${playoffSequenceLabel}`}
+            </span>
+          </div>
+
           {playoffColumns.length > 1 && (
             <div className="sm:hidden px-3 py-1.5 bg-indigo-50 border border-indigo-200 rounded-xl text-[10px] font-bold text-indigo-900 flex items-center justify-between">
               <span>Swipe horizontally to view full playoff bracket →</span>
@@ -1629,7 +1644,12 @@ CBSE-aligned PE Unit 1 format.${liveShareLine}`;
           ))}
         </div>
 
-        <h3 className="text-sm font-black uppercase tracking-wider text-[#0D2B52] mb-2">Stage 2: Playoff Knockout Bracket</h3>
+        <h3 className="text-sm font-black uppercase tracking-wider text-[#0D2B52] mb-1">Stage 2: Playoff Knockout Bracket</h3>
+        <p className="text-xs font-bold text-slate-600 mb-3">
+          {pools.length === 2
+            ? 'Qualifiers: Pool A (#1 & #2) + Pool B (#1 & #2) → SF-1: 1st Pool A vs 2nd Pool B • SF-2: 1st Pool B vs 2nd Pool A'
+            : `Qualifiers: Top 2 (#1 & #2) from each pool → ${playoffSequenceLabel}`}
+        </p>
         <div
           className={`grid gap-4 text-xs ${
             playoffColumns.length === 1

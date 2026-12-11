@@ -95,6 +95,32 @@ export interface TournamentScorekeeper {
 
 const SOURCE_SLOT_REGEX = /^(Winner|Loser)\s+(?:of\s+)?([A-Za-z0-9_-]+)$/i;
 const POOL_SLOT_REGEX = /^(Winner|Runner-up)\s+(?:of\s+)?(Pool\s+[A-Z0-9]+)$/i;
+const POOL_RANK_SLOT_REGEX = /^(?:(1st|2nd)\s+(?:of\s+)?(Pool\s+[A-Z0-9]+)(?:\s*\((?:Winner|Runner-up|1st|2nd)\))?|(Pool\s+[A-Z0-9]+)\s*[-–]?\s*#?(1|2)(?:st|nd)?(?:\s*\((?:Winner|Runner-up|1st|2nd)\))?)$/i;
+
+export const parsePoolSlotLabel = (
+  slotLabel: string
+): { role: 'winner' | 'runner-up'; poolKey: string } | null => {
+  const clean = (slotLabel || '').trim();
+  const legacy = POOL_SLOT_REGEX.exec(clean);
+  if (legacy) {
+    return {
+      role: legacy[1].toLowerCase() === 'runner-up' ? 'runner-up' : 'winner',
+      poolKey: legacy[2].toLowerCase()
+    };
+  }
+  const ranked = POOL_RANK_SLOT_REGEX.exec(clean);
+  if (ranked) {
+    const rankStr = (ranked[1] || ranked[4] || '').toLowerCase();
+    const poolStr = (ranked[2] || ranked[3] || '').toLowerCase();
+    if (poolStr) {
+      return {
+        role: rankStr === '2nd' || rankStr === '2' ? 'runner-up' : 'winner',
+        poolKey: poolStr
+      };
+    }
+  }
+  return null;
+};
 
 export const parseFeederSlot = (
   slotLabel: string
@@ -117,8 +143,8 @@ export const stripSeedPrefix = (teamLabel: string): string => {
 export const isPlaceholderTeamLabel = (label: string): boolean => {
   const clean = (label || '').trim();
   if (!clean) return true;
-  if (SOURCE_SLOT_REGEX.test(clean) || POOL_SLOT_REGEX.test(clean)) return true;
-  return /^(winner|loser|runner-up)\s+/i.test(clean) || /^tbd$/i.test(clean);
+  if (SOURCE_SLOT_REGEX.test(clean) || parsePoolSlotLabel(clean) !== null) return true;
+  return /^(winner|loser|runner-up|1st|2nd)\s+/i.test(clean) || /^tbd$/i.test(clean);
 };
 
 /**
@@ -241,14 +267,12 @@ export const resolveCombinationLiveMatches = (
   });
 
   const substitutePoolSlot = (label: string): string => {
-    const m = POOL_SLOT_REGEX.exec((label || '').trim());
-    if (!m) return label;
-    const role = m[1].toLowerCase();
-    const poolKey = m[2].toLowerCase();
-    const qualifiers = poolQualifiers.get(poolKey);
+    const parsed = parsePoolSlotLabel(label);
+    if (!parsed) return label;
+    const qualifiers = poolQualifiers.get(parsed.poolKey);
     if (!qualifiers) return label;
-    if (role === 'winner' && qualifiers.winner) return qualifiers.winner;
-    if (role === 'runner-up' && qualifiers.runnerUp) return qualifiers.runnerUp;
+    if (parsed.role === 'winner' && qualifiers.winner) return qualifiers.winner;
+    if (parsed.role === 'runner-up' && qualifiers.runnerUp) return qualifiers.runnerUp;
     return label;
   };
 
