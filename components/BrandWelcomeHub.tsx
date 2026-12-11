@@ -42,14 +42,14 @@ interface BrandWelcomeHubProps {
 export const BrandWelcomeHub: React.FC<BrandWelcomeHubProps> = ({
   userEmail = 'teacher@school.edu.in',
   userName = 'Physical Education Educator',
-  schoolName = 'Smart PE Partner School',
+  schoolName = 'SmartPE India Partner School',
   onNavigateToPlans
 }) => {
   const [copiedEmail, setCopiedEmail] = useState(false);
   const [copiedHtml, setCopiedHtml] = useState(false);
   const [recipientEmail, setRecipientEmail] = useState(userEmail || '');
   const [customRecipientName, setCustomRecipientName] = useState(userName || 'Physical Education Educator');
-  const [customSchoolName, setCustomSchoolName] = useState(schoolName || 'Smart PE Partner School');
+  const [customSchoolName, setCustomSchoolName] = useState(schoolName || 'SmartPE India Partner School');
   const [emailViewMode, setEmailViewMode] = useState<'preview' | 'html' | 'text'>('preview');
   const [isSending, setIsSending] = useState(false);
   const [activeTab, setActiveTab] = useState<'welcome' | 'brevo' | 'nurture' | 'video' | 'email'>('welcome');
@@ -114,7 +114,7 @@ export const BrandWelcomeHub: React.FC<BrandWelcomeHubProps> = ({
               <span>1-Year Free Access Active</span>
             </div>
             <h1 className="text-3xl md:text-5xl font-black tracking-tight leading-tight uppercase font-display">
-              Welcome to <span className="text-primary-container">Smart PE India</span>
+              Welcome to <span className="text-[#D4AF37]">SmartPE India</span>
             </h1>
             <p className="text-slate-300 font-medium text-base md:text-lg leading-relaxed">
               Empowering Physical Education Teachers across India with AI Lesson Planning, Khelo India Assessments, CBSE Question Generators & Digital Sports Management.
@@ -241,8 +241,8 @@ export const BrandWelcomeHub: React.FC<BrandWelcomeHubProps> = ({
                   <div className="inline-flex items-center space-x-2 px-3 py-1 bg-[#D4A017] text-[#0D2B52] rounded-full text-[10px] font-black uppercase tracking-widest mb-2">
                     Official Brand Guidelines & Colors
                   </div>
-                  <h2 className="text-3xl font-black font-display tracking-tight uppercase">SMART PE INDIA</h2>
-                  <p className="text-[#D4A017] font-bold text-sm tracking-wide mt-0.5">Plan Smarter. Teach Better.</p>
+                  <h2 className="text-3xl font-black font-display tracking-tight uppercase">SMARTPE INDIA</h2>
+                  <p className="text-[#D4AF37] font-bold text-sm tracking-wide mt-0.5">PLAN SMARTER. TEACH BETTER.</p>
                 </div>
                 <div className="flex items-center space-x-2">
                   <Logo size="lg" variant="light" />
@@ -315,7 +315,7 @@ export const BrandWelcomeHub: React.FC<BrandWelcomeHubProps> = ({
               </div>
               <h3 className="text-xl font-black text-slate-900 uppercase font-display">Khelo India Battery</h3>
               <p className="text-sm text-slate-600 font-medium leading-relaxed">
-                Pre-loaded official Govt. of India fitness battery tests (BMI, 50m sprint, Sit & Reach, Flamingo Balance) with auto-computed percentile scores.
+                Pre-loaded standardized Indian fitness battery tests (BMI, 50m sprint, Sit & Reach, Flamingo Balance) with auto-computed percentile scores.
               </p>
             </div>
 
@@ -325,7 +325,7 @@ export const BrandWelcomeHub: React.FC<BrandWelcomeHubProps> = ({
               </div>
               <h3 className="text-xl font-black text-slate-900 uppercase font-display">Question Paper Generator</h3>
               <p className="text-sm text-slate-600 font-medium leading-relaxed">
-                Create official board-pattern term exams, MCQs, case-based questions, and detailed marking schemes ready for printing in 1 click.
+                Create CBSE-pattern term exams, MCQs, case-based questions, and detailed marking schemes ready for printing in 1 click.
               </p>
             </div>
           </div>
@@ -357,7 +357,7 @@ export const BrandWelcomeHub: React.FC<BrandWelcomeHubProps> = ({
         <div className="bg-white p-8 md:p-12 rounded-[2.5rem] border-2 border-slate-900 shadow-xl space-y-6">
           <div className="flex items-center justify-between">
             <div>
-              <h2 className="text-2xl font-black text-slate-900 uppercase">Smart PE India Product Presentation</h2>
+              <h2 className="text-2xl font-black text-slate-900 uppercase">SmartPE India Product Presentation</h2>
               <p className="text-slate-500 text-sm font-medium mt-1">
                 Watch how Physical Education Teachers transform their department operations in minutes.
               </p>
@@ -372,14 +372,14 @@ export const BrandWelcomeHub: React.FC<BrandWelcomeHubProps> = ({
                 <Play size={36} className="ml-1" />
               </div>
               <h3 className="text-2xl font-black uppercase tracking-tight font-display">
-                Smart PE India Platform Tour
+                SmartPE India Platform Tour
               </h3>
               <p className="text-sm text-slate-300 font-medium leading-relaxed">
-                Experience the complete walkthrough: From 60-second AI Lesson Generation to Principal Inspection Dashboard & Khelo India Scorecards.
+                Experience the complete walkthrough: From 60-second AI Lesson Generation to Principal Inspection Dashboard &amp; Khelo India Scorecards.
               </p>
               <div className="pt-2 flex justify-center gap-3">
                 <a
-                  href="https://smartpeindia.app"
+                  href="https://www.smartpeindia.app"
                   target="_blank"
                   rel="noopener noreferrer"
                   className="px-6 py-3 bg-white text-slate-900 font-black text-xs uppercase tracking-wider rounded-xl hover:bg-slate-100 transition-all flex items-center space-x-2"
@@ -404,7 +404,7 @@ export const BrandWelcomeHub: React.FC<BrandWelcomeHubProps> = ({
               </div>
               <h2 className="text-2xl md:text-3xl font-black text-slate-900 uppercase font-display">Official HTML Welcome Email</h2>
               <p className="text-slate-600 text-sm font-medium mt-1">
-                Personalized welcome email with official Smart PE India branding, personalized name greeting, and complete key benefits overview.
+                Personalized welcome email with official SmartPE India branding, personalized name greeting, and complete key benefits overview.
               </p>
             </div>
 
@@ -537,7 +537,7 @@ export const BrandWelcomeHub: React.FC<BrandWelcomeHubProps> = ({
                   <span className="w-3 h-3 rounded-full bg-emerald-500 inline-block animate-pulse"></span>
                   <span>Email Client Preview (Desktop & Mobile Friendly • 620px Max Width)</span>
                 </span>
-                <span className="text-[11px] text-slate-400 font-mono">From: Smart PE India &lt;welcome@smartpeindia.app&gt;</span>
+                <span className="text-[11px] text-slate-400 font-mono">From: SmartPE India &lt;welcome@smartpeindia.app&gt;</span>
               </div>
               <div className="border-2 border-slate-300 rounded-2xl overflow-hidden shadow-inner bg-slate-200 p-2 sm:p-6 flex justify-center">
                 <iframe
@@ -605,7 +605,7 @@ export const BrandWelcomeHub: React.FC<BrandWelcomeHubProps> = ({
                   const result = await sendAutomatedWelcomeEmail(
                     recipientEmail,
                     customRecipientName || 'Physical Education Educator',
-                    customSchoolName || 'Smart PE Partner School'
+                    customSchoolName || 'SmartPE India Partner School'
                   );
                   if (result.success) {
                     toast.success(`Personalized HTML Welcome Email dispatched to ${recipientEmail}!`);

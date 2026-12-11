@@ -261,10 +261,10 @@ export const SuperAdminDashboard: React.FC<SuperAdminDashboardProps> = ({ onNavi
               </span>
             </div>
             <h1 className="text-2xl sm:text-4xl font-black uppercase tracking-tight">
-              SmartPE Institution Registry
+              SmartPE India Institution Registry
             </h1>
             <p className="text-slate-300 text-xs sm:text-sm max-w-2xl">
-              View which schools and sports academies are registering on SmartPE and their numeric student registration totals. All student, teacher, coach, and fitness details stay isolated inside each school.
+              View which schools and sports academies are registering on SmartPE India and their numeric student registration totals. All student, teacher, coach, and fitness details stay isolated inside each school.
             </p>
           </div>
 

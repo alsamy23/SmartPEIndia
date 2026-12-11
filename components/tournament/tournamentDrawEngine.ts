@@ -102,6 +102,8 @@ export interface TeamScheduleGroup {
   matches: TeamScheduleEntry[];
 }
 
+export type CombinationPoolSelection = 'auto' | 1 | 2 | 3 | 4 | 8;
+
 export interface TournamentPdfConfig {
   organizationName: string;
   tournamentName: string;
@@ -113,6 +115,7 @@ export interface TournamentPdfConfig {
   startTime: string;
   format: TournamentFormat;
   eliminationType?: EliminationType;
+  poolCount?: CombinationPoolSelection;
   paperSize: PaperSize;
   viewMode: ExportViewMode;
   teamsList: string[];
@@ -664,6 +667,272 @@ export const buildSeededKnockoutDraw = (config: TournamentPdfConfig): KnockoutDr
 };
 
 /**
+ * Expert recommendation for number of Pools/Groups in League-cum-Knockout based on team count:
+ * - < 4 teams: 1 Group (Single League -> Top 2 Final)
+ * - 4–11 teams (e.g. 8 or 10 teams): 2 Groups (Pool A & B -> Top 2 each -> Semi-Finals -> Final)
+ * - 12–23 teams (e.g. 12, 16 teams): 4 Groups (Pools A–D -> Top 2 each -> Quarter-Finals -> SF -> Final)
+ * - 24+ teams: 8 Groups (Pools A–H -> Top 2 each -> Round of 16 -> QF -> SF -> Final)
+ */
+export const getRecommendedCombinationPoolCount = (teamCount: number): 1 | 2 | 3 | 4 | 8 => {
+  const n = Math.max(2, teamCount);
+  if (n < 4) return 1;
+  if (n <= 11) return 2;
+  if (n <= 23) return 4;
+  return 8;
+};
+
+export const resolveCombinationPoolCount = (
+  teamCount: number,
+  requested?: CombinationPoolSelection
+): 1 | 2 | 3 | 4 | 8 => {
+  const n = Math.max(2, teamCount);
+  const maxValidPools = Math.max(1, Math.floor(n / 2));
+  const supported: Array<1 | 2 | 3 | 4 | 8> = [8, 4, 3, 2, 1];
+  const snapSupported = (target: number): 1 | 2 | 3 | 4 | 8 => {
+    const capped = Math.min(maxValidPools, target);
+    return supported.find((s) => s <= capped) ?? 1;
+  };
+
+  if (!requested || requested === 'auto') {
+    return snapSupported(getRecommendedCombinationPoolCount(n));
+  }
+  const numeric = Number(requested);
+  if (!Number.isFinite(numeric) || numeric < 1) {
+    return snapSupported(getRecommendedCombinationPoolCount(n));
+  }
+  return snapSupported(Math.floor(numeric));
+};
+
+export const distributeTeamsIntoPools = (
+  teamsList: string[],
+  numPools: number
+): Array<{ name: string; shortName: string; teams: string[] }> => {
+  const safePools = Math.max(1, Math.min(8, numPools));
+  const buckets: string[][] = Array.from({ length: safePools }, () => []);
+  teamsList.forEach((team, idx) => {
+    const row = Math.floor(idx / safePools);
+    const col = row % 2 === 0 ? idx % safePools : safePools - 1 - (idx % safePools);
+    buckets[col].push(team);
+  });
+  const letters = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
+  return buckets
+    .map((teams, idx) => ({
+      name: safePools === 1 ? 'Pool A (Single Group)' : `Pool ${letters[idx]} (Zone ${idx + 1})`,
+      shortName: `Pool ${letters[idx]}`,
+      teams
+    }))
+    .filter((p) => p.teams.length > 0);
+};
+
+/**
+ * Builds Stage 2 Playoff KnockoutDrawTree matching exact pool count (1, 2, 3, 4, or 8 pools)
+ * while strictly avoiding same-pool rematches prior to the Championship Final.
+ */
+export const buildCombinationStage2Tree = (
+  poolCount: number,
+  config: TournamentPdfConfig,
+  startTimeMins: number
+): KnockoutDrawTree => {
+  const courtsCount = Math.max(1, config.courtsCount || 2);
+  const courtPrefix = config.courtPrefix || inferCourtPrefix(config.sport);
+  const matchStep = Math.max(10, (config.matchDurationMins || 35) + (config.restGapMins || 10));
+  const displayDate = formatDisplayDate(config.startDate);
+
+  const rounds: KnockoutRoundData[] = [];
+  const allPlayableMatches: UnifiedMatch[] = [];
+  const slots: KnockoutSlotNode[] = [];
+
+  const createMatch = (
+    idNum: number,
+    code: string,
+    stage: string,
+    roundIndex: number,
+    matchIndexInRound: number,
+    team1: string,
+    team2: string,
+    timeOffsetMins: number,
+    courtIdx: number
+  ): UnifiedMatch => {
+    const existing = config.existingMatches?.find(
+      (em) => (em.name || '').toUpperCase() === code.toUpperCase()
+    );
+    const tMins = startTimeMins + timeOffsetMins;
+    return {
+      id: idNum,
+      matchCode: code,
+      stage,
+      roundIndex,
+      matchIndexInRound,
+      team1,
+      team2,
+      seed1: null,
+      seed2: null,
+      isBye: false,
+      date: existing?.date ? formatDisplayDate(existing.date) : displayDate,
+      time: existing?.time || formatMinutesToTime(tMins),
+      timeMinutes: existing?.time ? parseTimeToMinutes(existing.time) : tMins,
+      court: existing?.court || getCourtLabel(courtIdx, courtsCount, courtPrefix),
+      score1: existing?.score1 ?? null,
+      score2: existing?.score2 ?? null,
+      completed: existing?.completed ?? false
+    };
+  };
+
+  let idCounter = 901;
+  let waveMins = 0;
+
+  const pushRound = (roundIndex: number, roundName: string, shortName: string, roundMatches: UnifiedMatch[]) => {
+    rounds.push({ roundIndex, roundName, shortName, matches: roundMatches });
+    const playable = roundMatches.filter((m) => !m.isBye);
+    allPlayableMatches.push(...playable);
+    if (playable.length > 0) {
+      waveMins += Math.max(1, Math.ceil(playable.length / courtsCount)) * matchStep;
+    }
+  };
+
+  if (poolCount <= 1) {
+    const finalM = createMatch(idCounter++, 'FINAL', 'Championship Final', 0, 0, 'Winner Pool A', 'Runner-up Pool A', waveMins, 0);
+    pushRound(0, 'Grand Final', 'FINAL', [finalM]);
+  } else if (poolCount === 2) {
+    const sf1 = createMatch(idCounter++, 'SF-1', 'Semi-Finals', 0, 0, 'Winner Pool A', 'Runner-up Pool B', waveMins, 0);
+    const sf2 = createMatch(idCounter++, 'SF-2', 'Semi-Finals', 0, 1, 'Winner Pool B', 'Runner-up Pool A', waveMins + Math.floor(1 / courtsCount) * matchStep, 1);
+    pushRound(0, 'Semifinals', 'SF', [sf1, sf2]);
+
+    const finalM = createMatch(idCounter++, 'FINAL', 'Championship Final', 1, 0, 'Winner SF-1', 'Winner SF-2', waveMins, 0);
+    pushRound(1, 'Grand Final', 'FINAL', [finalM]);
+  } else if (poolCount === 3) {
+    const byeB: UnifiedMatch = {
+      id: -901,
+      matchCode: 'BYE',
+      stage: 'Quarterfinals',
+      roundIndex: 0,
+      matchIndexInRound: 0,
+      team1: 'Winner Pool B',
+      team2: 'BYE',
+      isBye: true,
+      isTeam2Bye: true,
+      advancesTeam: 'Winner Pool B',
+      date: displayDate,
+      time: 'BYE',
+      timeMinutes: startTimeMins,
+      court: 'Auto Advance'
+    };
+    const qf1 = createMatch(idCounter++, 'QF-1', 'Quarter-Finals', 0, 1, 'Runner-up Pool A', 'Runner-up Pool C', waveMins, 0);
+    const byeA: UnifiedMatch = {
+      id: -902,
+      matchCode: 'BYE',
+      stage: 'Quarterfinals',
+      roundIndex: 0,
+      matchIndexInRound: 2,
+      team1: 'Winner Pool A',
+      team2: 'BYE',
+      isBye: true,
+      isTeam2Bye: true,
+      advancesTeam: 'Winner Pool A',
+      date: displayDate,
+      time: 'BYE',
+      timeMinutes: startTimeMins,
+      court: 'Auto Advance'
+    };
+    const qf2 = createMatch(idCounter++, 'QF-2', 'Quarter-Finals', 0, 3, 'Winner Pool C', 'Runner-up Pool B', waveMins + Math.floor(1 / courtsCount) * matchStep, 1);
+    pushRound(0, 'Quarterfinals', 'QF', [byeB, qf1, byeA, qf2]);
+
+    const sf1 = createMatch(idCounter++, 'SF-1', 'Semi-Finals', 1, 0, 'Winner Pool B', 'Winner QF-1', waveMins, 0);
+    const sf2 = createMatch(idCounter++, 'SF-2', 'Semi-Finals', 1, 1, 'Winner Pool A', 'Winner QF-2', waveMins + Math.floor(1 / courtsCount) * matchStep, 1);
+    pushRound(1, 'Semifinals', 'SF', [sf1, sf2]);
+
+    const finalM = createMatch(idCounter++, 'FINAL', 'Championship Final', 2, 0, 'Winner SF-1', 'Winner SF-2', waveMins, 0);
+    pushRound(2, 'Grand Final', 'FINAL', [finalM]);
+  } else if (poolCount === 4) {
+    const qfs = [
+      createMatch(idCounter++, 'QF-1', 'Quarter-Finals', 0, 0, 'Winner Pool A', 'Runner-up Pool B', waveMins + Math.floor(0 / courtsCount) * matchStep, 0),
+      createMatch(idCounter++, 'QF-2', 'Quarter-Finals', 0, 1, 'Winner Pool C', 'Runner-up Pool D', waveMins + Math.floor(1 / courtsCount) * matchStep, 1),
+      createMatch(idCounter++, 'QF-3', 'Quarter-Finals', 0, 2, 'Winner Pool B', 'Runner-up Pool A', waveMins + Math.floor(2 / courtsCount) * matchStep, 2),
+      createMatch(idCounter++, 'QF-4', 'Quarter-Finals', 0, 3, 'Winner Pool D', 'Runner-up Pool C', waveMins + Math.floor(3 / courtsCount) * matchStep, 3)
+    ];
+    pushRound(0, 'Quarterfinals', 'QF', qfs);
+
+    const sfs = [
+      createMatch(idCounter++, 'SF-1', 'Semi-Finals', 1, 0, 'Winner QF-1', 'Winner QF-2', waveMins + Math.floor(0 / courtsCount) * matchStep, 0),
+      createMatch(idCounter++, 'SF-2', 'Semi-Finals', 1, 1, 'Winner QF-3', 'Winner QF-4', waveMins + Math.floor(1 / courtsCount) * matchStep, 1)
+    ];
+    pushRound(1, 'Semifinals', 'SF', sfs);
+
+    const finalM = createMatch(idCounter++, 'FINAL', 'Championship Final', 2, 0, 'Winner SF-1', 'Winner SF-2', waveMins, 0);
+    pushRound(2, 'Grand Final', 'FINAL', [finalM]);
+  } else {
+    // 8 Pools -> Round of 16 -> Quarter-Finals -> Semi-Finals -> Championship Final
+    const r16Pairs: Array<[string, string]> = [
+      ['Winner Pool A', 'Runner-up Pool B'],
+      ['Winner Pool C', 'Runner-up Pool D'],
+      ['Winner Pool E', 'Runner-up Pool F'],
+      ['Winner Pool G', 'Runner-up Pool H'],
+      ['Winner Pool B', 'Runner-up Pool A'],
+      ['Winner Pool D', 'Runner-up Pool C'],
+      ['Winner Pool F', 'Runner-up Pool E'],
+      ['Winner Pool H', 'Runner-up Pool G']
+    ];
+    const r16Matches = r16Pairs.map(([t1, t2], idx) =>
+      createMatch(idCounter++, `R16-${idx + 1}`, 'Round of 16', 0, idx, t1, t2, waveMins + Math.floor(idx / courtsCount) * matchStep, idx)
+    );
+    pushRound(0, 'Round of 16', 'R16', r16Matches);
+
+    const qfs = [0, 1, 2, 3].map((idx) =>
+      createMatch(idCounter++, `QF-${idx + 1}`, 'Quarter-Finals', 1, idx, `Winner R16-${idx * 2 + 1}`, `Winner R16-${idx * 2 + 2}`, waveMins + Math.floor(idx / courtsCount) * matchStep, idx)
+    );
+    pushRound(1, 'Quarterfinals', 'QF', qfs);
+
+    const sfs = [
+      createMatch(idCounter++, 'SF-1', 'Semi-Finals', 2, 0, 'Winner QF-1', 'Winner QF-2', waveMins, 0),
+      createMatch(idCounter++, 'SF-2', 'Semi-Finals', 2, 1, 'Winner QF-3', 'Winner QF-4', waveMins + Math.floor(1 / courtsCount) * matchStep, 1)
+    ];
+    pushRound(2, 'Semifinals', 'SF', sfs);
+
+    const finalM = createMatch(idCounter++, 'FINAL', 'Championship Final', 3, 0, 'Winner SF-1', 'Winner SF-2', waveMins, 0);
+    pushRound(3, 'Grand Final', 'FINAL', [finalM]);
+  }
+
+  // Populate slots for bracket visualizer from round 0
+  rounds[0].matches.forEach((m) => {
+    const sIdx1 = slots.length;
+    slots.push({ slotIndex: sIdx1, seed: sIdx1 + 1, teamName: m.team1, isBye: m.team1 === 'BYE' });
+    const sIdx2 = slots.length;
+    slots.push({ slotIndex: sIdx2, seed: sIdx2 + 1, teamName: m.team2, isBye: m.team2 === 'BYE' });
+  });
+
+  let thirdPlaceMatch: UnifiedMatch | null = null;
+  const sfRound = rounds.length >= 2 ? rounds[rounds.length - 2] : null;
+  if (config.thirdPlaceEnabled !== false && sfRound && sfRound.matches.length === 2) {
+    thirdPlaceMatch = createMatch(
+      idCounter++,
+      'TP-1',
+      '3rd Place Playoff',
+      rounds.length - 1,
+      1,
+      `Loser ${sfRound.matches[0].matchCode}`,
+      `Loser ${sfRound.matches[1].matchCode}`,
+      Math.max(0, waveMins - matchStep),
+      1
+    );
+    allPlayableMatches.push(thirdPlaceMatch);
+  }
+
+  const P = Math.max(2, slots.length);
+  return {
+    N: P,
+    P,
+    byesCount: slots.filter((s) => s.isBye).length,
+    totalRounds: rounds.length,
+    slots,
+    rounds,
+    thirdPlaceMatch,
+    losersRounds: [],
+    grandFinalMatch: null,
+    allPlayableMatches
+  };
+};
+
+/**
  * Pure Round Robin / Pool Generator (Supports both Single League & Multi-Pool Combination)
  */
 export const buildPoolsAndStandings = (config: TournamentPdfConfig): {
@@ -684,27 +953,31 @@ export const buildPoolsAndStandings = (config: TournamentPdfConfig): {
   const drawPts = config.drawPoints ?? 1;
   const lossPts = config.lossPoints ?? 0;
 
-  // Determine pools: Combination splits into 4 Pools (A,B,C,D); Round Robin splits into pools if > 8 teams or 1 league pool if <= 8 (unless > 10 teams -> optional 2 pools or single league)
   const poolGroups: Array<{ name: string; teams: string[] }> = [];
 
   if (config.format === 'combination') {
-    const numPools = cleanTeams.length >= 12 ? 4 : cleanTeams.length >= 6 ? 2 : 1;
-    const poolBuckets: string[][] = Array.from({ length: numPools }, () => []);
-    cleanTeams.forEach((t, idx) => {
-      poolBuckets[idx % numPools].push(t);
-    });
-    const letters = ['A', 'B', 'C', 'D'];
-    poolBuckets.forEach((teams, idx) => {
-      if (teams.length >= 2) {
-        poolGroups.push({ name: `Pool ${letters[idx]}`, teams });
+    const numPools = resolveCombinationPoolCount(cleanTeams.length, config.poolCount);
+    const distributed = distributeTeamsIntoPools(cleanTeams, numPools);
+    distributed.forEach((pg) => {
+      if (pg.teams.length >= 2) {
+        poolGroups.push({ name: pg.shortName, teams: pg.teams });
       }
     });
   } else {
     poolGroups.push({ name: 'League Standings & Schedule', teams: cleanTeams });
   }
 
-  let globalMatchNum = 1;
-  const pools: PoolData[] = [];
+  interface TempPoolMatch {
+    poolIdx: number;
+    poolName: string;
+    roundNumber: number;
+    matchIndexInRound: number;
+    team1: string;
+    team2: string;
+  }
+
+  const perPoolRawMatches: TempPoolMatch[][] = poolGroups.map(() => []);
+  let maxRoundAcrossPools = 0;
 
   poolGroups.forEach((pg, poolIdx) => {
     const teams = [...pg.teams];
@@ -714,14 +987,13 @@ export const buildPoolsAndStandings = (config: TournamentPdfConfig): {
     const numRounds = totalSlots - 1;
     const matchesPerRound = totalSlots / 2;
     const cycles = config.leagueType === 'double' ? 2 : 1;
-
-    const poolMatches: UnifiedMatch[] = [];
-    let waveCounter = 0;
+    maxRoundAcrossPools = Math.max(maxRoundAcrossPools, numRounds * cycles);
 
     for (let c = 0; c < cycles; c++) {
       let arr = [...rotTeams];
       for (let r = 0; r < numRounds; r++) {
         const roundNo = c * numRounds + r + 1;
+        let roundMatchIdx = 0;
         for (let i = 0; i < matchesPerRound; i++) {
           const tA = arr[i];
           const tB = arr[totalSlots - 1 - i];
@@ -729,37 +1001,13 @@ export const buildPoolsAndStandings = (config: TournamentPdfConfig): {
 
           const team1 = c === 1 ? tB : tA;
           const team2 = c === 1 ? tA : tB;
-
-          // Match with existing interactive scores if provided
-          const existing = config.existingMatches?.find(
-            (em) =>
-              ((em.team1 === team1 && em.team2 === team2) || (em.team1 === team2 && em.team2 === team1)) &&
-              (!em.poolName || em.poolName.includes(pg.name) || poolGroups.length === 1)
-          );
-
-          const mNum = globalMatchNum++;
-          const courtIdx = (waveCounter + poolIdx) % courtsCount;
-          const wave = Math.floor(waveCounter / courtsCount);
-          const timeMins = baseStartMins + wave * matchStep;
-          waveCounter++;
-
-          poolMatches.push({
-            id: mNum,
-            matchCode: `M${mNum}`,
-            stage: `${pg.name} • Round ${roundNo}`,
+          perPoolRawMatches[poolIdx].push({
+            poolIdx,
             poolName: pg.name,
             roundNumber: roundNo,
-            roundIndex: roundNo - 1,
-            matchIndexInRound: i,
+            matchIndexInRound: roundMatchIdx++,
             team1,
-            team2,
-            date: existing?.date ? formatDisplayDate(existing.date) : displayDate,
-            time: existing?.time || formatMinutesToTime(timeMins),
-            timeMinutes: existing?.time ? parseTimeToMinutes(existing.time) : timeMins,
-            court: existing?.court || `${courtPrefix} ${courtIdx + 1}`,
-            score1: existing?.score1 ?? null,
-            score2: existing?.score2 ?? null,
-            completed: existing?.completed ?? false
+            team2
           });
         }
 
@@ -770,6 +1018,63 @@ export const buildPoolsAndStandings = (config: TournamentPdfConfig): {
         arr = [fixed, last, ...middle];
       }
     }
+  });
+
+  // Interleave rounds across pools so courts run in parallel without double-booking & teams get balanced rest
+  const perPoolMatches: UnifiedMatch[][] = poolGroups.map(() => []);
+  let globalMatchNum = 1;
+  let globalWaveCounter = 0;
+
+  for (let roundNo = 1; roundNo <= maxRoundAcrossPools; roundNo++) {
+    const roundBuckets = poolGroups.map((_, pIdx) =>
+      perPoolRawMatches[pIdx].filter((m) => m.roundNumber === roundNo)
+    );
+    const maxMatchesInRound = roundBuckets.reduce((mx, b) => Math.max(mx, b.length), 0);
+
+    for (let mSlot = 0; mSlot < maxMatchesInRound; mSlot++) {
+      for (let poolIdx = 0; poolIdx < poolGroups.length; poolIdx++) {
+        const raw = roundBuckets[poolIdx][mSlot];
+        if (!raw) continue;
+
+        const existing = config.existingMatches?.find(
+          (em) =>
+            ((em.team1 === raw.team1 && em.team2 === raw.team2) || (em.team1 === raw.team2 && em.team2 === raw.team1)) &&
+            (!em.poolName || em.poolName.includes(raw.poolName) || poolGroups.length === 1)
+        );
+
+        const mNum = globalMatchNum++;
+        const courtIdx = globalWaveCounter % courtsCount;
+        const wave = Math.floor(globalWaveCounter / courtsCount);
+        const timeMins = baseStartMins + wave * matchStep;
+        globalWaveCounter++;
+
+        perPoolMatches[poolIdx].push({
+          id: mNum,
+          matchCode: `M${mNum}`,
+          stage: `${raw.poolName} • Round ${raw.roundNumber}`,
+          poolName: raw.poolName,
+          roundNumber: raw.roundNumber,
+          roundIndex: raw.roundNumber - 1,
+          matchIndexInRound: raw.matchIndexInRound,
+          team1: raw.team1,
+          team2: raw.team2,
+          date: existing?.date ? formatDisplayDate(existing.date) : displayDate,
+          time: existing?.time || formatMinutesToTime(timeMins),
+          timeMinutes: existing?.time ? parseTimeToMinutes(existing.time) : timeMins,
+          court: existing?.court || `${courtPrefix} ${courtIdx + 1}`,
+          score1: existing?.score1 ?? null,
+          score2: existing?.score2 ?? null,
+          completed: existing?.completed ?? false
+        });
+      }
+    }
+  }
+
+  const pools: PoolData[] = [];
+
+  poolGroups.forEach((pg, poolIdx) => {
+    const teams = [...pg.teams];
+    const poolMatches = perPoolMatches[poolIdx];
 
     // Compute Standings & Head-to-Head Cross Table
     const statsMap: Record<string, PoolStandingRow> = {};
@@ -858,35 +1163,11 @@ export const buildPoolsAndStandings = (config: TournamentPdfConfig): {
     });
   });
 
-  // For Combination tournaments, Stage 2 Playoff Bracket (top 2 per pool)
+  // For Combination tournaments, Stage 2 Playoff Bracket (matches exact pool count without same-pool rematches)
   let playoffTree: KnockoutDrawTree | null = null;
-  if (config.format === 'combination') {
-    const qualifiers: string[] = [];
-    if (pools.length === 4) {
-      qualifiers.push(
-        'Winner Pool A',
-        'Runner Pool B',
-        'Winner Pool C',
-        'Runner Pool D',
-        'Winner Pool B',
-        'Runner Pool A',
-        'Winner Pool D',
-        'Runner Pool C'
-      );
-    } else if (pools.length === 2) {
-      qualifiers.push('Winner Pool A', 'Runner Pool B', 'Winner Pool B', 'Runner Pool A');
-    } else {
-      qualifiers.push('1st League', '4th League', '2nd League', '3rd League');
-    }
-
+  if (config.format === 'combination' && pools.length > 0) {
     const lastPoolTime = pools.flatMap((p) => p.matches).reduce((acc, m) => Math.max(acc, m.timeMinutes), baseStartMins);
-    playoffTree = buildSeededKnockoutDraw({
-      ...config,
-      format: 'knockout',
-      eliminationType: 'single',
-      teamsList: qualifiers,
-      startTime: formatMinutesToTime(lastPoolTime + matchStep)
-    });
+    playoffTree = buildCombinationStage2Tree(pools.length, config, lastPoolTime + matchStep);
   }
 
   return { pools, playoffTree };

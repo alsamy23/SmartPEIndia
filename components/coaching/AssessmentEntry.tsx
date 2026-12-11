@@ -89,9 +89,15 @@ export const AssessmentEntry: React.FC<AssessmentEntryProps> = ({
   const [sport, setSport] = useState<CoachingSportId>('football');
   const [position, setPosition] = useState<string>('Midfielder');
   const [assessmentType, setAssessmentType] = useState<AssessmentType>('Monthly Review');
-  const [assessmentDate, setAssessmentDate] = useState<string>(new Date().toISOString().split('T')[0]);
+  const todayIso = new Date().toISOString().split('T')[0];
+  const computeThreeMonthsLater = (isoDate: string): string => {
+    const d = new Date(isoDate || new Date());
+    d.setMonth(d.getMonth() + 3);
+    return d.toISOString().split('T')[0];
+  };
+  const [assessmentDate, setAssessmentDate] = useState<string>(todayIso);
   const [coachName, setCoachName] = useState<string>('Coach Vikram Roy');
-  const [nextAssessmentDate, setNextAssessmentDate] = useState<string>('');
+  const [nextAssessmentDate, setNextAssessmentDate] = useState<string>(() => computeThreeMonthsLater(todayIso));
 
   // Skill Scope & Selection
   const [skillScope, setSkillScope] = useState<SkillPresetType>('core');
@@ -169,12 +175,7 @@ export const AssessmentEntry: React.FC<AssessmentEntryProps> = ({
     };
   }, [pendingVideoPreviewUrl]);
 
-  // Set default 3-month review date
-  useEffect(() => {
-    const date = new Date(assessmentDate || new Date());
-    date.setMonth(date.getMonth() + 3);
-    setNextAssessmentDate(date.toISOString().split('T')[0]);
-  }, [assessmentDate]);
+  // Removed effect that overwrote saved nextAssessmentDate when loading initialAssessmentId
 
   // When player changes, populate default sport and position
   const selectedPlayer = useMemo(() => {
@@ -712,7 +713,8 @@ export const AssessmentEntry: React.FC<AssessmentEntryProps> = ({
       if (text.includes(sName) || (firstWord.length > 4 && text.includes(firstWord))) {
         // Regex to extract score after or before the skill mention
         const targetWord = text.includes(sName) ? sName : firstWord;
-        const regex = new RegExp(`(?:${targetWord})[^0-9a-z]{0,12}(?:is|level|score|rating|to)?\\s*([1-5]|one|two|three|four|five)`, 'i');
+        const escapedTarget = targetWord.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const regex = new RegExp(`(?:${escapedTarget})[^0-9a-z]{0,12}(?:is|level|score|rating|to)?\\s*([1-5]|one|two|three|four|five)`, 'i');
         const match = text.match(regex);
         if (match && match[1]) {
           const val = numWords[match[1].toLowerCase()] || parseInt(match[1]);
@@ -818,23 +820,17 @@ export const AssessmentEntry: React.FC<AssessmentEntryProps> = ({
   const levelColor = getDevelopmentLevelColor(developmentLevel);
 
   return (
-    <div className="space-y-6 pb-36 sm:pb-28">
-      
+    <div className="space-y-6 pb-40 lg:pb-28">
       {/* Header & Quick Summary Bar */}
-      <div className="bg-slate-900 text-white rounded-3xl p-6 sm:p-8 border-2 border-slate-900 shadow-xl flex flex-col md:flex-row md:items-center justify-between gap-6">
+      <div className="bg-[#0A1931] text-white rounded-2xl p-6 sm:p-8 border-2 border-[#D4AF37] shadow-lg flex flex-col lg:flex-row lg:items-center justify-between gap-6">
         <div>
-          <div className="flex items-center space-x-3 mb-2">
-            <span className="px-3 py-1 bg-amber-500 text-slate-950 rounded-lg text-xs font-black uppercase tracking-wider">
-              1–5 Coaching Scale Entry
-            </span>
-            <span className="text-xs text-slate-400 font-bold">
-              Custom Skill Criteria • Rapid Tap Interface
-            </span>
-          </div>
+          <p className="text-[11px] font-black uppercase tracking-[0.16em] text-[#D4AF37] mb-1">
+            1–5 Coaching Scale Entry &middot; Custom Skill Criteria
+          </p>
           <h1 className="text-2xl sm:text-3xl font-black tracking-tight font-display">
             Player Development Assessment
           </h1>
-          <p className="text-xs sm:text-sm text-slate-300 font-medium mt-1">
+          <p className="text-xs sm:text-sm text-slate-200 font-medium mt-1">
             Evaluate basic foundation essentials or up to 40 comprehensive skills tailored to each athlete.
           </p>
         </div>
@@ -844,27 +840,27 @@ export const AssessmentEntry: React.FC<AssessmentEntryProps> = ({
           <button
             type="button"
             onClick={() => setIsVideoModalOpen(true)}
-            className="px-4 py-3 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black rounded-2xl text-xs uppercase tracking-wider flex items-center gap-2 transition shadow-md"
+            className="px-4 min-h-[44px] bg-[#D4AF37] hover:bg-amber-400 text-[#0A1931] font-black rounded-xl text-xs uppercase tracking-wider flex items-center gap-2 transition"
           >
             <Video className="w-4 h-4" />
-            <span>Launch AI Video Skill Test (6 Sports)</span>
+            <span>AI Video Skill Test (6 Sports)</span>
           </button>
 
-          <div className="flex items-center space-x-4 bg-slate-800/80 p-4 rounded-2xl border border-slate-700">
+          <div className="flex items-center space-x-4 bg-white/5 px-4 py-3 rounded-xl border border-white/15 tabular-nums">
             <div className="text-right">
-              <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 block">
+              <span className="text-[10px] font-black uppercase tracking-wider text-slate-300 block">
                 Development Level
               </span>
-              <span className={`text-base font-black px-2.5 py-0.5 rounded-lg border ${levelColor.bg} ${levelColor.text} ${levelColor.border}`}>
+              <span className="text-sm font-black text-[#D4AF37]">
                 {developmentLevel}
               </span>
             </div>
 
-            <div className="h-10 w-px bg-slate-700" />
+            <div className="h-9 w-px bg-white/15" />
 
-            <div className="text-center tabular-nums">
-              <span className="text-3xl font-black text-amber-400 tracking-tight">{overallScore}</span>
-              <span className="text-[10px] font-bold text-slate-400 block uppercase">/ 100 Score</span>
+            <div className="text-center">
+              <span className="text-2xl sm:text-3xl font-black text-white tracking-tight">{overallScore}</span>
+              <span className="text-[10px] font-bold text-slate-300 block uppercase">/ 100 Score</span>
             </div>
           </div>
         </div>
@@ -873,24 +869,26 @@ export const AssessmentEntry: React.FC<AssessmentEntryProps> = ({
       {/* Configuration Cards: Player, Sport, Position, Cycle */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         {/* 1. Player Selection */}
-        <div className="bg-white border-2 border-slate-900 rounded-2xl p-4 sm:p-5 shadow-sm space-y-3">
+        <div className="bg-white border-2 border-[#0A1931] rounded-2xl p-4 sm:p-5 shadow-sm space-y-3">
           <div className="flex items-center justify-between gap-2">
-            <label className="text-xs font-black uppercase tracking-wider text-slate-500 flex items-center space-x-1.5 shrink-0">
-              <User size={15} className="text-slate-900" />
+            <label className="text-xs font-black uppercase tracking-wider text-[#0A1931] flex items-center space-x-1.5 shrink-0">
+              <User size={15} className="text-[#0A1931]" />
               <span>1. Select Player</span>
             </label>
             <select
               value={ageCategoryFilter}
               onChange={e => setAgeCategoryFilter(e.target.value)}
-              className="bg-slate-100 text-slate-800 border border-slate-300 rounded-lg px-2 py-1 text-[11px] font-bold outline-none"
+              className="bg-slate-50 text-[#0A1931] border border-slate-300 rounded-lg px-2 py-1 text-[11px] font-bold outline-none"
               aria-label="Filter by age category"
             >
               <option value="all">All Age Categories</option>
               <option value="U-10">U-10</option>
               <option value="U-12">U-12</option>
+              <option value="U-13">U-13</option>
               <option value="U-14">U-14</option>
               <option value="U-16">U-16</option>
-              <option value="U-18">U-18</option>
+              <option value="U-17">U-17</option>
+              <option value="U-19">U-19</option>
               <option value="Senior">Senior</option>
             </select>
           </div>
@@ -898,18 +896,18 @@ export const AssessmentEntry: React.FC<AssessmentEntryProps> = ({
           <select
             value={selectedPlayerId}
             onChange={e => setSelectedPlayerId(e.target.value)}
-            className="w-full bg-slate-50 border-2 border-slate-900 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500"
+            className="w-full bg-slate-50 border-2 border-[#0A1931] rounded-xl px-3 min-h-[44px] text-xs font-bold text-[#0A1931] focus:outline-none focus:ring-2 focus:ring-[#D4AF37]"
           >
             {filteredPlayers.map(p => (
               <option key={p.id} value={p.id}>
-                {p.name} ({p.sport.toUpperCase()} • {p.position} • {p.age}y)
+                {p.name} ({p.sport.toUpperCase()} &middot; {p.position} &middot; {p.age}y)
               </option>
             ))}
           </select>
 
           {/* Quick Athlete Tap Strip */}
           {filteredPlayers.length > 0 && (
-            <div className="flex gap-2 overflow-x-auto pb-1 pt-0.5 scrollbar-none">
+            <div className="flex gap-2 overflow-x-auto pb-1 pt-0.5 scrollbar-none tabular-nums">
               {filteredPlayers.slice(0, 10).map(p => {
                 const isSelected = p.id === selectedPlayerId;
                 const cat = p.ageCategory || detectAgeCategory(p.age, p.dob);
@@ -920,12 +918,12 @@ export const AssessmentEntry: React.FC<AssessmentEntryProps> = ({
                     onClick={() => setSelectedPlayerId(p.id)}
                     className={`px-2.5 py-1.5 rounded-xl text-left border flex-shrink-0 transition-all ${
                       isSelected
-                        ? 'border-amber-500 bg-amber-50 ring-2 ring-amber-400'
+                        ? 'border-[#0A1931] bg-[#FFF9E6] ring-2 ring-[#D4AF37]'
                         : 'border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700'
                     }`}
                   >
-                    <p className="text-[11px] font-black truncate max-w-[100px] text-slate-900">{p.name}</p>
-                    <p className="text-[9px] text-slate-500 font-bold">{cat} • {p.age}y</p>
+                    <p className="text-[11px] font-black truncate max-w-[100px] text-[#0A1931]">{p.name}</p>
+                    <p className="text-[9px] text-slate-500 font-bold">{cat} &middot; {p.age}y</p>
                   </button>
                 );
               })}
@@ -934,19 +932,19 @@ export const AssessmentEntry: React.FC<AssessmentEntryProps> = ({
 
           {selectedPlayer && (
             <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-200 flex items-start space-x-2.5">
-              <div className="w-8 h-8 rounded-lg bg-slate-900 text-amber-400 font-black flex items-center justify-center text-xs shrink-0 shadow-sm">
+              <div className="w-8 h-8 rounded-lg bg-[#0A1931] text-[#D4AF37] font-black flex items-center justify-center text-xs shrink-0">
                 {selectedPlayer.name.charAt(0)}
               </div>
-              <div className="min-w-0 flex-1">
+              <div className="min-w-0 flex-1 tabular-nums">
                 <div className="flex items-center space-x-1.5 flex-wrap">
-                  <span className="text-xs font-black text-slate-900">{selectedPlayer.name}</span>
-                  <span className="px-1.5 py-0.5 bg-amber-100 text-amber-800 text-[9px] font-black rounded">
-                    {selectedPlayer.ageCategory || detectAgeCategory(selectedPlayer.age, selectedPlayer.dob)} Division
+                  <span className="text-xs font-black text-[#0A1931]">{selectedPlayer.name}</span>
+                  <span className="text-[10px] font-black text-[#D4AF37]">
+                    {selectedPlayer.ageCategory || detectAgeCategory(selectedPlayer.age, selectedPlayer.dob)}
                   </span>
-                  <span className="text-[10px] text-slate-500 font-bold">Age {selectedPlayer.age}</span>
+                  <span className="text-[10px] text-slate-500 font-bold">&middot; Age {selectedPlayer.age}</span>
                 </div>
                 <p className="text-[10px] text-slate-500 font-medium truncate mt-0.5">
-                  Batch: <strong className="text-slate-700">{selectedPlayer.batchOrTeam || 'Individual'}</strong> | Dominant: {selectedPlayer.dominantSide}
+                  Batch: <strong className="text-[#0A1931]">{selectedPlayer.batchOrTeam || 'Individual'}</strong> | Dominant: {selectedPlayer.dominantSide}
                 </p>
               </div>
             </div>
@@ -954,10 +952,10 @@ export const AssessmentEntry: React.FC<AssessmentEntryProps> = ({
         </div>
 
         {/* 2. Sport & Playing Role */}
-        <div className="bg-white border-2 border-slate-900 rounded-2xl p-5 shadow-sm space-y-3">
-          <label className="text-xs font-black uppercase tracking-wider text-slate-500 flex items-center space-x-1.5">
-            <Activity size={15} className="text-slate-900" />
-            <span>2. Sport & Playing Role</span>
+        <div className="bg-white border-2 border-[#0A1931] rounded-2xl p-5 shadow-sm space-y-3">
+          <label className="text-xs font-black uppercase tracking-wider text-[#0A1931] flex items-center space-x-1.5">
+            <Activity size={15} className="text-[#0A1931]" />
+            <span>2. Sport &amp; Playing Role</span>
           </label>
           <div className="grid grid-cols-2 gap-2">
             <select
@@ -970,7 +968,7 @@ export const AssessmentEntry: React.FC<AssessmentEntryProps> = ({
                   setPosition(tmpl.positions[0].name);
                 }
               }}
-              className="bg-slate-50 border-2 border-slate-900 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 focus:outline-none"
+              className="bg-slate-50 border-2 border-[#0A1931] rounded-xl px-3 min-h-[44px] text-xs font-bold text-[#0A1931] focus:outline-none"
             >
               {Object.values(SPORT_TEMPLATES).map(tmpl => (
                 <option key={tmpl.id} value={tmpl.id}>
@@ -982,7 +980,7 @@ export const AssessmentEntry: React.FC<AssessmentEntryProps> = ({
             <select
               value={position}
               onChange={e => setPosition(e.target.value)}
-              className="bg-slate-50 border-2 border-slate-900 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 focus:outline-none"
+              className="bg-slate-50 border-2 border-[#0A1931] rounded-xl px-3 min-h-[44px] text-xs font-bold text-[#0A1931] focus:outline-none"
             >
               {currentTemplate.positions.map(pos => (
                 <option key={pos.id} value={pos.name}>
@@ -991,22 +989,22 @@ export const AssessmentEntry: React.FC<AssessmentEntryProps> = ({
               ))}
             </select>
           </div>
-          <p className="text-[11px] text-slate-500 font-medium leading-tight">
+          <p className="text-[11px] text-slate-600 font-medium leading-tight">
             {currentTemplate.tagline}
           </p>
         </div>
 
         {/* 3. Assessment Cycle & Date */}
-        <div className="bg-white border-2 border-slate-900 rounded-2xl p-5 shadow-sm space-y-3">
-          <label className="text-xs font-black uppercase tracking-wider text-slate-500 flex items-center space-x-1.5">
-            <Calendar size={15} className="text-slate-900" />
-            <span>3. Assessment Cycle & Date</span>
+        <div className="bg-white border-2 border-[#0A1931] rounded-2xl p-5 shadow-sm space-y-3">
+          <label className="text-xs font-black uppercase tracking-wider text-[#0A1931] flex items-center space-x-1.5">
+            <Calendar size={15} className="text-[#0A1931]" />
+            <span>3. Assessment Cycle &amp; Date</span>
           </label>
           <div className="grid grid-cols-2 gap-2">
             <select
               value={assessmentType}
               onChange={e => setAssessmentType(e.target.value as AssessmentType)}
-              className="bg-slate-50 border-2 border-slate-900 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 focus:outline-none"
+              className="bg-slate-50 border-2 border-[#0A1931] rounded-xl px-3 min-h-[44px] text-xs font-bold text-[#0A1931] focus:outline-none"
             >
               <option value="Baseline Assessment">Baseline Assessment</option>
               <option value="Monthly Review">Monthly Review</option>
@@ -1022,8 +1020,14 @@ export const AssessmentEntry: React.FC<AssessmentEntryProps> = ({
             <input
               type="date"
               value={assessmentDate}
-              onChange={e => setAssessmentDate(e.target.value)}
-              className="bg-slate-50 border-2 border-slate-900 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 focus:outline-none"
+              onChange={e => {
+                const nextDate = e.target.value;
+                setAssessmentDate(nextDate);
+                if (!initialAssessmentId) {
+                  setNextAssessmentDate(computeThreeMonthsLater(nextDate));
+                }
+              }}
+              className="bg-slate-50 border-2 border-[#0A1931] rounded-xl px-3 min-h-[44px] text-xs font-bold text-[#0A1931] focus:outline-none tabular-nums"
             />
           </div>
           <input
@@ -1031,48 +1035,42 @@ export const AssessmentEntry: React.FC<AssessmentEntryProps> = ({
             value={coachName}
             onChange={e => setCoachName(e.target.value)}
             placeholder="Coach Name"
-            className="w-full bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-800"
+            className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 min-h-[40px] text-xs font-medium text-[#0A1931]"
           />
         </div>
       </div>
 
-      {/* SKILL SELECTION CRITERIA BAR (Allows Coach to choose how many skills to assess) */}
-      <div className="bg-gradient-to-r from-slate-900 via-slate-850 to-slate-900 text-white rounded-3xl p-5 sm:p-6 border-2 border-slate-900 shadow-lg space-y-4">
+      {/* SKILL SELECTION CRITERIA BAR */}
+      <div className="bg-[#0A1931] text-white rounded-2xl p-5 sm:p-6 border-2 border-[#D4AF37] shadow-sm space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center space-x-3">
-            <div className="w-10 h-10 rounded-2xl bg-amber-400 text-slate-950 font-black flex items-center justify-center">
+            <div className="w-10 h-10 rounded-xl bg-[#D4AF37] text-[#0A1931] font-black flex items-center justify-center shrink-0">
               <Sliders className="w-5 h-5" />
             </div>
             <div>
-              <div className="flex items-center space-x-2">
-                <span className="text-[10px] font-black uppercase tracking-wider text-amber-400 bg-amber-400/20 px-2 py-0.5 rounded border border-amber-400/30">
-                  Skill Selection Criteria
-                </span>
-                <span className="text-xs text-slate-300 font-bold">
-                  {sport.toUpperCase()} ({allSportSkills.length} Total in Library)
-                </span>
-              </div>
-              <h3 className="text-lg font-black tracking-tight mt-0.5">
+              <p className="text-[10px] font-black uppercase tracking-wider text-[#D4AF37]">
+                Skill Selection Criteria &middot; {sport.toUpperCase()} ({allSportSkills.length} Total)
+              </p>
+              <h3 className="text-base sm:text-lg font-black tracking-tight mt-0.5 tabular-nums">
                 Assessing {activeSkillIds.length} of {allSportSkills.length} Skills
               </h3>
             </div>
           </div>
 
-          {/* Modal Trigger Button */}
           <button
             type="button"
             onClick={() => setIsSkillModalOpen(true)}
-            className="px-4 py-2.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black rounded-2xl text-xs uppercase tracking-wider transition shadow-md flex items-center justify-center space-x-2 active:scale-95"
+            className="px-4 min-h-[44px] bg-[#D4AF37] hover:bg-amber-400 text-[#0A1931] font-black rounded-xl text-xs uppercase tracking-wider transition flex items-center justify-center space-x-2"
           >
             <Sliders className="w-4 h-4" />
-            <span>Customize & Pick Skills ({activeSkillIds.length})</span>
+            <span>Customize Skills ({activeSkillIds.length})</span>
           </button>
         </div>
 
         {/* Quick Preset Buttons */}
-        <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-slate-800">
-          <span className="text-[11px] font-bold text-slate-400 mr-1">Quick Presets:</span>
-          
+        <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-white/15">
+          <span className="text-[11px] font-bold text-slate-300 mr-1">Presets:</span>
+
           {selectedPlayer?.selectedSkillIds && selectedPlayer.selectedSkillIds.length > 0 && (
             <button
               type="button"
@@ -1081,87 +1079,80 @@ export const AssessmentEntry: React.FC<AssessmentEntryProps> = ({
                 setSkillScope(selectedPlayer.skillPlanPreset || 'custom');
                 showToast(`Loaded ${selectedPlayer.name}'s assigned skills (${selectedPlayer.selectedSkillIds?.length})`, 'info');
               }}
-              className={`px-3 py-1.5 rounded-xl text-xs font-black transition border flex items-center space-x-1.5 ${
+              className={`px-3 min-h-[38px] rounded-xl text-xs font-black transition border ${
                 skillScope === 'custom' && activeSkillIds.length === selectedPlayer.selectedSkillIds.length
-                  ? 'bg-amber-400 text-slate-950 border-amber-400 shadow'
-                  : 'bg-slate-800 text-slate-200 border-slate-700 hover:bg-slate-700'
+                  ? 'bg-[#D4AF37] text-[#0A1931] border-[#D4AF37]'
+                  : 'bg-white/10 text-slate-200 border-white/15 hover:bg-white/20'
               }`}
             >
-              <span>👤 {selectedPlayer.name}'s Profile Plan ({selectedPlayer.selectedSkillIds.length})</span>
+              {selectedPlayer.name}&apos;s Plan ({selectedPlayer.selectedSkillIds.length})
             </button>
           )}
 
           <button
             type="button"
             onClick={() => handleSelectScopePreset('core')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-black transition border flex items-center space-x-1.5 ${
+            className={`px-3 min-h-[38px] rounded-xl text-xs font-black transition border ${
               skillScope === 'core'
-                ? 'bg-amber-400 text-slate-950 border-amber-400 shadow'
-                : 'bg-slate-800 text-slate-200 border-slate-700 hover:bg-slate-700'
+                ? 'bg-[#D4AF37] text-[#0A1931] border-[#D4AF37]'
+                : 'bg-white/10 text-slate-200 border-white/15 hover:bg-white/20'
             }`}
           >
-            <span>⚡ Core Basics (12 Skills)</span>
+            Core Basics (12 Skills)
           </button>
 
           <button
             type="button"
             onClick={() => handleSelectScopePreset('development')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-black transition border flex items-center space-x-1.5 ${
+            className={`px-3 min-h-[38px] rounded-xl text-xs font-black transition border ${
               skillScope === 'development'
-                ? 'bg-amber-400 text-slate-950 border-amber-400 shadow'
-                : 'bg-slate-800 text-slate-200 border-slate-700 hover:bg-slate-700'
+                ? 'bg-[#D4AF37] text-[#0A1931] border-[#D4AF37]'
+                : 'bg-white/10 text-slate-200 border-white/15 hover:bg-white/20'
             }`}
           >
-            <span>🎯 Development Track (20 Skills)</span>
+            Development Track (20 Skills)
           </button>
 
           <button
             type="button"
             onClick={() => handleSelectScopePreset('master40')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-black transition border flex items-center space-x-1.5 ${
+            className={`px-3 min-h-[38px] rounded-xl text-xs font-black transition border ${
               skillScope === 'master40'
-                ? 'bg-amber-400 text-slate-950 border-amber-400 shadow'
-                : 'bg-slate-800 text-slate-200 border-slate-700 hover:bg-slate-700'
+                ? 'bg-[#D4AF37] text-[#0A1931] border-[#D4AF37]'
+                : 'bg-white/10 text-slate-200 border-white/15 hover:bg-white/20'
             }`}
           >
-            <span>🏆 Full Matrix ({allSportSkills.length} Skills)</span>
+            Full Matrix ({allSportSkills.length} Skills)
           </button>
 
           <button
             type="button"
             onClick={() => handleSelectScopePreset('positional')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-black transition border flex items-center space-x-1.5 ${
+            className={`px-3 min-h-[38px] rounded-xl text-xs font-black transition border ${
               skillScope === 'positional'
-                ? 'bg-amber-400 text-slate-950 border-amber-400 shadow'
-                : 'bg-slate-800 text-slate-200 border-slate-700 hover:bg-slate-700'
+                ? 'bg-[#D4AF37] text-[#0A1931] border-[#D4AF37]'
+                : 'bg-white/10 text-slate-200 border-white/15 hover:bg-white/20'
             }`}
           >
-            <span>🛡️ Role Focus ({position})</span>
+            Role Focus ({position})
           </button>
         </div>
       </div>
 
       {/* Main Skill Assessment Matrix (Mobile-first 1-5 touch interface) */}
-      <div className="bg-white border-2 border-slate-900 rounded-3xl p-6 sm:p-8 shadow-sm space-y-6">
-        
+      <div className="bg-white border-2 border-[#0A1931] rounded-2xl p-6 sm:p-8 shadow-sm space-y-6">
         {/* Category Tabs & Search */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b-2 border-slate-100 pb-4 gap-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-slate-200 pb-4 gap-4">
           <div>
-            <div className="flex items-center space-x-2">
-              <h2 className="text-lg font-black text-slate-900 uppercase tracking-tight">
-                Skill Evaluation Matrix
-              </h2>
-              <span className="px-2 py-0.5 bg-emerald-100 text-emerald-800 rounded text-[10px] font-black">
-                {skillsToDisplay.length} in View
-              </span>
-            </div>
+            <h2 className="text-lg font-black text-[#0A1931] uppercase tracking-tight tabular-nums">
+              Skill Evaluation Matrix ({skillsToDisplay.length} in View)
+            </h2>
             <p className="text-xs text-slate-500 font-medium">
-              Tap score 1 to 5 for each competency. Instant scoring & cues displayed below each skill.
+              Tap score 1 to 5 for each competency. Coaching cues display below each skill.
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {/* Voice Skill Scorer Action */}
             <VoiceTranscribeButton
               onTranscribe={handleVoiceSkillScoring}
               promptContext={`This is a sports coach rating athlete skills for ${sport}. Example voice inputs: 'Dribbling 4, shooting 5, passing 3' or observations.`}
@@ -1170,7 +1161,6 @@ export const AssessmentEntry: React.FC<AssessmentEntryProps> = ({
               variant="pill"
             />
 
-            {/* Search Input with Voice */}
             <div className="relative flex items-center">
               <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
               <input
@@ -1178,7 +1168,7 @@ export const AssessmentEntry: React.FC<AssessmentEntryProps> = ({
                 placeholder="Search skills..."
                 value={searchSkillQuery}
                 onChange={e => setSearchSkillQuery(e.target.value)}
-                className="bg-slate-50 border border-slate-300 rounded-xl pl-8 pr-8 py-1.5 text-xs font-bold text-slate-900 focus:outline-none focus:border-slate-900 w-36 sm:w-44"
+                className="bg-slate-50 border-2 border-slate-300 rounded-xl pl-8 pr-8 min-h-[40px] text-xs font-bold text-[#0A1931] focus:outline-none focus:border-[#0A1931] w-36 sm:w-44"
               />
               <div className="absolute right-1 top-1/2 -translate-y-1/2">
                 <VoiceTranscribeButton
@@ -1190,16 +1180,16 @@ export const AssessmentEntry: React.FC<AssessmentEntryProps> = ({
               </div>
             </div>
 
-            {/* Pillar Filter Buttons */}
             <div className="flex items-center space-x-1 overflow-x-auto">
               {(['all', 'technical', 'tactical', 'physical', 'gameBehaviour'] as const).map(pill => (
                 <button
                   key={pill}
+                  type="button"
                   onClick={() => setActivePillarFilter(pill)}
-                  className={`px-2.5 py-1.5 rounded-xl text-xs font-black uppercase tracking-wider transition ${
+                  className={`px-3 min-h-[40px] rounded-xl text-xs font-black uppercase tracking-wider transition ${
                     activePillarFilter === pill
-                      ? 'bg-slate-900 text-white shadow-md'
-                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                      ? 'bg-[#0A1931] text-white'
+                      : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
                   }`}
                 >
                   {pill === 'gameBehaviour' ? 'Behaviour' : pill}
@@ -1210,15 +1200,15 @@ export const AssessmentEntry: React.FC<AssessmentEntryProps> = ({
         </div>
 
         {/* 1-5 Coaching Scale Reference Banner */}
-        <div className="grid grid-cols-5 gap-1.5 p-3 bg-slate-50 rounded-2xl border border-slate-200 text-center">
+        <div className="grid grid-cols-5 gap-1.5 p-3 bg-slate-50 rounded-xl border border-slate-200 text-center tabular-nums">
           {[1, 2, 3, 4, 5].map(scaleNum => {
             const sc = COACHING_SCALE_LABELS[scaleNum];
             return (
               <div key={scaleNum} className="p-1">
                 <span className="text-xs font-black block" style={{ color: sc.color }}>
-                  {scaleNum} • {sc.title}
+                  {scaleNum} &middot; {sc.title}
                 </span>
-                <span className="text-[9px] text-slate-400 leading-tight hidden sm:block mt-0.5">
+                <span className="text-[9px] text-slate-500 leading-tight hidden sm:block mt-0.5">
                   {sc.description.split(',')[0]}
                 </span>
               </div>
@@ -1226,18 +1216,18 @@ export const AssessmentEntry: React.FC<AssessmentEntryProps> = ({
           })}
         </div>
 
-        {/* Skill Cards Grid */}
+        {/* Skill Cards List */}
         {skillsToDisplay.length === 0 ? (
           <div className="text-center py-10 bg-slate-50 rounded-2xl border border-slate-200 space-y-2">
             <Target className="w-8 h-8 text-slate-400 mx-auto" />
-            <p className="text-sm font-bold text-slate-700">No skills match the current filter</p>
+            <p className="text-sm font-bold text-[#0A1931]">No skills match the current filter</p>
             <button
               type="button"
               onClick={() => {
                 setActivePillarFilter('all');
                 setSearchSkillQuery('');
               }}
-              className="text-xs text-blue-600 font-bold hover:underline"
+              className="text-xs text-[#0A1931] font-black underline"
             >
               Reset filters
             </button>
@@ -1250,39 +1240,27 @@ export const AssessmentEntry: React.FC<AssessmentEntryProps> = ({
               const obs = skillObservations[skill.id] || '';
               const tgt = skillTargets[skill.id] || '';
 
-              const pillarBadgeColor = 
-                skill.category === 'technical' ? 'bg-emerald-100 text-emerald-800' :
-                skill.category === 'tactical' ? 'bg-blue-100 text-blue-800' :
-                skill.category === 'physical' ? 'bg-amber-100 text-amber-900' :
-                'bg-purple-100 text-purple-800';
-
               return (
-                <div 
+                <div
                   key={skill.id}
-                  className="bg-white border-2 border-slate-200 hover:border-slate-900 rounded-2xl p-4 sm:p-5 transition-all space-y-3"
+                  className="bg-white border-2 border-slate-200 hover:border-[#0A1931] rounded-2xl p-4 sm:p-5 transition-all space-y-3"
                 >
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>
-                      <div className="flex items-center space-x-2">
-                        <span className={`px-2 py-0.5 rounded text-[10px] font-black uppercase ${pillarBadgeColor}`}>
-                          {skill.category}
-                        </span>
-                        {skill.isCore && (
-                          <span className="text-[10px] font-black px-1.5 py-0.5 bg-amber-100 text-amber-800 rounded">
-                            ★ Core
-                          </span>
-                        )}
-                        <h3 className="text-sm sm:text-base font-black text-slate-900">
-                          {skill.name}
-                        </h3>
-                      </div>
-                      <p className="text-xs text-slate-500 font-medium mt-0.5">
+                      <p className="text-[10px] font-black uppercase tracking-wider text-slate-500">
+                        {skill.category === 'gameBehaviour' ? 'Behaviour' : skill.category}
+                        {skill.isCore ? ' · Core Skill' : ''}
+                      </p>
+                      <h3 className="text-sm sm:text-base font-black text-[#0A1931]">
+                        {skill.name}
+                      </h3>
+                      <p className="text-xs text-slate-600 font-medium mt-0.5">
                         {skill.description}
                       </p>
                     </div>
 
-                    {/* 1-5 Quick Tap Score Buttons */}
-                    <div className="flex items-center space-x-1.5 bg-slate-100 p-1.5 rounded-2xl shrink-0 self-start sm:self-center">
+                    {/* 1-5 Quick Tap Score Buttons (44px+ touch targets) */}
+                    <div className="flex items-center space-x-1.5 bg-slate-100 p-1.5 rounded-xl shrink-0 self-start sm:self-center tabular-nums">
                       {[1, 2, 3, 4, 5].map(score => {
                         const isSelected = currentScore === score;
                         const sc = COACHING_SCALE_LABELS[score];
@@ -1291,10 +1269,10 @@ export const AssessmentEntry: React.FC<AssessmentEntryProps> = ({
                             key={score}
                             type="button"
                             onClick={() => handleRatingChange(skill.id, score)}
-                            className={`w-9 h-9 sm:w-10 sm:h-10 rounded-xl font-black text-xs sm:text-sm transition-all flex flex-col items-center justify-center ${
+                            className={`w-11 h-11 rounded-xl font-black text-sm transition-all flex items-center justify-center ${
                               isSelected
-                                ? 'bg-slate-900 text-white shadow-md scale-105'
-                                : 'bg-white text-slate-700 hover:bg-slate-200'
+                                ? 'bg-[#0A1931] text-white shadow-sm'
+                                : 'bg-white text-[#0A1931] hover:bg-slate-200'
                             }`}
                             style={{
                               borderColor: isSelected ? sc.color : undefined,
@@ -1310,10 +1288,10 @@ export const AssessmentEntry: React.FC<AssessmentEntryProps> = ({
 
                   {/* Coaching Cue & Scale Description */}
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between text-xs gap-2 pt-2 border-t border-slate-100">
-                    <span className="text-emerald-700 font-semibold bg-emerald-50 px-2 py-1 rounded-lg">
-                      💡 Coaching Cue: {skill.coachingCue}
+                    <span className="text-[#0A1931] font-semibold bg-[#FFF9E6] border border-[#D4AF37]/40 px-2.5 py-1 rounded-lg">
+                      Coaching Cue: {skill.coachingCue}
                     </span>
-                    <span className="font-bold text-slate-700">
+                    <span className="font-bold text-slate-700 shrink-0">
                       Level: <strong style={{ color: currentScale.color }}>{currentScale.title}</strong>
                     </span>
                   </div>
@@ -1325,14 +1303,14 @@ export const AssessmentEntry: React.FC<AssessmentEntryProps> = ({
                       placeholder="Observation / feedback for this skill..."
                       value={obs}
                       onChange={e => handleObservationChange(skill.id, e.target.value)}
-                      className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-slate-900"
+                      className="bg-slate-50 border border-slate-300 rounded-xl px-3 min-h-[40px] text-xs text-[#0A1931] placeholder-slate-400 focus:outline-none focus:border-[#0A1931]"
                     />
                     <input
                       type="text"
                       placeholder="Specific target / corrective drill..."
                       value={tgt}
                       onChange={e => handleTargetChange(skill.id, e.target.value)}
-                      className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-slate-900"
+                      className="bg-slate-50 border border-slate-300 rounded-xl px-3 min-h-[40px] text-xs text-[#0A1931] placeholder-slate-400 focus:outline-none focus:border-[#0A1931]"
                     />
                   </div>
                 </div>
@@ -1343,15 +1321,15 @@ export const AssessmentEntry: React.FC<AssessmentEntryProps> = ({
       </div>
 
       {/* AI Coaching Recommendations & Feedback Section */}
-      <div className="bg-gradient-to-br from-slate-900 to-slate-950 text-white border-2 border-slate-900 rounded-3xl p-6 sm:p-8 shadow-xl space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-800 pb-4">
+      <div className="bg-[#0A1931] text-white border-2 border-[#D4AF37] rounded-2xl p-6 sm:p-8 shadow-lg space-y-6">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-white/15 pb-4">
           <div>
             <div className="flex items-center space-x-2">
-              <Sparkles className="w-5 h-5 text-amber-400" />
+              <Sparkles className="w-5 h-5 text-[#D4AF37]" />
               <h3 className="text-lg font-black">AI Coaching Synthesizer</h3>
             </div>
-            <p className="text-xs text-slate-400 mt-0.5">
-              Instantly generate comprehensive developmental summary, strengths, priority drills, and actionable goals.
+            <p className="text-xs text-slate-300 mt-0.5">
+              Generate comprehensive developmental summary, strengths, priority drills, and actionable goals.
             </p>
           </div>
 
@@ -1359,9 +1337,9 @@ export const AssessmentEntry: React.FC<AssessmentEntryProps> = ({
             <button
               type="button"
               onClick={() => setIsVideoModalOpen(true)}
-              className="px-4 py-2.5 bg-slate-800 hover:bg-slate-700 border border-slate-600 text-emerald-300 font-black rounded-2xl text-xs uppercase tracking-wider transition flex items-center justify-center space-x-2"
+              className="px-4 min-h-[44px] bg-white/10 hover:bg-white/20 border border-white/20 text-white font-black rounded-xl text-xs uppercase tracking-wider transition flex items-center justify-center space-x-2"
             >
-              <Video className="w-4 h-4" />
+              <Video className="w-4 h-4 text-[#D4AF37]" />
               <span>Record Skill Video</span>
             </button>
 
@@ -1369,41 +1347,41 @@ export const AssessmentEntry: React.FC<AssessmentEntryProps> = ({
               type="button"
               onClick={() => handleRunScientistEvaluation(true)}
               disabled={isEvaluatingProgress}
-              className="px-4 py-2.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black rounded-2xl text-xs uppercase tracking-wider transition shadow-md flex items-center justify-center space-x-2 disabled:opacity-50"
+              className="px-4 min-h-[44px] bg-emerald-600 hover:bg-emerald-500 text-white font-black rounded-xl text-xs uppercase tracking-wider transition flex items-center justify-center space-x-2 disabled:opacity-50"
             >
               <TrendingUp className="w-4 h-4" />
-              <span>{isEvaluatingProgress ? 'Evaluating & Saving...' : 'Generate & Save AI Assessment'}</span>
+              <span>{isEvaluatingProgress ? 'Evaluating & Saving...' : 'Evaluate & Save'}</span>
             </button>
 
             <button
               type="button"
               onClick={handleGenerateAi}
               disabled={isGeneratingAi}
-              className="px-5 py-2.5 bg-amber-400 hover:bg-amber-300 text-slate-950 font-black rounded-2xl text-xs uppercase tracking-wider transition shadow-md flex items-center justify-center space-x-2 disabled:opacity-50"
+              className="px-5 min-h-[44px] bg-[#D4AF37] hover:bg-amber-400 text-[#0A1931] font-black rounded-xl text-xs uppercase tracking-wider transition flex items-center justify-center space-x-2 disabled:opacity-50"
             >
               <Sparkles className="w-4 h-4" />
-              <span>{isGeneratingAi ? 'Synthesizing...' : 'Generate AI Report & Goals'}</span>
+              <span>{isGeneratingAi ? 'Synthesizing...' : 'Generate Summary & Goals'}</span>
             </button>
           </div>
         </div>
 
-        {/* Task 2: Unified AI Video & Objective Test Card (Numeric + 3-4 Star Rubrics, Zero Video Uploaded) */}
-        <div className="bg-slate-800/70 border border-slate-700 rounded-2xl p-4 space-y-4">
+        {/* Standardized Objective Test Score & Coach Star Rubric */}
+        <div className="bg-white/5 border border-white/15 rounded-2xl p-4 space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
-              <span className="text-xs font-black uppercase tracking-wider text-emerald-400">
+              <span className="text-xs font-black uppercase tracking-wider text-[#D4AF37]">
                 Standardized Objective Test Score &amp; Coach Star Rubric
               </span>
-              <span className="text-[11px] text-slate-400 block mt-0.5">
-                Browser Clips: {storageStats.clipCount} stored locally ({storageStats.totalMB} MB) · Never sent to Firebase or AI
+              <span className="text-[11px] text-slate-300 block mt-0.5 tabular-nums">
+                Browser Clips: {storageStats.clipCount} stored locally ({storageStats.totalMB} MB) &middot; Never sent to cloud
               </span>
             </div>
-            <label className="flex items-center space-x-2 text-[11px] font-bold text-slate-300 cursor-pointer">
+            <label className="flex items-center space-x-2 text-[11px] font-bold text-slate-200 cursor-pointer">
               <input
                 type="checkbox"
                 checked={stdLowerIsBetter}
                 onChange={(e) => setStdLowerIsBetter(e.target.checked)}
-                className="rounded border-slate-600 bg-slate-900 text-emerald-500"
+                className="rounded border-white/30 bg-[#0A1931] text-[#D4AF37]"
               />
               <span>Lower Score/Time is Better (e.g., seconds)</span>
             </label>
@@ -1411,48 +1389,48 @@ export const AssessmentEntry: React.FC<AssessmentEntryProps> = ({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
             <div>
-              <label className="text-[10px] font-bold uppercase text-slate-400 block mb-1">Standardized Test</label>
+              <label className="text-[10px] font-bold uppercase text-slate-300 block mb-1">Standardized Test</label>
               <input
                 type="text"
                 value={stdTestName}
                 onChange={(e) => setStdTestName(e.target.value)}
                 placeholder="e.g. Slalom Dribble"
-                className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:border-emerald-400 outline-none"
+                className="w-full bg-[#0A1931] border border-white/20 rounded-xl px-3 min-h-[40px] text-xs text-white focus:border-[#D4AF37] outline-none"
               />
             </div>
             <div>
-              <label className="text-[10px] font-bold uppercase text-slate-400 block mb-1">Target Skill</label>
+              <label className="text-[10px] font-bold uppercase text-slate-300 block mb-1">Target Skill</label>
               <input
                 type="text"
                 value={stdSkillName}
                 onChange={(e) => setStdSkillName(e.target.value)}
                 placeholder="e.g. Ball Control"
-                className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:border-emerald-400 outline-none"
+                className="w-full bg-[#0A1931] border border-white/20 rounded-xl px-3 min-h-[40px] text-xs text-white focus:border-[#D4AF37] outline-none"
               />
             </div>
             <div>
-              <label className="text-[10px] font-bold uppercase text-slate-400 block mb-1">Measured Score</label>
+              <label className="text-[10px] font-bold uppercase text-slate-300 block mb-1">Measured Score</label>
               <input
                 type="number"
                 step="0.01"
                 value={stdTestScore}
                 onChange={(e) => setStdTestScore(e.target.value)}
                 placeholder="e.g. 14.2"
-                className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:border-emerald-400 outline-none tabular-nums"
+                className="w-full bg-[#0A1931] border border-white/20 rounded-xl px-3 min-h-[40px] text-xs text-white focus:border-[#D4AF37] outline-none tabular-nums"
               />
             </div>
             <div>
-              <label className="text-[10px] font-bold uppercase text-slate-400 block mb-1">Unit</label>
+              <label className="text-[10px] font-bold uppercase text-slate-300 block mb-1">Unit</label>
               <input
                 type="text"
                 value={stdTestUnit}
                 onChange={(e) => setStdTestUnit(e.target.value)}
                 placeholder="seconds / pts"
-                className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:border-emerald-400 outline-none"
+                className="w-full bg-[#0A1931] border border-white/20 rounded-xl px-3 min-h-[40px] text-xs text-white focus:border-[#D4AF37] outline-none"
               />
             </div>
             <div>
-              <label className="text-[10px] font-bold uppercase text-slate-400 block mb-1">Form / Head-Up %</label>
+              <label className="text-[10px] font-bold uppercase text-slate-300 block mb-1">Form / Head-Up %</label>
               <input
                 type="number"
                 min={0}
@@ -1460,12 +1438,12 @@ export const AssessmentEntry: React.FC<AssessmentEntryProps> = ({
                 value={mobileAiFormScore}
                 onChange={(e) => setMobileAiFormScore(e.target.value)}
                 placeholder="0–100 stability"
-                className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:border-emerald-400 outline-none tabular-nums"
+                className="w-full bg-[#0A1931] border border-white/20 rounded-xl px-3 min-h-[40px] text-xs text-white focus:border-[#D4AF37] outline-none tabular-nums"
               />
             </div>
           </div>
 
-          {/* Inline 3-4 Qualitative 1-5 Star Ratings inside Unified AI Entry Card */}
+          {/* Inline 3-4 Qualitative 1-5 Star Ratings */}
           {(() => {
             const quickIds =
               highlightedSkillIds.length > 0
@@ -1477,9 +1455,9 @@ export const AssessmentEntry: React.FC<AssessmentEntryProps> = ({
 
             if (quickSkills.length === 0) return null;
             return (
-              <div className="pt-2 border-t border-slate-700/80 space-y-2">
-                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-300">
-                  Quick Coach Qualitative Ratings (1–5 Stars · Synced with Matrix)
+              <div className="pt-2 border-t border-white/15 space-y-2">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-200">
+                  Quick Coach Star Ratings (Synced with Matrix)
                 </p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   {quickSkills.map((sk) => {
@@ -1487,7 +1465,7 @@ export const AssessmentEntry: React.FC<AssessmentEntryProps> = ({
                     return (
                       <div
                         key={sk.id}
-                        className="bg-slate-900/80 border border-slate-700 rounded-xl px-3 py-2 flex items-center justify-between gap-2"
+                        className="bg-[#0A1931] border border-white/15 rounded-xl px-3 py-2 flex items-center justify-between gap-2"
                       >
                         <span className="text-xs font-bold text-white truncate">{sk.name}</span>
                         <div className="flex items-center gap-1 shrink-0">
@@ -1496,13 +1474,13 @@ export const AssessmentEntry: React.FC<AssessmentEntryProps> = ({
                               key={starVal}
                               type="button"
                               onClick={() => handleRatingChange(sk.id, starVal)}
-                              className="p-1 rounded hover:bg-slate-800 transition"
+                              className="p-1.5 rounded hover:bg-white/10 transition"
                               aria-label={`Rate ${sk.name} ${starVal} out of 5`}
                             >
                               <Star
                                 className={`w-4 h-4 ${
                                   starVal <= currentStar
-                                    ? 'text-amber-400 fill-amber-400'
+                                    ? 'text-[#D4AF37] fill-[#D4AF37]'
                                     : 'text-slate-600'
                                 }`}
                               />
@@ -1517,16 +1495,16 @@ export const AssessmentEntry: React.FC<AssessmentEntryProps> = ({
             );
           })()}
 
-          {/* Local Browser Video Clip Preview (Same-device IndexedDB only) */}
+          {/* Local Browser Video Clip Preview */}
           {pendingVideoPreviewUrl && (
-            <div className="bg-slate-900/90 border border-emerald-500/40 rounded-xl p-3 space-y-2">
-              <div className="flex items-center justify-between text-xs">
-                <span className="font-bold text-emerald-300 flex items-center gap-1.5">
+            <div className="bg-black/30 border border-[#D4AF37]/40 rounded-xl p-3 space-y-2">
+              <div className="flex items-center justify-between text-xs tabular-nums">
+                <span className="font-bold text-[#D4AF37] flex items-center gap-1.5">
                   <HardDrive className="w-3.5 h-3.5" />
                   <span>Recorded Video Clip Ready (Browser IndexedDB Only)</span>
                 </span>
-                <span className="text-slate-400 tabular-nums">
-                  {pendingVideoDurationSec}s · {pendingVideoBlob ? `${(pendingVideoBlob.size / 1024).toFixed(0)} KB` : ''}
+                <span className="text-slate-300">
+                  {pendingVideoDurationSec}s &middot; {pendingVideoBlob ? `${(pendingVideoBlob.size / 1024).toFixed(0)} KB` : ''}
                 </span>
               </div>
               <video src={pendingVideoPreviewUrl} controls className="w-full max-h-48 rounded-lg bg-black" />
@@ -1534,60 +1512,49 @@ export const AssessmentEntry: React.FC<AssessmentEntryProps> = ({
           )}
 
           {scientistEval && (
-            <div className="mt-3 bg-slate-900/90 border border-emerald-500/40 rounded-2xl p-4 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center space-x-2">
-                  <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">Trajectory:</span>
-                  <span className={`px-2.5 py-0.5 rounded-lg text-xs font-black ${
-                    (scientistEval.trajectoryStatus || scientistEval.trajectory) === 'Significant Improvement'
-                      ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/40'
-                      : (scientistEval.trajectoryStatus || scientistEval.trajectory) === 'Steady Progress'
-                      ? 'bg-blue-500/20 text-blue-300 border border-blue-400/40'
-                      : (scientistEval.trajectoryStatus || scientistEval.trajectory) === 'Plateaued'
-                      ? 'bg-amber-500/20 text-amber-300 border border-amber-400/40'
-                      : 'bg-rose-500/20 text-rose-300 border border-rose-400/40'
-                  }`}>
-                    {scientistEval.trajectoryStatus || scientistEval.trajectory}
-                  </span>
-                </div>
-                <span className="text-xs font-black text-emerald-300 tabular-nums">
+            <div className="mt-3 bg-[#0A1931] border border-[#D4AF37]/50 rounded-xl p-4 space-y-3 tabular-nums">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-black">
+                <span className="text-[#D4AF37] uppercase tracking-wider">
+                  Trajectory: {scientistEval.trajectoryStatus || scientistEval.trajectory}
+                </span>
+                <span className="text-emerald-300">
                   Curve Delta: {scientistEval.curveDeltaPercent > 0 ? `+${scientistEval.curveDeltaPercent}%` : `${scientistEval.curveDeltaPercent}%`}
                 </span>
               </div>
 
               <p className="text-xs text-slate-200 leading-relaxed">
-                <strong className="text-amber-300">Personal Delta Summary:</strong> {scientistEval.personalDeltaSummary || scientistEval.baselineComparisonSummary}
+                <strong className="text-[#D4AF37]">Personal Delta Summary:</strong> {scientistEval.personalDeltaSummary || scientistEval.baselineComparisonSummary}
               </p>
               <p className="text-xs text-slate-200 leading-relaxed">
-                <strong className="text-cyan-300">Technical Diagnosis:</strong> {scientistEval.technicalDiagnosis || scientistEval.objectiveVsQualitativeCrossCheck}
+                <strong className="text-[#D4AF37]">Technical Diagnosis:</strong> {scientistEval.technicalDiagnosis || scientistEval.objectiveVsQualitativeCrossCheck}
               </p>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
-                <div className="p-3 bg-slate-800 rounded-xl border border-slate-700 space-y-1">
-                  <span className="text-[10px] font-black uppercase text-amber-400 block">Recommended Corrective Drill</span>
+                <div className="p-3 bg-white/5 rounded-xl border border-white/15 space-y-1">
+                  <span className="text-[10px] font-black uppercase text-[#D4AF37] block">Recommended Corrective Drill</span>
                   <p className="text-xs font-black text-white">{scientistEval.prescribedCorrectiveDrill.drillName}</p>
                   <p className="text-[11px] text-slate-300">{scientistEval.recommendedDrill || scientistEval.prescribedCorrectiveDrill.setupAndExecution}</p>
                   <p className="text-[10px] font-bold text-emerald-300">{scientistEval.prescribedCorrectiveDrill.frequency}</p>
                 </div>
-                <div className="p-3 bg-slate-800 rounded-xl border border-slate-700 space-y-1">
-                  <span className="text-[10px] font-black uppercase text-emerald-400 block">
+                <div className="p-3 bg-white/5 rounded-xl border border-white/15 space-y-1">
+                  <span className="text-[10px] font-black uppercase text-[#D4AF37] block">
                     Next Test Target ({scientistEval.nextRetestTarget.targetHorizon})
                   </span>
                   <p className="text-sm font-black text-white">{scientistEval.nextTestTarget || scientistEval.nextRetestTarget.targetScore}</p>
                   <p className="text-[11px] text-slate-300">{scientistEval.nextRetestTarget.measurableMilestone}</p>
-                  <p className="text-[10px] italic text-slate-400 pt-0.5">{scientistEval.parentReportNote || scientistEval.encouragingParentNote}</p>
+                  <p className="text-[10px] italic text-slate-300 pt-0.5">{scientistEval.parentReportNote || scientistEval.encouragingParentNote}</p>
                 </div>
               </div>
 
               {savedAssessmentRecord && onViewReport && selectedPlayer && (
-                <div className="pt-2 border-t border-slate-800 flex items-center justify-between">
-                  <span className="text-[11px] font-bold text-emerald-400">
-                    Saved in IndexedDB (skillAssessments){savedAssessmentRecord.hasLocalClip ? ' + Local Video Clip' : ''}
+                <div className="pt-2 border-t border-white/15 flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-bold text-emerald-300">
+                    Saved locally{savedAssessmentRecord.hasLocalClip ? ' + Local Video Clip' : ''}
                   </span>
                   <button
                     type="button"
                     onClick={() => onViewReport(selectedPlayer, savedAssessmentRecord)}
-                    className="px-3 py-1.5 bg-amber-400 hover:bg-amber-300 text-slate-950 font-black rounded-xl text-xs"
+                    className="px-3.5 min-h-[36px] bg-[#D4AF37] hover:bg-amber-400 text-[#0A1931] font-black rounded-xl text-xs"
                   >
                     Preview Parent Report
                   </button>
@@ -1601,7 +1568,7 @@ export const AssessmentEntry: React.FC<AssessmentEntryProps> = ({
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <label className="text-xs font-black uppercase tracking-wider text-slate-400 block">
+              <label className="text-xs font-black uppercase tracking-wider text-slate-300 block">
                 Coach Qualitative Observation
               </label>
               <VoiceTranscribeButton
@@ -1616,15 +1583,15 @@ export const AssessmentEntry: React.FC<AssessmentEntryProps> = ({
               rows={3}
               value={coachObservation}
               onChange={e => setCoachObservation(e.target.value)}
-              placeholder="Detailed technical and behavioural observations from training & match play (or tap 'Dictate Note' to speak)..."
-              className="w-full bg-slate-800 border border-slate-700 rounded-2xl p-3 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-400"
+              placeholder="Detailed technical and behavioural observations from training & match play..."
+              className="w-full bg-white/5 border border-white/20 rounded-xl p-3 text-xs text-white placeholder-slate-400 focus:outline-none focus:border-[#D4AF37]"
             />
           </div>
 
           <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <label className="text-xs font-black uppercase tracking-wider text-slate-400 block">
-                Coach Recommendations & Parent Guidance
+              <label className="text-xs font-black uppercase tracking-wider text-slate-300 block">
+                Coach Recommendations &amp; Parent Guidance
               </label>
               <VoiceTranscribeButton
                 onTranscribe={(text) => setCoachRecommendation(prev => prev ? `${prev} ${text}` : text)}
@@ -1638,8 +1605,8 @@ export const AssessmentEntry: React.FC<AssessmentEntryProps> = ({
               rows={3}
               value={coachRecommendation}
               onChange={e => setCoachRecommendation(e.target.value)}
-              placeholder="Recommended training focus, home practice drills, and encouragement (or tap 'Dictate Guidance' to speak)..."
-              className="w-full bg-slate-800 border border-slate-700 rounded-2xl p-3 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-400"
+              placeholder="Recommended training focus, home practice drills, and encouragement..."
+              className="w-full bg-white/5 border border-white/20 rounded-xl p-3 text-xs text-white placeholder-slate-400 focus:outline-none focus:border-[#D4AF37]"
             />
           </div>
         </div>
@@ -1647,13 +1614,13 @@ export const AssessmentEntry: React.FC<AssessmentEntryProps> = ({
         {/* 3-Month Training Goals */}
         <div className="space-y-3 pt-2">
           <div className="flex items-center justify-between">
-            <label className="text-xs font-black uppercase tracking-wider text-slate-400">
+            <label className="text-xs font-black uppercase tracking-wider text-slate-300">
               3-Month Development Goals
             </label>
             <button
               type="button"
               onClick={handleAddGoal}
-              className="px-3 py-1 bg-slate-800 hover:bg-slate-700 text-amber-400 rounded-xl text-xs font-bold border border-slate-700 flex items-center space-x-1"
+              className="px-3 min-h-[36px] bg-white/10 hover:bg-white/20 text-[#D4AF37] rounded-xl text-xs font-bold border border-white/20 flex items-center space-x-1"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>Add Goal</span>
@@ -1661,21 +1628,22 @@ export const AssessmentEntry: React.FC<AssessmentEntryProps> = ({
           </div>
 
           {nextGoals.length === 0 ? (
-            <p className="text-xs text-slate-500 italic bg-slate-800/40 p-4 rounded-2xl border border-slate-800">
-              No training goals added yet. Click "+ Add Goal" or generate via AI.
+            <p className="text-xs text-slate-300 italic bg-white/5 p-4 rounded-xl border border-white/15">
+              No training goals added yet. Click &quot;+ Add Goal&quot; or generate summary above.
             </p>
           ) : (
             <div className="space-y-2">
               {nextGoals.map((g, idx) => (
-                <div key={g.id || idx} className="bg-slate-800/80 p-3 rounded-2xl border border-slate-700 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div key={g.id || idx} className="bg-white/5 p-3 rounded-xl border border-white/15 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <div className="flex-1 min-w-0">
                     <p className="text-xs font-black text-white">{g.goal}</p>
-                    <p className="text-[11px] text-slate-400">Skill: {g.skill} | Target: {g.target}</p>
+                    <p className="text-[11px] text-slate-300">Skill: {g.skill} | Target: {g.target}</p>
                   </div>
                   <button
                     type="button"
                     onClick={() => handleRemoveGoal(g.id)}
-                    className="p-1.5 text-slate-400 hover:text-red-400 self-end sm:self-center"
+                    aria-label="Remove goal"
+                    className="min-w-[36px] min-h-[36px] flex items-center justify-center text-slate-300 hover:text-rose-400 self-end sm:self-center"
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
@@ -1686,43 +1654,43 @@ export const AssessmentEntry: React.FC<AssessmentEntryProps> = ({
         </div>
       </div>
 
-      {/* Floating Bottom Action Dock */}
-      <div className="fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t-2 border-slate-900 px-4 py-3 shadow-2xl flex items-center justify-between max-w-7xl mx-auto">
+      {/* Floating Bottom Action Dock (clears mobile bottom nav cleanly) */}
+      <div className="fixed bottom-16 lg:bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t-2 border-[#0A1931] px-4 py-3 shadow-2xl flex items-center justify-between max-w-7xl mx-auto">
         <div className="flex items-center space-x-3">
           {onCancel && (
             <button
               type="button"
               onClick={onCancel}
-              className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-2xl font-black text-xs uppercase tracking-wider transition"
+              className="px-4 min-h-[44px] bg-slate-100 hover:bg-slate-200 text-[#0A1931] rounded-xl font-black text-xs uppercase tracking-wider transition"
             >
               Cancel
             </button>
           )}
 
-          <label className="hidden sm:flex items-center space-x-2 text-xs font-bold text-slate-700 cursor-pointer select-none">
+          <label className="hidden sm:flex items-center space-x-2 text-xs font-bold text-[#0A1931] cursor-pointer select-none">
             <input
               type="checkbox"
               checked={syncToAthleteProfile}
               onChange={e => setSyncToAthleteProfile(e.target.checked)}
-              className="rounded border-slate-300 text-slate-900 focus:ring-slate-900 w-4 h-4"
+              className="rounded border-slate-300 text-[#0A1931] focus:ring-[#0A1931] w-4 h-4"
             />
-            <span>Reflect {activeSkillIds.length} skills to {selectedPlayer?.name || 'Athlete'}'s profile</span>
+            <span>Reflect {activeSkillIds.length} skills to {selectedPlayer?.name || 'Athlete'}&apos;s profile</span>
           </label>
         </div>
 
-        <div className="flex items-center space-x-3">
+        <div className="flex items-center space-x-3 tabular-nums">
           <div className="text-right mr-2 hidden sm:block">
-            <span className="text-[10px] font-bold text-slate-400 block uppercase">Calculated Overall</span>
-            <span className="text-sm font-black text-slate-900">{overallScore}/100 • {developmentLevel}</span>
+            <span className="text-[10px] font-bold text-slate-500 block uppercase">Calculated Overall</span>
+            <span className="text-sm font-black text-[#0A1931]">{overallScore}/100 &middot; {developmentLevel}</span>
           </div>
 
           <button
             type="button"
             onClick={handleSave}
-            className="px-6 py-2.5 bg-slate-900 hover:bg-slate-800 text-white font-black rounded-2xl text-xs sm:text-sm uppercase tracking-wider shadow-xl transition flex items-center space-x-2 active:scale-95"
+            className="px-6 min-h-[44px] bg-[#0A1931] hover:bg-[#13294B] text-white font-black rounded-xl text-xs sm:text-sm uppercase tracking-wider shadow-md transition flex items-center space-x-2"
           >
-            <Save className="w-4 h-4 text-emerald-400" />
-            <span>Save Assessment ({activeSkillIds.length} Skills)</span>
+            <Save className="w-4 h-4 text-[#D4AF37]" />
+            <span>Save Assessment ({activeSkillIds.length})</span>
           </button>
         </div>
       </div>
@@ -1753,7 +1721,7 @@ export const AssessmentEntry: React.FC<AssessmentEntryProps> = ({
         initialSport={sport}
         onAssessmentCaptured={handleVideoAssessmentCaptured}
       />
-
     </div>
   );
 };
+

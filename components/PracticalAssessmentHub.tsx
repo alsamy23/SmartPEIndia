@@ -37,6 +37,9 @@ import { toast } from '../services/toast.ts';
 import { PracticalVivaAssistantModal } from './practical/PracticalVivaAssistantModal.tsx';
 import { generateCbsePracticalAwardSheetPdf } from './practical/CbseAwardSheetPdf.ts';
 import { downloadCsvFile } from '../utils/safeBrowser.ts';
+import { PageEditorialGuide } from './seo/PageEditorialGuide.tsx';
+import { PAGE_EDITORIAL_GUIDES } from './seo/pageGuidesData.ts';
+import { DualActionButtons } from './SiteNavigation.tsx';
 
 const CBSE_GAMES_LIST = [
   'Basketball',
@@ -101,7 +104,11 @@ export const isGradeMatching = (studentGrade: string | number | undefined, targe
   return normS === normT;
 };
 
-export const PracticalAssessmentHub: React.FC = () => {
+interface PracticalAssessmentHubProps {
+  onNavigate?: (tab: any) => void;
+}
+
+export const PracticalAssessmentHub: React.FC<PracticalAssessmentHubProps> = ({ onNavigate }) => {
   const [students, setStudents] = useState<Student[]>([]);
   const [assessments, setAssessments] = useState<Record<string, PracticalAssessment>>({});
   const [school, setSchool] = useState<School | null>(null);
@@ -508,41 +515,39 @@ export const PracticalAssessmentHub: React.FC = () => {
     };
   }, [filteredStudents, assessments]);
 
+  const navigateSafe = onNavigate || (() => {});
+
   return (
     <div className="space-y-6 max-w-7xl mx-auto pb-12 animate-fade-in">
       {/* Top Header Card */}
-      <div className="bg-[#0D2B52] text-white p-6 sm:p-8 rounded-[2.5rem] shadow-xl border-2 border-slate-900 relative overflow-hidden">
+      <header className="bg-[#0A1931] text-white p-6 sm:p-8 rounded-2xl border-2 border-[#D4AF37] relative overflow-hidden">
         <div className="relative z-10 flex flex-wrap items-center justify-between gap-6">
-          <div className="space-y-2">
-            <div className="flex items-center gap-2">
-              <span className="bg-[#D4A017] text-slate-950 px-3 py-0.5 rounded-full text-xs font-black uppercase tracking-wider">
-                Subject Code 048
-              </span>
-              <span className="bg-white/10 text-indigo-200 px-3 py-0.5 rounded-full text-xs font-black uppercase">
-                30 Marks External / Internal Practical
-              </span>
-            </div>
-            <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-white uppercase">
-              CBSE Physical Education Practical Exam (30 Marks)
-            </h1>
-            <p className="text-sm text-indigo-100/80 max-w-2xl font-medium">
-              Grade 11 & 12 standardized practical scoring portal: 5 Criteria (Fitness 6M + Yoga 7M + Game 7M + Record 5M + Viva 5M) with official award sheet generation.
+          <div className="space-y-2 max-w-3xl">
+            <p className="text-xs font-extrabold uppercase tracking-wider text-[#D4AF37]">
+              SmartPE India · Subject Code 048 · 30 Marks CBSE Practical Format
             </p>
+            <h1 className="text-2xl sm:text-3xl lg:text-4xl font-black tracking-tight text-white font-display">
+              Class 11-12 PE Practical 30 Marks - Full Format + Award Sheet
+            </h1>
+            <p className="text-sm text-slate-200 max-w-2xl font-medium">
+              Grade 11 &amp; 12 standardized practical scoring portal: 5 Criteria (Fitness 6M + Yoga 7M + Game 7M + Record 5M + Viva 5M) with official award sheet generation.
+            </p>
+            <DualActionButtons onNavigate={navigateSafe} className="pt-2" />
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
             <button
               onClick={handleExportCsv}
-              className="px-4 py-2.5 bg-white/10 hover:bg-white/20 text-white rounded-xl text-xs font-black uppercase tracking-wider transition-all flex items-center gap-2 cursor-pointer border border-white/20"
+              className="min-h-[44px] px-4 py-2.5 bg-white/10 hover:bg-white/20 text-white rounded-xl text-xs font-black uppercase tracking-wider transition-all flex items-center gap-2 cursor-pointer border border-white/20"
               title="Export CSV for CBSE OASIS Portal"
             >
-              <FileSpreadsheet size={15} className="text-emerald-400" />
+              <FileSpreadsheet size={15} className="text-[#D4AF37]" />
               <span>Export CSV</span>
             </button>
 
             <button
               onClick={handleExportPdf}
-              className="px-4 py-2.5 bg-[#D4A017] hover:bg-amber-400 text-slate-950 rounded-xl text-xs font-black uppercase tracking-wider transition-all flex items-center gap-2 shadow-md cursor-pointer"
+              className="min-h-[44px] px-4 py-2.5 bg-[#D4AF37] hover:bg-[#c5a02e] text-[#0A1931] rounded-xl text-xs font-black uppercase tracking-wider transition-all flex items-center gap-2 shadow-md cursor-pointer"
               title="Download Print-Ready CBSE Marks Award Sheet PDF with Signature Blocks"
             >
               <Download size={15} />
@@ -583,7 +588,7 @@ export const PracticalAssessmentHub: React.FC = () => {
             <span className="text-[11px] font-bold text-indigo-200">Max 5 Marks</span>
           </div>
         </div>
-      </div>
+      </header>
 
       {/* KPI Stats Bar */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
@@ -1256,6 +1261,12 @@ export const PracticalAssessmentHub: React.FC = () => {
           }}
         />
       )}
+
+      <PageEditorialGuide
+        guide={PAGE_EDITORIAL_GUIDES['cbse-practical']}
+        onNavigate={navigateSafe}
+        showHeroHeader={false}
+      />
     </div>
   );
 };

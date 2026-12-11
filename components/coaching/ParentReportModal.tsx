@@ -1173,7 +1173,7 @@ ${assessment.nextGoals?.length ? `🚀 *Next 90-Day Goals:*\n${assessment.nextGo
 
                   <div className="text-right">
                     <p className="text-xs font-black text-slate-900">{headCoachOrDirector}</p>
-                    <p className="text-[10px] text-slate-400 font-medium">{academyName} • SmartPE Board</p>
+                    <p className="text-[10px] text-slate-400 font-medium">{academyName} • SmartPE India Board</p>
                     <p className="text-[10px] text-slate-400 font-mono mt-0.5">ID: #{assessment.id.slice(0, 8)}</p>
                   </div>
                 </div>

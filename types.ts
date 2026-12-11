@@ -83,6 +83,7 @@ export interface LessonPlan {
   explanationDiagramUrl?: string;
   gameDiagramPrompt: string;
   gameDiagramUrl?: string;
+  isFallbackPreview?: boolean;
 }
 
 export interface UnitPlan {

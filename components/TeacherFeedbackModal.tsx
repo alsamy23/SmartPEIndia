@@ -52,7 +52,7 @@ export const TeacherFeedbackModal: React.FC<TeacherFeedbackModalProps> = ({
         message: message.trim()
       });
       setSubmitted(true);
-      toast.success('Thank you! Your feedback has been sent to the SmartPE team.');
+      toast.success('Thank you! Your feedback has been sent to the SmartPE India team.');
       setTimeout(() => {
         setSubmitted(false);
         setMessage('');
@@ -94,7 +94,7 @@ export const TeacherFeedbackModal: React.FC<TeacherFeedbackModalProps> = ({
                   Teacher Feedback
                 </h3>
                 <p className="text-xs text-slate-500 font-bold">
-                  Share how SmartPE works for your classes or suggest a feature
+                  Share how SmartPE India works for your classes or suggest a feature
                 </p>
               </div>
             </div>

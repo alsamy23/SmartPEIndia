@@ -161,10 +161,31 @@ export const MultiSportVideoAssessmentModal: React.FC<MultiSportVideoAssessmentM
   const lastFrameMsRef = useRef<number>(0);
   const trialStateRef = useRef<'idle' | 'running' | 'completed'>('idle');
   const lastSavedVideoUrlRef = useRef<string | null>(null);
+  const liveScoreRef = useRef<number>(0);
+  const liveFormScoreRef = useRef<number>(90);
+  const lastDisplayedTimeRef = useRef<number>(-1);
+  const recordedPreviewUrlRef = useRef<string | null>(null);
+  const replayClipUrlRef = useRef<string | null>(null);
 
   useEffect(() => {
     trialStateRef.current = trialState;
   }, [trialState]);
+
+  useEffect(() => {
+    liveScoreRef.current = liveScore;
+  }, [liveScore]);
+
+  useEffect(() => {
+    liveFormScoreRef.current = liveFormScore;
+  }, [liveFormScore]);
+
+  useEffect(() => {
+    recordedPreviewUrlRef.current = recordedPreviewUrl;
+  }, [recordedPreviewUrl]);
+
+  useEffect(() => {
+    replayClipUrlRef.current = replayClipUrl;
+  }, [replayClipUrl]);
 
   const refreshStorageInfo = useCallback(async () => {
     const [stats, clips] = await Promise.all([
@@ -239,8 +260,9 @@ export const MultiSportVideoAssessmentModal: React.FC<MultiSportVideoAssessmentM
         : `Ready for ${activeTest.durationSec}s Pose Rep & Posture Counter`
     );
     setRecordedBlob(null);
-    if (recordedPreviewUrl) {
-      URL.revokeObjectURL(recordedPreviewUrl);
+    if (recordedPreviewUrlRef.current) {
+      URL.revokeObjectURL(recordedPreviewUrlRef.current);
+      recordedPreviewUrlRef.current = null;
       setRecordedPreviewUrl(null);
     }
     setRepEvents([]);
@@ -308,16 +330,30 @@ export const MultiSportVideoAssessmentModal: React.FC<MultiSportVideoAssessmentM
     if (!isOpen) {
       void stopMediaRecorder();
       stopCameraAndLoop();
-      if (replayClipUrl) {
-        URL.revokeObjectURL(replayClipUrl);
+      if (replayClipUrlRef.current) {
+        URL.revokeObjectURL(replayClipUrlRef.current);
+        replayClipUrlRef.current = null;
         setReplayClipUrl(null);
+      }
+      if (recordedPreviewUrlRef.current) {
+        URL.revokeObjectURL(recordedPreviewUrlRef.current);
+        recordedPreviewUrlRef.current = null;
+        setRecordedPreviewUrl(null);
       }
       if (lastSavedVideoUrlRef.current) {
         URL.revokeObjectURL(lastSavedVideoUrlRef.current);
         lastSavedVideoUrlRef.current = null;
       }
     }
-  }, [isOpen, stopCameraAndLoop, stopMediaRecorder, replayClipUrl]);
+  }, [isOpen, stopCameraAndLoop, stopMediaRecorder]);
+
+  useEffect(() => {
+    return () => {
+      if (replayClipUrlRef.current) URL.revokeObjectURL(replayClipUrlRef.current);
+      if (recordedPreviewUrlRef.current) URL.revokeObjectURL(recordedPreviewUrlRef.current);
+      if (lastSavedVideoUrlRef.current) URL.revokeObjectURL(lastSavedVideoUrlRef.current);
+    };
+  }, []);
 
   const finishTrial = useCallback(
     async (finalScore: number, finalFormScore: number, events: RepAuditEvent[]) => {
@@ -454,14 +490,18 @@ export const MultiSportVideoAssessmentModal: React.FC<MultiSportVideoAssessmentM
 
         if (activeTest.scoringMode === 'rep_posture') {
           const remaining = Math.max(0, activeTest.durationSec - elapsedMs / 1000);
-          setTimeLeftSec(Number(remaining.toFixed(1)));
+          const roundedRemaining = Number(remaining.toFixed(1));
+          if (roundedRemaining !== lastDisplayedTimeRef.current) {
+            lastDisplayedTimeRef.current = roundedRemaining;
+            setTimeLeftSec(roundedRemaining);
+          }
           if (remaining <= 0 && repTrackerRef.current) {
             const finalOut = landmarks
               ? repTrackerRef.current.update(landmarks, elapsedMs)
               : null;
             void finishTrial(
-              finalOut?.countOrValue ?? liveScore,
-              finalOut?.formScore ?? liveFormScore,
+              finalOut?.countOrValue ?? liveScoreRef.current,
+              finalOut?.formScore ?? liveFormScoreRef.current,
               [...repTrackerRef.current.repEvents]
             );
           }
@@ -470,6 +510,8 @@ export const MultiSportVideoAssessmentModal: React.FC<MultiSportVideoAssessmentM
         if (landmarks && areMultiSportLandmarksReady(landmarks)) {
           if (activeTest.scoringMode === 'virtual_gate' && gateTrackerRef.current) {
             const out = gateTrackerRef.current.update(landmarks, nowMs);
+            liveScoreRef.current = out.countOrValue;
+            liveFormScoreRef.current = out.formScore;
             setLiveScore(out.countOrValue);
             setLiveFormScore(out.formScore);
             setStatusBanner(out.statusText);
@@ -480,6 +522,8 @@ export const MultiSportVideoAssessmentModal: React.FC<MultiSportVideoAssessmentM
             }
           } else if (activeTest.scoringMode === 'rep_posture' && repTrackerRef.current) {
             const out = repTrackerRef.current.update(landmarks, elapsedMs);
+            liveScoreRef.current = out.countOrValue;
+            liveFormScoreRef.current = out.formScore;
             setLiveScore(out.countOrValue);
             setLiveFormScore(out.formScore);
             setStatusBanner(out.statusText);
@@ -538,8 +582,6 @@ export const MultiSportVideoAssessmentModal: React.FC<MultiSportVideoAssessmentM
     finishGateX,
     gateLegs,
     finishTrial,
-    liveScore,
-    liveFormScore,
   ]);
 
   const handleEnableLiveCamera = async () => {

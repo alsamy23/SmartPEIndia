@@ -4,7 +4,21 @@ import { reportAIFailure } from "./telemetryService.ts";
 import { redactFreeTextPII, sanitizePromptParams } from "../utils/privacyRedaction.ts";
 import { calculateExactBMI } from "../utils/bmiUtils.ts";
 import { getComprehensiveMindMapFallback, getComprehensiveTheoryFallback } from "./cbseTheoryDatabase.ts";
-import { buildGamesRubricFallback, buildUnitPlanFallback, buildAIToolContentFallback, buildTestPaperFallback } from "./toolFallbacks.ts";
+import {
+  buildGamesRubricFallback,
+  buildUnitPlanFallback,
+  buildAIToolContentFallback,
+  buildTestPaperFallback,
+  buildLessonPlanFallback,
+  buildStateComplianceFallback,
+  buildSkillProgressionFallback,
+  buildSingleFitnessTestFallback,
+  buildKheloIndiaFallback,
+  buildBiomechanicsFallback,
+  buildSportsRuleFallback,
+  buildParentLetterFallback,
+  buildWeeklyAcademicPlanFallback
+} from "./toolFallbacks.ts";
 
 function getKheloIndiaAgeBand(age: string | number): string {
   const n = Number(age);
@@ -75,14 +89,28 @@ export const callAIBase = async (payload: any, retries = 2): Promise<any> => {
   const timeoutId = setTimeout(() => controller.abort(), 90000); 
   
   try {
-    const headers: Record<string, string> = { "Content-Type": "application/json" };
-    if (auth.currentUser) {
+    if (typeof (auth as any).authStateReady === "function") {
       try {
-        const idToken = await auth.currentUser.getIdToken();
-        headers["Authorization"] = `Bearer ${idToken}`;
-      } catch (tokenErr) {
-        console.warn("Could not retrieve Firebase ID token:", tokenErr);
+        await (auth as any).authStateReady();
+      } catch {
+        // Ignore authStateReady errors and fall back to auth.currentUser check
       }
+    }
+
+    if (!auth.currentUser) {
+      const authErr: any = new Error("Please sign in to your SmartPE India account to unlock live AI generation.");
+      authErr.code = "AUTH_REQUIRED";
+      authErr.status = 401;
+      authErr.nonRetryable = true;
+      throw authErr;
+    }
+
+    const headers: Record<string, string> = { "Content-Type": "application/json" };
+    try {
+      const idToken = await auth.currentUser.getIdToken();
+      headers["Authorization"] = `Bearer ${idToken}`;
+    } catch (tokenErr) {
+      console.warn("Could not retrieve Firebase ID token:", tokenErr);
     }
 
     const response = await fetch(`/api/ai/generate?t=${Date.now()}`, {
@@ -129,6 +157,14 @@ export const callAIBase = async (payload: any, retries = 2): Promise<any> => {
         keyErr.status = response.status;
         keyErr.nonRetryable = true;
         throw keyErr;
+      }
+
+      if (response.status === 401) {
+        const authErr: any = new Error(errorData?.message || "Please sign in to your SmartPE India account to unlock live AI generation.");
+        authErr.code = "AUTH_REQUIRED";
+        authErr.status = 401;
+        authErr.nonRetryable = true;
+        throw authErr;
       }
 
       const isNonRetryableClientError = response.status >= 400 && response.status < 500;
@@ -186,10 +222,13 @@ export const callAIBase = async (payload: any, retries = 2): Promise<any> => {
         )
       : error;
 
-    // Report failure metadata to server telemetry without forwarding prompt text or student inputs
-    reportAIFailure(finalError, 'AI Core Service', {
-      model: payload?.model
-    }).catch(() => {});
+    // Report genuine failure metadata silently (never trigger error alerts for normal sign-in prompts)
+    const isAuthGate = finalError?.code === 'AUTH_REQUIRED' || finalError?.status === 401;
+    if (!isAuthGate) {
+      reportAIFailure(finalError, 'AI Service', {
+        model: payload?.model
+      }).catch(() => {});
+    }
 
     throw finalError;
   }
@@ -402,7 +441,8 @@ export const normalizeLessonPlan = (data: any, fallbackDefaults?: Partial<Lesson
     explanationDiagramPrompt: safeString(data.explanationDiagramPrompt, 'Skill drill technical demonstration'),
     explanationDiagramUrl: data.explanationDiagramUrl,
     gameDiagramPrompt: safeString(data.gameDiagramPrompt, 'Small sided game pitch layout'),
-    gameDiagramUrl: data.gameDiagramUrl
+    gameDiagramUrl: data.gameDiagramUrl,
+    isFallbackPreview: Boolean(data.isFallbackPreview)
   };
 };
 
@@ -505,12 +545,13 @@ export const generateLessonPlan = async (
   const safeSport = redactFreeTextPII(sport);
   const safeEquipment = redactFreeTextPII(equipment || 'Standard PE equipment') || 'Standard PE equipment';
 
-  const response = await callAIBase({
-    model: 'gemini-3.7-flash',
-    contents: `Detailed PE Lesson Plan. Board: ${board}, Grade: ${grade}, Sport: ${safeSport}, Topic: ${safeTopic}, Lang: ${language}, Duration: ${duration}, Available Equipment: ${safeEquipment}.`,
-    config: {
-      thinkingConfig: { thinkingLevel: "LOW" },
-      systemInstruction: `You are an expert Physical Education Curriculum Designer and Senior Educator following CBSE / NCERT / National Indian school standards. 
+  try {
+    const response = await callAIBase({
+      model: 'gemini-3.7-flash',
+      contents: `Detailed PE Lesson Plan. Board: ${board}, Grade: ${grade}, Sport: ${safeSport}, Topic: ${safeTopic}, Lang: ${language}, Duration: ${duration}, Available Equipment: ${safeEquipment}.`,
+      config: {
+        thinkingConfig: { thinkingLevel: "LOW" },
+        systemInstruction: `You are an expert Physical Education Curriculum Designer and Senior Educator following CBSE / NCERT / National Indian school standards. 
       Be decisive and do not ask for clarification.
       Create a highly professional, structured PE lesson plan for a ${duration} session. 
       
@@ -529,31 +570,43 @@ export const generateLessonPlan = async (
       8. Teaching Aids: Whistles, cones, charts, NCERT models, etc.
       9. Key Vocabulary: Terms students should learn.
       Translate all content to ${language}. Ensure NO fields are empty strings. Use the provided duration (${duration}) to time the activities correctly.`,
-      responseMimeType: "application/json",
-      responseSchema: schema
-    }
-  });
+        responseMimeType: "application/json",
+        responseSchema: schema
+      }
+    });
 
-  // Handle both { text: "..." } and direct object responses
-  const aiText = response.text || (typeof response === 'string' ? response : null);
-  let parsed: any = null;
-  if (aiText) {
-    parsed = safeParseJson(aiText);
-  } else if (typeof response === 'object' && !Array.isArray(response) && Object.keys(response).length > 2) {
-    parsed = response;
+    // Handle both { text: "..." } and direct object responses
+    const aiText = response.text || (typeof response === 'string' ? response : null);
+    let parsed: any = null;
+    if (aiText) {
+      parsed = safeParseJson(aiText);
+    } else if (typeof response === 'object' && !Array.isArray(response) && Object.keys(response).length > 2) {
+      parsed = response;
+    }
+
+    if (parsed) {
+      return normalizeLessonPlan(parsed, {
+        teacher: teacherName,
+        grade,
+        topic,
+        duration,
+        date
+      });
+    }
+  } catch (err: any) {
+    console.warn("Live AI lesson generation unavailable, serving tailored CBSE fallback lesson plan:", err?.message || err);
   }
 
-  if (parsed) {
-    return normalizeLessonPlan(parsed, {
+  return normalizeLessonPlan(
+    buildLessonPlanFallback(board, grade, safeSport, safeTopic, teacherName, duration, date, language, safeEquipment),
+    {
       teacher: teacherName,
       grade,
       topic,
       duration,
       date
-    });
-  }
-
-  throw new Error("AI returned an unexpected response format.");
+    }
+  );
 };
 
 export const buildComprehensiveYearlyPlanFallback = (
@@ -769,7 +822,7 @@ export const buildComprehensiveYearlyPlanFallback = (
                 dates: '16 Aug - 23 Aug',
                 topic: 'SAI Khelo India National Fitness Assessment Battery (Term 1)',
                 theoryTopic: 'SAI Khelo India Test Protocols — Benchmark Standards, Scoring Formulas & Motor Norms',
-                gameSkill: 'Official SAI Khelo India Battery Assessment (Sit & Reach, Curl-ups, Push-ups, 600m Run)',
+                gameSkill: 'SAI Khelo India Battery Assessment (Sit & Reach, Curl-ups, Push-ups, 600m Run)',
                 details: 'Administering mandatory battery: BMI, 50m Sprint, 600m Run/Walk, Sit & Reach Flexibility, Standing Broad Jump, Partial Curl-ups; recording scorecards.'
               },
               {
@@ -921,7 +974,7 @@ export const buildComprehensiveYearlyPlanFallback = (
                 topic: 'CBSE Pre-Board I Examination (70 Marks Full Syllabus Written Exam)',
                 theoryTopic: 'Pre-Board I Theory Exam (Units 1 to 10 Complete Syllabus Written Test)',
                 gameSkill: `${term2Game} — Active Stress-Relief Play & Non-Strenuous Mobility Drills`,
-                details: 'Official 3-hour Pre-Board I theory examination modeled strictly on latest CBSE blueprint (70 marks); assessing case studies and fixture drawings.'
+                details: 'School 3-hour Pre-Board I theory examination modeled strictly on latest CBSE blueprint (70 marks); assessing case studies and fixture drawings.'
               },
               {
                 weekNumber: 34,
@@ -937,8 +990,8 @@ export const buildComprehensiveYearlyPlanFallback = (
                 status: 'Instructional',
                 dates: '15 Dec - 21 Dec',
                 topic: 'CBSE Model Sample Paper Solving & High-Yield Blueprint Review',
-                theoryTopic: 'CBSE Official Sample Paper 2026 Solving & Scoring Strategies (Units 1 to 10)',
-                gameSkill: `${term2Game} — Full-Court Match Play with Official Scoring & Refereeing Practice`,
+                theoryTopic: 'CBSE Practice Sample Paper 2026 Solving & Scoring Strategies (Units 1 to 10)',
+                gameSkill: `${term2Game} — Full-Court Match Play with Structured Scoring & Refereeing Practice`,
                 details: 'Timed solving of latest CBSE sample question papers; assertion-reason practice and step-by-step formula review.'
               },
               {
@@ -948,7 +1001,7 @@ export const buildComprehensiveYearlyPlanFallback = (
                 topic: 'Winter Vacation — CBSE Practical Record File Completion',
                 theoryTopic: 'Winter Vacation Academic Task — CBSE Physical Education Practical Record File',
                 gameSkill: 'Home Flexibility & Core Strengthening Routine (Surya Namaskar & Asanas)',
-                details: 'Winter recess. Students finalize their official 30-mark CBSE Practical File (Athletics, chosen major sport rules & ground diagram, yogic asanas).'
+                details: 'Winter recess. Students finalize their 30-mark CBSE Practical File (Athletics, chosen major sport rules & ground diagram, yogic asanas).'
               }
             ]
           },
@@ -986,10 +1039,10 @@ export const buildComprehensiveYearlyPlanFallback = (
                 weekNumber: 40,
                 status: 'Exam',
                 dates: '22 Jan - 31 Jan',
-                topic: 'Official CBSE Class 12 Board Practical Examination (30 Marks)',
+                topic: 'CBSE Class 12 Board Practical Examination (30 Marks)',
                 theoryTopic: 'CBSE Board Practical Examination (30 Marks with External CBSE Examiner)',
-                gameSkill: 'Official Practical Exam: Fitness Battery, Game Skill Demonstration, Record File & Viva Voce',
-                details: 'Conducting official CBSE Board Practical Assessment with External Examiner: Physical Fitness (6M), Chosen Game Proficiency (7M), Yogic Asanas (7M), Record File (5M), Viva Voce (5M).'
+                gameSkill: 'Board Practical Exam: Fitness Battery, Game Skill Demonstration, Record File & Viva Voce',
+                details: 'Conducting CBSE Board Practical Assessment with External Examiner: Physical Fitness (6M), Chosen Game Proficiency (7M), Yogic Asanas (7M), Record File (5M), Viva Voce (5M).'
               }
             ]
           },
@@ -1564,7 +1617,7 @@ export const generateMindMap = async (grade: string, chapter: string, board: Boa
       config: {
         thinkingConfig: { thinkingLevel: "LOW" },
         systemInstruction: `You are a CBSE Physical Education Subject Matter Expert and Chief Examiner for Subject Code 048. 
-        Generate a structured, hierarchical mind map in JSON format strictly grounded in the official CBSE NCERT Physical Education syllabus.
+        Generate a structured, hierarchical mind map in JSON format strictly grounded in the CBSE NCERT Physical Education syllabus.
         CRITICAL: Content MUST strictly be Physical Education & Sports Science. Under NO circumstance should you output business management, accounting, or non-PE concepts.
         Ensure 'center' is a string and 'branches' is an array of objects.
         Each branch object MUST have 'title', 'description', and 'subTopics' (array of strings).
@@ -1622,7 +1675,7 @@ Output valid JSON. Content Language: ${language}.
 CRITICAL SYLLABUS INTEGRITY (MANDATORY):
 1. You are strictly generating content for CBSE Physical Education (Subject Code 048 / CBSE HPE).
 2. Under NO circumstance should you output business management, corporate accounting, financial ethics, environmental law, or non-PE domains.
-3. Every definition, concept, question, case study, and answer MUST be 100% grounded in the official CBSE Physical Education curriculum and NCERT textbooks:
+3. Every definition, concept, question, case study, and answer MUST be 100% grounded in the CBSE Physical Education curriculum and NCERT textbooks:
    - Class 12 Syllabus (Code 048):
      * Unit 1: Management of Sporting Events (Planning, Organizing, Staffing, Directing, Controlling; Committees & responsibilities; Tournament Fixtures - Knockout, League/Round Robin with bye calculations, Combination; Intramural/Extramural; Community Sports programs).
      * Unit 2: Children and Women in Sports (WHO Exercise Guidelines; Common Postural Deformities - Flat foot, Knock knees, Bow legs, Lordosis, Kyphosis, Scoliosis, Round shoulders & corrective exercises; Menarche, Menstrual dysfunction; Female Athlete Triad - Osteoporosis, Amenorrhea, Eating disorders).
@@ -1941,26 +1994,41 @@ export const generateSkillProgression = async (sport: string, skill: string) => 
     required: ["skillName", "phases"]
   };
 
-  const response = await callAIBase({
-    model: 'gemini-3.7-flash',
-    contents: `Skill progression: ${redactFreeTextPII(sport)} - ${redactFreeTextPII(skill)}`,
-    config: { 
-      thinkingConfig: { thinkingLevel: "LOW" },
-      systemInstruction: "Be decisive and do not ask for clarification. Generate a detailed 3-4 phase skill progression. Ensure diagrams prompts are descriptive. Drills must be actionable.",
-      responseMimeType: "application/json",
-      responseSchema: schema
+  try {
+    const response = await callAIBase({
+      model: 'gemini-3.7-flash',
+      contents: `Skill progression: ${redactFreeTextPII(sport)} - ${redactFreeTextPII(skill)}`,
+      config: { 
+        thinkingConfig: { thinkingLevel: "LOW" },
+        systemInstruction: "Be decisive and do not ask for clarification. Generate a detailed 3-4 phase skill progression. Ensure diagrams prompts are descriptive. Drills must be actionable.",
+        responseMimeType: "application/json",
+        responseSchema: schema
+      }
+    });
+    const parsed = safeParseJson(response.text || response);
+    if (parsed && Array.isArray(parsed.phases) && parsed.phases.length > 0) {
+      return parsed;
     }
-  });
-  return safeParseJson(response.text || response);
+  } catch (err: any) {
+    console.warn("Live AI skill progression unavailable, serving tailored fallback:", err?.message || err);
+  }
+  return buildSkillProgressionFallback(sport, skill);
 };
 
 export const getStateRegulationInsights = async (state: string, board: BoardType) => {
-  const response = await callAIBase({
-    model: 'gemini-3.7-flash',
-    contents: `PE regulations for ${redactFreeTextPII(state)} ${board}. Marks, Hours, Curriculum.`,
-    config: { thinkingConfig: { thinkingLevel: "LOW" } }
-  });
-  return response.text;
+  try {
+    const response = await callAIBase({
+      model: 'gemini-3.7-flash',
+      contents: `PE regulations for ${redactFreeTextPII(state)} ${board}. Marks, Hours, Curriculum.`,
+      config: { thinkingConfig: { thinkingLevel: "LOW" } }
+    });
+    if (response?.text && String(response.text).trim()) {
+      return String(response.text);
+    }
+  } catch (err: any) {
+    console.warn("Live AI compliance lookup unavailable, serving tailored compliance guide:", err?.message || err);
+  }
+  return buildStateComplianceFallback(state, board);
 };
 
 export const evaluateFitnessTests = async (
@@ -2000,38 +2068,45 @@ export const evaluateFitnessTests = async (
   const safeGender = redactFreeTextPII(gender);
   const minimizedValue = sanitizeFitnessTestInput(safeTestName, value);
 
-  const response = await callAIBase({
-    model: 'gemini-3.7-flash',
-    contents: `Assess fitness test result. 
-    Category: ${safeCategory}.
-    Test: ${safeTestName}.
-    Result: ${minimizedValue}.
-    Student: Age Band ${ageBand} years, ${safeGender}.`,
-    config: {
-      thinkingConfig: { thinkingLevel: "LOW" },
-      systemInstruction: `You are a professional Sports Scientist and Fitness Assessor specializing in CBSE Physical Education & Khelo India Fitness Test (KIFT) protocols. 
-      Be decisive and do not ask for clarification.
-      Task: Compare the provided test result to CBSE/Khelo India standards and international norms (ACSM, NSCA, SAI).
-      Speed & Sprint Guidelines (e.g. for schools with compact grounds without 100m tracks):
-      - 25m Race / Sprint: Measures explosive start & acceleration (Ages 5-8: 4.8s-6.8s; Ages 9-14: 4.0s-5.6s; Ages 15-18: 3.4s-4.8s).
-      - 30m Race / Sprint: Standard compact track sprint metric (Ages 5-8: 5.8s-7.8s; Ages 9-14: 4.6s-6.5s; Ages 15-18: 3.9s-5.4s).
-      - 50m Sprint / Dash: Standard linear speed metric (Ages 9-14: 7.5s-10.8s; Ages 15-18: 6.4s-9.2s).
-      Strength & Core Norms for Middle School (Class 6, 7, 8 / Ages 11-14) & Secondary:
-      - Push-Ups (Boys): 60s trial (Class 6-8: Needs Imp <12, Avg 12-18, Good 19-27, Excellent 28-35, Elite >35).
-      - Modified Push-Ups (Girls on knees): 60s trial (Class 6-8: Needs Imp <10, Avg 10-16, Good 17-25, Excellent 26-32, Elite >32).
-      - Sit-Ups / Partial Curl-Ups: 60s trial (Class 6-8: Needs Imp <15, Avg 15-24, Good 25-38, Excellent 39-48, Elite >48).
-      Output JSON must be fully populated.
-      Calculate percentile and rating strictly based on standard age-band/gender norms.`,
-      responseMimeType: "application/json",
-      responseSchema: schema
+  try {
+    const response = await callAIBase({
+      model: 'gemini-3.7-flash',
+      contents: `Assess fitness test result. 
+      Category: ${safeCategory}.
+      Test: ${safeTestName}.
+      Result: ${minimizedValue}.
+      Student: Age Band ${ageBand} years, ${safeGender}.`,
+      config: {
+        thinkingConfig: { thinkingLevel: "LOW" },
+        systemInstruction: `You are a professional Sports Scientist and Fitness Assessor specializing in CBSE Physical Education & Khelo India Fitness Test (KIFT) protocols. 
+        Be decisive and do not ask for clarification.
+        Task: Compare the provided test result to CBSE/Khelo India standards and international norms (ACSM, NSCA, SAI).
+        Speed & Sprint Guidelines (e.g. for schools with compact grounds without 100m tracks):
+        - 25m Race / Sprint: Measures explosive start & acceleration (Ages 5-8: 4.8s-6.8s; Ages 9-14: 4.0s-5.6s; Ages 15-18: 3.4s-4.8s).
+        - 30m Race / Sprint: Standard compact track sprint metric (Ages 5-8: 5.8s-7.8s; Ages 9-14: 4.6s-6.5s; Ages 15-18: 3.9s-5.4s).
+        - 50m Sprint / Dash: Standard linear speed metric (Ages 9-14: 7.5s-10.8s; Ages 15-18: 6.4s-9.2s).
+        Strength & Core Norms for Middle School (Class 6, 7, 8 / Ages 11-14) & Secondary:
+        - Push-Ups (Boys): 60s trial (Class 6-8: Needs Imp <12, Avg 12-18, Good 19-27, Excellent 28-35, Elite >35).
+        - Modified Push-Ups (Girls on knees): 60s trial (Class 6-8: Needs Imp <10, Avg 10-16, Good 17-25, Excellent 26-32, Elite >32).
+        - Sit-Ups / Partial Curl-Ups: 60s trial (Class 6-8: Needs Imp <15, Avg 15-24, Good 25-38, Excellent 39-48, Elite >48).
+        Output JSON must be fully populated.
+        Calculate percentile and rating strictly based on standard age-band/gender norms.`,
+        responseMimeType: "application/json",
+        responseSchema: schema
+      }
+    });
+    const parsed = safeParseJson(response.text || response);
+    const numericAge = Number(age);
+    if (parsed && typeof parsed === 'object' && Array.isArray(parsed.tests) && parsed.tests.length > 0) {
+      if (Number.isFinite(numericAge) && numericAge > 0) {
+        parsed.age = numericAge;
+      }
+      return parsed;
     }
-  });
-  const parsed = safeParseJson(response.text || response);
-  const numericAge = Number(age);
-  if (parsed && typeof parsed === 'object' && Number.isFinite(numericAge) && numericAge > 0) {
-    parsed.age = numericAge;
+  } catch (err: any) {
+    console.warn("Live AI fitness test assessment unavailable, applying local SAI percentile benchmark:", err?.message || err);
   }
-  return parsed;
+  return buildSingleFitnessTestFallback(age, gender, category, testName, value);
 };
 
 export const evaluateKheloIndiaScores = async (
@@ -2070,37 +2145,44 @@ export const evaluateKheloIndiaScores = async (
     value: sanitizeFitnessTestInput(t.name, t.value)
   }));
 
-  const response = await callAIBase({
-    model: 'gemini-3.7-flash',
-    contents: `Assess fitness based on Khelo India Norms. 
-    Student: Age Band ${ageBand} years, ${safeGender}.
-    Tests Provided: ${JSON.stringify(safeTests)}.`,
-    config: {
-      thinkingConfig: { thinkingLevel: "LOW" },
-      systemInstruction: `You are an official Khelo India & CBSE Physical Education Fitness Assessor. 
-      Be decisive and do not ask for clarification.
-      Task: Compare scores to Indian National Fitness Protocols (Sports Authority of India & CBSE guidelines).
-      Speed & Sprint Metric Reference (supports schools without standard 100m tracks):
-      - 25m Race / Sprint: Acceleration and explosive speed (Ages 5-8: 4.8s-6.8s; Ages 9-14: 4.0s-5.6s; Ages 15-18: 3.4s-4.8s).
-      - 30m Race / Sprint: Standard compact ground sprint metric (Ages 5-8: 5.8s-7.8s; Ages 9-14: 4.6s-6.5s; Ages 15-18: 3.9s-5.4s).
-      - 50m Dash: Standard track sprint (Ages 9-14: 7.5s-10.8s; Ages 15-18: 6.4s-9.2s).
-      Strength & Core Norms for Middle School (Class 6-8, Ages 11-14) & Secondary:
-      - Push-Ups (Boys): 60s trial (Class 6-8: Needs Imp <12, Avg 12-18, Good 19-27, Excellent 28-35, Elite >35).
-      - Modified Push-Ups (Girls on knees): 60s trial (Class 6-8: Needs Imp <10, Avg 10-16, Good 17-25, Excellent 26-32, Elite >32).
-      - Sit-Ups / Partial Curl-Ups: 60s trial (Class 6-8: Needs Imp <15, Avg 15-24, Good 25-38, Excellent 39-48, Elite >48).
-      CRITICAL: If test scores are missing or empty in the input, ESTIMATE typical scores for a student of this age band/gender who is 'Average' and label them as (Estimated).
-      Output JSON must be fully populated. Do not return empty strings for recommendations or ratings.
-      Calculate percentiles strictly.`,
-      responseMimeType: "application/json",
-      responseSchema: schema
+  try {
+    const response = await callAIBase({
+      model: 'gemini-3.7-flash',
+      contents: `Assess fitness based on Khelo India Norms. 
+      Student: Age Band ${ageBand} years, ${safeGender}.
+      Tests Provided: ${JSON.stringify(safeTests)}.`,
+      config: {
+        thinkingConfig: { thinkingLevel: "LOW" },
+        systemInstruction: `You are an experienced Khelo India & CBSE Physical Education Fitness Assessor. 
+        Be decisive and do not ask for clarification.
+        Task: Compare scores to Indian National Fitness Protocols (Sports Authority of India & CBSE guidelines).
+        Speed & Sprint Metric Reference (supports schools without standard 100m tracks):
+        - 25m Race / Sprint: Acceleration and explosive speed (Ages 5-8: 4.8s-6.8s; Ages 9-14: 4.0s-5.6s; Ages 15-18: 3.4s-4.8s).
+        - 30m Race / Sprint: Standard compact ground sprint metric (Ages 5-8: 5.8s-7.8s; Ages 9-14: 4.6s-6.5s; Ages 15-18: 3.9s-5.4s).
+        - 50m Dash: Standard track sprint (Ages 9-14: 7.5s-10.8s; Ages 15-18: 6.4s-9.2s).
+        Strength & Core Norms for Middle School (Class 6-8, Ages 11-14) & Secondary:
+        - Push-Ups (Boys): 60s trial (Class 6-8: Needs Imp <12, Avg 12-18, Good 19-27, Excellent 28-35, Elite >35).
+        - Modified Push-Ups (Girls on knees): 60s trial (Class 6-8: Needs Imp <10, Avg 10-16, Good 17-25, Excellent 26-32, Elite >32).
+        - Sit-Ups / Partial Curl-Ups: 60s trial (Class 6-8: Needs Imp <15, Avg 15-24, Good 25-38, Excellent 39-48, Elite >48).
+        CRITICAL: If test scores are missing or empty in the input, ESTIMATE typical scores for a student of this age band/gender who is 'Average' and label them as (Estimated).
+        Output JSON must be fully populated. Do not return empty strings for recommendations or ratings.
+        Calculate percentiles strictly.`,
+        responseMimeType: "application/json",
+        responseSchema: schema
+      }
+    });
+    const parsed = safeParseJson(response.text || response);
+    const numericAge = Number(age);
+    if (parsed && typeof parsed === 'object' && Array.isArray(parsed.tests) && parsed.tests.length > 0) {
+      if (Number.isFinite(numericAge) && numericAge > 0) {
+        parsed.age = numericAge;
+      }
+      return parsed;
     }
-  });
-  const parsed = safeParseJson(response.text || response);
-  const numericAge = Number(age);
-  if (parsed && typeof parsed === 'object' && Number.isFinite(numericAge) && numericAge > 0) {
-    parsed.age = numericAge;
+  } catch (err: any) {
+    console.warn("Live AI Khelo India evaluation unavailable, applying local SAI percentile calculator:", err?.message || err);
   }
-  return parsed;
+  return buildKheloIndiaFallback(age, gender, tests);
 };
 
 export const generateTestPaper = async (
@@ -2130,6 +2212,7 @@ export const generateTestPaper = async (
           properties: {
             sectionId: { type: "STRING" },
             heading: { type: "STRING" },
+            questionRange: { type: "STRING" },
             instructions: { type: "STRING" },
             questions: {
               type: "ARRAY",
@@ -2142,6 +2225,9 @@ export const generateTestPaper = async (
                   options: { type: "ARRAY", items: { type: "STRING" } },
                   answer: { type: "STRING" },
                   caseStudyText: { type: "STRING" },
+                  internalChoice: { type: "STRING" },
+                  figureLabel: { type: "STRING" },
+                  visuallyImpairedAlternative: { type: "STRING" },
                   subQuestions: {
                     type: "ARRAY",
                     items: {
@@ -2194,76 +2280,175 @@ export const generateTestPaper = async (
     required: ["title", "grade", "maxMarks", "sections", "generalInstructions", "markingScheme"]
   };
 
-  const isCBSE12 = (grade === '12' || grade === 'Class 12') && (topic.toLowerCase().includes('cbse') || true);
+  const cleanGrade = String(grade || '12').replace(/\D/g, '') || '12';
+  const isBoardPattern70 = Number(maxMarks) >= 50;
+  const fallbackPaper = buildTestPaperFallback(grade, topic, testType, timeAllowed, maxMarks, language);
+
+  const normalizeGeneratedPaper = (candidate: any): TestPaper => {
+    const rawSections: any[] = Array.isArray(candidate?.sections) ? candidate.sections : [];
+    const expectedSectionDefs = isBoardPattern70
+      ? [
+          { key: 'A', minCount: 18, startQ: 1, marks: 1 },
+          { key: 'B', minCount: 6, startQ: 19, marks: 2 },
+          { key: 'C', minCount: 6, startQ: 25, marks: 3 },
+          { key: 'D', minCount: 3, startQ: 31, marks: 4 },
+          { key: 'E', minCount: 4, startQ: 34, marks: 5 }
+        ]
+      : [
+          { key: 'A', minCount: 6, startQ: 1, marks: 1 },
+          { key: 'B', minCount: 3, startQ: 7, marks: 2 },
+          { key: 'C', minCount: 3, startQ: 10, marks: 3 },
+          { key: 'D', minCount: 1, startQ: 13, marks: 4 },
+          { key: 'E', minCount: 2, startQ: 14, marks: 5 }
+        ];
+
+    const mergedSections = fallbackPaper.sections.map((fbSec, idx) => {
+      const def = expectedSectionDefs[idx];
+      const matched =
+        rawSections.find((rs) => {
+          const sid = String(rs?.sectionId || '').toUpperCase();
+          return sid === def.key || sid.includes(`SECTION ${def.key}`) || sid.endsWith(` ${def.key}`);
+        }) || rawSections[idx];
+
+      const rawQs: any[] = Array.isArray(matched?.questions) ? matched.questions : [];
+      const filledQs = fbSec.questions.map((fbQ, qIdx) => {
+        const aiQ = rawQs[qIdx];
+        if (!aiQ || typeof aiQ.question !== 'string' || !aiQ.question.trim()) {
+          return fbQ;
+        }
+        const normalizedSubQs =
+          Array.isArray(aiQ.subQuestions) && aiQ.subQuestions.length > 0
+            ? aiQ.subQuestions
+            : fbQ.subQuestions;
+        return {
+          ...fbQ,
+          ...aiQ,
+          questionNumber: def.startQ + qIdx,
+          marks: def.marks,
+          ...(def.key === 'D' ? { subQuestions: normalizedSubQs } : {})
+        };
+      });
+
+      return {
+        sectionId: fbSec.sectionId,
+        heading: fbSec.heading,
+        questionRange: fbSec.questionRange,
+        instructions: matched?.instructions && rawQs.length >= def.minCount ? matched.instructions : fbSec.instructions,
+        questions: filledQs
+      };
+    });
+
+    const aiMsSections: any[] = Array.isArray(candidate?.markingScheme?.sections)
+      ? candidate.markingScheme.sections
+      : [];
+    const mergedMsSections = (fallbackPaper.markingScheme?.sections || []).map((fbMs, idx) => {
+      const matchedMs = aiMsSections[idx];
+      const rawItems: any[] = Array.isArray(matchedMs?.items) ? matchedMs.items : [];
+      const items = fbMs.items.map((fbItem, itemIdx) => {
+        const aiItem = rawItems.find((it) => String(it?.qNo || '').replace(/\D/g, '') === String(fbItem.qNo).replace(/\D/g, '')) || rawItems[itemIdx];
+        if (!aiItem || !aiItem.answer || !String(aiItem.answer).trim()) {
+          return fbItem;
+        }
+        return {
+          qNo: fbItem.qNo,
+          answer: String(aiItem.answer),
+          marks: fbItem.marks
+        };
+      });
+      return {
+        sectionId: fbMs.sectionId,
+        items
+      };
+    });
+
+    return {
+      title: candidate?.title || fallbackPaper.title,
+      grade: `Class ${cleanGrade}`,
+      displayGrade: `Class ${cleanGrade}`,
+      subjectCode: '048',
+      sessionLabel: 'Session 2026-27',
+      testType: testType || fallbackPaper.testType,
+      timeAllowed: isBoardPattern70 ? (timeAllowed || '3 Hours') : (timeAllowed || '1.5 Hours'),
+      maxMarks: isBoardPattern70 ? 70 : 35,
+      generalInstructions: fallbackPaper.generalInstructions,
+      sections: mergedSections,
+      markingScheme: {
+        header: candidate?.markingScheme?.header || fallbackPaper.markingScheme?.header || 'CBSE Physical Education (048) Marking Scheme (2026-27)',
+        sections: mergedMsSections
+      }
+    };
+  };
 
   try {
     const response = await callAIBase({
-      model: 'gemini-3.1-flash-lite',
-      contents: `Generate a Physical Education Question Paper (CBSE). 
-    Grade: ${grade}, Topic: ${topic}, 
-    Type: ${testType}, Time: ${timeAllowed}, Marks: ${maxMarks}, 
-    Language: ${language}.`,
+      model: 'gemini-4-hydrogen',
+      contents: `Generate a CBSE Physical Education (Subject Code 048) Question Paper strictly aligned to CBSE Sample Question Paper 2026-27.
+Grade: Class ${cleanGrade}, Selected Units & Context: ${topic},
+Exam Type: ${testType}, Time Allowed: ${timeAllowed}, Maximum Marks: ${isBoardPattern70 ? 70 : 35},
+Language: ${language}.`,
       config: {
-        thinkingConfig: { thinkingLevel: "LOW" },
-        maxOutputTokens: 8192,
-        systemInstruction: `You are an expert CBSE Physical Education Examiner for Subject Code 048. 
-      Be decisive and do not ask for clarification.
-      Create a professional question paper following standard CBSE 2025-26 educational patterns for Code 048.
-      
-      CRITICAL SYLLABUS INTEGRITY (MANDATORY):
-      - All questions, MCQs, case studies, and marking scheme answers MUST strictly belong to CBSE Physical Education (Code 048).
-      - Do NOT include questions on corporate business management, commerce, environmental law, or unrelated domains.
-      - Case studies MUST involve authentic sports situations (e.g., student fitness assessment, athletic injury first aid PRICE, tournament fixtures, biomechanics of sports moves, yoga for lifestyle diseases).
-      
-      ${maxMarks === 35 ? `
-      STRICT STRUCTURE FOR 35 MARKS:
-      Total 13 Questions (Strictly 35 Marks):
-      1. Section A: Q1 to Q6 (6 Questions) - 1 mark each, MCQs.
-      2. Section B: Q7 to Q9 (3 Questions) - 3 marks each, Short Answer.
-      3. Section C: Q10 to Q13 (4 Questions) - 5 marks each, Long Answer.
-      
-      CRITICAL: You MUST provide Exactly 13 questions. Use the 6-3-5 mark distribution to reach exactly 35 marks. 
-      ` : ''}
+        maxOutputTokens: isBoardPattern70 ? 16384 : 8192,
+        systemInstruction: `You are an expert CBSE Physical Education (Subject Code 048) Board Examiner for Session 2026-27.
+Be decisive and output strictly valid JSON matching the schema.
+Follow the CBSE Class ${cleanGrade} Physical Education (048) Sample Question Paper 2026-27 blueprint EXACTLY.
 
-      ${isCBSE12 && maxMarks === 70 ? `
-      STRICT STRUCTURE FOR 70 MARKS (CBSE CLASS 12 PHYSICAL EDUCATION - 048):
-      This EXAM MUST ALWAYS HAVE EXACTLY 37 QUESTIONS. DO NOT TRUNCATE. 
-      1. Section A: Q1 to Q18 (18 Questions) - 1 mark each, MCQs.
-      2. Section B: Q19 to Q24 (6 Questions) - 2 marks each, Very Short Answer.
-      3. Section C: Q25 to Q30 (6 Questions) - 3 marks each, Short Answer.
-      4. Section D: Q31 to Q33 (3 Questions) - 4 marks each (Case Studies with 4 sub-questions each).
-      5. Section E: Q34 to Q37 (4 Questions) - 5 marks each, Long Answer.
-      
-      CRITICAL: You MUST finish the JSON until question 37. If you are running out of tokens, keep the answers in the marking scheme very brief but finish all questions.
-      ` : ''}
-      
-      TOTAL QUESTIONS FOR 70 MARKS: 37.
-      TOTAL QUESTIONS FOR 35 MARKS: 13.
-      
-      CONTENT DISTRIBUTION:
-      - The user has selected multiple chapters (Units).
-      - You MUST distribute the questions proportionally across ALL chapters mentioned in the topic: ${topic}.
-      - Do NOT focus only on one chapter. Ensure a balanced coverage of the entire selected syllabus.
-      
-      MARKING SCHEME:
-      - You MUST generate a COMPLETE 'markingScheme' for EVERY SINGLE QUESTION from Q1 to Q37 (for 70 marks) or Q1 to Q13 (for 35 marks). 
-      - For Section A (MCQs) and Section D: Provide the correct option (A, B, C or D) and the text.
-      - For Short and Long Answers: Provide exhaustive point-wise answers and a clear marking breakdown.
-      - The Marking Scheme must be 100% complete and match the Question Paper numbers exactly.
-      `,
+CRITICAL SYLLABUS & DOMAIN RULES:
+- Every question, MCQ, Assertion-Reason item, Match-the-Following table, Case Study, and Marking Scheme value point MUST come strictly from CBSE Class ${cleanGrade} Physical Education (Code 048) chapters: ${topic}.
+- Distribute questions proportionally across ALL selected chapters.
+- Case studies MUST depict authentic school/sports scenarios (knockout/league fixtures, Khelo India fitness assessment, sports injury PRICE management, biomechanics/levers/Newton's laws, posture deformities, yoga asanas, female athlete triad, sports nutrition, CWSN Paralympic/Deaflympic events).
+- Set subjectCode="048" and sessionLabel="Session 2026-27".
+
+${isBoardPattern70 ? `
+STRICT CBSE SAMPLE QUESTION PAPER 2026-27 PATTERN (70 MARKS | 3 HOURS | 37 QUESTIONS | 5 SECTIONS):
+generalInstructions MUST match these 6 CBSE rules:
+1. The question paper consists of 5 sections and 37 questions.
+2. Section A consists of questions 1–18 carrying 1 mark each and is multiple choice questions. All questions are compulsory.
+3. Section B consists of questions 19–24 carrying 2 marks each and are very short answer types and should not exceed 60–90 words. Attempt any 5.
+4. Section C consists of questions 25–30 carrying 3 marks each and are short answer types and should not exceed 100–150 words. Attempt any 5.
+5. Section D consists of questions 31–33 carrying 4 marks each and are case studies. There is internal choice available.
+6. Section E consists of questions 34–37 carrying 5 marks each and are long answer types and should not exceed 200–300 words. Attempt any 3.
+
+EXACT SECTION BREAKDOWN (DO NOT TRUNCATE ANY QUESTION):
+- Section A (sectionId: "Section A", Q1 to Q18 — EXACTLY 18 MCQs, 1 mark each, all compulsory):
+  Include CBSE 2026-27 variety:
+  * Conceptual & application MCQs with 4 options (A, B, C, D)
+  * At least 2 Assertion (A) and Reason (R) questions using CBSE options:
+    (A) Both (A) and (R) are true and (R) is the correct explanation of (A).
+    (B) Both (A) and (R) are true, but (R) is not the correct explanation of (A).
+    (C) (A) is true, but (R) is false.
+    (D) (A) is false, but (R) is true.
+  * At least 2 Match List-I with List-II questions
+  * At least 1 Asana/Posture/Test identification question with 'visuallyImpairedAlternative' text for Visually Impaired Candidates
+- Section B (sectionId: "Section B", Q19 to Q24 — EXACTLY 6 Very Short Answer questions, 2 marks each, "Attempt any 5 questions (60–90 words each)")
+- Section C (sectionId: "Section C", Q25 to Q30 — EXACTLY 6 Short Answer questions, 3 marks each, "Attempt any 5 questions (100–150 words each)")
+- Section D (sectionId: "Section D", Q31 to Q33 — EXACTLY 3 Case Study questions, 4 marks each):
+  Each Case Study MUST provide 'caseStudyText' (rich sports scenario / data table / fixture), 'subQuestions' (EXACTLY 4 sub-questions of 1 mark each with 4 MCQ/short options, where sub-question 4 or the question includes an internal OR choice in 'internalChoice'), and 'visuallyImpairedAlternative' where visual/diagram/fixture reasoning appears.
+- Section E (sectionId: "Section E", Q34 to Q37 — EXACTLY 4 Long Answer questions, 5 marks each, "Attempt any 3 questions (200–300 words each)").
+` : `
+STRICT MINI-CBSE PATTERN FOR 35 MARKS UNIT TEST (1.5 HOURS | 15 QUESTIONS | 5 SECTIONS):
+- Section A (Q1 to Q6): 6 MCQs × 1 Mark = 6 Marks (All Compulsory; include 1 Assertion-Reason and 1 Match-the-Following).
+- Section B (Q7 to Q9): 3 Very Short Answer × 2 Marks = 6 Marks (60–90 words each).
+- Section C (Q10 to Q12): 3 Short Answer × 3 Marks = 9 Marks (100–150 words each).
+- Section D (Q13): 1 Case Study × 4 Marks = 4 Marks (caseStudyText + 4 subQuestions of 1 mark each with OR internal choice).
+- Section E (Q14 to Q15): 2 Long Answer × 5 Marks = 10 Marks (200–300 words each).
+`}
+
+MARKING SCHEME:
+- Generate a complete 'markingScheme' covering ALL 37 questions (or ALL 15 questions for 35 marks) in order with concise CBSE value points and mark split (e.g., 1+1, 1+1+1, 2+3).
+`,
         responseMimeType: "application/json",
         responseSchema: schema
       }
     });
     const parsed = safeParseJson(response.text || response);
     if (parsed && Array.isArray(parsed.sections) && parsed.sections.length > 0) {
-      return parsed;
+      return normalizeGeneratedPaper(parsed);
     }
   } catch (err) {
-    console.warn("AI test paper generation failed, deploying official CBSE test paper fallback:", err);
+    console.warn("AI test paper generation unavailable, serving CBSE 2026-27 pattern paper:", err);
   }
 
-  return buildTestPaperFallback(grade, topic, testType, timeAllowed, maxMarks, language);
+  return fallbackPaper;
 };
 
 export const explainBiomechanics = async (
@@ -2286,29 +2471,44 @@ export const explainBiomechanics = async (
   const safeSport = redactFreeTextPII(sport);
   const safeConcept = redactFreeTextPII(concept);
 
-  const response = await callAIBase({
-    model: 'gemini-3.7-flash',
-    contents: `Explain biomechanics concept '${safeConcept}' in '${safeSport}'. Language: ${language}.`,
-    config: {
-      thinkingConfig: { thinkingLevel: "LOW" },
-      systemInstruction: `Output JSON. Be decisive and do not ask for clarification. Explanation must be simple for school students. Include a visual analogy description. Language: ${language}.`,
-      responseMimeType: "application/json",
-      responseSchema: schema
+  try {
+    const response = await callAIBase({
+      model: 'gemini-3.7-flash',
+      contents: `Explain biomechanics concept '${safeConcept}' in '${safeSport}'. Language: ${language}.`,
+      config: {
+        thinkingConfig: { thinkingLevel: "LOW" },
+        systemInstruction: `Output JSON. Be decisive and do not ask for clarification. Explanation must be simple for school students. Include a visual analogy description. Language: ${language}.`,
+        responseMimeType: "application/json",
+        responseSchema: schema
+      }
+    });
+    const parsed = safeParseJson(response.text || response);
+    if (parsed && parsed.concept && parsed.explanation) {
+      return parsed;
     }
-  });
-  return safeParseJson(response.text || response);
+  } catch (err: any) {
+    console.warn("Live AI biomechanics explanation unavailable, serving structured fallback:", err?.message || err);
+  }
+  return buildBiomechanicsFallback(sport, concept, language);
 };
 
 export const getSportsRule = async (sport: string, query: string, language: Language) => {
-  const response = await callAIBase({
-    model: 'gemini-3.7-flash',
-    contents: `Rule Check: ${redactFreeTextPII(sport)}. Question: ${redactFreeTextPII(query)}. Language: ${language}`,
-    config: {
-      thinkingConfig: { thinkingLevel: "LOW" },
-      systemInstruction: `You are an expert official for global and Indian Sports (Kabaddi, Kho-Kho, Cricket, Football, Basketball, Tennis, Badminton, Athletics, Hockey, etc.). Be decisive and do not ask for clarification. Provide specific rule numbers if possible. Keep it concise. Language: ${language}.`,
+  try {
+    const response = await callAIBase({
+      model: 'gemini-3.7-flash',
+      contents: `Rule Check: ${redactFreeTextPII(sport)}. Question: ${redactFreeTextPII(query)}. Language: ${language}`,
+      config: {
+        thinkingConfig: { thinkingLevel: "LOW" },
+        systemInstruction: `You are an expert official for global and Indian Sports (Kabaddi, Kho-Kho, Cricket, Football, Basketball, Tennis, Badminton, Athletics, Hockey, etc.). Be decisive and do not ask for clarification. Provide specific rule numbers if possible. Keep it concise. Language: ${language}.`,
+      }
+    });
+    if (response?.text && String(response.text).trim()) {
+      return String(response.text);
     }
-  });
-  return response.text;
+  } catch (err: any) {
+    console.warn("Live AI sports rule lookup unavailable, serving standard reference guide:", err?.message || err);
+  }
+  return buildSportsRuleFallback(sport, query);
 };
 
 export const generateParentLetter = async (
@@ -2324,39 +2524,43 @@ export const generateParentLetter = async (
   const safePurpose = redactFreeTextPII(purpose, studentName) || 'Physical Education Progress Update';
   const safeDetails = redactFreeTextPII(details, studentName) || 'Regular semester PE and fitness evaluation';
 
-  const response = await callAIBase({
-    model: 'gemini-3.7-flash',
-    contents: `Generate a professional parent letter template. 
-    Purpose: ${safePurpose}, 
-    Context: ${safeDetails}, 
-    Language: ${language}.`,
-    config: {
-      thinkingConfig: { thinkingLevel: "LOW" },
-      systemInstruction: `You are a professional Physical Education Teacher and School Administrator. 
-      Write a formal, polite, and professional letter to a parent. 
-      The letter should follow a standard school communication format:
-      - Date
-      - Salutation (Dear Parent/Guardian of {{STUDENT_NAME}})
-      - Clear subject line
-      - Body text clearly explaining the purpose: ${safePurpose}
-      - Include specific details if provided: ${safeDetails}
-      - Professional closing (Sincerely, {{TEACHER_NAME}})
-      Language: ${language}. 
-      Ensure the tone is supportive and professional.
-      Use exactly {{STUDENT_NAME}} for the student name placeholder and {{TEACHER_NAME}} for the teacher name placeholder.`,
-    }
-  });
+  try {
+    const response = await callAIBase({
+      model: 'gemini-3.7-flash',
+      contents: `Generate a professional parent letter template. 
+      Purpose: ${safePurpose}, 
+      Context: ${safeDetails}, 
+      Language: ${language}.`,
+      config: {
+        thinkingConfig: { thinkingLevel: "LOW" },
+        systemInstruction: `You are a professional Physical Education Teacher and School Administrator. 
+        Write a formal, polite, and professional letter to a parent. 
+        The letter should follow a standard school communication format:
+        - Date
+        - Salutation (Dear Parent/Guardian of {{STUDENT_NAME}})
+        - Clear subject line
+        - Body text clearly explaining the purpose: ${safePurpose}
+        - Include specific details if provided: ${safeDetails}
+        - Professional closing (Sincerely, {{TEACHER_NAME}})
+        Language: ${language}. 
+        Ensure the tone is supportive and professional.
+        Use exactly {{STUDENT_NAME}} for the student name placeholder and {{TEACHER_NAME}} for the teacher name placeholder.`,
+      }
+    });
 
-  const rawText = (response?.text || '').trim();
-  if (!rawText) {
-    throw new Error('The AI service returned an empty letter draft. Please try again.');
+    const rawText = (response?.text || '').trim();
+    if (rawText) {
+      // Fill in the actual names locally on the device without sending student identifiers in template fields
+      return rawText
+        .replace(/\{\{STUDENT_NAME\}\}/g, studentName || 'Student')
+        .replace(/\{\{TEACHER_NAME\}\}/g, teacherName || 'Physical Education Teacher')
+        .replace(/\[Student Name\]/gi, studentName || 'Student')
+        .replace(/\[Teacher Name\]/gi, teacherName || 'Physical Education Teacher');
+    }
+  } catch (err: any) {
+    console.warn("Live AI parent letter draft unavailable, using formatted school letter template:", err?.message || err);
   }
-  // Fill in the actual names locally on the device without sending student identifiers in template fields
-  return rawText
-    .replace(/\{\{STUDENT_NAME\}\}/g, studentName || 'Student')
-    .replace(/\{\{TEACHER_NAME\}\}/g, teacherName || 'Physical Education Teacher')
-    .replace(/\[Student Name\]/gi, studentName || 'Student')
-    .replace(/\[Teacher Name\]/gi, teacherName || 'Physical Education Teacher');
+  return buildParentLetterFallback(studentName, teacherName, safePurpose, safeDetails);
 };
 
 export interface WeeklyAcademicPlanRow {
@@ -2419,12 +2623,13 @@ export const generateWeeklyAcademicPlan = async (
   const safeWeekNo = redactFreeTextPII(weekNo);
   const safeWeekOf = redactFreeTextPII(weekOf);
 
-  const response = await callAIBase({
-    model: 'gemini-3.7-flash',
-    contents: `Generate a Weekly Academic Planner for class ${safeClassLabel}, week number ${safeWeekNo}, week range ${safeWeekOf} on the topic of "${safeTopic}". Split the physical education or sport skill of "${safeTopic}" into 3 to 4 sequential weekly sessions or sub-concepts. Language: ${language}.`,
-    config: {
-      thinkingConfig: { thinkingLevel: "LOW" },
-      systemInstruction: `You are a curriculum director and Physical Education expert in an elite school. Your task is to generate a comprehensive, highly specific, and beautifully structured Weekly Academic Planner that splits the requested sport skill/topic into 3 to 4 sequential, actionable sessions (lessons/classes) during that week.
+  try {
+    const response = await callAIBase({
+      model: 'gemini-3.7-flash',
+      contents: `Generate a Weekly Academic Planner for class ${safeClassLabel}, week number ${safeWeekNo}, week range ${safeWeekOf} on the topic of "${safeTopic}". Split the physical education or sport skill of "${safeTopic}" into 3 to 4 sequential weekly sessions or sub-concepts. Language: ${language}.`,
+      config: {
+        thinkingConfig: { thinkingLevel: "LOW" },
+        systemInstruction: `You are a curriculum director and Physical Education expert in an elite school. Your task is to generate a comprehensive, highly specific, and beautifully structured Weekly Academic Planner that splits the requested sport skill/topic into 3 to 4 sequential, actionable sessions (lessons/classes) during that week.
 Columns required for each session:
 - subject: e.g. "Physical Education"
 - concept: E.g., for basketball, split it into specific aspects like "Dribbling Stance & Fingertip Control", "Low and High Dribbles", or "In-motion Dribble Sprints"
@@ -2435,18 +2640,21 @@ Columns required for each session:
 - test: micro assessment (e.g., complete 30 dribbles without look, timed 20-meter ball-control sprint)
 - additionalRemarks: e.g., proper attire mandatory, stay hydrated, use standard court safety spaces
 Make sure descriptions are realistic, detailed, and professional. Language: ${language}.`,
-      responseMimeType: "application/json",
-      responseSchema: schema
-    }
-  });
+        responseMimeType: "application/json",
+        responseSchema: schema
+      }
+    });
 
-  const parsed = safeParseJson(response.text || response);
-  if (parsed && typeof parsed === 'object') {
-    return {
-      ...parsed,
-      section: section || parsed.section || ''
-    };
+    const parsed = safeParseJson(response.text || response);
+    if (parsed && typeof parsed === 'object' && Array.isArray(parsed.rows) && parsed.rows.length > 0) {
+      return {
+        ...parsed,
+        section: section || parsed.section || ''
+      };
+    }
+  } catch (err: any) {
+    console.warn("Live AI weekly plan unavailable, serving tailored weekly template:", err?.message || err);
   }
-  return parsed;
+  return buildWeeklyAcademicPlanFallback(classLabel, section, weekNo, weekOf, topic);
 };
 

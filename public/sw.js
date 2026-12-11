@@ -1,8 +1,7 @@
-// Smart PE India - Service Worker for Outdoor Offline Field Mode
-const CACHE_NAME = 'smartpe-v1-cache';
+// SmartPE India - Service Worker for Outdoor Offline Field Mode
+const CACHE_NAME = 'smartpeindia-v2-cache';
 const PRECACHE_ASSETS = [
   '/',
-  '/index.html',
   '/robots.txt',
   '/sitemap.xml'
 ];

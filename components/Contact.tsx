@@ -2,10 +2,13 @@ import React, { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Mail, CheckCircle2, MessageSquare, AlertCircle, FileText, Send, HelpCircle, Loader2 } from 'lucide-react';
 import { BRAND_EMAILS } from '../types';
-import { reportUserFeedback } from '../services/telemetryService.ts';
+import { reportUserFeedback, sendPrivateSupportMessage } from '../services/telemetryService.ts';
 import { auth } from '../services/firebase.ts';
 import { submitTeacherFeedback } from '../services/superAdminService.ts';
 import { toast } from '../services/toast.ts';
+import { PageEditorialGuide } from './seo/PageEditorialGuide.tsx';
+import { PAGE_EDITORIAL_GUIDES } from './seo/pageGuidesData.ts';
+import { DualActionButtons } from './SiteNavigation.tsx';
 
 interface ContactProps {
   onNavigate?: (tab: any) => void;
@@ -37,16 +40,26 @@ const Contact: React.FC<ContactProps> = ({ onNavigate }) => {
     e.preventDefault();
     setIsSubmitting(true);
     try {
-      await reportUserFeedback(
-        formData.message.trim(),
-        formData.senderEmail.trim(),
-        {
-          name: formData.name.trim(),
+      await Promise.all([
+        sendPrivateSupportMessage({
+          senderName: formData.name.trim(),
+          senderContact: formData.senderEmail.trim(),
           schoolName: formData.schoolName.trim(),
           topic: formData.topic,
-          module: 'Contact Page'
-        }
-      );
+          message: formData.message.trim(),
+          channel: 'contact'
+        }),
+        reportUserFeedback(
+          formData.message.trim(),
+          formData.senderEmail.trim(),
+          {
+            name: formData.name.trim(),
+            schoolName: formData.schoolName.trim(),
+            topic: formData.topic,
+            module: 'Contact Page'
+          }
+        ).catch(() => null)
+      ]);
       if (auth.currentUser) {
         await submitTeacherFeedback({
           category: formData.topic,
@@ -81,38 +94,39 @@ const Contact: React.FC<ContactProps> = ({ onNavigate }) => {
     }
   };
 
+  const navigateSafe = onNavigate || (() => {});
+
   return (
-    <div className="space-y-16 pb-32 overflow-x-hidden">
+    <div className="space-y-12 pb-16 overflow-x-hidden">
       {/* Contact Hero Segment */}
-      <section className="relative rounded-[2.5rem] md:rounded-[4rem] bg-white border-4 border-slate-900 p-8 md:p-20 shadow-[12px_12px_0px_0px_rgba(10,28,42,1)] overflow-hidden">
-        <div className="absolute top-0 right-0 w-96 h-96 bg-amber-500/10 rounded-full blur-[100px] -mr-48 -mt-48 pointer-events-none"></div>
-        
-        <div className="relative z-10 max-w-4xl space-y-6">
-          <span className="px-4 py-1.5 bg-amber-500/10 border-2 border-orange-500/20 rounded-full text-xs font-black uppercase text-[#FF6B00] tracking-widest inline-block">
-            Support & Collaboration
-          </span>
-          <h1 className="text-4xl sm:text-6xl md:text-7xl font-black text-slate-900 tracking-tighter leading-[0.9] uppercase">
-            Talk to a <br className="hidden sm:block" />
-            <span className="text-[#FF6B00]">real educator</span>.
+      <header className="bg-[#0A1931] text-white rounded-2xl border-2 border-[#D4AF37] p-6 sm:p-10 lg:p-12 overflow-hidden">
+        <div className="max-w-4xl space-y-5">
+          <p className="text-xs font-extrabold uppercase tracking-wider text-[#D4AF37]">
+            SmartPE India · PLAN SMARTER. TEACH BETTER. · Direct Educator Support
+          </p>
+          <h1 className="text-2xl sm:text-4xl lg:text-5xl font-black text-white tracking-tight font-display">
+            Contact SmartPE India - Book Free School Pilot &amp; Support
           </h1>
-          <p className="text-base sm:text-lg md:text-xl text-slate-600 max-w-3xl leading-relaxed font-semibold">
-            Whether you're a PE teacher with a question, a principal looking to roll this out across a school, or a colleague who spotted a bug — your message goes straight to the educator who builds and maintains the platform.
+          <p className="text-sm sm:text-base text-slate-200 max-w-3xl leading-relaxed font-medium">
+            Whether you are a PE teacher with a question, a Principal looking to launch a 1-Term Free Pilot across a CBSE school, or a colleague requesting a feature — your message goes directly to L Samy, PE Teacher, 15+ years, Founder and Physical Education Lead.
           </p>
 
-          <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 pt-4">
+          <DualActionButtons onNavigate={navigateSafe} className="pt-1" />
+
+          <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 pt-2">
             <a 
               href={`mailto:${BRAND_EMAILS.contact}`}
-              className="px-6 py-4 bg-[#0A1C2A] text-white rounded-2xl font-black text-xs uppercase tracking-widest border-2 border-slate-900 hover:bg-slate-800 transition-all shadow-[4px_4px_0px_0px_rgba(255,107,0,0.2)] flex items-center gap-3"
+              className="min-h-[44px] px-5 py-3 bg-white/10 text-white rounded-xl font-bold text-xs uppercase tracking-wider border border-white/25 hover:bg-white/20 transition-all flex items-center gap-2.5"
             >
-              <Mail size={18} className="text-[#FF6B00]" />
+              <Mail size={16} className="text-[#D4AF37]" />
               <span>{BRAND_EMAILS.contact}</span>
             </a>
-            <span className="text-xs font-black uppercase tracking-widest text-slate-400">
-              ⚡ Typical response within 12 working hours
+            <span className="text-xs font-bold uppercase tracking-wider text-[#D4AF37]">
+              Typical response within 12 working hours
             </span>
           </div>
         </div>
-      </section>
+      </header>
 
       {/* Grid of Reasons to Write */}
       <section className="space-y-8">
@@ -160,7 +174,7 @@ const Contact: React.FC<ContactProps> = ({ onNavigate }) => {
               <div className="pt-4 border-t border-slate-100 mt-6 flex items-center justify-between">
                 <span className="text-[11px] font-bold text-slate-400">{item.email}</span>
                 <a 
-                  href={`mailto:${item.email}?subject=[smartpeindia] ${item.title}`}
+                  href={`mailto:${item.email}?subject=[SmartPE India] ${item.title}`}
                   className="text-xs font-black text-[#FF6B00] hover:text-[#005BFF] transition-colors uppercase tracking-wider inline-flex items-center gap-1.5"
                 >
                   <span>Email</span>
@@ -180,7 +194,7 @@ const Contact: React.FC<ContactProps> = ({ onNavigate }) => {
             <span className="text-[10px] font-black uppercase text-[#FF6B00] tracking-widest">FEEDBACK & ACCIDENT REPORTS</span>
             <h3 className="text-2xl md:text-3xl font-black uppercase tracking-tight">Found a glitch? Tell us — we fix fast.</h3>
             <p className="text-slate-300 text-xs font-medium max-w-xl">
-              smartpeindia is built and maintained by a senior educator who ships product daily. There is no support ticket queue, no third-party contractor handover — your report goes right to the creator.
+              SmartPE India is built and maintained by a senior educator who ships product daily. There is no support ticket queue, no third-party contractor handover — your report goes right to the creator.
             </p>
           </div>
 
@@ -193,7 +207,7 @@ const Contact: React.FC<ContactProps> = ({ onNavigate }) => {
                   required
                   value={formData.name}
                   onChange={e => setFormData({...formData, name: e.target.value})}
-                  placeholder="L. Samy"
+                  placeholder="L Samy"
                   className="w-full bg-white/5 border-2 border-white/15 focus:border-[#FF6B00] rounded-xl px-4 py-3 text-sm text-white outline-none transition-colors"
                 />
               </div>
@@ -311,8 +325,8 @@ const Contact: React.FC<ContactProps> = ({ onNavigate }) => {
         <div className="space-y-4">
           {[
             {
-              q: "Is smartpeindia really free?",
-              a: "Yes — the core toolkit including physical fitness calculators, lesson builders, and progression lists is 100% free for all PE teachers. Premium administration plans fund our databases, meaning teachers never see ads."
+              q: "Is SmartPE India really free?",
+              a: "Yes — the core toolkit including physical fitness calculators, lesson builders, and progression lists is 100% free for all PE teachers. Optional school workspace plans fund our databases, meaning teachers never see ads."
             },
             {
               q: "How fast will I get a reply?",
@@ -320,11 +334,11 @@ const Contact: React.FC<ContactProps> = ({ onNavigate }) => {
             },
             {
               q: "Who handles support?",
-              a: "L. Samy — the founder and active physical educator. This means you do not speak with outsourced technical support agents; you speak with the physical educator who writes every line of our codebase."
+              a: "L Samy, PE Teacher, 15+ years, Founder and Physical Education Lead. You speak directly with an active CBSE physical educator rather than an outsourced ticket queue."
             },
             {
               q: "Can my school roll this out department-wide?",
-              a: `Absolutely! Contact us at ${BRAND_EMAILS.contact} with your school's name, board type (CBSE/ICSE/State), and estimated student count. We will help you initialize school directories and student testing profiles.`
+              a: `Absolutely! Contact us at ${BRAND_EMAILS.contact} with your school's name, board type (CBSE/ICSE/State), and estimated student count to start a Free 1-Term School Pilot.`
             }
           ].map((faq, idx) => (
             <div 
@@ -340,6 +354,12 @@ const Contact: React.FC<ContactProps> = ({ onNavigate }) => {
           ))}
         </div>
       </section>
+
+      <PageEditorialGuide
+        guide={PAGE_EDITORIAL_GUIDES.contact}
+        onNavigate={navigateSafe}
+        showHeroHeader={false}
+      />
     </div>
   );
 };

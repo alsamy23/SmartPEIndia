@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Helmet } from 'react-helmet-async';
-import { SEOConfig, DEFAULT_SEO_CONFIG, loadSEOConfig } from '../services/seoService.ts';
+import { SEOConfig, DEFAULT_SEO_CONFIG, loadSEOConfig, CANONICAL_ORIGIN } from '../services/seoService.ts';
+import { PAGE_EDITORIAL_GUIDES } from './seo/pageGuidesData.ts';
 
 interface SEOHeadProps {
   activeTab?: string;
@@ -8,6 +9,8 @@ interface SEOHeadProps {
   customDescription?: string;
   schoolId?: string;
 }
+
+const DUPLICATE_HOME_PATHS = new Set(['/home', '/index', '/index.html', '/dashboard']);
 
 export const SEOHead: React.FC<SEOHeadProps> = ({
   activeTab = 'dashboard',
@@ -25,9 +28,10 @@ export const SEOHead: React.FC<SEOHeadProps> = ({
       }
     });
 
-    const handleUpdated = (e: any) => {
-      if (e.detail) {
-        setConfig(e.detail);
+    const handleUpdated = (e: Event) => {
+      const customEvent = e as CustomEvent<SEOConfig>;
+      if (customEvent.detail) {
+        setConfig(customEvent.detail);
       }
     };
 
@@ -38,167 +42,185 @@ export const SEOHead: React.FC<SEOHeadProps> = ({
     };
   }, [schoolId]);
 
-  // Determine route override
-  const routeOverride = config.routeOverrides?.[activeTab] || {};
+  const routeOverride = config.routeOverrides?.[activeTab] || DEFAULT_SEO_CONFIG.routeOverrides[activeTab] || {};
+  const currentPathname = typeof window !== 'undefined' ? window.location.pathname.toLowerCase() : '/';
+  const isDuplicateHome = DUPLICATE_HOME_PATHS.has(currentPathname);
 
-  // Build clean base canonical domain prioritizing smartpeindia.app
-  const rawBaseDomain = config.canonicalUrl || 'https://smartpeindia.app/';
-  const baseDomain = rawBaseDomain.endsWith('/') ? rawBaseDomain : `${rawBaseDomain}/`;
+  const subPath = isDuplicateHome
+    ? '/'
+    : routeOverride.canonicalPath || (activeTab === 'dashboard' ? '/' : `/${activeTab}`);
+  const normalizedSubPath = subPath === '/' ? '/' : subPath.startsWith('/') ? subPath : `/${subPath}`;
+  const canonicalFullUrl = `${CANONICAL_ORIGIN}${normalizedSubPath}`;
 
-  // Determine relative canonical path for current route
-  const subPath = routeOverride.canonicalPath || (activeTab === 'dashboard' ? '' : `#${activeTab}`);
-  const cleanSubPath = subPath.startsWith('/') ? subPath.slice(1) : subPath;
-  const canonicalFullUrl = `${baseDomain}${cleanSubPath}`;
-
-  // Determine Page Title
-  const prefix = config.metaTitlePrefix || 'Smart PE India';
   const pageTitlePart = customTitle || routeOverride.title;
   let fullTitle: string;
   if (!pageTitlePart) {
-    fullTitle = `${prefix} | PE Digital Platform for Indian Schools`;
-  } else if (pageTitlePart.includes(prefix) || pageTitlePart.includes('Smart PE India')) {
+    fullTitle = 'SmartPE India - Your Digital PE Department | PLAN SMARTER. TEACH BETTER.';
+  } else if (pageTitlePart.includes('SmartPE India')) {
     fullTitle = pageTitlePart;
   } else {
-    fullTitle = `${prefix} | ${pageTitlePart}`;
+    fullTitle = `${pageTitlePart} | SmartPE India`;
   }
 
-  // Update browser document.title for instant feedback during navigation
+  const metaDescription = customDescription || routeOverride.description || config.metaDescription;
+  const keywords = routeOverride.keywords ? `${routeOverride.keywords}, ${config.keywords}` : config.keywords;
+  const ogTitle = routeOverride.ogTitle || fullTitle;
+  const ogDescription = routeOverride.ogDescription || metaDescription;
+  const ogImage = routeOverride.ogImage || `${CANONICAL_ORIGIN}/logo.png`;
+
+  const isPrivateTab = [
+    'school-students',
+    'school-results',
+    'school-admin',
+    'logs',
+    'fitness-reports',
+    'school-teams',
+    'super-admin-dashboard',
+    'brand-welcome'
+  ].includes(activeTab);
+
+  const robotsSetting = !isPrivateTab && config.allowCrawling ? 'index, follow' : 'noindex, nofollow';
+
+  // Ensure strictly single canonical/meta tags in <head> and immediate title sync
   useEffect(() => {
+    if (typeof document === 'undefined') return;
     if (fullTitle) {
       document.title = fullTitle;
     }
-  }, [fullTitle]);
+    // Remove any leftover static non-Helmet canonical tags so strictly 1 canonical exists
+    const canonicalNodes = document.querySelectorAll('link[rel="canonical"]');
+    canonicalNodes.forEach((node) => {
+      if (!node.hasAttribute('data-rh')) {
+        node.remove();
+      }
+    });
+  }, [fullTitle, canonicalFullUrl]);
 
-  // Determine Meta Description
-  const metaDescription = customDescription || routeOverride.description || config.metaDescription;
+  const guideForPage = PAGE_EDITORIAL_GUIDES[activeTab];
+  const defaultHomeFaqs = [
+    {
+      question: 'What is SmartPE India?',
+      answer:
+        'SmartPE India is Your Digital PE Department for CBSE schools in India. Built by L Samy (PE Teacher, 15+ years), it lets PE Teachers, HODs, and Principals generate lesson plans in 60 seconds, run Khelo India fitness calculations, score Class 11-12 30-mark practicals, and create inspection-ready reports.'
+    },
+    {
+      question: 'How does SmartPE India support CBSE Health & Physical Education (HPE + SEWA)?',
+      answer:
+        'SmartPE India aligns daily lesson plans and term records with CBSE HPE Strands 1 to 4 (Games & Sports, Health & Fitness, SEWA, and Health Cards) as well as Class 11 and 12 30-mark practical award sheets.'
+    },
+    {
+      question: 'Can schools test the Khelo India Calculator and Lesson Planner for free?',
+      answer:
+        'Yes. PE teachers can try 1 free lesson plan and calculate BMI, 50m dash, and 600m run percentiles free on SmartPE India, and schools can activate a Free 1-Term Pilot across their whole PE department.'
+    },
+    {
+      question: 'Does SmartPE India create inspection-ready reports for CBSE Principals?',
+      answer:
+        'Yes. The Principal Dashboard aggregates fitness coverage, CBSE 30-mark practical status, and HPE strand records into 1-click printable PDF and CSV inspection summaries.'
+    },
+    {
+      question: 'Is SmartPE India a payment, recharge, or wallet app?',
+      answer:
+        'No. SmartPE India is a Physical Education platform for schools. Not a payment, recharge or wallet app.'
+    }
+  ];
 
-  // Determine Keywords
-  const keywords = routeOverride.keywords 
-    ? `${routeOverride.keywords}, ${config.keywords}`
-    : config.keywords;
+  const faqEntities = (guideForPage?.faqs || defaultHomeFaqs).map((item) => ({
+    '@type': 'Question',
+    name: item.question,
+    acceptedAnswer: {
+      '@type': 'Answer',
+      text: item.answer
+    }
+  }));
 
-  // Determine Social OG Tags
-  const ogTitle = routeOverride.ogTitle || pageTitlePart || config.socialTitle || fullTitle;
-  const ogDescription = routeOverride.ogDescription || metaDescription || config.socialDescription;
-  const ogImage = routeOverride.ogImage || config.socialImageUrl;
-
-  // Determine Crawling Robots: strictly disallow indexing of private student/school dashboards
-  const isPrivateTab = [
-    'school-students', 
-    'school-results', 
-    'school-admin', 
-    'logs', 
-    'fitness-reports', 
-    'school-teams'
-  ].includes(activeTab);
-
-  const robotsSetting = (!isPrivateTab && config.allowCrawling) ? 'index, follow' : 'noindex, nofollow';
-
-  // Dynamic Schema.org structured data based on route
   const structuredData = {
-    "@context": "https://schema.org",
-    "@graph": [
+    '@context': 'https://schema.org',
+    '@graph': [
       {
-        "@type": "Organization",
-        "@id": "https://smartpeindia.app/#organization",
-        "name": "SmartPE India",
-        "url": "https://smartpeindia.app/",
-        "logo": {
-          "@type": "ImageObject",
-          "url": "https://smartpeindia.app/logo.png"
+        '@type': 'Organization',
+        '@id': `${CANONICAL_ORIGIN}/#organization`,
+        name: 'SmartPE India',
+        slogan: 'PLAN SMARTER. TEACH BETTER.',
+        url: `${CANONICAL_ORIGIN}/`,
+        logo: {
+          '@type': 'ImageObject',
+          url: `${CANONICAL_ORIGIN}/logo.png`,
+          caption: 'SmartPE India Logo - Plan Smarter Teach Better'
         },
-        "description": "Digital Physical Education Platform and Sports Management System for Indian Schools."
+        founder: {
+          '@type': 'Person',
+          name: 'L Samy',
+          jobTitle: 'PE Teacher, 15+ years, Founder and Physical Education Lead'
+        },
+        description:
+          'SmartPE India is Your Digital PE Department for CBSE schools in India. SmartPE India is a Physical Education platform for schools. Not a payment, recharge or wallet app.'
       },
       {
-        "@type": "WebSite",
-        "@id": "https://smartpeindia.app/#website",
-        "url": "https://smartpeindia.app/",
-        "name": "SmartPE India",
-        "description": "Digital Physical Education Platform for Indian Schools",
-        "publisher": {
-          "@id": "https://smartpeindia.app/#organization"
+        '@type': 'WebSite',
+        '@id': `${CANONICAL_ORIGIN}/#website`,
+        url: `${CANONICAL_ORIGIN}/`,
+        name: 'SmartPE India',
+        description: 'Your Digital PE Department — PLAN SMARTER. TEACH BETTER.',
+        publisher: {
+          '@id': `${CANONICAL_ORIGIN}/#organization`
         }
       },
       {
-        "@type": "SoftwareApplication",
-        "@id": "https://smartpeindia.app/#software",
-        "name": "SmartPE India",
-        "applicationCategory": "EducationalApplication",
-        "operatingSystem": "All",
-        "offers": {
-          "@type": "Offer",
-          "price": "0",
-          "priceCurrency": "INR"
-        },
-        "description": "Physical education management system for Indian schools to plan PE lessons, track student fitness, conduct Khelo India assessments, and manage PE department records."
+        '@type': 'FAQPage',
+        mainEntity: faqEntities
       },
-      ...(cleanSubPath ? [{
-        "@type": "BreadcrumbList",
-        "itemListElement": [
-          {
-            "@type": "ListItem",
-            "position": 1,
-            "name": "Home",
-            "item": "https://smartpeindia.app/"
-          },
-          {
-            "@type": "ListItem",
-            "position": 2,
-            "name": fullTitle,
-            "item": canonicalFullUrl
-          }
-        ]
-      }] : [])
+      ...(normalizedSubPath !== '/'
+        ? [
+            {
+              '@type': 'BreadcrumbList',
+              itemListElement: [
+                {
+                  '@type': 'ListItem',
+                  position: 1,
+                  name: 'Home',
+                  item: `${CANONICAL_ORIGIN}/`
+                },
+                {
+                  '@type': 'ListItem',
+                  position: 2,
+                  name: fullTitle,
+                  item: canonicalFullUrl
+                }
+              ]
+            }
+          ]
+        : [])
     ]
   };
 
   return (
     <Helmet>
-      {/* Title */}
       <title>{fullTitle}</title>
-
-      {/* Basic Meta Tags */}
       <meta name="description" content={metaDescription} />
       <meta name="keywords" content={keywords} />
-      <meta name="author" content={config.author || 'SmartPE India'} />
+      <meta name="author" content="L Samy, Founder and Physical Education Lead, SmartPE India" />
       <meta name="robots" content={robotsSetting} />
       <meta name="googlebot" content={robotsSetting} />
 
-      {/* Canonical Link */}
       <link rel="canonical" href={canonicalFullUrl} />
 
-      {/* Favicon & Brand Icons for Google Search & Browsers */}
-      <link rel="shortcut icon" href="/favicon.ico" />
-      <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-      <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48x48.png" />
-      <link rel="icon" type="image/png" sizes="96x96" href="/favicon-96x96.png" />
-      <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
-      <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png" />
-      <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
-      <link rel="icon" type="image/png" sizes="512x512" href="/icon-512.png" />
-      <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
-      <link rel="manifest" href="/site.webmanifest" />
-      <meta name="theme-color" content="#0D2B52" />
-
-      {/* Open Graph / Facebook / WhatsApp Tags */}
-      <meta property="og:site_name" content={config.siteName || 'SmartPE India'} />
+      <meta name="theme-color" content="#0A1931" />
+      <meta property="og:site_name" content="SmartPE India" />
       <meta property="og:type" content="website" />
       <meta property="og:title" content={ogTitle} />
       <meta property="og:description" content={ogDescription} />
-      <meta property="og:image" content={ogImage || 'https://smartpeindia.app/logo.png'} />
+      <meta property="og:image" content={ogImage} />
+      <meta property="og:image:alt" content="SmartPE India Logo - Plan Smarter Teach Better" />
       <meta property="og:url" content={canonicalFullUrl} />
 
-      {/* Twitter Cards */}
       <meta name="twitter:card" content="summary_large_image" />
-      <meta name="twitter:site" content={config.twitterHandle || '@smartpeindia'} />
+      <meta name="twitter:site" content="@smartpeindia" />
       <meta name="twitter:title" content={ogTitle} />
       <meta name="twitter:description" content={ogDescription} />
-      <meta name="twitter:image" content={ogImage || 'https://smartpeindia.app/logo.png'} />
+      <meta name="twitter:image" content={ogImage} />
 
-      {/* Structured Data JSON-LD */}
-      <script type="application/ld+json">
-        {JSON.stringify(structuredData)}
-      </script>
+      <script type="application/ld+json">{JSON.stringify(structuredData)}</script>
     </Helmet>
   );
 };

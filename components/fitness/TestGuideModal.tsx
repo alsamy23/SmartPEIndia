@@ -276,7 +276,7 @@ export const TestGuideModal: React.FC<TestGuideModalProps> = ({ test, categoryNa
                 <span>2. Execution Method & Testing Procedure</span>
               </div>
               <span className="text-[10px] font-black uppercase px-2.5 py-0.5 bg-slate-100 text-slate-700 rounded-md">
-                Official CBSE Standards
+                CBSE-Aligned Protocol
               </span>
             </div>
 
@@ -304,7 +304,7 @@ export const TestGuideModal: React.FC<TestGuideModalProps> = ({ test, categoryNa
                   ? (categoryName?.includes('Senior') || categoryName?.includes('11') || categoryName?.includes('12')
                       ? '60 Seconds (1 Min CBSE Board)'
                       : categoryName?.includes('Middle') || categoryName?.includes('6') || categoryName?.includes('7') || categoryName?.includes('8')
-                        ? '30 Seconds (Official Khelo India)'
+                        ? '30 Seconds (Khelo India Protocol)'
                         : '30s Khelo India / 60s CBSE')
                   : (test.duration || 'Standard Trial')}
               </p>

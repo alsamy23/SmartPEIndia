@@ -348,7 +348,7 @@ export const VoiceTranscribeButton: React.FC<VoiceTranscribeButtonProps> = ({
                 <span>Microphone Permission Request</span>
               </div>
               <p className="text-xs text-slate-700 leading-relaxed font-medium">
-                SmartPE uses your microphone to transcribe your speech into text. Click below to allow microphone access in your browser.
+                SmartPE India uses your microphone to transcribe your speech into text. Click below to allow microphone access in your browser.
               </p>
 
               <div className="flex flex-wrap items-center gap-2 pt-1">

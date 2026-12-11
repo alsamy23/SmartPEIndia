@@ -320,7 +320,7 @@ export function getDescriptiveFieldInfo(
         label: 'Partial Curl-Up Reps (30s KIFT / 60s CBSE)',
         shortLabel: 'Reps (30s/60s)',
         placeholder: 'e.g. 22 (30s) or 36 (60s)',
-        hint: 'Secondary PE Protocol: Count valid curl-ups sliding fingers 10cm forward (30s Official Khelo India / 60s CBSE Cadence)',
+        hint: 'Secondary PE Protocol: Count valid curl-ups sliding fingers 10cm forward (30s Khelo India / 60s CBSE Cadence)',
         unitBadge: 'Reps (30s/60s)'
       };
     } else if (isMiddleSchool) {
@@ -328,7 +328,7 @@ export function getDescriptiveFieldInfo(
         label: 'Partial Curl-Up Repetitions (30s Timed)',
         shortLabel: 'Reps (30s)',
         placeholder: 'e.g. 18 reps in 30s',
-        hint: 'Official Khelo India 30-Second Protocol: Count total valid repetitions in 30 seconds sliding fingers across 10cm strip',
+        hint: 'Khelo India 30-Second Protocol: Count total valid repetitions in 30 seconds sliding fingers across 10cm strip',
         unitBadge: 'Reps (30s)'
       };
     }
@@ -337,7 +337,7 @@ export function getDescriptiveFieldInfo(
       label: 'Curl-Up Repetitions (30s KIFT / 60s CBSE)',
       shortLabel: 'Reps (30s/60s)',
       placeholder: 'e.g. 18 reps (30s) or 32 (60s)',
-      hint: 'Count total valid partial curl-ups (Official Khelo India: 30 seconds; CBSE Board: 60s cadence)',
+      hint: 'Count total valid partial curl-ups (Khelo India: 30 seconds; CBSE Board: 60s cadence)',
       unitBadge: 'Reps'
     };
   }

@@ -539,7 +539,7 @@ export const AGE_CATEGORY_BENCHMARKS: Record<CoachingAgeCategory, AgeCategoryBen
     standardAuthority: 'Sports Authority of India (SAI) & Khelo India U-14 Youth Academy Standards',
     focusAreas: ['Match-pace technical execution', 'Tactical systems & off-ball running', 'Anaerobic threshold & core power', 'Mental resilience in matches'],
     evaluationPillars: { technicalWeight: 35, tacticalWeight: 30, physicalWeight: 20, behaviourWeight: 15 },
-    benchmarkDescription: 'Standardized against official SAI / Khelo India U-14 Youth Academy competitive benchmarks.',
+    benchmarkDescription: 'Standardized against SAI / Khelo India-aligned U-14 Youth Academy competitive benchmarks.',
     transitionMilestone: 'Excel in positional tactical specialization and high-intensity match stamina to qualify for U-16 junior squads.'
   },
   'U-16': {
@@ -1341,6 +1341,14 @@ const SEED_BATCHES: BatchTeamGroup[] = [
   }
 ];
 
+export const ACADEMY_DATA_UPDATED_EVENT = 'smartpe:academy_data_updated';
+
+const notifyAcademyUpdated = (): void => {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(ACADEMY_DATA_UPDATED_EVENT));
+  }
+};
+
 const getLocalData = <T>(key: string): T | null => {
   try {
     const item = localStorage.getItem(key);
@@ -1356,6 +1364,25 @@ const setLocalData = <T>(key: string, data: T): void => {
     localStorage.setItem(key, JSON.stringify(data));
   } catch (e) {
     console.error(`Failed to store ${key}`, e);
+  }
+};
+
+const removeAssessmentsAndBatchMembers = (playerIds: Set<string>): void => {
+  if (playerIds.size === 0) return;
+  const existingAssessments = getLocalData<PlayerAssessmentRecord[]>(ASSESSMENTS_KEY);
+  if (existingAssessments !== null) {
+    const filteredAssessments = existingAssessments.filter(a => !playerIds.has(a.playerId));
+    if (filteredAssessments.length !== existingAssessments.length) {
+      setLocalData(ASSESSMENTS_KEY, filteredAssessments);
+    }
+  }
+  const existingBatches = getLocalData<BatchTeamGroup[]>(BATCHES_KEY);
+  if (existingBatches !== null) {
+    const cleanedBatches = existingBatches.map(b => ({
+      ...b,
+      playerIds: (b.playerIds || []).filter(pid => !playerIds.has(pid))
+    }));
+    setLocalData(BATCHES_KEY, cleanedBatches);
   }
 };
 
@@ -1406,17 +1433,20 @@ class AcademyService {
         joiningDate: player.joiningDate
       }, activeProgram.id).catch(err => console.warn('Cloud sync error for single player:', err));
     }
+    notifyAcademyUpdated();
   }
 
   deletePlayer(id: string): void {
     const players = this.getPlayers().filter(p => p.id !== id);
     setLocalData(PLAYERS_KEY, players);
+    removeAssessmentsAndBatchMembers(new Set([id]));
 
     // Sync deletion to Cloud
     const activeProgram = academicCoachingCloudService.getLocalProgram();
     if (activeProgram?.id) {
       academicCoachingCloudService.deleteCloudAthlete(id).catch(err => console.warn('Cloud athlete deletion error:', err));
     }
+    notifyAcademyUpdated();
   }
 
   deletePlayersBulk(ids: string[]): number {
@@ -1426,12 +1456,14 @@ class AcademyService {
     const remaining = existing.filter(p => !idSet.has(p.id));
     const deletedCount = existing.length - remaining.length;
     setLocalData(PLAYERS_KEY, remaining);
+    removeAssessmentsAndBatchMembers(idSet);
 
     // Sync batch deletion to Cloud
     const activeProgram = academicCoachingCloudService.getLocalProgram();
     if (activeProgram?.id) {
       academicCoachingCloudService.deleteCloudAthletesBatch(ids).catch(err => console.warn('Cloud batch athlete deletion error:', err));
     }
+    notifyAcademyUpdated();
 
     return deletedCount;
   }
@@ -1448,21 +1480,27 @@ class AcademyService {
   clearDummyPlayers(): number {
     const dummyIds = new Set(SEED_PLAYERS.map(p => p.id));
     const existing = this.getPlayers();
-    const remaining = existing.filter(p => 
-      !dummyIds.has(p.id) && 
-      !p.id.startsWith('player-fb-') && 
-      !p.id.startsWith('player-bb-') && 
-      !p.id.startsWith('player-cr-') && 
-      !p.id.startsWith('player-ch-') && 
-      !p.id.startsWith('player-bd-')
-    );
+    const removedIds = new Set<string>();
+    const remaining = existing.filter(p => {
+      const isDummy =
+        dummyIds.has(p.id) ||
+        p.id.startsWith('player-fb-') ||
+        p.id.startsWith('player-bb-') ||
+        p.id.startsWith('player-cr-') ||
+        p.id.startsWith('player-ch-') ||
+        p.id.startsWith('player-bd-');
+      if (isDummy) removedIds.add(p.id);
+      return !isDummy;
+    });
     const deletedCount = existing.length - remaining.length;
     setLocalData(PLAYERS_KEY, remaining);
+    removeAssessmentsAndBatchMembers(removedIds);
 
     const activeProgram = academicCoachingCloudService.getLocalProgram();
-    if (activeProgram?.id && dummyIds.size > 0) {
-      academicCoachingCloudService.deleteCloudAthletesBatch(Array.from(dummyIds)).catch(err => console.warn('Cloud batch athlete deletion error:', err));
+    if (activeProgram?.id && removedIds.size > 0) {
+      academicCoachingCloudService.deleteCloudAthletesBatch(Array.from(removedIds)).catch(err => console.warn('Cloud batch athlete deletion error:', err));
     }
+    notifyAcademyUpdated();
     return deletedCount;
   }
 
@@ -1472,7 +1510,10 @@ class AcademyService {
   clearAllPlayers(): number {
     const existing = this.getPlayers();
     const count = existing.length;
+    const removedIds = new Set(existing.map(p => p.id));
     setLocalData(PLAYERS_KEY, []);
+    removeAssessmentsAndBatchMembers(removedIds);
+    notifyAcademyUpdated();
     return count;
   }
 
@@ -1582,6 +1623,7 @@ class AcademyService {
           activeProgram.id
         ).catch(err => console.warn('Cloud batch athletes sync warning:', err));
       }
+      notifyAcademyUpdated();
     }
 
     return toAdd.length;
@@ -1667,6 +1709,7 @@ class AcademyService {
           activeProgram.id
         ).catch(err => console.warn('Cloud batch athletes sync warning:', err));
       }
+      notifyAcademyUpdated();
     }
     return toAdd.length;
   }
@@ -1674,7 +1717,7 @@ class AcademyService {
   // --- Assessments ---
   getAssessments(): PlayerAssessmentRecord[] {
     const raw = getLocalData<PlayerAssessmentRecord[]>(ASSESSMENTS_KEY);
-    if (!raw || raw.length === 0) {
+    if (raw === null) {
       setLocalData(ASSESSMENTS_KEY, SEED_ASSESSMENTS);
       return SEED_ASSESSMENTS;
     }
@@ -1730,7 +1773,7 @@ class AcademyService {
     }
     setLocalData(ASSESSMENTS_KEY, updated);
 
-    // Sync to Cloud Firestore if Academy program is active
+    // Sync to Cloud Firestore if Academy program is active (preserve full structured schema + legacy aliases)
     const activeProgram = academicCoachingCloudService.getLocalProgram();
     if (activeProgram?.id) {
       academicCoachingCloudService.saveCloudAssessment({
@@ -1739,25 +1782,65 @@ class AcademyService {
         athleteId: enrichedRecord.playerId,
         athleteName: enrichedRecord.playerName,
         sport: enrichedRecord.sport,
+        sportId: enrichedRecord.sport,
+        position: enrichedRecord.position,
+        ageCategory: enrichedRecord.ageCategory,
+        gradeOrClass: enrichedRecord.gradeOrClass,
+        ageAtAssessment: enrichedRecord.ageAtAssessment,
+        assessmentType: enrichedRecord.assessmentType,
         assessmentDate: enrichedRecord.assessmentDate,
+        testDate: enrichedRecord.assessmentDate,
         evaluatorCoach: enrichedRecord.coachName,
+        coachName: enrichedRecord.coachName,
         overallScore: enrichedRecord.overallScore,
+        developmentLevel: enrichedRecord.developmentLevel,
+        skillRatings: enrichedRecord.skillRatings,
         skillBreakdown: enrichedRecord.skillRatings,
-        coachNotes: `${enrichedRecord.coachObservation || ''} | ${enrichedRecord.coachRecommendation || ''}`,
+        scores: enrichedRecord.skillRatings,
+        skillObservations: enrichedRecord.skillObservations,
+        skillTargets: enrichedRecord.skillTargets,
+        includedPositionSkills: enrichedRecord.includedPositionSkills,
+        assessedSkillIds: enrichedRecord.assessedSkillIds,
+        domainScores: enrichedRecord.domainScores,
+        pillarAverages: {
+          technical: enrichedRecord.domainScores.technical,
+          tactical: enrichedRecord.domainScores.tactical,
+          physical: enrichedRecord.domainScores.physical,
+          mental: enrichedRecord.domainScores.gameBehaviour,
+          gameBehaviour: enrichedRecord.domainScores.gameBehaviour
+        },
+        strengths: enrichedRecord.strengths,
+        developmentPriorities: enrichedRecord.developmentPriorities,
+        growthAreas: enrichedRecord.developmentPriorities,
+        coachObservation: enrichedRecord.coachObservation,
+        coachFeedback: enrichedRecord.coachObservation,
+        coachRecommendation: enrichedRecord.coachRecommendation,
+        coachNotes: `${enrichedRecord.coachObservation || ''}${enrichedRecord.coachRecommendation ? ` | ${enrichedRecord.coachRecommendation}` : ''}`,
+        nextGoals: enrichedRecord.nextGoals,
+        nextAssessmentDate: enrichedRecord.nextAssessmentDate,
+        standardizedSkillTest: enrichedRecord.standardizedSkillTest,
+        sportsScientistEvaluation: enrichedRecord.sportsScientistEvaluation,
         actionPlan: enrichedRecord.nextGoals?.map(g => `${g.skill}: ${g.goal}`).join('; ') || ''
       }, activeProgram.id).catch(err => console.warn('Cloud assessment sync warning:', err));
     }
+    notifyAcademyUpdated();
   }
 
   deleteAssessment(id: string): void {
     const updated = this.getAssessments().filter(a => a.id !== id);
     setLocalData(ASSESSMENTS_KEY, updated);
+
+    const activeProgram = academicCoachingCloudService.getLocalProgram();
+    if (activeProgram?.id) {
+      academicCoachingCloudService.deleteCloudAssessment(id).catch(err => console.warn('Cloud assessment deletion error:', err));
+    }
+    notifyAcademyUpdated();
   }
 
   // --- Batches / Squads ---
   getBatches(): BatchTeamGroup[] {
     const raw = getLocalData<BatchTeamGroup[]>(BATCHES_KEY);
-    if (!raw || raw.length === 0) {
+    if (raw === null) {
       setLocalData(BATCHES_KEY, SEED_BATCHES);
       return SEED_BATCHES;
     }
@@ -1775,11 +1858,13 @@ class AcademyService {
       updated = [batch, ...batches];
     }
     setLocalData(BATCHES_KEY, updated);
+    notifyAcademyUpdated();
   }
 
   deleteBatch(id: string): void {
     const updated = this.getBatches().filter(b => b.id !== id);
     setLocalData(BATCHES_KEY, updated);
+    notifyAcademyUpdated();
   }
 
   // --- Goals ---
@@ -1946,42 +2031,51 @@ class AcademyService {
       if (cloudAssessments && cloudAssessments.length > 0) {
         const convertedAssessments: PlayerAssessmentRecord[] = cloudAssessments.map((a: any) => {
           const overall = typeof a.overallScore === 'number' ? a.overallScore : 75;
-          let level: DevelopmentLevel = 'Proficient';
-          if (overall < 40) level = 'Beginning';
-          else if (overall < 60) level = 'Developing';
-          else if (overall < 75) level = 'Progressing';
-          else if (overall < 90) level = 'Proficient';
-          else level = 'Advanced';
+          let level: DevelopmentLevel = a.developmentLevel || 'Proficient';
+          if (!a.developmentLevel) {
+            if (overall < 40) level = 'Beginning';
+            else if (overall < 60) level = 'Developing';
+            else if (overall < 75) level = 'Progressing';
+            else if (overall < 90) level = 'Proficient';
+            else level = 'Advanced';
+          }
 
-          const assessmentDate = a.testDate || a.assessmentDate || new Date().toISOString().split('T')[0];
+          const assessmentDate = a.assessmentDate || a.testDate || new Date().toISOString().split('T')[0];
+          const domainScores = a.domainScores || {
+            technical: a.pillarAverages?.technical || overall,
+            tactical: a.pillarAverages?.tactical || overall,
+            physical: a.pillarAverages?.physical || overall,
+            gameBehaviour: a.pillarAverages?.gameBehaviour || a.pillarAverages?.mental || overall
+          };
 
           return {
             id: a.id,
             playerId: a.athleteId || a.playerId || 'athlete',
             playerName: a.athleteName || a.playerName || 'Athlete',
-            sport: (a.sportId || a.sport || 'football') as CoachingSportId,
+            sport: (a.sport || a.sportId || 'football') as CoachingSportId,
             position: a.position || 'General',
-            assessmentType: 'Monthly Review',
+            ageCategory: a.ageCategory,
+            gradeOrClass: a.gradeOrClass,
+            ageAtAssessment: a.ageAtAssessment,
+            assessmentType: a.assessmentType || 'Monthly Review',
             assessmentDate,
             coachName: a.coachName || a.evaluatorCoach || 'Coach',
-            skillRatings: a.scores || a.skillRatings || {},
-            skillObservations: {},
-            skillTargets: {},
-            includedPositionSkills: [],
-            domainScores: {
-              technical: a.pillarAverages?.technical || overall,
-              tactical: a.pillarAverages?.tactical || overall,
-              physical: a.pillarAverages?.physical || overall,
-              gameBehaviour: a.pillarAverages?.mental || overall
-            },
+            skillRatings: a.skillRatings || a.skillBreakdown || a.scores || {},
+            skillObservations: a.skillObservations || {},
+            skillTargets: a.skillTargets || {},
+            includedPositionSkills: a.includedPositionSkills || [],
+            assessedSkillIds: a.assessedSkillIds,
+            domainScores,
             overallScore: overall,
             developmentLevel: level,
             strengths: a.strengths || [],
-            developmentPriorities: a.growthAreas || [],
-            coachObservation: a.coachFeedback || a.coachObservation || '',
-            coachRecommendation: '',
-            nextGoals: [],
-            nextAssessmentDate: '',
+            developmentPriorities: a.developmentPriorities || a.growthAreas || [],
+            coachObservation: a.coachObservation || a.coachFeedback || a.coachNotes || '',
+            coachRecommendation: a.coachRecommendation || '',
+            nextGoals: Array.isArray(a.nextGoals) ? a.nextGoals : [],
+            nextAssessmentDate: a.nextAssessmentDate || '',
+            standardizedSkillTest: a.standardizedSkillTest,
+            sportsScientistEvaluation: a.sportsScientistEvaluation,
             createdAt: a.updatedAt || assessmentDate
           };
         });
@@ -1996,6 +2090,7 @@ class AcademyService {
         const merged = Array.from(map.values());
         setLocalData(ASSESSMENTS_KEY, merged);
       }
+      notifyAcademyUpdated();
     } catch (err) {
       console.warn('Error syncing academy data from cloud:', err);
     }

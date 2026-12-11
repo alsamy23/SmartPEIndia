@@ -11,6 +11,7 @@ import {
   ExportViewMode,
   TournamentFormat,
   EliminationType,
+  CombinationPoolSelection,
   TournamentPdfConfig,
   KnockoutDrawTree,
   BracketPageSlice,
@@ -41,6 +42,7 @@ export interface TournamentPrintPreviewModalProps {
   startTime: string;
   format: TournamentFormat;
   eliminationType?: EliminationType;
+  poolCount?: CombinationPoolSelection;
   courtsCount?: number;
   matchDurationMins?: number;
   restGapMins?: number;
@@ -102,6 +104,7 @@ export const TournamentPrintPreviewModal: React.FC<TournamentPrintPreviewModalPr
   startTime,
   format,
   eliminationType = 'single',
+  poolCount = 'auto',
   courtsCount: initialCourts,
   matchDurationMins = 35,
   restGapMins = 10,
@@ -157,6 +160,7 @@ export const TournamentPrintPreviewModal: React.FC<TournamentPrintPreviewModalPr
       startTime,
       format,
       eliminationType,
+      poolCount,
       paperSize,
       viewMode,
       teamsList,
@@ -185,6 +189,7 @@ export const TournamentPrintPreviewModal: React.FC<TournamentPrintPreviewModalPr
       startTime,
       format,
       eliminationType,
+      poolCount,
       paperSize,
       viewMode,
       teamsList,

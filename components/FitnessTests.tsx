@@ -1662,7 +1662,7 @@ const FitnessTests: React.FC<FitnessTestsProps> = ({
                             ? 'bg-[#D4A017] hover:bg-amber-400 text-slate-950 shadow-sm' 
                             : 'bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200/80'
                         }`}
-                        title="Watch Official Video Demonstration"
+                        title="Watch Form Video Demonstration"
                       >
                         <Play size={12} className="fill-current" />
                         <span className="text-[10px] font-extrabold hidden sm:inline uppercase">Video</span>
@@ -1678,7 +1678,7 @@ const FitnessTests: React.FC<FitnessTestsProps> = ({
                             ? 'bg-white/20 hover:bg-white/30 text-white' 
                             : 'bg-indigo-50 hover:bg-indigo-100 text-indigo-700'
                         }`}
-                        title="View Official CBSE Test Guide & Rules"
+                        title="View CBSE-Aligned Test Guide & Rules"
                       >
                         <Info size={14} />
                         <span className="text-[10px] font-extrabold hidden sm:inline uppercase">Guide</span>
@@ -1709,7 +1709,7 @@ const FitnessTests: React.FC<FitnessTestsProps> = ({
                     <button
                       onClick={() => setActiveVideoTest(selectedTest)}
                       className="py-2.5 px-3 bg-[#D4A017] hover:bg-amber-500 text-slate-950 rounded-xl text-xs font-black uppercase tracking-wider shadow-sm transition-all flex items-center justify-center gap-1.5 cursor-pointer"
-                      title="Watch Official Video Demonstration"
+                      title="Watch Form Video Demonstration"
                     >
                       <Play size={13} className="fill-slate-950" />
                       <span>Video Demo</span>
@@ -3111,7 +3111,7 @@ const FitnessTests: React.FC<FitnessTestsProps> = ({
                                   <span className="font-black text-xs text-amber-950 uppercase tracking-tight">
                                     {selectedTest.name} &bull; {
                                       selectedTest.id === 'curl_ups'
-                                        ? (isSenior ? '60 Seconds (1 Minute CBSE Board)' : isMiddle ? '30 Seconds (Official Khelo India)' : '30s Khelo India / 60s CBSE Cadence')
+                                        ? (isSenior ? '60 Seconds (1 Minute CBSE Board)' : isMiddle ? '30 Seconds (Khelo India Protocol)' : '30s Khelo India / 60s CBSE Cadence')
                                         : (selectedTest.duration || 'Standard Trial')
                                     }
                                   </span>
@@ -3122,7 +3122,7 @@ const FitnessTests: React.FC<FitnessTestsProps> = ({
                                         ? 'CBSE Senior Secondary (Grades 11 & 12) Physical Education protocol: Count total completed valid repetitions in 60 seconds (1 minute).'
                                         : isMiddle 
                                           ? 'Khelo India Middle School (Grades 6–8) protocol: Count total valid curl-ups completed in 30 seconds sliding fingers across 10cm measuring strip.'
-                                          : 'Secondary (Grades 9–10): Count total valid curl-ups in 30 seconds (Official Khelo India) or 60 seconds (CBSE Cadence).')
+                                          : 'Secondary (Grades 9–10): Count total valid curl-ups in 30 seconds (Khelo India Protocol) or 60 seconds (CBSE Cadence).')
                                     : (selectedTest.scoringGuide || selectedTest.description)}
                                 </p>
                               </div>

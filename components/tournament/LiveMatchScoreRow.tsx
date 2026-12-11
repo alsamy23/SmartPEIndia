@@ -116,7 +116,7 @@ export const LiveMatchScoreEditor: React.FC<LiveMatchScoreEditorProps> = ({
   const statusBadge =
     match.status === 'live' ? (
       <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-rose-100 text-rose-800 border border-rose-200 text-[10px] font-black uppercase tracking-wider">
-        <Radio size={11} className="animate-pulse" />
+        <Radio size={11} />
         Live
       </span>
     ) : match.status === 'completed' ? (

@@ -47,6 +47,9 @@ import { Student, FitnessResult, PracticalAssessment, School, SchoolMember, Comp
 import { auth } from '../services/firebase';
 import { downloadCsvFile } from '../utils/safeBrowser';
 import { resolveUserAccessLevel, getAccessLevelMeta, canPerformSchoolAdminAction } from '../utils/accessControl';
+import { PageEditorialGuide } from './seo/PageEditorialGuide.tsx';
+import { PAGE_EDITORIAL_GUIDES } from './seo/pageGuidesData.ts';
+import { DualActionButtons } from './SiteNavigation.tsx';
 
 interface EventItem {
   id: string;
@@ -69,11 +72,87 @@ interface EventItem {
 
 interface PrincipalDashboardProps {
   onNavigate?: (tab: any) => void;
+  onOpenAuth?: () => void;
 }
 
-export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNavigate }) => {
+const SAMPLE_CLASS_STUDENTS: Student[] = [
+  { id: 'sample-std-1', name: 'Aarav Sharma (Sample)', rollNumber: '701', grade: '7', section: 'A', gender: 'Male', age: 12, schoolId: 'sample_school', teacherId: 'sample_teacher_1', attendance: 94, performance: 'Good' },
+  { id: 'sample-std-2', name: 'Ananya Verma (Sample)', rollNumber: '702', grade: '7', section: 'A', gender: 'Female', age: 12, schoolId: 'sample_school', teacherId: 'sample_teacher_1', attendance: 96, performance: 'Excellent' },
+  { id: 'sample-std-3', name: 'Rohan Nair (Sample)', rollNumber: '703', grade: '7', section: 'A', gender: 'Male', age: 13, schoolId: 'sample_school', teacherId: 'sample_teacher_1', attendance: 91, performance: 'Good' },
+  { id: 'sample-std-4', name: 'Diya Patel (Sample)', rollNumber: '704', grade: '7', section: 'A', gender: 'Female', age: 12, schoolId: 'sample_school', teacherId: 'sample_teacher_1', attendance: 93, performance: 'Good' },
+  { id: 'sample-std-5', name: 'Kabir Singh (Sample)', rollNumber: '1101', grade: '11', section: 'A', gender: 'Male', age: 16, schoolId: 'sample_school', teacherId: 'sample_teacher_2', attendance: 92, performance: 'Excellent' },
+  { id: 'sample-std-6', name: 'Meera Iyer (Sample)', rollNumber: '1102', grade: '11', section: 'A', gender: 'Female', age: 16, schoolId: 'sample_school', teacherId: 'sample_teacher_2', attendance: 95, performance: 'Excellent' }
+];
+
+const SAMPLE_CLASS_RESULTS: FitnessResult[] = [
+  { id: 'sr-1', studentId: 'sample-std-1', teacherId: 'sample_teacher_1', schoolId: 'sample_school', testId: 'run_600m', testName: '600m Run/Walk', value: '158', unit: 'sec', date: '2026-04-12', term: 'Baseline' },
+  { id: 'sr-2', studentId: 'sample-std-1', teacherId: 'sample_teacher_1', schoolId: 'sample_school', testId: 'run_600m', testName: '600m Run/Walk', value: '142', unit: 'sec', date: '2026-08-20', term: 'Term 1' },
+  { id: 'sr-3', studentId: 'sample-std-2', teacherId: 'sample_teacher_1', schoolId: 'sample_school', testId: 'sprint_50m', testName: '50m Standing Start', value: '8.9', unit: 'sec', date: '2026-04-12', term: 'Baseline' },
+  { id: 'sr-4', studentId: 'sample-std-2', teacherId: 'sample_teacher_1', schoolId: 'sample_school', testId: 'sprint_50m', testName: '50m Standing Start', value: '8.3', unit: 'sec', date: '2026-08-20', term: 'Term 1' },
+  { id: 'sr-5', studentId: 'sample-std-3', teacherId: 'sample_teacher_1', schoolId: 'sample_school', testId: 'curlups', testName: 'Partial Curl-Ups', value: '20', unit: 'reps', date: '2026-04-14', term: 'Baseline' },
+  { id: 'sr-6', studentId: 'sample-std-3', teacherId: 'sample_teacher_1', schoolId: 'sample_school', testId: 'curlups', testName: 'Partial Curl-Ups', value: '26', unit: 'reps', date: '2026-08-22', term: 'Term 1' },
+  { id: 'sr-7', studentId: 'sample-std-4', teacherId: 'sample_teacher_1', schoolId: 'sample_school', testId: 'sit_reach', testName: 'Sit & Reach', value: '16', unit: 'cm', date: '2026-04-14', term: 'Baseline' },
+  { id: 'sr-8', studentId: 'sample-std-4', teacherId: 'sample_teacher_1', schoolId: 'sample_school', testId: 'sit_reach', testName: 'Sit & Reach', value: '20', unit: 'cm', date: '2026-08-22', term: 'Term 1' },
+  { id: 'sr-9', studentId: 'sample-std-5', teacherId: 'sample_teacher_2', schoolId: 'sample_school', testId: 'shuttle_run', testName: '4x10m Shuttle Run', value: '10.6', unit: 'sec', date: '2026-04-18', term: 'Baseline' },
+  { id: 'sr-10', studentId: 'sample-std-5', teacherId: 'sample_teacher_2', schoolId: 'sample_school', testId: 'shuttle_run', testName: '4x10m Shuttle Run', value: '9.8', unit: 'sec', date: '2026-08-25', term: 'Term 1' },
+  { id: 'sr-11', studentId: 'sample-std-6', teacherId: 'sample_teacher_2', schoolId: 'sample_school', testId: 'flamingo', testName: 'Flamingo Balance', value: '2', unit: 'falls', date: '2026-04-18', term: 'Baseline' },
+  { id: 'sr-12', studentId: 'sample-std-6', teacherId: 'sample_teacher_2', schoolId: 'sample_school', testId: 'flamingo', testName: 'Flamingo Balance', value: '1', unit: 'falls', date: '2026-08-25', term: 'Term 1' }
+];
+
+const SAMPLE_CLASS_PRACTICALS: PracticalAssessment[] = [
+  {
+    id: 'sp-1',
+    studentId: 'sample-std-5',
+    studentName: 'Kabir Singh (Sample)',
+    rollNumber: '1101',
+    grade: '11',
+    section: 'A',
+    gender: 'Male',
+    academicYear: '2025-26',
+    examType: 'Term 1 Internal Practical',
+    schoolId: 'sample_school',
+    teacherId: 'sample_teacher_2',
+    date: '2026-08-26',
+    fitnessTestScore: 6,
+    yogicPracticesScore: 6,
+    gameProficiencyScore: 6,
+    recordFileScore: 4,
+    vivaVoceScore: 4,
+    totalMarks: 26,
+    status: 'completed'
+  },
+  {
+    id: 'sp-2',
+    studentId: 'sample-std-6',
+    studentName: 'Meera Iyer (Sample)',
+    rollNumber: '1102',
+    grade: '11',
+    section: 'A',
+    gender: 'Female',
+    academicYear: '2025-26',
+    examType: 'Term 1 Internal Practical',
+    schoolId: 'sample_school',
+    teacherId: 'sample_teacher_2',
+    date: '2026-08-26',
+    fitnessTestScore: 6,
+    yogicPracticesScore: 7,
+    gameProficiencyScore: 6,
+    recordFileScore: 4,
+    vivaVoceScore: 4,
+    totalMarks: 27,
+    status: 'completed'
+  }
+];
+
+const SAMPLE_CLASS_MEMBERS: SchoolMember[] = [
+  { uid: 'sample_teacher_1', schoolId: 'sample_school', role: 'teacher', displayName: 'Coach Suresh Kumar (Sample)', email: 'suresh.sample@smartpeindia.app' },
+  { uid: 'sample_teacher_2', schoolId: 'sample_school', role: 'admin', displayName: 'Coach Priya Sharma (Sample)', email: 'priya.sample@smartpeindia.app' }
+];
+
+export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNavigate, onOpenAuth }) => {
   // Mode selection: Institutional Viewer or Data Input Desk
   const [dashboardMode, setDashboardMode] = useState<'viewer' | 'editor'>('viewer');
+  const [isSampleClassLoaded, setIsSampleClassLoaded] = useState(false);
   
   // State for collapsible Guidelines Card
   const [showGuidelines, setShowGuidelines] = useState(false);
@@ -114,6 +193,12 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
   });
 
   // Dynamic overrides/targets from HoD Panel (persisted in localStorage)
+  const [isUsingDefaultHodCounts, setIsUsingDefaultHodCounts] = useState<boolean>(() => {
+    return (
+      localStorage.getItem('smartpe_principal_planned_classes') === null &&
+      localStorage.getItem('smartpe_principal_delivered_classes') === null
+    );
+  });
   const [plannedClassesOverride, setPlannedClassesOverride] = useState<number>(() => {
     const saved = localStorage.getItem('smartpe_principal_planned_classes');
     return saved ? parseInt(saved, 10) : 192;
@@ -128,6 +213,9 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
   });
 
   // Calendar Events state (synced with localStorage & starter set)
+  const [isUsingStarterEvents, setIsUsingStarterEvents] = useState<boolean>(() => {
+    return localStorage.getItem('smartpe_principal_events') === null;
+  });
   const [upcomingEvents, setUpcomingEvents] = useState<EventItem[]>(() => {
     const saved = localStorage.getItem('smartpe_principal_events');
     if (saved) {
@@ -164,8 +252,8 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
         evidenceFiles: ['cbse_registration_confirmation.pdf', 'under_17_medical_fitness_logs.pdf', 'travel_consent_slips.zip'],
         roster: ['Devanshu Rao (GK)', 'Kabir Mehrotra (CB)', 'Arjun Saxena (CM)', 'Siddharth Chawla (ST)', 'Rishi Prasad (LM)'],
         fixtures: [
-          { round: 'Quarter Final', teamA: 'SmartPE Elite', teamB: 'Greenfield Sports Club', score: '3 - 1', winner: 'SmartPE Elite' },
-          { round: 'Semi Final', teamA: 'SmartPE Elite', teamB: 'Metro Sports Academy', score: 'Pending Play', winner: 'To be played' }
+          { round: 'Quarter Final', teamA: 'SmartPE India Elite', teamB: 'Greenfield Sports Club', score: '3 - 1', winner: 'SmartPE India Elite' },
+          { round: 'Semi Final', teamA: 'SmartPE India Elite', teamB: 'Metro Sports Academy', score: 'Pending Play', winner: 'To be played' }
         ]
       },
       { 
@@ -357,17 +445,35 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
     return true;
   };
 
+  const isSampleCohortActive = isSampleClassLoaded && students.length === 0;
+  const effectiveStudents = useMemo(
+    () => (isSampleCohortActive ? SAMPLE_CLASS_STUDENTS : students),
+    [isSampleCohortActive, students]
+  );
+  const effectiveResults = useMemo(
+    () => (isSampleCohortActive ? SAMPLE_CLASS_RESULTS : results),
+    [isSampleCohortActive, results]
+  );
+  const effectivePracticals = useMemo(
+    () => (isSampleCohortActive ? SAMPLE_CLASS_PRACTICALS : practicalAssessments),
+    [isSampleCohortActive, practicalAssessments]
+  );
+  const effectiveSchoolMembers = useMemo(
+    () => (isSampleCohortActive && schoolMembers.length === 0 ? SAMPLE_CLASS_MEMBERS : schoolMembers),
+    [isSampleCohortActive, schoolMembers]
+  );
+
   // 3. Dynamic Filtered Cohort Computations
   const filteredStudents = useMemo(() => {
-    if (selectedGradeBand === 'All') return students;
-    return students.filter(s => isStudentInBand(s.grade, selectedGradeBand));
-  }, [students, selectedGradeBand]);
+    if (selectedGradeBand === 'All') return effectiveStudents;
+    return effectiveStudents.filter(s => isStudentInBand(s.grade, selectedGradeBand));
+  }, [effectiveStudents, selectedGradeBand]);
 
   const studentById = useMemo(() => {
     const map = new Map<string, Student>();
-    students.forEach(s => map.set(s.id, s));
+    effectiveStudents.forEach(s => map.set(s.id, s));
     return map;
-  }, [students]);
+  }, [effectiveStudents]);
 
   const filteredStudentIds = useMemo(() => {
     return new Set(filteredStudents.map(s => s.id));
@@ -375,9 +481,9 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
 
   // Cohort-scoped results across ALL terms (used for class-wise Baseline/Term1/Term2 table & real baseline comparison)
   const cohortResultsAllTerms = useMemo(() => {
-    if (selectedGradeBand === 'All') return results;
-    return results.filter(r => filteredStudentIds.has(r.studentId));
-  }, [results, filteredStudentIds, selectedGradeBand]);
+    if (selectedGradeBand === 'All') return effectiveResults;
+    return effectiveResults.filter(r => filteredStudentIds.has(r.studentId));
+  }, [effectiveResults, filteredStudentIds, selectedGradeBand]);
 
   // Cohort + Term filtered results (honors BOTH selectedGradeBand AND selectedTerm!)
   const filteredResults = useMemo(() => {
@@ -398,7 +504,7 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
   }, [compositeEvaluations, filteredStudentIds, selectedGradeBand, selectedTerm]);
 
   const filteredPracticals = useMemo(() => {
-    return practicalAssessments.filter(p => {
+    return effectivePracticals.filter(p => {
       if (selectedGradeBand !== 'All' && !filteredStudentIds.has(p.studentId) && !isStudentInBand(p.grade, selectedGradeBand)) {
         return false;
       }
@@ -407,7 +513,7 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
       if (selectedTerm === 'Term 2') return (p.examType || '').includes('Term 2');
       return true;
     });
-  }, [practicalAssessments, filteredStudentIds, selectedGradeBand, selectedTerm]);
+  }, [effectivePracticals, filteredStudentIds, selectedGradeBand, selectedTerm]);
 
   // 4. Honest Dynamic KPI Calculations (zero fake placeholders)
   const totalEnrolledStudents = filteredStudents.length;
@@ -702,7 +808,7 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
     inProgressSections: SectionBreakdownRow[];
   }>(() => {
     const memberById = new Map<string, SchoolMember>();
-    schoolMembers.forEach(m => {
+    effectiveSchoolMembers.forEach(m => {
       if (m.uid) memberById.set(m.uid, m);
     });
     if (userProfile?.uid && !memberById.has(userProfile.uid)) {
@@ -803,12 +909,12 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
     const inProgressSections = allSections.filter(s => s.activeTested > 0 && s.activeRemaining > 0);
 
     return { teachers, unstartedSections, inProgressSections };
-  }, [schoolMembers, userProfile, filteredResults, filteredEvaluations, studentById, classWiseBreakdown]);
+  }, [effectiveSchoolMembers, userProfile, filteredResults, filteredEvaluations, studentById, classWiseBreakdown]);
 
   // 9. Dynamic Weekly Attendance / Grade Band Area Chart (computed from real band attendance if available)
   const dynamicParticipationData = useMemo(() => {
     const bandAvg = (band: string) => {
-      const subset = students.filter(s => isStudentInBand(s.grade, band) && typeof s.attendance === 'number');
+      const subset = effectiveStudents.filter(s => isStudentInBand(s.grade, band) && typeof s.attendance === 'number');
       if (subset.length === 0) return null;
       return Math.round(subset.reduce((a, b) => a + (b.attendance || 0), 0) / subset.length);
     };
@@ -824,7 +930,7 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
       { name: 'Week 16', 'Grade 1-5': Math.min(100, p1 > 0 ? p1 + 1 : 0), 'Grade 6-8': Math.min(100, p2 > 0 ? p2 + 1 : 0), 'Grade 9-12': p3 },
       { name: 'Week 20', 'Grade 1-5': Math.min(100, p1 > 0 ? p1 + 2 : 0), 'Grade 6-8': Math.min(100, p2 > 0 ? p2 + 2 : 0), 'Grade 9-12': Math.min(100, p3 > 0 ? p3 + 1 : 0) }
     ];
-  }, [students, dynamicParticipationRate]);
+  }, [effectiveStudents, dynamicParticipationRate]);
 
   // CSV Export for Class-wise breakdown
   const handleExportClassProgressCsv = () => {
@@ -892,6 +998,7 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
 
     const updated = [added, ...upcomingEvents];
     setUpcomingEvents(updated);
+    setIsUsingStarterEvents(false);
     localStorage.setItem('smartpe_principal_events', JSON.stringify(updated));
 
     setNewEventName('');
@@ -903,6 +1010,7 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
   const handleDeleteEvent = (id: string) => {
     const updated = upcomingEvents.filter(e => e.id !== id);
     setUpcomingEvents(updated);
+    setIsUsingStarterEvents(false);
     localStorage.setItem('smartpe_principal_events', JSON.stringify(updated));
     if (selectedEventDetails?.id === id) {
       setSelectedEventDetails(null);
@@ -914,6 +1022,7 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
     setDeliveredClassesOverride(delivered);
     setPlannedClassesOverride(planned);
     setComplianceStatusOverride(status);
+    setIsUsingDefaultHodCounts(false);
     localStorage.setItem('smartpe_principal_delivered_classes', delivered.toString());
     localStorage.setItem('smartpe_principal_planned_classes', planned.toString());
     localStorage.setItem('smartpe_principal_compliance_status', status);
@@ -931,57 +1040,110 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
       ? `School Code: ${schCode}`
       : 'Affiliation No. can be updated in School Settings';
 
-  return (
-    <div className="space-y-8 pb-20 print:bg-white print:p-0 print:space-y-4">
-      
-      {/* 🏛️ INSTITUTIONAL BRANDING HEADER */}
-      <div className="bg-slate-900 text-white border-4 border-slate-900 rounded-[2.5rem] p-6 md:p-8 shadow-[8px_8px_0px_0px_rgba(255,107,0,1)] relative overflow-hidden print:border-2 print:rounded-none print:shadow-none print:bg-slate-900">
-        <div className="absolute -top-16 -right-16 w-64 h-64 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none"></div>
-        <div className="absolute -bottom-16 -left-16 w-64 h-64 bg-amber-500/10 rounded-full blur-3xl pointer-events-none"></div>
+  const hasFitnessChartData = dynamicFitnessData.some(d => d.Baseline > 0 || d.Current > 0);
+  const hasParticipationChartData = dynamicParticipationRate !== null && effectiveStudents.length > 0;
 
+  return (
+    <div className="space-y-8 pb-16 print:bg-white print:p-0 print:space-y-4">
+      {(!auth.currentUser || isSampleCohortActive || effectiveStudents.length === 0) && (
+        <div className="bg-white border-2 border-[#0A1931] rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 print:hidden">
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="text-xs font-black uppercase tracking-wider text-[#0A1931]">
+                {isSampleCohortActive ? 'Sample Class Preview Active' : 'Inspection Preview Mode · SmartPE India'}
+              </p>
+              {(isSampleCohortActive || isUsingDefaultHodCounts || isUsingStarterEvents) && (
+                <span className="px-2 py-0.5 bg-amber-100 text-[#0A1931] border border-amber-400 rounded text-[10px] font-black uppercase tracking-wider">
+                  SAMPLE DATA
+                </span>
+              )}
+            </div>
+            <p className="text-sm text-slate-700 font-medium">
+              {isSampleCohortActive
+                ? 'Viewing Grade 7-A & Grade 11-A sample students, baseline/term fitness growth, and practicals (SAMPLE DATA). Clear anytime or sign in for live records.'
+                : effectiveStudents.length === 0
+                  ? 'No plans yet. Make your first plan or load a sample class to inspect live fitness and CBSE readiness charts.'
+                  : 'Preview the Principal inspection format below or sign in with your school educator account to sync live student records.'}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            {isSampleCohortActive ? (
+              <button
+                type="button"
+                onClick={() => setIsSampleClassLoaded(false)}
+                className="min-h-[42px] px-4 py-2 bg-slate-100 hover:bg-slate-200 text-[#0A1931] border border-slate-300 font-extrabold text-xs uppercase tracking-wider rounded-xl cursor-pointer transition-colors"
+              >
+                Clear Sample Class
+              </button>
+            ) : effectiveStudents.length === 0 ? (
+              <button
+                type="button"
+                onClick={() => setIsSampleClassLoaded(true)}
+                className="min-h-[42px] px-4 py-2 bg-[#D4AF37] hover:bg-[#c5a02e] text-[#0A1931] border border-[#0A1931] font-extrabold text-xs uppercase tracking-wider rounded-xl cursor-pointer transition-colors"
+              >
+                + Load Sample Class
+              </button>
+            ) : null}
+            {!auth.currentUser && onOpenAuth && (
+              <button
+                type="button"
+                onClick={onOpenAuth}
+                className="min-h-[42px] px-4 py-2 bg-[#0A1931] hover:bg-[#13294d] text-white font-extrabold text-xs uppercase tracking-wider rounded-xl shrink-0 cursor-pointer transition-colors"
+              >
+                Sign In to Sync Live School Data
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Institutional Branding Header */}
+      <header className="bg-[#0A1931] text-white border-2 border-[#D4AF37] rounded-2xl p-6 md:p-8 relative overflow-hidden print:border-2 print:rounded-none print:shadow-none print:bg-slate-900">
         <div className="relative z-10 flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
           <div className="flex items-start md:items-center gap-4">
             {displaySchoolLogo ? (
               <img 
                 src={displaySchoolLogo} 
                 alt="School Logo" 
-                className="w-16 h-16 md:w-20 md:h-20 rounded-2xl bg-white p-1 border-2 border-amber-400 object-contain shadow-lg"
+                className="w-16 h-16 md:w-20 md:h-20 rounded-2xl bg-white p-1 border-2 border-[#D4AF37] object-contain shadow-lg"
                 referrerPolicy="no-referrer"
               />
             ) : (
-              <div className="w-16 h-16 md:w-20 md:h-20 rounded-2xl bg-gradient-to-br from-amber-400 to-[#FF6B00] border-2 border-white/20 flex items-center justify-center text-slate-950 font-black text-2xl shadow-lg flex-shrink-0">
+              <div className="w-16 h-16 md:w-20 md:h-20 rounded-2xl bg-[#D4AF37] border-2 border-white/20 flex items-center justify-center text-[#0A1931] font-black text-2xl shadow-lg flex-shrink-0">
                 <SchoolIcon size={32} />
               </div>
             )}
 
-            <div className="space-y-1">
+            <div className="space-y-1.5">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="px-2.5 py-0.5 bg-amber-400 text-slate-950 font-black text-[10px] uppercase rounded-full tracking-wider">
+                <span className="px-2.5 py-0.5 bg-[#D4AF37] text-[#0A1931] font-black text-[10px] uppercase rounded-full tracking-wider">
+                  {displaySchoolName}
+                </span>
+                <span className="px-2.5 py-0.5 bg-white/10 text-white font-black text-[10px] uppercase rounded-full tracking-wider">
                   Academic Year 2025–2026
                 </span>
                 <span className={`px-2.5 py-0.5 font-black text-[10px] uppercase rounded-full border ${accessMeta.darkBadgeClassName}`}>
                   {accessMeta.label}
                 </span>
-                <span className="px-2.5 py-0.5 bg-indigo-900/80 text-indigo-200 border border-indigo-700 font-bold text-[10px] uppercase rounded-full">
-                  School PE & Assessment Oversight
-                </span>
-                <span className="inline-flex items-center gap-1.5 text-[10px] text-emerald-400 font-bold bg-emerald-950/60 border border-emerald-800/80 px-2.5 py-0.5 rounded-full">
+                <span className="inline-flex items-center gap-1.5 text-[10px] text-emerald-300 font-bold bg-emerald-950/60 border border-emerald-800/80 px-2.5 py-0.5 rounded-full">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
-                  Live Synced ({lastSyncTime})
+                  {auth.currentUser ? `Live Synced (${lastSyncTime})` : 'Inspection Format Ready'}
                 </span>
               </div>
 
-              <h1 className="text-2xl md:text-4xl font-black tracking-tight text-white uppercase">
-                {displaySchoolName}
+              <h1 className="text-2xl md:text-4xl font-black tracking-tight text-white font-display">
+                Principal Dashboard - PE Reports Inspection Ready
               </h1>
 
               <p className="text-xs md:text-sm text-slate-300 font-semibold flex flex-wrap items-center gap-x-3 gap-y-1">
                 <span>{displayAffiliation}</span>
                 <span>&bull;</span>
-                <span className="text-amber-400">Head of Physical Education & Sports Oversight</span>
+                <span className="text-[#D4AF37]">Head of Physical Education &amp; Sports Oversight</span>
                 <span>&bull;</span>
-                <span className="text-slate-400">{displayPrincipalName}</span>
+                <span className="text-slate-300">{displayPrincipalName}</span>
               </p>
+
+              <DualActionButtons onNavigate={onNavigate || (() => {})} className="pt-2 print:hidden" />
             </div>
           </div>
 
@@ -1044,7 +1206,7 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
               ) : (
                 <>
                   <Printer size={16} />
-                  <span>Print Official Report</span>
+                  <span>Print Inspection Report</span>
                 </>
               )}
             </button>
@@ -1110,7 +1272,7 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
             </span>
           </div>
         </div>
-      </div>
+      </header>
 
       {/* 🚀 WORKFLOW CROSS-NAVIGATION HUB (Lets Principal & HoD jump into other tools) */}
       <div className="print:hidden space-y-3">
@@ -1136,7 +1298,11 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
             <div>
               <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest">Master Roster</p>
               <h4 className="text-xs font-black text-slate-900 uppercase">Student Directory</h4>
-              <p className="text-[10px] text-indigo-600 font-bold mt-0.5">{students.length} Enrolled</p>
+              <p className="text-[10px] text-indigo-600 font-bold mt-0.5 tabular-nums">
+                {effectiveStudents.length > 0
+                  ? `${effectiveStudents.length} Enrolled${isSampleCohortActive ? ' (SAMPLE DATA)' : ''}`
+                  : 'No plans yet. Make your first plan'}
+              </p>
             </div>
           </button>
 
@@ -1154,7 +1320,11 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
             <div>
               <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest">Khelo India Battery</p>
               <h4 className="text-xs font-black text-slate-900 uppercase">Fitness Tests</h4>
-              <p className="text-[10px] text-emerald-600 font-bold mt-0.5">{results.length} Tests Logged</p>
+              <p className="text-[10px] text-emerald-600 font-bold mt-0.5 tabular-nums">
+                {effectiveResults.length > 0
+                  ? `${effectiveResults.length} Tests Logged${isSampleCohortActive ? ' (SAMPLE DATA)' : ''}`
+                  : 'No plans yet. Make your first plan'}
+              </p>
             </div>
           </button>
 
@@ -1172,7 +1342,11 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
             <div>
               <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest">CBSE Class 11-12</p>
               <h4 className="text-xs font-black text-slate-900 uppercase">30M Practical Exam</h4>
-              <p className="text-[10px] text-amber-600 font-bold mt-0.5">{practicalAssessments.length} Evaluated ({practicalAvgScore}/30 avg)</p>
+              <p className="text-[10px] text-amber-600 font-bold mt-0.5 tabular-nums">
+                {effectivePracticals.length > 0
+                  ? `${effectivePracticals.length} Evaluated (${practicalAvgScore}/30 avg)${isSampleCohortActive ? ' · SAMPLE DATA' : ''}`
+                  : 'No plans yet. Make your first plan'}
+              </p>
             </div>
           </button>
 
@@ -1190,7 +1364,9 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
             <div>
               <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest">Timetable Grid</p>
               <h4 className="text-xs font-black text-slate-900 uppercase">PE Workload</h4>
-              <p className="text-[10px] text-blue-600 font-bold mt-0.5">{deliveredClassesOverride}/{plannedClassesOverride} Periods</p>
+              <p className="text-[10px] text-blue-600 font-bold mt-0.5 tabular-nums">
+                {deliveredClassesOverride}/{plannedClassesOverride} Periods{isUsingDefaultHodCounts ? ' (SAMPLE DATA)' : ''}
+              </p>
             </div>
           </button>
 
@@ -1208,7 +1384,9 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
             <div>
               <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest">Fixtures & Meets</p>
               <h4 className="text-xs font-black text-slate-900 uppercase">Tournaments</h4>
-              <p className="text-[10px] text-rose-600 font-bold mt-0.5">{upcomingEvents.length} Events Active</p>
+              <p className="text-[10px] text-rose-600 font-bold mt-0.5 tabular-nums">
+                {upcomingEvents.length} Events Active{isUsingStarterEvents ? ' (SAMPLE DATA)' : ''}
+              </p>
             </div>
           </button>
 
@@ -1226,7 +1404,11 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
             <div>
               <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest">Faculty & Inventory</p>
               <h4 className="text-xs font-black text-slate-900 uppercase">PE Office</h4>
-              <p className="text-[10px] text-purple-600 font-bold mt-0.5">{schoolMembers.length || 4} Staff Members</p>
+              <p className="text-[10px] text-purple-600 font-bold mt-0.5 tabular-nums">
+                {effectiveSchoolMembers.length > 0
+                  ? `${effectiveSchoolMembers.length} Staff Members${isSampleCohortActive ? ' (SAMPLE DATA)' : ''}`
+                  : '4 Staff Members (SAMPLE DATA)'}
+              </p>
             </div>
           </button>
         </div>
@@ -1287,7 +1469,7 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
                 <div className="p-3 bg-rose-50/50 border-2 border-slate-900 rounded-xl space-y-1">
                   <span className="font-black text-rose-800 uppercase text-[10px] tracking-wider block">How to show Inspectors?</span>
                   <ul className="list-disc pl-4 space-y-1 text-[11px] text-slate-600">
-                    <li>Click the green <strong className="text-slate-900">Print Official Report</strong> button to generate an official printable inspection portfolio.</li>
+                    <li>Click the green <strong className="text-slate-900">Print Inspection Report</strong> button to generate a printable school inspection portfolio.</li>
                     <li><strong className="text-rose-800">Interactive Evidences:</strong> Click on any scheduled event in the calendar list to open certified brackets, rosters, and safety clearance documents.</li>
                   </ul>
                 </div>
@@ -1473,77 +1655,165 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
         {/* Metric 1: Lesson Compliance */}
         <div className="bg-emerald-50 border-4 border-slate-900 rounded-[2rem] p-6 shadow-[6px_6px_0px_0px_rgba(15,23,42,1)] flex flex-col justify-between">
-          <div className="flex justify-between items-start mb-4">
+          <div className="flex justify-between items-start mb-4 gap-2">
             <span className="w-12 h-12 bg-white border-2 border-slate-900 rounded-xl flex items-center justify-center text-emerald-600">
               <CheckCircle2 size={24} />
             </span>
-            <span className="px-2 py-0.5 bg-emerald-100 text-emerald-800 border border-emerald-300 text-[9px] font-black uppercase rounded-md">NEP Compliant</span>
+            <div className="flex flex-wrap justify-end gap-1">
+              {isUsingDefaultHodCounts && (
+                <span className="px-2 py-0.5 bg-amber-100 text-[#0A1931] border border-amber-400 text-[9px] font-black uppercase rounded-md">
+                  SAMPLE DATA
+                </span>
+              )}
+              <span className="px-2 py-0.5 bg-emerald-100 text-emerald-800 border border-emerald-300 text-[9px] font-black uppercase rounded-md">NEP Compliant</span>
+            </div>
           </div>
           <div>
             <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Lesson Compliance</p>
-            <h3 className="text-3xl font-black text-slate-900 leading-none tabular-nums">{dynamicLessonCompliance}%</h3>
-            <p className="text-xs text-slate-600 mt-2 font-semibold tabular-nums">
-              {deliveredClassesOverride} of {plannedClassesOverride} planned PE periods delivered on schedule.
-            </p>
+            {plannedClassesOverride === 0 ? (
+              <div className="space-y-2 mt-1">
+                <p className="text-sm font-black text-slate-900">No plans yet. Make your first plan</p>
+                <button
+                  type="button"
+                  onClick={() => onNavigate?.('planner')}
+                  className="px-3 py-1.5 bg-[#0A1931] text-white rounded-lg text-[10px] font-black uppercase tracking-wider"
+                >
+                  Make your first plan
+                </button>
+              </div>
+            ) : (
+              <>
+                <h3 className="text-3xl font-black text-slate-900 leading-none tabular-nums">{dynamicLessonCompliance}%</h3>
+                <p className="text-xs text-slate-600 mt-2 font-semibold tabular-nums">
+                  {deliveredClassesOverride} of {plannedClassesOverride} planned PE periods delivered on schedule.
+                </p>
+              </>
+            )}
           </div>
         </div>
 
         {/* Metric 2: Student Participation */}
         <div className="bg-indigo-50 border-4 border-slate-900 rounded-[2rem] p-6 shadow-[6px_6px_0px_0px_rgba(15,23,42,1)] flex flex-col justify-between">
-          <div className="flex justify-between items-start mb-4">
+          <div className="flex justify-between items-start mb-4 gap-2">
             <span className="w-12 h-12 bg-white border-2 border-slate-900 rounded-xl flex items-center justify-center text-indigo-600">
               <Users size={24} />
             </span>
-            <span className="px-2 py-0.5 bg-indigo-100 text-indigo-800 border border-indigo-300 text-[9px] font-black uppercase rounded-md">Active Roster</span>
+            <div className="flex flex-wrap justify-end gap-1">
+              {isSampleCohortActive && (
+                <span className="px-2 py-0.5 bg-amber-100 text-[#0A1931] border border-amber-400 text-[9px] font-black uppercase rounded-md">
+                  SAMPLE DATA
+                </span>
+              )}
+              <span className="px-2 py-0.5 bg-indigo-100 text-indigo-800 border border-indigo-300 text-[9px] font-black uppercase rounded-md">Active Roster</span>
+            </div>
           </div>
           <div>
             <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Student Participation</p>
-            <h3 className="text-3xl font-black text-slate-900 leading-none tabular-nums">
-              {dynamicParticipationRate !== null ? `${dynamicParticipationRate}%` : `${totalEnrolledStudents} Std`}
-            </h3>
-            <p className="text-xs text-slate-600 mt-2 font-semibold tabular-nums">
-              {dynamicParticipationRate !== null
-                ? `Calculated across ${totalEnrolledStudents} enrolled students in cohort.`
-                : `${totalEnrolledStudents} enrolled in ${selectedGradeBand} (attendance % not logged yet).`}
-            </p>
+            {totalEnrolledStudents === 0 ? (
+              <div className="space-y-2 mt-1">
+                <p className="text-sm font-black text-slate-900">No plans yet. Make your first plan</p>
+                <button
+                  type="button"
+                  onClick={() => setIsSampleClassLoaded(true)}
+                  className="px-3 py-1.5 bg-[#0A1931] hover:bg-[#13294d] text-white rounded-lg text-[10px] font-black uppercase tracking-wider cursor-pointer"
+                >
+                  + Load Sample Class
+                </button>
+              </div>
+            ) : (
+              <>
+                <h3 className="text-3xl font-black text-slate-900 leading-none tabular-nums">
+                  {dynamicParticipationRate !== null ? `${dynamicParticipationRate}%` : `${totalEnrolledStudents} Std`}
+                </h3>
+                <p className="text-xs text-slate-600 mt-2 font-semibold tabular-nums">
+                  {dynamicParticipationRate !== null
+                    ? `Calculated across ${totalEnrolledStudents} enrolled students in cohort.`
+                    : `${totalEnrolledStudents} enrolled in ${selectedGradeBand} (attendance % not logged yet).`}
+                </p>
+              </>
+            )}
           </div>
         </div>
 
         {/* Metric 3: Assessment Complete */}
         <div className="bg-amber-50 border-4 border-slate-900 rounded-[2rem] p-6 shadow-[6px_6px_0px_0px_rgba(15,23,42,1)] flex flex-col justify-between">
-          <div className="flex justify-between items-start mb-4">
+          <div className="flex justify-between items-start mb-4 gap-2">
             <span className="w-12 h-12 bg-white border-2 border-slate-900 rounded-xl flex items-center justify-center text-amber-600">
               <Activity size={24} />
             </span>
-            <span className="px-2 py-0.5 bg-amber-100 text-amber-800 border border-amber-300 text-[9px] font-black uppercase rounded-md">{selectedTerm}</span>
+            <div className="flex flex-wrap justify-end gap-1">
+              {isSampleCohortActive && (
+                <span className="px-2 py-0.5 bg-amber-100 text-[#0A1931] border border-amber-400 text-[9px] font-black uppercase rounded-md">
+                  SAMPLE DATA
+                </span>
+              )}
+              <span className="px-2 py-0.5 bg-amber-100 text-amber-800 border border-amber-300 text-[9px] font-black uppercase rounded-md">{selectedTerm}</span>
+            </div>
           </div>
           <div>
             <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Fitness Tested</p>
-            <h3 className="text-3xl font-black text-slate-900 leading-none tabular-nums">{assessmentCompletePercent}%</h3>
-            <p className="text-xs text-slate-600 mt-2 font-semibold tabular-nums">
-              {uniqueStudentsTested} of {totalEnrolledStudents} students tested ({Math.max(0, totalEnrolledStudents - uniqueStudentsTested)} remaining &bull; {filteredResults.length} entries).
-            </p>
+            {assessmentCompletePercent === 0 && filteredResults.length === 0 ? (
+              <div className="space-y-2 mt-1">
+                <p className="text-sm font-black text-slate-900">No plans yet. Make your first plan</p>
+                <button
+                  type="button"
+                  onClick={() => setIsSampleClassLoaded(true)}
+                  className="px-3 py-1.5 bg-[#0A1931] hover:bg-[#13294d] text-white rounded-lg text-[10px] font-black uppercase tracking-wider cursor-pointer"
+                >
+                  + Load Sample Class
+                </button>
+              </div>
+            ) : (
+              <>
+                <h3 className="text-3xl font-black text-slate-900 leading-none tabular-nums">{assessmentCompletePercent}%</h3>
+                <p className="text-xs text-slate-600 mt-2 font-semibold tabular-nums">
+                  {uniqueStudentsTested} of {totalEnrolledStudents} students tested ({Math.max(0, totalEnrolledStudents - uniqueStudentsTested)} remaining &bull; {filteredResults.length} entries).
+                </p>
+              </>
+            )}
           </div>
         </div>
 
         {/* Metric 4: 100M Composite / CBSE 30M Practical */}
         <div className="bg-rose-50 border-4 border-slate-900 rounded-[2rem] p-6 shadow-[6px_6px_0px_0px_rgba(15,23,42,1)] flex flex-col justify-between">
-          <div className="flex justify-between items-start mb-4">
+          <div className="flex justify-between items-start mb-4 gap-2">
             <span className="w-12 h-12 bg-white border-2 border-slate-900 rounded-xl flex items-center justify-center text-rose-600">
               <Award size={24} />
             </span>
-            <span className="px-2 py-0.5 bg-rose-100 text-rose-800 border border-rose-300 text-[9px] font-black uppercase rounded-md">100M &amp; 30M Grades</span>
+            <div className="flex flex-wrap justify-end gap-1">
+              {isSampleCohortActive && (
+                <span className="px-2 py-0.5 bg-amber-100 text-[#0A1931] border border-amber-400 text-[9px] font-black uppercase rounded-md">
+                  SAMPLE DATA
+                </span>
+              )}
+              <span className="px-2 py-0.5 bg-rose-100 text-rose-800 border border-rose-300 text-[9px] font-black uppercase rounded-md">100M &amp; 30M Grades</span>
+            </div>
           </div>
           <div>
             <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Term Grades &amp; 30M Practical</p>
-            <h3 className="text-2xl font-black text-slate-900 leading-tight uppercase tabular-nums">
-              {filteredEvaluations.length > 0
-                ? `${Math.round(filteredEvaluations.reduce((s, e) => s + e.totalScore, 0) / filteredEvaluations.length)} / 100`
-                : `${practicalAvgScore} / 30`}
-            </h3>
-            <p className="text-xs text-slate-600 mt-2 font-semibold tabular-nums">
-              {filteredEvaluations.length} composite (100M) &bull; {filteredPracticals.length} CBSE practical (30M).
-            </p>
+            {filteredEvaluations.length === 0 && filteredPracticals.length === 0 ? (
+              <div className="space-y-2 mt-1">
+                <p className="text-sm font-black text-slate-900">No plans yet. Make your first plan</p>
+                <button
+                  type="button"
+                  onClick={() => setIsSampleClassLoaded(true)}
+                  className="px-3 py-1.5 bg-[#0A1931] hover:bg-[#13294d] text-white rounded-lg text-[10px] font-black uppercase tracking-wider cursor-pointer"
+                >
+                  + Load Sample Class
+                </button>
+              </div>
+            ) : (
+              <>
+                <h3 className="text-2xl font-black text-slate-900 leading-tight uppercase tabular-nums">
+                  {filteredEvaluations.length > 0
+                    ? `${Math.round(filteredEvaluations.reduce((s, e) => s + e.totalScore, 0) / filteredEvaluations.length)} / 100`
+                    : `${practicalAvgScore} / 30`}
+                </h3>
+                <p className="text-xs text-slate-600 mt-2 font-semibold tabular-nums">
+                  {filteredEvaluations.length} composite (100M) &bull; {filteredPracticals.length} CBSE practical (30M).
+                </p>
+              </>
+            )}
           </div>
         </div>
       </div>
@@ -1638,8 +1908,26 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
 
         {/* Class-Wise Expandable Table */}
         {classWiseBreakdown.length === 0 ? (
-          <div className="p-10 text-center border border-dashed border-slate-300 rounded-2xl text-slate-500 text-xs">
-            No students enrolled in this cohort filter yet. Add students in Student Directory to track class-wise progress.
+          <div className="p-8 sm:p-10 text-center border border-dashed border-slate-300 rounded-2xl space-y-4">
+            <p className="text-sm font-black text-[#0A1931]">
+              No plans yet. Make your first plan
+            </p>
+            <div className="flex flex-wrap items-center justify-center gap-3">
+              <button
+                type="button"
+                onClick={() => onNavigate?.('planner')}
+                className="min-h-[42px] px-4 py-2 bg-[#D4AF37] hover:bg-[#c5a02e] text-[#0A1931] border border-[#0A1931] rounded-xl text-xs font-black uppercase tracking-wider cursor-pointer"
+              >
+                Make your first plan
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsSampleClassLoaded(true)}
+                className="min-h-[42px] px-4 py-2 bg-[#0A1931] hover:bg-[#13294d] text-white rounded-xl text-xs font-black uppercase tracking-wider cursor-pointer"
+              >
+                + Load Sample Class
+              </button>
+            </div>
           </div>
         ) : (
           <div className="overflow-x-auto border border-slate-200 rounded-2xl">
@@ -1843,8 +2131,19 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
             <tbody className="divide-y divide-slate-200">
               {teacherProgressData.teachers.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="py-8 text-center text-slate-400">
-                    No teacher records resolved yet. Assessment entries saved by staff will appear here automatically.
+                  <td colSpan={8} className="py-8 text-center">
+                    <div className="space-y-3">
+                      <p className="text-sm font-black text-[#0A1931]">
+                        No plans yet. Make your first plan
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => setIsSampleClassLoaded(true)}
+                        className="px-4 py-2 bg-[#0A1931] hover:bg-[#13294d] text-white rounded-xl text-xs font-black uppercase tracking-wider cursor-pointer"
+                      >
+                        + Load Sample Class
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ) : (
@@ -1958,69 +2257,100 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
         {/* Fitness Progress / Baseline-to-Term Trends */}
         <div className="lg:col-span-7 bg-white border-4 border-slate-900 rounded-[2rem] p-6 md:p-8 shadow-[8px_8px_0px_0px_rgba(15,23,42,1)]">
-          <div className="flex items-center justify-between mb-6 border-b-2 border-slate-100 pb-4">
+          <div className="flex items-center justify-between mb-6 border-b-2 border-slate-100 pb-4 gap-3">
             <div>
-              <h3 className="text-xl font-black text-slate-900 uppercase">Fitness Improvement Evidence</h3>
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="text-xl font-black text-slate-900 uppercase">Fitness Improvement Evidence</h3>
+                {isSampleCohortActive && (
+                  <span className="px-2 py-0.5 bg-amber-100 text-[#0A1931] border border-amber-400 text-[10px] font-black uppercase rounded">
+                    SAMPLE DATA
+                  </span>
+                )}
+              </div>
               <p className="text-xs text-slate-500 font-bold uppercase">
                 Baseline vs Current Term Physical Fitness Battery Scores (out of 100)
               </p>
             </div>
-            <TrendingUp className="text-indigo-600" size={24} />
+            <TrendingUp className="text-indigo-600 shrink-0" size={24} />
           </div>
 
-          <div className="h-80 w-full print:hidden">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart
-                data={dynamicFitnessData}
-                margin={{ top: 20, right: 30, left: 0, bottom: 25 }}
-              >
-                <CartesianGrid strokeDasharray="3 3" />
-                <XAxis 
-                  dataKey="metric" 
-                  tick={{ fontSize: 10, fontWeight: 'bold', fill: '#475569' }} 
-                  interval={0}
-                  angle={-15}
-                  textAnchor="end"
-                />
-                <YAxis domain={[0, 100]} />
-                <Tooltip />
-                <Legend verticalAlign="top" height={36} />
-                <Bar dataKey="Baseline" fill="#94a3b8" radius={[4, 4, 0, 0]} name="Term 1 (Baseline)" />
-                <Bar dataKey="Current" fill="#4f46e5" radius={[4, 4, 0, 0]} name="Current Term Progress" />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
+          {!hasFitnessChartData ? (
+            <div className="p-8 text-center border border-dashed border-slate-300 rounded-2xl space-y-4 my-4">
+              <p className="text-sm font-black text-[#0A1931]">No plans yet. Make your first plan</p>
+              <div className="flex flex-wrap items-center justify-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => onNavigate?.('planner')}
+                  className="min-h-[42px] px-4 py-2 bg-[#D4AF37] hover:bg-[#c5a02e] text-[#0A1931] border border-[#0A1931] rounded-xl text-xs font-black uppercase tracking-wider cursor-pointer"
+                >
+                  Make your first plan
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsSampleClassLoaded(true)}
+                  className="min-h-[42px] px-4 py-2 bg-[#0A1931] hover:bg-[#13294d] text-white rounded-xl text-xs font-black uppercase tracking-wider cursor-pointer"
+                >
+                  + Load Sample Class
+                </button>
+              </div>
+            </div>
+          ) : (
+            <>
+              <div className="h-80 w-full print:hidden">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart
+                    data={dynamicFitnessData}
+                    margin={{ top: 20, right: 30, left: 0, bottom: 25 }}
+                  >
+                    <CartesianGrid strokeDasharray="3 3" />
+                    <XAxis 
+                      dataKey="metric" 
+                      tick={{ fontSize: 10, fontWeight: 'bold', fill: '#475569' }} 
+                      interval={0}
+                      angle={-15}
+                      textAnchor="end"
+                    />
+                    <YAxis domain={[0, 100]} />
+                    <Tooltip />
+                    <Legend verticalAlign="top" height={36} />
+                    <Bar dataKey="Baseline" fill="#94a3b8" radius={[4, 4, 0, 0]} name="Term 1 (Baseline)" />
+                    <Bar dataKey="Current" fill="#4f46e5" radius={[4, 4, 0, 0]} name="Current Term Progress" />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
 
-          {/* Printable & Inspection Evidence Table */}
-          <div className="mt-4 space-y-4">
-            <table className="w-full text-left border-collapse text-xs">
-              <thead>
-                <tr className="border-b-2 border-slate-900 bg-slate-50">
-                  <th className="py-2.5 px-2 font-black">Fitness Parameter</th>
-                  <th className="py-2.5 px-2 font-black">Baseline (Term 1)</th>
-                  <th className="py-2.5 px-2 font-black">Current Term Score</th>
-                  <th className="py-2.5 px-2 font-black text-emerald-700">Improvement %</th>
-                </tr>
-              </thead>
-              <tbody>
-                {dynamicFitnessData.map((fit, idx) => (
-                  <tr key={idx} className="border-b border-slate-200">
-                    <td className="py-2 px-2 font-semibold text-slate-800">{fit.metric}</td>
-                    <td className="py-2 px-2 text-slate-600">{fit.Baseline} pts</td>
-                    <td className="py-2 px-2 font-bold text-slate-900">{fit.Current} pts</td>
-                    <td className="py-2 px-2 font-black text-emerald-600">{fit.Improvement}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+              {/* Printable & Inspection Evidence Table */}
+              <div className="mt-4 space-y-4">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr className="border-b-2 border-slate-900 bg-slate-50">
+                      <th className="py-2.5 px-2 font-black">Fitness Parameter</th>
+                      <th className="py-2.5 px-2 font-black">Baseline (Term 1)</th>
+                      <th className="py-2.5 px-2 font-black">Current Term Score</th>
+                      <th className="py-2.5 px-2 font-black text-emerald-700">Improvement %</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {dynamicFitnessData.map((fit, idx) => (
+                      <tr key={idx} className="border-b border-slate-200">
+                        <td className="py-2 px-2 font-semibold text-slate-800">{fit.metric}</td>
+                        <td className="py-2 px-2 text-slate-600 tabular-nums">{fit.Baseline} pts</td>
+                        <td className="py-2 px-2 font-bold text-slate-900 tabular-nums">{fit.Current} pts</td>
+                        <td className="py-2 px-2 font-black text-emerald-600 tabular-nums">{fit.Improvement}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
 
           <div className="mt-6 p-4 bg-emerald-50 rounded-2xl border-2 border-emerald-200 text-xs text-emerald-800 flex items-start space-x-3">
             <AlertCircle className="flex-shrink-0 mt-0.5 text-emerald-600" size={16} />
             <div>
               <p className="font-black uppercase tracking-wider">Evidence of Impact Summary & Board Verification</p>
               <p className="font-medium mt-1">
-                Data reflects active progress across physical fitness vectors. {displaySchoolName} is fully compliant with CBSE's Health and Physical Education (HPE) mandatory 45-minute daily activity directives under NEP 2020.
+                Data reflects active progress across physical fitness vectors. {displaySchoolName} is aligned with CBSE's Health and Physical Education (HPE) daily activity directives under NEP 2020.
               </p>
             </div>
           </div>
@@ -2028,37 +2358,57 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
 
         {/* Weekly Participation Trend */}
         <div className="lg:col-span-5 bg-white border-4 border-slate-900 rounded-[2rem] p-6 md:p-8 shadow-[8px_8px_0px_0px_rgba(15,23,42,1)]">
-          <div className="flex items-center justify-between mb-6 border-b-2 border-slate-100 pb-4">
+          <div className="flex items-center justify-between mb-6 border-b-2 border-slate-100 pb-4 gap-3">
             <div>
-              <h3 className="text-xl font-black text-slate-900 uppercase">Weekly Participation Trends</h3>
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="text-xl font-black text-slate-900 uppercase">Weekly Participation Trends</h3>
+                {isSampleCohortActive && (
+                  <span className="px-2 py-0.5 bg-amber-100 text-[#0A1931] border border-amber-400 text-[10px] font-black uppercase rounded">
+                    SAMPLE DATA
+                  </span>
+                )}
+              </div>
               <p className="text-xs text-slate-500 font-bold uppercase">Average attendance and dress-out % over 20 weeks</p>
             </div>
-            <Users className="text-indigo-600" size={24} />
+            <Users className="text-indigo-600 shrink-0" size={24} />
           </div>
 
-          <div className="h-80 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart
-                data={dynamicParticipationData}
-                margin={{ top: 10, right: 10, left: -20, bottom: 0 }}
+          {!hasParticipationChartData ? (
+            <div className="p-8 text-center border border-dashed border-slate-300 rounded-2xl space-y-4 my-4">
+              <p className="text-sm font-black text-[#0A1931]">No plans yet. Make your first plan</p>
+              <button
+                type="button"
+                onClick={() => setIsSampleClassLoaded(true)}
+                className="min-h-[42px] px-4 py-2 bg-[#0A1931] hover:bg-[#13294d] text-white rounded-xl text-xs font-black uppercase tracking-wider cursor-pointer"
               >
-                <defs>
-                  <linearGradient id="colorPrimary" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#4f46e5" stopOpacity={0.4}/>
-                    <stop offset="95%" stopColor="#4f46e5" stopOpacity={0}/>
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" />
-                <XAxis dataKey="name" tick={{ fontSize: 10, fontWeight: 'bold' }} />
-                <YAxis domain={[70, 100]} />
-                <Tooltip />
-                <Legend verticalAlign="top" height={36} />
-                <Area type="monotone" dataKey="Grade 6-8" stroke="#4f46e5" fillOpacity={1} fill="url(#colorPrimary)" name="Middle (6-8)" />
-                <Area type="monotone" dataKey="Grade 9-12" stroke="#f43f5e" fillOpacity={0} name="Secondary (9-12)" />
-                <Area type="monotone" dataKey="Grade 1-5" stroke="#10b981" fillOpacity={0} name="Primary (1-5)" />
-              </AreaChart>
-            </ResponsiveContainer>
-          </div>
+                + Load Sample Class
+              </button>
+            </div>
+          ) : (
+            <div className="h-80 w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart
+                  data={dynamicParticipationData}
+                  margin={{ top: 10, right: 10, left: -20, bottom: 0 }}
+                >
+                  <defs>
+                    <linearGradient id="colorPrimary" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#4f46e5" stopOpacity={0.4}/>
+                      <stop offset="95%" stopColor="#4f46e5" stopOpacity={0}/>
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid strokeDasharray="3 3" />
+                  <XAxis dataKey="name" tick={{ fontSize: 10, fontWeight: 'bold' }} />
+                  <YAxis domain={[70, 100]} />
+                  <Tooltip />
+                  <Legend verticalAlign="top" height={36} />
+                  <Area type="monotone" dataKey="Grade 6-8" stroke="#4f46e5" fillOpacity={1} fill="url(#colorPrimary)" name="Middle (6-8)" />
+                  <Area type="monotone" dataKey="Grade 9-12" stroke="#f43f5e" fillOpacity={0} name="Secondary (9-12)" />
+                  <Area type="monotone" dataKey="Grade 1-5" stroke="#10b981" fillOpacity={0} name="Primary (1-5)" />
+                </AreaChart>
+              </ResponsiveContainer>
+            </div>
+          )}
 
           <div className="mt-4 p-3 bg-indigo-50/60 rounded-xl border border-indigo-200 text-xs text-indigo-900">
             <p className="font-bold">Active PE Timetable Alignment:</p>
@@ -2073,11 +2423,18 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
         {/* Events Conducted & Scheduled */}
         <div className="bg-white border-4 border-slate-900 rounded-[2rem] p-6 md:p-8 shadow-[8px_8px_0px_0px_rgba(15,23,42,1)]">
-          <div className="flex justify-between items-center mb-6 border-b-2 border-slate-100 pb-4">
-            <h3 className="text-xl font-black text-slate-900 uppercase flex items-center">
-              <Calendar className="mr-3 text-amber-500" />
-              School Calendar & Sports Events
-            </h3>
+          <div className="flex justify-between items-center mb-6 border-b-2 border-slate-100 pb-4 gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 className="text-xl font-black text-slate-900 uppercase flex items-center">
+                <Calendar className="mr-3 text-amber-500" />
+                School Calendar & Sports Events
+              </h3>
+              {isUsingStarterEvents && (
+                <span className="px-2 py-0.5 bg-amber-100 text-[#0A1931] border border-amber-400 text-[10px] font-black uppercase rounded">
+                  SAMPLE DATA
+                </span>
+              )}
+            </div>
             <span className="text-xs text-slate-400 font-bold uppercase tracking-wider hidden sm:inline">
               Click event for brackets & files
             </span>
@@ -2385,7 +2742,7 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
                             <p className="text-[9px] font-bold text-indigo-600 mt-1">AFFILIATION: {displayAffiliation}</p>
                           </div>
                           <p className="text-xs text-slate-600 leading-relaxed">
-                            Official verified document signed and certified by Department of Physical Education under National Board Guidelines.
+                            School document prepared and signed by Department of Physical Education in alignment with National Board Guidelines.
                           </p>
                           <div className="pt-2 text-[9px] text-slate-400 border-t flex justify-between">
                             <span>VERIFIED EVIDENCE COMPLIANT</span>
@@ -2434,6 +2791,13 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
         </div>
       </div>
 
+      <div className="print:hidden">
+        <PageEditorialGuide
+          guide={PAGE_EDITORIAL_GUIDES['principal-dashboard']}
+          onNavigate={onNavigate || (() => {})}
+          showHeroHeader={false}
+        />
+      </div>
     </div>
   );
 };

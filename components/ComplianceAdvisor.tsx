@@ -6,8 +6,15 @@ import { getStateRegulationInsights } from '../services/geminiService.ts';
 import { exportToPdf, exportToWord } from '../lib/exportUtils.ts';
 import { toast } from '../services/toast.ts';
 import { trackEvent } from '../services/analytics.ts';
+import { PageEditorialGuide } from './seo/PageEditorialGuide.tsx';
+import { PAGE_EDITORIAL_GUIDES } from './seo/pageGuidesData.ts';
+import { DualActionButtons } from './SiteNavigation.tsx';
 
-const ComplianceAdvisor: React.FC = () => {
+interface ComplianceAdvisorProps {
+  onNavigate?: (tab: any) => void;
+}
+
+const ComplianceAdvisor: React.FC<ComplianceAdvisorProps> = ({ onNavigate }) => {
   const [state, setState] = useState('Maharashtra');
   const [board, setBoard] = useState<BoardType>(BoardType.STATE);
   const [loading, setLoading] = useState(false);
@@ -65,17 +72,31 @@ const ComplianceAdvisor: React.FC = () => {
     try {
       const text = await getStateRegulationInsights(state, board);
       setInsights(text || "No insights found.");
-    } catch (e) {
-      console.error(e);
-      setInsights("Failed to fetch compliance guidelines. Please check your AI connection.");
+    } catch (e: any) {
+      console.warn("Compliance guidelines fallback triggered:", e?.message || e);
+      setInsights("Unable to load live compliance insights right now. Please try again.");
     }
     setLoading(false);
   };
 
   const states = ["Andhra Pradesh", "Delhi", "Gujarat", "Karnataka", "Kerala", "Maharashtra", "Punjab", "Tamil Nadu", "Uttar Pradesh", "West Bengal"];
+  const navigateSafe = onNavigate || (() => {});
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-8 pb-12">
+      <header className="bg-[#0A1931] text-white rounded-2xl p-6 sm:p-8 lg:p-10 border-2 border-[#D4AF37] space-y-4">
+        <p className="text-xs font-extrabold uppercase tracking-wider text-[#D4AF37]">
+          SmartPE India · PLAN SMARTER. TEACH BETTER. · CBSE HPE &amp; NEP 2020 Compliance
+        </p>
+        <h1 className="text-2xl sm:text-3xl lg:text-4xl font-black font-display tracking-tight text-white">
+          CBSE HPE Strands 1-4 + SEWA Guide for Schools
+        </h1>
+        <p className="text-sm sm:text-base text-slate-200 max-w-3xl leading-relaxed">
+          Complete CBSE Mainstreaming Health and Physical Education compliance advisor covering Strand 1 Games, Strand 2 Health &amp; Fitness, Strand 3 SEWA, and Strand 4 Health &amp; Activity Cards.
+        </p>
+        <DualActionButtons onNavigate={navigateSafe} className="pt-1" />
+      </header>
+
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         <div className="lg:col-span-1 space-y-6">
           <div className="bg-white p-8 rounded-[2.5rem] shadow-sm border border-slate-100">
@@ -119,7 +140,7 @@ const ComplianceAdvisor: React.FC = () => {
 
           <div className="bg-orange-500 p-8 rounded-[2.5rem] text-white shadow-xl shadow-orange-500/20">
             <h4 className="font-black text-lg mb-2 uppercase tracking-tight">Need Manual?</h4>
-            <p className="text-orange-100 text-sm mb-6 leading-relaxed">Download official HPE (Health and Physical Education) guidelines or your generated compliance summary.</p>
+            <p className="text-orange-100 text-sm mb-6 leading-relaxed">Download CBSE-aligned HPE (Health and Physical Education) guidelines or your generated compliance summary.</p>
             <button
               type="button"
               onClick={handleDownloadManual}
@@ -183,6 +204,12 @@ const ComplianceAdvisor: React.FC = () => {
           )}
         </div>
       </div>
+
+      <PageEditorialGuide
+        guide={PAGE_EDITORIAL_GUIDES.compliance}
+        onNavigate={navigateSafe}
+        showHeroHeader={false}
+      />
     </div>
   );
 };

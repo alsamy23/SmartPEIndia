@@ -348,6 +348,78 @@ const DepartmentWorkloadPlanner: React.FC = () => {
     return DEFAULT_WORKLOADS;
   });
 
+  const isUsingSampleWorkloads =
+    workloads.length > 0 &&
+    workloads.every((w) => ['workload_1', 'workload_2', 'workload_3', 'workload_4'].includes(w.id) || w.id.startsWith('sample_'));
+
+  const handleLoadSampleClass = (targetTeacherId?: string) => {
+    if (targetTeacherId) {
+      const updated = workloads.map((w) => {
+        if (w.id !== targetTeacherId) return w;
+        const nextTimetable = {
+          ...(w.timetable || {}),
+          Monday_1: 'Class 7A - Football',
+          Wednesday_2: 'Class 7B - Badminton',
+          Friday_3: 'Class 8A - Athletics'
+        };
+        const nextText = Object.entries(nextTimetable)
+          .map(([k, v]) => {
+            const [d, p] = k.split('_');
+            const cls = v.split(' - ')[0] || 'Class 7A';
+            return `${d} Period ${p}: ${cls}`;
+          })
+          .join(', ');
+        return {
+          ...w,
+          timetable: nextTimetable,
+          timetableText: nextText,
+          periodsCount: Object.keys(nextTimetable).length
+        };
+      });
+      setWorkloads(updated);
+      syncToFirestore(updated);
+      toast.success('Sample Class schedule loaded (SAMPLE DATA).');
+      return;
+    }
+
+    const sampleCoach: Workload = {
+      id: 'sample_class_7a',
+      teacherId: 'sample_coach',
+      teacherName: 'Sample Coach — Grade 7-A',
+      curriculum: 'CBSE',
+      termsCount: 2,
+      periodsCount: 3,
+      assignedGrades: 'Grades 6-8',
+      primaryGames: ['Football', 'Badminton', 'Athletics'],
+      timetableText: 'Monday Period 1: Class 7A, Wednesday Period 2: Class 7B, Friday Period 3: Class 8A',
+      timetable: {
+        Monday_1: 'Class 7A - Football',
+        Wednesday_2: 'Class 7B - Badminton',
+        Friday_3: 'Class 8A - Athletics'
+      },
+      schedules: [
+        {
+          period: 1,
+          game: 'Football',
+          skill: 'Slalom Dribbling & Passing',
+          objective: 'Improve ball mastery and control through cones',
+          duration: '45 mins',
+          details: {
+            warmup: 'Dynamic agility shuttle jog (10 min)',
+            mainDrill: '12m slalom cone dribble & pass gate drills (25 min)',
+            cooldown: 'Lower-body stretch & deep breathing (10 min)'
+          }
+        }
+      ]
+    };
+
+    const next = [...workloads.filter((w) => w.id !== 'sample_class_7a'), sampleCoach];
+    setWorkloads(next);
+    setSelectedWorkloadId('sample_class_7a');
+    syncToFirestore(next);
+    toast.success('Sample Class 7-A timetable loaded (SAMPLE DATA).');
+  };
+
   // Keep localStorage sync & notify calendar view
   useEffect(() => {
     localStorage.setItem('smartpe_workloads', JSON.stringify(workloads));
@@ -919,7 +991,7 @@ Generate exactly ${totalPeriodsActive > 0 ? totalPeriodsActive : 3} period struc
         <div className="relative z-10 max-w-4xl">
           <div className="inline-flex items-center space-x-2 px-4 py-1.5 bg-gradient-to-r from-orange-500/20 to-indigo-500/20 rounded-xl border border-white/10 text-orange-400 text-xs font-black uppercase tracking-widest mb-6">
             <Sparkles size={14} className="animate-pulse" />
-            <span>Smart PE Administration</span>
+            <span>SmartPE India Administration</span>
           </div>
           
           <h1 className="text-4xl md:text-5xl font-black tracking-tight leading-none mb-4 uppercase">
@@ -965,9 +1037,14 @@ Generate exactly ${totalPeriodsActive > 0 ? totalPeriodsActive : 3} period struc
               </div>
             ) : (
               <>
-                <h2 className="text-xl font-black text-slate-800 uppercase flex items-center gap-2">
+                <h2 className="text-xl font-black text-slate-800 uppercase flex flex-wrap items-center gap-2">
                   <span>{schoolProfile.name}</span>
-                  <span className="text-xs bg-orange-100 text-orange-800 px-3 py-1 rounded-full font-black uppercase tracking-wider">{schoolProfile.board} Syllabus</span>
+                  <span className="text-xs bg-orange-100 text-orange-800 px-3 py-1 rounded-md font-black uppercase tracking-wider">{schoolProfile.board} Syllabus</span>
+                  {isUsingSampleWorkloads && (
+                    <span className="text-[10px] bg-amber-100 text-amber-900 border border-amber-300 px-2.5 py-0.5 rounded font-black uppercase tracking-widest">
+                      SAMPLE DATA
+                    </span>
+                  )}
                 </h2>
                 <p className="text-xs text-slate-500 font-medium">
                   Administrator Room: <span className="font-bold text-slate-700">{schoolProfile.adminName}</span> • Standardized Timetable Slots: <span className="font-bold text-slate-700">{schoolProfile.totalPeriods} Daily Periods</span>
@@ -1041,13 +1118,23 @@ Generate exactly ${totalPeriodsActive > 0 ? totalPeriodsActive : 3} period struc
           >
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center bg-slate-100 p-4 rounded-2xl gap-3">
               <span className="text-xs text-slate-600 font-bold uppercase tracking-widest">Register new hires, set base loads, or import timetables manually:</span>
-              <button 
-                onClick={() => setIsAdding(!isAdding)}
-                className="flex items-center space-x-2 px-6 py-3 bg-[#FF6B00] text-white rounded-xl text-xs font-black uppercase tracking-widest hover:bg-orange-600 transition-colors shadow-md border-b-4 border-orange-700"
-              >
-                <UserPlus size={16} />
-                <span>Onboard Coach</span>
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleLoadSampleClass()}
+                  className="flex items-center space-x-2 px-4 py-3 bg-[#0A1931] text-white rounded-xl text-xs font-black uppercase tracking-widest hover:bg-[#13294B] transition-colors shadow-md"
+                >
+                  <span>+ Load Sample Class</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsAdding(!isAdding)}
+                  className="flex items-center space-x-2 px-6 py-3 bg-[#FF6B00] text-white rounded-xl text-xs font-black uppercase tracking-widest hover:bg-orange-600 transition-colors shadow-md border-b-4 border-orange-700"
+                >
+                  <UserPlus size={16} />
+                  <span>Onboard Coach</span>
+                </button>
+              </div>
             </div>
 
             {/* Registration Form */}
@@ -1237,7 +1324,25 @@ Generate exactly ${totalPeriodsActive > 0 ? totalPeriodsActive : 3} period struc
                             })}
                           </div>
                         ) : (
-                          <span className="text-slate-400 italic">No schedule slots registered. Tap settings below.</span>
+                          <div className="space-y-2 py-1">
+                            <p className="text-slate-600 text-[11px] font-bold">No plans yet. Make your first plan</p>
+                            <div className="flex flex-wrap gap-2">
+                              <button
+                                type="button"
+                                onClick={() => handleOpenTimetableEditor(w)}
+                                className="px-2.5 py-1 bg-[#FF6B00] text-white rounded-lg text-[9px] font-black uppercase tracking-wider"
+                              >
+                                Make your first plan
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleLoadSampleClass(w.id)}
+                                className="px-2.5 py-1 bg-[#0A1931] text-white rounded-lg text-[9px] font-black uppercase tracking-wider"
+                              >
+                                + Load Sample Class
+                              </button>
+                            </div>
+                          </div>
                         )}
                       </div>
                     </div>
@@ -1659,10 +1764,26 @@ Generate exactly ${totalPeriodsActive > 0 ? totalPeriodsActive : 3} period struc
               )}
 
               {activeCellStatus.busy.length === 0 && (
-                <div className="text-center p-8 bg-slate-50 rounded-2xl border border-dashed border-slate-200">
-                  <Clock size={32} className="mx-auto text-slate-350 mb-2" />
-                  <p className="text-sm font-black uppercase text-slate-600 tracking-wide">No active classes scheduled</p>
-                  <p className="text-xs text-slate-400 max-w-md mx-auto mt-0.5">No coaches are on field duty during this hour. Ideal time for general department administrative synchronization or academic training sessions.</p>
+                <div className="text-center p-8 bg-slate-50 rounded-2xl border border-dashed border-slate-200 space-y-3">
+                  <Clock size={32} className="mx-auto text-slate-400 mb-1" />
+                  <p className="text-sm font-black uppercase text-slate-700 tracking-wide">No plans yet. Make your first plan</p>
+                  <p className="text-xs text-slate-500 max-w-md mx-auto">Add a class slot in Department Roster or load a ready sample class schedule to inspect period-by-period field coverage.</p>
+                  <div className="flex flex-wrap justify-center gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => setActiveSubTab('roster')}
+                      className="px-4 py-2 bg-[#FF6B00] text-white hover:bg-orange-600 rounded-xl text-[10px] font-black uppercase tracking-wider transition-colors"
+                    >
+                      Make your first plan
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleLoadSampleClass()}
+                      className="px-4 py-2 bg-[#0A1931] text-white hover:bg-[#13294B] rounded-xl text-[10px] font-black uppercase tracking-wider transition-colors"
+                    >
+                      + Load Sample Class
+                    </button>
+                  </div>
                 </div>
               )}
 
@@ -1719,7 +1840,7 @@ Generate exactly ${totalPeriodsActive > 0 ? totalPeriodsActive : 3} period struc
                           <div>
                             <div className="font-extrabold text-slate-800 text-sm flex items-center gap-2">
                               <span>{workload.teacherName}</span>
-                              <span className="bg-emerald-100 text-emerald-800 px-2 py-0.2 rounded text-[9px] uppercase font-black tracking-wide">Empty / Free</span>
+                              <span className="bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded text-[9px] uppercase font-black tracking-wide">Standby / Available</span>
                             </div>
                             <div className="text-[10px] text-slate-500 font-semibold mt-0.5">Specialty focus: {workload.primaryGames.join(', ')}</div>
                           </div>

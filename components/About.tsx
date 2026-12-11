@@ -1,6 +1,7 @@
 import React from 'react';
 import { motion } from 'motion/react';
 import { Award, GraduationCap, Globe, Shield, Sparkles, Send, Mail, CheckCircle2, ChevronRight, MessageSquare } from 'lucide-react';
+import { DualActionButtons } from './SiteNavigation.tsx';
 
 interface AboutProps {
   onNavigate?: (tab: any) => void;
@@ -15,37 +16,21 @@ const About: React.FC<AboutProps> = ({ onNavigate }) => {
         <div className="absolute top-0 right-0 w-96 h-96 bg-indigo-500/10 rounded-full blur-[100px] -mr-48 -mt-48 pointer-events-none"></div>
         <div className="absolute bottom-0 left-0 w-96 h-96 bg-orange-500/10 rounded-full blur-[100px] -ml-48 -mb-48 pointer-events-none"></div>
         
-        <div className="relative z-10 max-w-4xl space-y-8">
-          <div className="inline-flex items-center gap-2 px-4 py-1.5 bg-orange-500/10 border-2 border-orange-500/20 rounded-full text-xs font-black uppercase text-orange-600 tracking-widest">
+        <div className="relative z-10 max-w-4xl space-y-6">
+          <div className="inline-flex items-center gap-2 px-4 py-1.5 bg-[#0A1931] border border-[#D4AF37] rounded-full text-xs font-black uppercase text-[#D4AF37] tracking-widest">
             <Sparkles size={14} />
-            <span>About smartpeindia</span>
+            <span>About SmartPE India</span>
           </div>
 
-          <h1 className="text-4xl sm:text-6xl md:text-7xl font-black text-slate-900 tracking-tighter leading-[0.9] uppercase">
-            Built by an <span className="text-[#005BFF]">educator</span>.<br/>
-            For <span className="text-[#FF6B00]">PE teachers</span>.
+          <h1 className="text-3xl sm:text-5xl md:text-6xl font-black text-[#0A1931] tracking-tight leading-tight">
+            Built by an educator. For CBSE PE teachers.
           </h1>
 
-          <p className="text-base sm:text-lg md:text-xl text-slate-600 max-w-3xl leading-relaxed font-semibold">
-            smartpeindia is the daily operating system for a school's PE department — lesson plans, fitness data, classroom tools, reports and parent communication, in one app. It exists because the person who built it has spent years in PE staffrooms across India and abroad, and knew exactly what the job needs.
+          <p className="text-base sm:text-lg text-slate-700 max-w-3xl leading-relaxed font-semibold">
+            SmartPE India is Your Digital PE Department — lesson plans, Khelo India fitness data, 30-mark practical registers, HPE + SEWA records, and inspection reports in one platform. PLAN SMARTER. TEACH BETTER.
           </p>
 
-          <div className="flex flex-col sm:flex-row items-center gap-4 pt-4">
-            <button
-              onClick={() => onNavigate?.('planner')}
-              className="w-full sm:w-auto px-8 py-5 bg-[#FF6B00] text-white rounded-2xl font-black text-xs uppercase tracking-widest border-2 border-slate-900 hover:bg-orange-600 hover:-translate-y-1 active:translate-y-0 transition-all shadow-[6px_6px_0px_0px_rgba(15,23,42,1)] flex items-center justify-center gap-3"
-            >
-              <span>Start Planning — Free</span>
-              <ChevronRight size={16} />
-            </button>
-            <button
-              onClick={() => onNavigate?.('contact')}
-              className="w-full sm:w-auto px-8 py-5 bg-white text-slate-900 rounded-2xl font-black text-xs uppercase tracking-widest border-2 border-slate-900 hover:bg-slate-50 hover:shadow-[4px_4px_0px_0px_rgba(15,23,42,1)] transition-all flex items-center justify-center gap-3"
-            >
-              <MessageSquare size={16} />
-              <span>Talk to the team</span>
-            </button>
-          </div>
+          <DualActionButtons onNavigate={onNavigate || (() => {})} className="pt-2" />
         </div>
       </section>
 
@@ -54,18 +39,18 @@ const About: React.FC<AboutProps> = ({ onNavigate }) => {
         {/* Left biography */}
         <div className="lg:col-span-7 bg-white p-8 md:p-12 rounded-[2.5rem] border-4 border-slate-900 shadow-[8px_8px_0px_0px_rgba(15,23,42,1)] space-y-6">
           <div className="space-y-2">
-            <span className="text-[10px] font-black uppercase tracking-widest text-[#005BFF]">01. OUR FOUNDER</span>
-            <h2 className="text-3xl md:text-4xl font-black text-slate-900 tracking-tight uppercase leading-snug">
-              Built by a qualified educator — for every PE teacher in India.
+            <span className="text-[10px] font-black uppercase tracking-widest text-[#0A1931]">01. OUR FOUNDER</span>
+            <h2 className="text-3xl md:text-4xl font-black text-[#0A1931] tracking-tight uppercase leading-snug">
+              Built by L Samy — for every PE teacher in India.
             </h2>
           </div>
 
           <div className="space-y-4 text-slate-600 font-semibold leading-relaxed text-sm md:text-base">
             <p>
-              smartpeindia is built by <strong className="text-slate-950 font-black">L. Samy</strong> — a qualified physical educator holding the highest academic qualifications in the field: <span className="bg-amber-100 text-[#001D3D] px-2 py-0.5 rounded font-black text-xs">B.P.E.S</span>, <span className="bg-amber-100 text-[#001D3D] px-2 py-0.5 rounded font-black text-xs">M.P.Ed</span>, <span className="bg-amber-100 text-[#001D3D] px-2 py-0.5 rounded font-black text-xs">M.Phil</span>, and a <span className="bg-indigo-100 text-indigo-700 px-2 py-0.5 rounded font-black text-xs">Post-Graduate Diploma in Yoga</span>. With international exposure and hands-on experience across multiple school boards, L. Samy knows what works in the classroom — and what wastes a teacher's time.
+              SmartPE India is built by <strong className="text-slate-950 font-black">L Samy, PE Teacher, 15+ years, Founder and Physical Education Lead</strong> — holding <span className="bg-amber-100 text-[#0A1931] px-2 py-0.5 rounded font-black text-xs">B.P.E.S</span>, <span className="bg-amber-100 text-[#0A1931] px-2 py-0.5 rounded font-black text-xs">M.P.Ed</span>, <span className="bg-amber-100 text-[#0A1931] px-2 py-0.5 rounded font-black text-xs">M.Phil</span>, and a <span className="bg-indigo-100 text-[#0A1931] px-2 py-0.5 rounded font-black text-xs">Post-Graduate Diploma in Yoga</span>. With 15+ years of ground experience across school boards, L Samy knows what works on an Indian school playground and what wastes a teacher's time.
             </p>
             <p>
-              smartpeindia was built out of that direct experience: a clean, purpose-driven tool to help every PE teacher plan better lessons, run smarter classes, and turn paperwork into an organized platform. No committees. No consultants. A working educator building the tool they wished they had — and giving it away free to every PE teacher in India.
+              SmartPE India was built out of that direct experience: a clean, purpose-driven digital PE department to help every PE teacher, HOD, and Principal plan better lessons, run smarter classes, and finish paperwork without staying up late.
             </p>
           </div>
 
@@ -137,7 +122,7 @@ const About: React.FC<AboutProps> = ({ onNavigate }) => {
             their evenings back.
           </h2>
           <p className="text-slate-300 text-sm md:text-base font-medium max-w-3xl leading-relaxed">
-            A PE teacher in an Indian school is, on a given day, a coach, curriculum planner, data analyst, parent liaison, and event manager — usually with limited budget for digital tools. smartpeindia consolidates that whole workflow into one mobile-first PE digital platform with free core teacher tools. That's the entire mission.
+            A PE teacher in an Indian school is, on a given day, a coach, curriculum planner, data analyst, parent liaison, and event manager — usually with limited budget for digital tools. SmartPE India consolidates that whole workflow into one mobile-first digital PE department with free core teacher tools. That is our entire mission.
           </p>
         </div>
 

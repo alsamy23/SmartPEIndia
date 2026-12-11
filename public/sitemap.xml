@@ -5,138 +5,146 @@
 
   <!-- Main Homepage / Portal -->
   <url>
-    <loc>https://smartpeindia.app/</loc>
-    <lastmod>2026-11-19</lastmod>
+    <loc>https://www.smartpeindia.app/</loc>
+    <lastmod>2026-12-08</lastmod>
     <changefreq>daily</changefreq>
     <priority>1.0</priority>
     <image:image>
-      <image:loc>https://smartpeindia.app/logo.png</image:loc>
-      <image:title>SmartPE India Logo</image:title>
-      <image:caption>SmartPE India - PE Digital Platform for Indian Schools</image:caption>
+      <image:loc>https://www.smartpeindia.app/logo.png</image:loc>
+      <image:title>SmartPE India Logo - Plan Smarter Teach Better</image:title>
+      <image:caption>SmartPE India - Your Digital PE Department for CBSE Schools in India</image:caption>
     </image:image>
-    <xhtml:link rel="alternate" hreflang="en-IN" href="https://smartpeindia.app/"/>
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://smartpeindia.app/"/>
+    <xhtml:link rel="alternate" hreflang="en-IN" href="https://www.smartpeindia.app/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.smartpeindia.app/"/>
   </url>
 
-  <!-- Dedicated High-Intent SEO Landing Pages -->
+  <!-- Primary Navigation & Peak CBSE Pages -->
   <url>
-    <loc>https://smartpeindia.app/cbse-physical-education</loc>
-    <lastmod>2026-11-19</lastmod>
+    <loc>https://www.smartpeindia.app/lesson-planner</loc>
+    <lastmod>2026-12-08</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.95</priority>
   </url>
 
   <url>
-    <loc>https://smartpeindia.app/khelo-india-fitness-assessment</loc>
-    <lastmod>2026-11-19</lastmod>
+    <loc>https://www.smartpeindia.app/khelo-india</loc>
+    <lastmod>2026-12-08</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.95</priority>
   </url>
 
   <url>
-    <loc>https://smartpeindia.app/ai-pe-lesson-planner</loc>
-    <lastmod>2026-11-19</lastmod>
+    <loc>https://www.smartpeindia.app/cbse-practical</loc>
+    <lastmod>2026-12-08</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.95</priority>
   </url>
 
   <url>
-    <loc>https://smartpeindia.app/physical-education-assessment</loc>
-    <lastmod>2026-11-19</lastmod>
+    <loc>https://www.smartpeindia.app/compliance</loc>
+    <lastmod>2026-12-08</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.95</priority>
   </url>
 
-  <!-- Clean Canonical Tool URLs (No # Fragment Identifiers) -->
   <url>
-    <loc>https://smartpeindia.app/lesson-planner</loc>
-    <lastmod>2026-11-19</lastmod>
+    <loc>https://www.smartpeindia.app/principal-dashboard</loc>
+    <lastmod>2026-12-08</lastmod>
     <changefreq>weekly</changefreq>
-    <priority>0.90</priority>
+    <priority>0.95</priority>
   </url>
 
   <url>
-    <loc>https://smartpeindia.app/yearly-planner</loc>
-    <lastmod>2026-11-19</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.90</priority>
-  </url>
-
-  <url>
-    <loc>https://smartpeindia.app/weekly-planner</loc>
-    <lastmod>2026-11-19</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.88</priority>
-  </url>
-
-  <url>
-    <loc>https://smartpeindia.app/khelo-india</loc>
-    <lastmod>2026-11-19</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.90</priority>
-  </url>
-
-  <url>
-    <loc>https://smartpeindia.app/tournament-fixtures</loc>
-    <lastmod>2026-11-19</lastmod>
+    <loc>https://www.smartpeindia.app/pricing</loc>
+    <lastmod>2026-12-08</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.92</priority>
   </url>
 
   <url>
-    <loc>https://smartpeindia.app/testpaper</loc>
-    <lastmod>2026-11-19</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.92</priority>
+    <loc>https://www.smartpeindia.app/contact</loc>
+    <lastmod>2026-12-08</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.85</priority>
   </url>
 
+  <!-- Dedicated SEO Guides -->
   <url>
-    <loc>https://smartpeindia.app/theory</loc>
-    <lastmod>2026-11-19</lastmod>
+    <loc>https://www.smartpeindia.app/cbse-physical-education</loc>
+    <lastmod>2026-12-08</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.90</priority>
   </url>
 
   <url>
-    <loc>https://smartpeindia.app/fitness-tests</loc>
-    <lastmod>2026-11-19</lastmod>
+    <loc>https://www.smartpeindia.app/khelo-india-fitness-assessment</loc>
+    <lastmod>2026-12-08</lastmod>
     <changefreq>weekly</changefreq>
-    <priority>0.88</priority>
+    <priority>0.90</priority>
   </url>
 
   <url>
-    <loc>https://smartpeindia.app/rules</loc>
-    <lastmod>2026-11-19</lastmod>
+    <loc>https://www.smartpeindia.app/ai-pe-lesson-planner</loc>
+    <lastmod>2026-12-08</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.90</priority>
+  </url>
+
+  <url>
+    <loc>https://www.smartpeindia.app/physical-education-assessment</loc>
+    <lastmod>2026-12-08</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.90</priority>
+  </url>
+
+  <!-- Core School PE Utilities -->
+  <url>
+    <loc>https://www.smartpeindia.app/yearly-planner</loc>
+    <lastmod>2026-12-08</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
   </url>
 
   <url>
-    <loc>https://smartpeindia.app/pricing</loc>
-    <lastmod>2026-11-19</lastmod>
+    <loc>https://www.smartpeindia.app/weekly-planner</loc>
+    <lastmod>2026-12-08</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+  </url>
+
+  <url>
+    <loc>https://www.smartpeindia.app/tournament-fixtures</loc>
+    <lastmod>2026-12-08</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.88</priority>
+  </url>
+
+  <url>
+    <loc>https://www.smartpeindia.app/testpaper</loc>
+    <lastmod>2026-12-08</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.88</priority>
+  </url>
+
+  <url>
+    <loc>https://www.smartpeindia.app/theory</loc>
+    <lastmod>2026-12-08</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+  </url>
+
+  <url>
+    <loc>https://www.smartpeindia.app/fitness-tests</loc>
+    <lastmod>2026-12-08</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+  </url>
+
+  <url>
+    <loc>https://www.smartpeindia.app/about</loc>
+    <lastmod>2026-12-08</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.80</priority>
-  </url>
-
-  <url>
-    <loc>https://smartpeindia.app/about</loc>
-    <lastmod>2026-11-19</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-
-  <url>
-    <loc>https://smartpeindia.app/contact</loc>
-    <lastmod>2026-11-19</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.70</priority>
-  </url>
-
-  <url>
-    <loc>https://smartpeindia.app/privacy</loc>
-    <lastmod>2026-11-19</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.60</priority>
   </url>
 
 </urlset>

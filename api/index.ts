@@ -884,7 +884,7 @@ apiRouter.post("/email/test", requireAdmin, async (req: AuthenticatedRequest, re
     }
 
     const config = getEmailConfig();
-    const testSubject = `Smart PE India - Brevo Email Configuration Test`;
+    const testSubject = `SmartPE India - Brevo Email Configuration Test`;
     const sentAtUtc = new Date().toUTCString();
     const testHtml = `
       <!DOCTYPE html>
@@ -892,7 +892,7 @@ apiRouter.post("/email/test", requireAdmin, async (req: AuthenticatedRequest, re
       <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background-color: #f8fafc; padding: 32px 16px; margin: 0;">
         <div style="max-width: 560px; margin: 0 auto; background-color: #ffffff; border-radius: 16px; border: 1px solid #e2e8f0; overflow: hidden; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);">
           <div style="background-color: #0D2B52; padding: 28px; text-align: center; color: #ffffff;">
-            <h1 style="margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.5px; text-transform: uppercase;">Smart PE India</h1>
+            <h1 style="margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.5px; text-transform: uppercase;">SmartPE India</h1>
             <p style="margin: 4px 0 0 0; color: #D4A017; font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px;">Email Service Verification</p>
           </div>
           <div style="padding: 28px 24px; color: #334155; line-height: 1.6;">
@@ -901,7 +901,7 @@ apiRouter.post("/email/test", requireAdmin, async (req: AuthenticatedRequest, re
             </div>
             <h2 style="color: #0D2B52; font-size: 18px; margin: 0 0 12px 0;">Your Brevo Transactional Email is Active!</h2>
             <p style="margin: 0 0 16px 0; font-size: 14px;">
-              Your Smart PE India portal email integration is configured and verified.
+              Your SmartPE India portal email integration is configured and verified.
             </p>
             <div style="background-color: #f1f5f9; border-radius: 10px; padding: 14px 16px; margin: 20px 0; font-size: 13px;">
               <p style="margin: 3px 0;"><strong>Active Provider:</strong> ${escapeHtml(config.provider.toUpperCase())}</p>
@@ -914,7 +914,7 @@ apiRouter.post("/email/test", requireAdmin, async (req: AuthenticatedRequest, re
       </body>
       </html>
     `;
-    const testText = `Smart PE India - Email Configuration Test\n\nProvider: ${config.provider}\nSender: ${config.fromEmail}\nRecipient: ${targetEmail}\nTimestamp: ${new Date().toISOString()}`;
+    const testText = `SmartPE India - Email Configuration Test\n\nProvider: ${config.provider}\nSender: ${config.fromEmail}\nRecipient: ${targetEmail}\nTimestamp: ${new Date().toISOString()}`;
 
     const result = await dispatchEmail(targetEmail, testSubject, testHtml, testText);
 
@@ -941,14 +941,127 @@ apiRouter.post("/email/test", requireAdmin, async (req: AuthenticatedRequest, re
 interface TelemetryConfig {
   adminAlertEmail: string;
   adminWhatsAppNumber: string;
+  personalWhatsAppNumber: string;
   emailAlertsEnabled: boolean;
 }
 
 const telemetryConfig: TelemetryConfig = {
   adminAlertEmail: process.env.ADMIN_ALERT_EMAIL || "contact@smartpeindia.app",
-  adminWhatsAppNumber: process.env.ADMIN_WHATSAPP_NUMBER || "919443389025",
+  adminWhatsAppNumber: (process.env.ADMIN_WHATSAPP_NUMBER || "919443389025").replace(/[^0-9]/g, ""),
+  personalWhatsAppNumber: (process.env.ADMIN_PERSONAL_WHATSAPP || "919004629506").replace(/[^0-9]/g, ""),
   emailAlertsEnabled: true
 };
+
+function normalizeWhatsAppDigits(raw: unknown): string {
+  const digits = String(raw || "").replace(/[^0-9]/g, "");
+  if (digits.length === 10) return `91${digits}`;
+  if (digits.length >= 11 && digits.length <= 15) return digits;
+  return "";
+}
+
+function getAdminWhatsAppRecipients(): string[] {
+  const candidates = [
+    telemetryConfig.adminWhatsAppNumber,
+    telemetryConfig.personalWhatsAppNumber,
+    ...(String(process.env.ADMIN_WHATSAPP_NUMBERS || "").split(","))
+  ];
+  const unique = new Set<string>();
+  for (const c of candidates) {
+    const clean = normalizeWhatsAppDigits(c);
+    if (clean) unique.add(clean);
+  }
+  return Array.from(unique);
+}
+
+function isSafeWebhookUrl(rawUrl: unknown): boolean {
+  if (typeof rawUrl !== "string") return false;
+  try {
+    const parsed = new URL(rawUrl.trim());
+    if (parsed.protocol !== "https:") return false;
+    const host = parsed.hostname.toLowerCase();
+    if (
+      !host ||
+      host === "localhost" ||
+      host === "::1" ||
+      host.endsWith(".local") ||
+      host.startsWith("127.") ||
+      host.startsWith("10.") ||
+      host.startsWith("192.168.") ||
+      host.startsWith("169.254.") ||
+      /^172\.(1[6-9]|2\d|3[0-1])\./.test(host)
+    ) {
+      return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function dispatchWhatsAppToAdmins(
+  messageText: string,
+  metadata: { category: string; incidentId: string; senderContact?: string }
+): Promise<{ sentCount: number; attempted: number; provider: "whatsapp_cloud" | "webhook" | "unconfigured" }> {
+  const recipients = getAdminWhatsAppRecipients();
+  if (recipients.length === 0) {
+    return { sentCount: 0, attempted: 0, provider: "unconfigured" };
+  }
+
+  const cloudToken = process.env.WHATSAPP_CLOUD_TOKEN?.trim();
+  const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID?.trim();
+  let sentCount = 0;
+
+  if (cloudToken && phoneNumberId && /^[0-9]{5,30}$/.test(phoneNumberId)) {
+    const endpoint = `https://graph.facebook.com/v20.0/${phoneNumberId}/messages`;
+    for (const to of recipients) {
+      try {
+        const res = await fetch(endpoint, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${cloudToken}`
+          },
+          body: JSON.stringify({
+            messaging_product: "whatsapp",
+            recipient_type: "individual",
+            to,
+            type: "text",
+            text: { preview_url: false, body: messageText.slice(0, 1500) }
+          })
+        });
+        if (res.ok) sentCount++;
+      } catch {
+        // Non-blocking per-recipient WhatsApp push
+      }
+    }
+    return { sentCount, attempted: recipients.length, provider: "whatsapp_cloud" };
+  }
+
+  const webhookUrl = process.env.WHATSAPP_WEBHOOK_URL?.trim();
+  if (webhookUrl && isSafeWebhookUrl(webhookUrl)) {
+    try {
+      const res = await fetch(webhookUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          recipients,
+          message: messageText.slice(0, 1500),
+          category: metadata.category,
+          incidentId: metadata.incidentId,
+          senderContact: metadata.senderContact || "",
+          timestamp: new Date().toISOString()
+        })
+      });
+      if (res.ok) {
+        return { sentCount: recipients.length, attempted: recipients.length, provider: "webhook" };
+      }
+    } catch {
+      // Non-blocking webhook push
+    }
+  }
+
+  return { sentCount: 0, attempted: recipients.length, provider: "unconfigured" };
+}
 
 const ALLOWED_INCIDENT_CATEGORIES = new Set([
   "AI_GENERATION_FAILED",
@@ -957,6 +1070,7 @@ const ALLOWED_INCIDENT_CATEGORIES = new Set([
   "TOURNAMENT_CHECKIN_FAILED",
   "CRITICAL_RUNTIME_ERROR",
   "USER_FEEDBACK",
+  "WHATSAPP_SUPPORT",
   "SYSTEM_INCIDENT"
 ]);
 
@@ -982,6 +1096,133 @@ export function shouldThrottleAlert(dedupKey: string, now = Date.now()): boolean
   recentAlertTimestamps.set(dedupKey, now);
   return false;
 }
+
+// POST /api/support/message - Private support & WhatsApp relay (Never exposes admin numbers to callers)
+apiRouter.post("/support/message", optionalAuth, async (req: AuthenticatedRequest, res) => {
+  try {
+    const clientIp = getClientIp(req);
+    const rateKey = req.user?.uid ? `support_u_${req.user.uid}` : `support_ip_${clientIp}`;
+    const maxPerMinute = req.user?.uid ? 20 : 10;
+    const rl = checkRateLimit(rateKey, maxPerMinute, 60 * 1000);
+    if (!rl.allowed) {
+      res.setHeader("Retry-After", String(rl.retryAfter || 60));
+      return res.status(429).json({ success: false, error: "Too many support messages. Please wait a minute." });
+    }
+
+    if (!isPlainObject(req.body)) {
+      return res.status(400).json({ success: false, error: "Invalid request payload." });
+    }
+
+    const {
+      message,
+      senderContact = "",
+      senderName = "",
+      schoolName = "",
+      topic = "Support",
+      channel = "whatsapp",
+      pageUrl,
+      recentIncident
+    } = req.body;
+
+    if (typeof message !== "string" || !message.trim() || message.trim().length > 1500) {
+      return res.status(400).json({ success: false, error: "Please enter a valid message (up to 1500 characters)." });
+    }
+    if (typeof senderContact !== "string" || senderContact.length > 160) {
+      return res.status(400).json({ success: false, error: "Invalid contact detail." });
+    }
+    if (typeof senderName !== "string" || senderName.length > 120) {
+      return res.status(400).json({ success: false, error: "Invalid sender name." });
+    }
+    if (typeof schoolName !== "string" || schoolName.length > 160) {
+      return res.status(400).json({ success: false, error: "Invalid school name." });
+    }
+
+    const cleanMessage = message.trim();
+    const cleanContact = senderContact.replace(/[\r\n\t]+/g, " ").trim().slice(0, 160);
+    const cleanSenderName = senderName.replace(/[\r\n\t]+/g, " ").trim().slice(0, 100);
+    const cleanSchool = schoolName.replace(/[\r\n\t]+/g, " ").trim().slice(0, 120);
+    const cleanTopic = typeof topic === "string" ? topic.trim().slice(0, 60) : "Support";
+    const isWhatsAppChannel = channel === "whatsapp" || channel === "contact";
+    const incidentId = "sup_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    const timestamp = new Date().toISOString();
+    const cleanPageUrl = sanitizePageUrl(typeof pageUrl === "string" ? pageUrl : undefined);
+    const sanitizedRecent = recentIncident && typeof recentIncident === "object"
+      ? sanitizeTelemetryDetails(recentIncident)
+      : undefined;
+
+    const supportEntry: IncidentEmailData = {
+      incidentId,
+      category: isWhatsAppChannel ? "WHATSAPP_SUPPORT" : "USER_FEEDBACK",
+      title: `${cleanTopic}: ${redactFreeTextPII(cleanMessage).slice(0, 80)}`,
+      message: cleanMessage,
+      module: isWhatsAppChannel ? "WhatsApp Support Desk" : "Issue Reporter",
+      details: {
+        channel,
+        schoolName: cleanSchool || undefined,
+        recentIncident: sanitizedRecent
+      },
+      userContext: {
+        role: req.user?.uid ? "Authenticated User" : "Guest Visitor",
+        isGuest: !req.user?.uid,
+        pageUrl: cleanPageUrl
+      },
+      userContact: cleanContact || req.user?.email || "",
+      senderName: cleanSenderName || undefined,
+      userNote: cleanMessage,
+      timestamp
+    };
+
+    storedIncidents.unshift(supportEntry);
+    if (storedIncidents.length > 100) {
+      storedIncidents.pop();
+    }
+
+    const waBody =
+      `*SmartPE India ${isWhatsAppChannel ? "WhatsApp Support" : "Issue Report"}*\n` +
+      (cleanSenderName ? `*From:* ${cleanSenderName}\n` : "") +
+      (cleanSchool ? `*School:* ${cleanSchool}\n` : "") +
+      (cleanContact ? `*Reply To:* ${cleanContact}\n` : "") +
+      `*Topic:* ${cleanTopic}\n` +
+      `*Message:* ${cleanMessage.slice(0, 800)}`;
+
+    const waResult = await dispatchWhatsAppToAdmins(waBody, {
+      category: supportEntry.category,
+      incidentId,
+      senderContact: cleanContact
+    });
+
+    let emailDispatched = false;
+    if (telemetryConfig.emailAlertsEnabled && telemetryConfig.adminAlertEmail && isApprovedAdminAlertEmail(telemetryConfig.adminAlertEmail)) {
+      try {
+        const emailTpl = buildAdminIncidentAlertEmail(supportEntry);
+        const dispatchRes = await dispatchEmail(
+          telemetryConfig.adminAlertEmail,
+          emailTpl.subject,
+          emailTpl.html,
+          emailTpl.text
+        );
+        emailDispatched = dispatchRes.success;
+      } catch (emailErr: any) {
+        console.warn("Support notification email warning:", emailErr?.message || "unknown");
+      }
+    }
+
+    // Never return admin phone numbers or WhatsApp URLs to callers
+    res.json({
+      success: true,
+      incidentId,
+      delivered: {
+        email: emailDispatched,
+        whatsappCount: waResult.sentCount
+      },
+      message: "Your message has been delivered privately to SmartPE India Support.",
+      timestamp
+    });
+  } catch (err: any) {
+    console.error("Support message relay error:", err?.message || err);
+    res.status(500).json({ success: false, error: "Failed to deliver support message." });
+  }
+});
 
 // POST /api/telemetry/incident - Rate-limited, input-validated, PII-redacted incident ingestion
 apiRouter.post("/telemetry/incident", optionalAuth, async (req: AuthenticatedRequest, res) => {
@@ -1077,25 +1318,22 @@ apiRouter.post("/telemetry/incident", optionalAuth, async (req: AuthenticatedReq
       storedIncidents.pop();
     }
 
-    // Build sanitized WhatsApp Intimation Link (no reporter email/contact/prompt data)
-    const cleanPhone = telemetryConfig.adminWhatsAppNumber.replace(/[^0-9]/g, "");
-    const waText = `*SmartPE Alert: ${category}*\n\n` +
+    const waText = `*SmartPE Alert: ${category}*\n` +
       `*Module:* ${sanitizedModule}\n` +
       `*Issue:* ${sanitizedTitle}\n` +
-      `*Error:* ${sanitizedMessage.slice(0, 140)}\n` +
-      `*Session:* ${req.user?.uid ? "Authenticated User" : "Guest Visitor"}\n` +
-      `*Time:* ${new Date().toLocaleTimeString()} IST`;
-    const whatsappAlertUrl = `https://api.whatsapp.com/send?phone=${cleanPhone}&text=${encodeURIComponent(waText)}`;
+      `*Details:* ${sanitizedMessage.slice(0, 140)}\n` +
+      `*Session:* ${req.user?.uid ? "Authenticated User" : "Guest Visitor"}`;
 
-    // Email alert with 2-minute deduplication throttle to prevent email flood
     let emailDispatched = false;
     let emailMessage = "Email alerts disabled";
 
-    if (telemetryConfig.emailAlertsEnabled && telemetryConfig.adminAlertEmail && isApprovedAdminAlertEmail(telemetryConfig.adminAlertEmail)) {
-      const dedupKey = `${category}:${sanitizedModule}:${sanitizedMessage.slice(0, 60)}`;
-      const now = Date.now();
+    const dedupKey = `${category}:${sanitizedModule}:${sanitizedMessage.slice(0, 60)}`;
+    const now = Date.now();
 
-      if (!shouldThrottleAlert(dedupKey, now)) {
+    if (!shouldThrottleAlert(dedupKey, now)) {
+      await dispatchWhatsAppToAdmins(waText, { category, incidentId }).catch(() => {});
+
+      if (telemetryConfig.emailAlertsEnabled && telemetryConfig.adminAlertEmail && isApprovedAdminAlertEmail(telemetryConfig.adminAlertEmail)) {
         try {
           const emailTpl = buildAdminIncidentAlertEmail(incidentData);
           const dispatchRes = await dispatchEmail(
@@ -1110,15 +1348,15 @@ apiRouter.post("/telemetry/incident", optionalAuth, async (req: AuthenticatedReq
           console.warn("Failed to dispatch incident email alert:", emailErr?.message || "unknown");
           emailMessage = "Alert delivery failed";
         }
-      } else {
-        emailMessage = "Throttled (similar alert sent within last 2 minutes)";
       }
+    } else {
+      emailMessage = "Throttled (similar alert sent within last 2 minutes)";
     }
 
+    // Never expose admin WhatsApp numbers or WhatsApp links in public telemetry responses
     res.json({
       success: true,
       incidentId,
-      whatsappAlertUrl,
       emailDispatched,
       emailMessage,
       timestamp
@@ -1141,7 +1379,7 @@ apiRouter.get("/telemetry/incidents", requireAdmin, (req: AuthenticatedRequest, 
       auth: storedIncidents.filter(i => i.category === 'AUTH_LOGIN_FAILED').length,
       fitness: storedIncidents.filter(i => i.category === 'FITNESS_TEST_FAILED').length,
       tournament: storedIncidents.filter(i => i.category === 'TOURNAMENT_CHECKIN_FAILED').length,
-      userReports: storedIncidents.filter(i => !!i.userNote || i.category === 'USER_FEEDBACK').length
+      userReports: storedIncidents.filter(i => !!i.userNote || i.category === 'USER_FEEDBACK' || i.category === 'WHATSAPP_SUPPORT').length
     };
     res.json({ success: true, incidents: storedIncidents, stats });
   } catch (err: any) {
@@ -1179,7 +1417,7 @@ apiRouter.post("/telemetry/config", requireAdmin, (req: AuthenticatedRequest, re
     return;
   }
   try {
-    const { adminAlertEmail, adminWhatsAppNumber, emailAlertsEnabled } = req.body || {};
+    const { adminAlertEmail, adminWhatsAppNumber, personalWhatsAppNumber, emailAlertsEnabled } = req.body || {};
     if (adminAlertEmail !== undefined) {
       if (!isValidEmailAddress(adminAlertEmail)) {
         return res.status(400).json({ success: false, error: "Valid adminAlertEmail is required." });
@@ -1196,11 +1434,25 @@ apiRouter.post("/telemetry/config", requireAdmin, (req: AuthenticatedRequest, re
       if (typeof adminWhatsAppNumber !== 'string') {
         return res.status(400).json({ success: false, error: "Invalid WhatsApp number format." });
       }
-      const digits = adminWhatsAppNumber.replace(/[^0-9]/g, "");
-      if (digits.length < 10 || digits.length > 15) {
+      const digits = normalizeWhatsAppDigits(adminWhatsAppNumber);
+      if (!digits) {
         return res.status(400).json({ success: false, error: "WhatsApp number must contain 10 to 15 digits." });
       }
       telemetryConfig.adminWhatsAppNumber = digits;
+    }
+    if (personalWhatsAppNumber !== undefined) {
+      if (typeof personalWhatsAppNumber !== 'string') {
+        return res.status(400).json({ success: false, error: "Invalid personal WhatsApp number format." });
+      }
+      if (personalWhatsAppNumber.trim() === "") {
+        telemetryConfig.personalWhatsAppNumber = "";
+      } else {
+        const digits = normalizeWhatsAppDigits(personalWhatsAppNumber);
+        if (!digits) {
+          return res.status(400).json({ success: false, error: "Personal WhatsApp number must contain 10 to 15 digits." });
+        }
+        telemetryConfig.personalWhatsAppNumber = digits;
+      }
     }
     if (emailAlertsEnabled !== undefined) {
       if (typeof emailAlertsEnabled !== 'boolean') {
@@ -1238,10 +1490,10 @@ apiRouter.post("/telemetry/test-alert", requireAdmin, async (req: AuthenticatedR
       });
     }
 
-    let phoneToUse = telemetryConfig.adminWhatsAppNumber.replace(/[^0-9]/g, "");
+    let phoneToUse = telemetryConfig.personalWhatsAppNumber || telemetryConfig.adminWhatsAppNumber;
     if (targetPhone !== undefined && targetPhone !== null && String(targetPhone).trim() !== "") {
-      const digits = String(targetPhone).replace(/[^0-9]/g, "");
-      if (digits.length < 10 || digits.length > 15) {
+      const digits = normalizeWhatsAppDigits(targetPhone);
+      if (!digits) {
         return res.status(400).json({ success: false, error: "targetPhone must contain 10 to 15 digits." });
       }
       phoneToUse = digits;
@@ -1249,10 +1501,10 @@ apiRouter.post("/telemetry/test-alert", requireAdmin, async (req: AuthenticatedR
 
     const testIncident: IncidentEmailData = {
       incidentId: "test_" + Date.now().toString(36),
-      category: "AI_GENERATION_FAILED",
-      title: "Test Alert: Telemetry Verification",
-      message: "This is a simulated verification alert to ensure your email & WhatsApp notifications are functioning properly.",
-      module: "AI PE Lesson Planner & Telemetry Hub",
+      category: "WHATSAPP_SUPPORT",
+      title: "Test Alert: Private Support & Telemetry Verification",
+      message: "This is a simulated verification alert confirming your private Email & dual-WhatsApp notification channels.",
+      module: "Admin Telemetry Hub",
       details: {
         testMode: true,
         testedBy: "Platform Administrator",
@@ -1269,18 +1521,19 @@ apiRouter.post("/telemetry/test-alert", requireAdmin, async (req: AuthenticatedR
     const emailTpl = buildAdminIncidentAlertEmail(testIncident);
     const emailRes = await dispatchEmail(emailToUse, emailTpl.subject, emailTpl.html, emailTpl.text);
 
-    const waText = `*SmartPE Test Alert: Notifications Working!*\n\n` +
-      `*System Status:* Active & Ready\n` +
-      `*Time:* ${new Date().toLocaleTimeString()} IST\n\n` +
-      `Your SmartPE incident notification channel is configured correctly.`;
-    const whatsappAlertUrl = `https://api.whatsapp.com/send?phone=${phoneToUse}&text=${encodeURIComponent(waText)}`;
+    const waText = `*SmartPE Test Alert: Notifications Working!*\n` +
+      `*System Status:* Active & Private\n` +
+      `*Time:* ${new Date().toLocaleTimeString()} IST`;
+    const waPushRes = await dispatchWhatsAppToAdmins(waText, { category: "WHATSAPP_SUPPORT", incidentId: testIncident.incidentId });
+    const whatsappAlertUrl = phoneToUse ? `https://api.whatsapp.com/send?phone=${phoneToUse}&text=${encodeURIComponent(waText)}` : undefined;
 
     res.json({
       success: true,
       emailResult: emailRes,
+      whatsappPushResult: waPushRes,
       whatsappAlertUrl,
       recipientEmail: emailToUse,
-      recipientPhone: phoneToUse
+      recipientPhones: getAdminWhatsAppRecipients()
     });
   } catch (err: any) {
     res.status(500).json({ success: false, error: "Failed to trigger test alert" });
@@ -1436,7 +1689,7 @@ apiRouter.post("/email/invite", requireAuth, async (req: AuthenticatedRequest, r
 
     const { subject, html, text } = buildTeacherInviteEmail(
       (typeof recipientName === "string" ? recipientName : "") || "Physical Education Educator",
-      (typeof schoolName === "string" ? schoolName : "") || "SmartPE Partner School",
+      (typeof schoolName === "string" ? schoolName : "") || "SmartPE India Partner School",
       (typeof inviterName === "string" ? inviterName : "") || req.user?.email || "School Administrator",
       (typeof role === "string" ? role : "") || "teacher"
     );
@@ -1663,7 +1916,7 @@ apiRouter.get("/email/nurture/preview", requireAdmin, (req: AuthenticatedRequest
   try {
     const step = Number(req.query.step || 1) as (1 | 2 | 3);
     const name = String(req.query.name || "Physical Education Educator").slice(0, 120);
-    const school = String(req.query.school || "Smart PE Partner School").slice(0, 160);
+    const school = String(req.query.school || "SmartPE India Partner School").slice(0, 160);
 
     const template = getNurtureEmailTemplate([1, 2, 3].includes(step) ? step : 1, name, school);
     res.json({
@@ -2067,7 +2320,8 @@ apiRouter.post("/ai/generate", requireAuth, async (req: AuthenticatedRequest, re
         let stripThinking = false;
         for (let attempt = 0; attempt < 2; attempt++) {
           const perModelAbort = new AbortController();
-          const timeoutTimer = setTimeout(() => perModelAbort.abort(), 14000);
+          const timeoutMs = (configValidation.config.maxOutputTokens && configValidation.config.maxOutputTokens > 8192) ? 45000 : 18000;
+          const timeoutTimer = setTimeout(() => perModelAbort.abort(), timeoutMs);
           try {
             const ai = new GoogleGenAI({
               apiKey: key,

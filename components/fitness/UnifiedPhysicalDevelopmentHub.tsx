@@ -439,7 +439,7 @@ export const UnifiedPhysicalDevelopmentHub: React.FC<UnifiedPhysicalDevelopmentH
               PE Fitness &amp; Development
             </h1>
             <p className="text-xs sm:text-sm text-slate-200 max-w-2xl mt-1 leading-relaxed">
-              Record playground fitness tests &amp; BMI once. SmartPE automatically converts your saved fitness scores into 30 marks, combines Discipline (20) &amp; Games Skills (50), and builds complete 100-mark CBSE Report Cards.
+              Record playground fitness tests &amp; BMI once. SmartPE India automatically converts your saved fitness scores into 30 marks, combines Discipline (20) &amp; Games Skills (50), and builds complete 100-mark CBSE Report Cards.
             </p>
           </div>
         </div>
@@ -726,7 +726,7 @@ export const UnifiedPhysicalDevelopmentHub: React.FC<UnifiedPhysicalDevelopmentH
                   Assessment Entry Grid &bull; {currentTestDef.name}
                 </h3>
                 <p className="text-xs text-slate-500">
-                  Enter raw values below. SmartPE calculates performance level and growth deltas in real-time.
+                  Enter raw values below. SmartPE India calculates performance level and growth deltas in real-time.
                 </p>
               </div>
 

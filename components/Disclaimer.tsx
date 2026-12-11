@@ -93,7 +93,7 @@ const Disclaimer: React.FC = () => {
         {isExpanded && (
           <div className="mt-2 pt-2 border-t border-slate-800 text-[11px] leading-relaxed text-slate-400 animate-in fade-in duration-150 space-y-1">
             <p>
-              <strong className="text-slate-200">Smart PE India</strong> is an independent educational aid and is <span className="text-amber-400 font-bold">NOT affiliated</span> with the Ministry of Youth Affairs and Sports, Khelo India, CBSE, or NCERT.
+              <strong className="text-slate-200">SmartPE India</strong> is an independent educational aid and is <span className="text-amber-400 font-bold">NOT affiliated</span> with the Ministry of Youth Affairs and Sports, Khelo India, CBSE, or NCERT.
             </p>
             <p className="text-[10px] text-slate-500">
               All logos and trademarks belong to their respective owners. AI-generated lesson content should be verified by certified school professionals before implementation.

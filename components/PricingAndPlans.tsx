@@ -18,15 +18,20 @@ import {
 import { toast } from '../services/toast';
 import { trackEvent } from '../services/analytics';
 import { submitSchoolInvoiceRequest } from '../services/emailService';
+import { PageEditorialGuide } from './seo/PageEditorialGuide.tsx';
+import { PAGE_EDITORIAL_GUIDES } from './seo/pageGuidesData.ts';
+import { DualActionButtons } from './SiteNavigation.tsx';
 
 interface PricingAndPlansProps {
   userEmail?: string | null;
   onSelectPlan?: (planName: string) => void;
+  onNavigate?: (tab: any) => void;
 }
 
 export const PricingAndPlans: React.FC<PricingAndPlansProps> = ({
   userEmail,
-  onSelectPlan
+  onSelectPlan,
+  onNavigate
 }) => {
   const [billingCycle, setBillingCycle] = useState<'annual' | 'monthly'>('annual');
   const [selectedPlanModal, setSelectedPlanModal] = useState<string | null>(null);
@@ -94,7 +99,7 @@ export const PricingAndPlans: React.FC<PricingAndPlansProps> = ({
         'Centralized Khelo India Student Fitness Database',
         'Custom School Name & Logo Branding on all PDFs',
         'School Purchase Order & Tax Invoice Support',
-        'Dedicated Onboarding Assistance by Founder L. Samy'
+        'Dedicated Onboarding Assistance by Founder L Samy'
       ],
       buttonText: 'Get School Pass',
       buttonVariant: 'outline' as const
@@ -133,41 +138,45 @@ export const PricingAndPlans: React.FC<PricingAndPlansProps> = ({
     }
   };
 
+  const navigateSafe = onNavigate || (() => {});
+
   return (
     <div className="max-w-6xl mx-auto space-y-10 p-4 md:p-8 overflow-x-hidden">
       {/* Header */}
-      <div className="text-center space-y-4 max-w-3xl mx-auto">
-        <div className="inline-flex items-center space-x-2 px-4 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-700 text-xs font-black uppercase tracking-widest">
-          <Gift size={14} />
-          <span>Affordable & Free Options for Every Indian School</span>
-        </div>
-        <h1 className="text-3xl md:text-5xl font-black text-slate-900 uppercase tracking-tight font-display">
-          Simple, Transparent <span className="text-primary">PE Plans</span>
-        </h1>
-        <p className="text-slate-600 font-medium text-base leading-relaxed">
-          Every PE educator gets 1 Year 100% Free Access. Upgrade to Pro or School Institutional passes to unlock unlimited test papers, school logo headers, and GST tax invoice receipts.
+      <header className="bg-[#0A1931] text-white rounded-2xl p-6 sm:p-8 lg:p-10 border-2 border-[#D4AF37] text-center space-y-4">
+        <p className="text-xs font-extrabold uppercase tracking-wider text-[#D4AF37]">
+          SmartPE India · PLAN SMARTER. TEACH BETTER. · Affordable PE School Plans
         </p>
+        <h1 className="text-2xl sm:text-3xl lg:text-4xl font-black text-white tracking-tight font-display">
+          Pricing + Free Pilot for Schools - SmartPE India
+        </h1>
+        <p className="text-slate-200 font-medium text-sm sm:text-base leading-relaxed max-w-3xl mx-auto">
+          Every PE educator gets free core access and every school can book a 1-Term Free Pilot with SmartPE India. Upgrade anytime for unlimited CBSE question papers, school logo headers, and official purchase order invoices.
+        </p>
+        <DualActionButtons onNavigate={navigateSafe} className="justify-center pt-2" />
 
         {/* Billing Toggle */}
         <div className="pt-4 flex items-center justify-center space-x-4">
-          <span className={`text-xs font-black uppercase tracking-wider ${billingCycle === 'annual' ? 'text-slate-900' : 'text-slate-400'}`}>
+          <span className={`text-xs font-black uppercase tracking-wider ${billingCycle === 'annual' ? 'text-[#D4AF37]' : 'text-slate-300'}`}>
             Annual Billing (Save 60%)
           </span>
           <button
+            type="button"
             onClick={() => setBillingCycle(billingCycle === 'annual' ? 'monthly' : 'annual')}
-            className="relative w-14 h-8 bg-slate-900 rounded-full p-1 transition-colors"
+            aria-label="Toggle annual or monthly billing"
+            className="relative w-14 h-8 bg-white/15 border border-[#D4AF37] rounded-full p-1 transition-colors cursor-pointer"
           >
             <div
-              className={`w-6 h-6 bg-primary rounded-full transition-transform ${
+              className={`w-6 h-6 bg-[#D4AF37] rounded-full transition-transform ${
                 billingCycle === 'monthly' ? 'translate-x-6' : 'translate-x-0'
               }`}
             ></div>
           </button>
-          <span className={`text-xs font-black uppercase tracking-wider ${billingCycle === 'monthly' ? 'text-slate-900' : 'text-slate-400'}`}>
+          <span className={`text-xs font-black uppercase tracking-wider ${billingCycle === 'monthly' ? 'text-[#D4AF37]' : 'text-slate-300'}`}>
             Monthly Billing
           </span>
         </div>
-      </div>
+      </header>
 
       {/* Plan Cards Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 xl:gap-8 pt-2">
@@ -267,7 +276,7 @@ export const PricingAndPlans: React.FC<PricingAndPlansProps> = ({
           <div className="bg-white max-w-md w-full rounded-[2.5rem] border-4 border-slate-900 p-8 shadow-2xl relative space-y-6">
             <div className="flex justify-between items-center">
               <div>
-                <p className="text-[10px] font-black uppercase tracking-widest text-primary">Smart PE India Subscription</p>
+                <p className="text-[10px] font-black uppercase tracking-widest text-[#0A1931]">SmartPE India Subscription</p>
                 <h3 className="text-2xl font-black text-slate-900 uppercase font-display">{selectedPlanModal}</h3>
               </div>
               <button
@@ -333,6 +342,12 @@ export const PricingAndPlans: React.FC<PricingAndPlansProps> = ({
           </div>
         </div>
       )}
+
+      <PageEditorialGuide
+        guide={PAGE_EDITORIAL_GUIDES['subscription-plans']}
+        onNavigate={navigateSafe}
+        showHeroHeader={false}
+      />
     </div>
   );
 };

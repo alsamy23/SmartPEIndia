@@ -1,11 +1,11 @@
 {
-  "name": "Smart PE India",
-  "short_name": "SmartPE",
-  "description": "PE Digital Platform for Indian Schools — CBSE/ICSE Lesson Plans, Khelo India & SAI-Aligned Fitness Assessments, and School Sports Department Management.",
+  "name": "SmartPE India",
+  "short_name": "SmartPE India",
+  "description": "SmartPE India - Your Digital PE Department. Plan PE lessons in 60 seconds, assess fitness, and generate inspection-ready reports for CBSE schools.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#0D2B52",
-  "theme_color": "#0D2B52",
+  "background_color": "#0A1931",
+  "theme_color": "#0A1931",
   "orientation": "portrait-primary",
   "icons": [
     {

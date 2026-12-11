@@ -284,7 +284,7 @@ export function createTransporter() {
 export function buildCorporateWelcomeEmail(recipientName: string, schoolName?: string): { subject: string; html: string; text: string } {
   const safeName = recipientName && recipientName.trim() ? recipientName.trim() : "Physical Education Educator";
   const safeSchool = schoolName && schoolName.trim() ? schoolName.trim() : "your school";
-  const subject = sanitizeEmailSubject(`Welcome to Smart PE India, ${safeName} — Your 1-Year Free Founding Educator Pass is Active! 🏆`);
+  const subject = sanitizeEmailSubject(`Welcome to SmartPE India, ${safeName} — Your 1-Year Free Founding Educator Pass is Active! 🏆`);
   const htmlSubject = escapeHtml(subject);
   const htmlName = escapeHtml(safeName);
   const htmlSchool = escapeHtml(safeSchool);
@@ -364,9 +364,9 @@ export function buildCorporateWelcomeEmail(recipientName: string, schoolName?: s
             <!-- Header Banner -->
             <div class="header">
               <div class="badge">1-Year Free Founding Pass Active</div>
-              <h1 class="brand-title">Smart PE India</h1>
-              <p class="brand-slogan">Plan Smarter. Teach Better.</p>
-              <p class="brand-subtitle">PE Digital Platform for Physical Education Teachers &amp; Sports Departments</p>
+              <h1 class="brand-title">SmartPE India</h1>
+              <p class="brand-slogan">PLAN SMARTER. TEACH BETTER.</p>
+              <p class="brand-subtitle">Your Digital PE Department for Physical Education Teachers &amp; Sports Departments</p>
             </div>
 
             <!-- Main Content Area -->
@@ -375,7 +375,7 @@ export function buildCorporateWelcomeEmail(recipientName: string, schoolName?: s
               <p class="greeting">Dear ${htmlName},</p>
               
               <p class="intro-p">
-                Welcome to <strong>Smart PE India</strong>! We are delighted to partner with you and <strong>${htmlSchool}</strong> in modernizing physical education across India.
+                Welcome to <strong>SmartPE India</strong>! We are delighted to partner with you and <strong>${htmlSchool}</strong> in modernizing physical education across India.
               </p>
 
               <!-- Highlight Pass Activation Card -->
@@ -387,7 +387,7 @@ export function buildCorporateWelcomeEmail(recipientName: string, schoolName?: s
               </div>
 
               <!-- Key Benefits Section -->
-              <div class="section-heading">⚡ Key Benefits of Your Smart PE India Portal:</div>
+              <div class="section-heading">⚡ Key Benefits of Your SmartPE India Portal:</div>
 
               <!-- Benefit 1: AI Lesson Planner -->
               <div class="benefit-card">
@@ -470,26 +470,26 @@ export function buildCorporateWelcomeEmail(recipientName: string, schoolName?: s
                 <p style="margin: 0 0 16px 0; font-size: 13px; color: #64748b;">
                   Feel free to reply directly to this email or reach out to us at <a href="mailto:contact@smartpeindia.app" style="color: #0D2B52; font-weight: bold;">contact@smartpeindia.app</a>. We are dedicated to supporting every Physical Education teacher across India.
                 </p>
-                <p class="founder-name">Lurtha Samy (L. Samy)</p>
-                <p class="founder-title">Founder & Physical Education Educator • Smart PE India</p>
+                <p class="founder-name">L Samy</p>
+                <p class="founder-title">PE Teacher, 15+ years, Founder and Physical Education Lead • SmartPE India</p>
               </div>
             </div>
 
             <!-- Footer -->
             <div class="footer">
-              <p style="margin: 0 0 6px 0; font-weight: 800; color: #ffffff; font-size: 14px;">Smart PE India</p>
+              <p style="margin: 0 0 6px 0; font-weight: 800; color: #ffffff; font-size: 14px;">SmartPE India — Your Digital PE Department</p>
               <p style="margin: 0 0 10px 0; color: #94a3b8;">
-                Empowering Physical Educators across India with AI Curriculum, Khelo India Assessments & Sports Analytics.
+                SmartPE India is a Physical Education platform for schools. Not a payment, recharge or wallet app.
               </p>
               <div class="footer-links">
-                <a href="https://smartpeindia.app">Portal Home</a> •
-                <a href="https://smartpeindia.app/#yearly-planner">Curriculum</a> •
-                <a href="https://smartpeindia.app/#khelo-india">Khelo India</a> •
-                <a href="https://smartpeindia.app/#privacy">Privacy Policy</a> •
+                <a href="https://www.smartpeindia.app/">Portal Home</a> •
+                <a href="https://www.smartpeindia.app/lesson-planner">Lesson Planner</a> •
+                <a href="https://www.smartpeindia.app/khelo-india">Khelo India</a> •
+                <a href="https://www.smartpeindia.app/privacy-policy">Privacy Policy</a> •
                 <a href="mailto:contact@smartpeindia.app">Contact Support</a>
               </div>
               <p style="margin: 0; font-size: 11px; color: #64748b;">
-                © 2026 Smart PE India. All rights reserved. You are receiving this because your account was registered on smartpeindia.app.
+                © 2026 SmartPE India. All rights reserved. You are receiving this because your account was registered on smartpeindia.app.
               </p>
             </div>
           </div>
@@ -504,22 +504,23 @@ export function buildCorporateWelcomeEmail(recipientName: string, schoolName?: s
   const text = `
 Dear ${safeName},
 
-Welcome to Smart PE India! Your 1-Year Free Founding Educator Pass has been activated for ${safeSchool}.
+Welcome to SmartPE India! Your 1-Year Free Founding Educator Pass has been activated for ${safeSchool}.
 
-🌟 Key Highlights of Your Smart PE India Portal:
+🌟 Key Highlights of Your SmartPE India Portal:
 1. ⚡ AI PE Lesson Planner & Drill Generator — Generate CBSE/ICSE/State aligned lesson plans in under 60 seconds with diagrams and safety cues.
 2. 🏆 Khelo India & SAI–Aligned Assessment Battery — Instant age- and gender-graded fitness scores, BMI percentiles, and printable student health report cards.
 3. 📝 CBSE Theory Master & Exam Question Paper Maker — Board-pattern PE question papers with ready-to-use answer keys for Classes 9–12.
 4. 📊 Principal & Department Oversight Dashboard — Organized physical literacy metrics and workload schedules.
 
-Launch your PE portal anytime at: https://smartpeindia.app
+Launch your PE portal anytime at: https://www.smartpeindia.app/
 
-Need help or custom school onboarding? Contact Founder L. Samy directly at contact@smartpeindia.app.
+Need help or custom school onboarding? Contact Founder L Samy directly at contact@smartpeindia.app.
 
 Best regards,
-Lurtha Samy (L. Samy)
-Founder & Physical Education Educator
-Smart PE India (https://smartpeindia.app)
+L Samy
+PE Teacher, 15+ years, Founder and Physical Education Lead
+SmartPE India (https://www.smartpeindia.app/)
+SmartPE India is a Physical Education platform for schools. Not a payment, recharge or wallet app.
   `;
 
   return { subject, html, text };
@@ -602,15 +603,15 @@ export function buildLessonPlannerNurtureEmail(recipientName: string, schoolName
               </p>
 
               <div style="margin-top: 28px; padding-top: 20px; border-top: 1px solid #e2e8f0;">
-                <p style="margin: 0; font-size: 14px; font-weight: 800; color: #0D2B52;">Lurtha Samy (L. Samy)</p>
-                <p style="margin: 2px 0 0 0; font-size: 12px; color: #64748b;">Founder & PE Educator • Smart PE India</p>
+                <p style="margin: 0; font-size: 14px; font-weight: 800; color: #0D2B52;">L Samy</p>
+                <p style="margin: 2px 0 0 0; font-size: 12px; color: #64748b;">PE Teacher, 15+ years, Founder and Physical Education Lead • SmartPE India</p>
               </div>
             </div>
 
             <div class="footer">
-              <p style="margin: 0 0 8px 0; font-weight: 700; color: #ffffff;">Smart PE India</p>
+              <p style="margin: 0 0 8px 0; font-weight: 700; color: #ffffff;">SmartPE India — Your Digital PE Department</p>
               <p style="margin: 0; font-size: 11px; color: #94a3b8;">
-                You are receiving this onboarding guide as part of your 1-Year Free Founding Educator Pass.
+                SmartPE India is a Physical Education platform for schools. Not a payment, recharge or wallet app.
               </p>
             </div>
           </div>
@@ -625,9 +626,9 @@ export function buildLessonPlannerNurtureEmail(recipientName: string, schoolName
   const text = `
 Dear ${safeName},
 
-Save 3+ hours this week with Smart PE India's AI PE Lesson Planner!
+Save 3+ hours this week with SmartPE India's AI PE Lesson Planner!
 
-As a Physical Education teacher at ${safeSchool}, writing manual lesson plans takes valuable time. With Smart PE India, you can draft complete 40-minute CBSE/ICSE aligned lesson plans in under 60 seconds.
+As a Physical Education teacher at ${safeSchool}, writing manual lesson plans takes valuable time. With SmartPE India, you can draft complete 40-minute CBSE/ICSE aligned lesson plans in under 60 seconds.
 
 Every plan includes:
 - 8-Min Dynamic Warm-up
@@ -636,11 +637,11 @@ Every plan includes:
 - 5-Min Cool-Down & Reflection
 - CBSE/NEP 2020 Learning Outcomes
 
-Try it now at: https://smartpeindia.app/#lesson-planner
+Try it now at: https://www.smartpeindia.app/lesson-planner
 
 Best regards,
-L. Samy
-Founder, Smart PE India
+L Samy
+Founder, SmartPE India
   `;
 
   return { subject, html, text };
@@ -698,7 +699,7 @@ export function buildFitnessTestsNurtureEmail(recipientName: string, schoolName?
               <div class="highlight-card">
                 <h3 style="margin: 0 0 6px 0; color: #166534; font-size: 16px;">🏆 Khelo India &amp; SAI–Aligned Fitness Battery Pre-Loaded:</h3>
                 <p style="margin: 0; font-size: 14px; color: #15803d;">
-                  Never spend hours manually matching raw scores to reference tables. Enter your student's test results, and Smart PE India computes age- and gender-graded percentile ranks instantly!
+                  Never spend hours manually matching raw scores to reference tables. Enter your student's test results, and SmartPE India computes age- and gender-graded percentile ranks instantly!
                 </p>
               </div>
 
@@ -719,19 +720,19 @@ export function buildFitnessTestsNurtureEmail(recipientName: string, schoolName?
               </div>
 
               <div style="text-align: center; margin: 32px 0;">
-                <a href="https://smartpeindia.app/#fitness-tests" class="cta-btn">Explore Fitness Tests & Scores →</a>
+                <a href="https://www.smartpeindia.app/khelo-india" class="cta-btn">Explore Fitness Tests & Scores →</a>
               </div>
 
               <div style="margin-top: 28px; padding-top: 20px; border-top: 1px solid #e2e8f0;">
-                <p style="margin: 0; font-size: 14px; font-weight: 800; color: #0D2B52;">Lurtha Samy (L. Samy)</p>
-                <p style="margin: 2px 0 0 0; font-size: 12px; color: #64748b;">Founder & PE Educator • Smart PE India</p>
+                <p style="margin: 0; font-size: 14px; font-weight: 800; color: #0D2B52;">L Samy</p>
+                <p style="margin: 2px 0 0 0; font-size: 12px; color: #64748b;">PE Teacher, 15+ years, Founder and Physical Education Lead • SmartPE India</p>
               </div>
             </div>
 
             <div class="footer">
-              <p style="margin: 0 0 8px 0; font-weight: 700; color: #ffffff;">Smart PE India</p>
+              <p style="margin: 0 0 8px 0; font-weight: 700; color: #ffffff;">SmartPE India — Your Digital PE Department</p>
               <p style="margin: 0; font-size: 11px; color: #94a3b8;">
-                You are receiving this onboarding guide as part of your 1-Year Free Founding Educator Pass.
+                SmartPE India is a Physical Education platform for schools. Not a payment, recharge or wallet app.
               </p>
             </div>
           </div>
@@ -748,7 +749,7 @@ Dear ${safeName},
 
 Calculate instant SAI-aligned Fitness Percentiles & Print Student Health Cards for ${safeSchool}!
 
-Smart PE India has Khelo India & SAI-aligned battery protocols pre-loaded:
+SmartPE India has Khelo India & SAI-aligned battery protocols pre-loaded:
 - BMI & Body Composition
 - 50m Sprint & 600m Run/Walk
 - Sit & Reach Flexibility
@@ -756,11 +757,11 @@ Smart PE India has Khelo India & SAI-aligned battery protocols pre-loaded:
 - Partial Curl-Ups & Push-Ups
 
 Generate structured Student Health Cards with 1 click:
-https://smartpeindia.app/#fitness-tests
+https://www.smartpeindia.app/khelo-india
 
 Best regards,
-L. Samy
-Founder, Smart PE India
+L Samy
+Founder, SmartPE India
   `;
 
   return { subject, html, text };
@@ -786,7 +787,7 @@ export function getNurtureEmailTemplate(
 export function buildCorporateFeatureEmail(featureTitle: string, featureDescription: string, actionUrl?: string): { subject: string; html: string; text: string } {
   const safeTitle = String(featureTitle || "").trim();
   const safeDescription = String(featureDescription || "").trim();
-  const subject = sanitizeEmailSubject(`New on Smart PE India: ${safeTitle} 🚀`);
+  const subject = sanitizeEmailSubject(`New on SmartPE India: ${safeTitle} 🚀`);
   const url = sanitizeHttpsUrl(actionUrl);
   const htmlSubject = escapeHtml(subject);
   const htmlTitle = escapeHtml(safeTitle);
@@ -811,7 +812,7 @@ export function buildCorporateFeatureEmail(featureTitle: string, featureDescript
 <body>
   <div class="container">
     <div class="header">
-      <img src="https://smartpeindia.app/logo.png" alt="Smart PE India Logo" width="50" height="50">
+      <img src="https://www.smartpeindia.app/logo.png" alt="SmartPE India Logo" width="50" height="50">
       <h2 style="margin: 10px 0 0 0; color: #ffffff;">New Feature Announcement</h2>
     </div>
     <div class="content">
@@ -824,12 +825,12 @@ export function buildCorporateFeatureEmail(featureTitle: string, featureDescript
 
       <p style="font-size: 14px; color: #64748b; margin-top: 24px; border-top: 1px solid #e2e8f0; padding-top: 16px;">
         Warm regards,<br>
-        <strong>Smart PE India Team</strong><br>
-        <a href="https://smartpeindia.app" style="color: #0D2B52;">smartpeindia.app</a>
+        <strong>SmartPE India Team</strong><br>
+        <a href="https://www.smartpeindia.app/" style="color: #0D2B52;">smartpeindia.app</a>
       </p>
     </div>
     <div class="footer">
-      <p style="margin: 0;">Smart PE India • PE Digital Platform for Schools &amp; Sports Academies</p>
+      <p style="margin: 0;">SmartPE India • Your Digital PE Department for CBSE Schools in India</p>
     </div>
   </div>
 </body>
@@ -846,10 +847,10 @@ export function buildTeacherInviteEmail(
   role: string
 ): { subject: string; html: string; text: string } {
   const safeName = recipientName?.trim() || "Physical Education Educator";
-  const safeSchool = schoolName?.trim() || "SmartPE Partner School";
+  const safeSchool = schoolName?.trim() || "SmartPE India Partner School";
   const safeInviter = inviterName?.trim() || "School Administrator";
   const safeRole = role?.trim() || "teacher";
-  const subject = sanitizeEmailSubject(`You're invited to join ${safeSchool} on Smart PE India`);
+  const subject = sanitizeEmailSubject(`You're invited to join ${safeSchool} on SmartPE India`);
   const htmlSubject = escapeHtml(subject);
   const htmlName = escapeHtml(safeName);
   const htmlSchool = escapeHtml(safeSchool);
@@ -874,32 +875,32 @@ export function buildTeacherInviteEmail(
 <body>
   <div class="container">
     <div class="header">
-      <h2 style="margin: 0; color: #ffffff; text-transform: uppercase;">Smart PE India</h2>
+      <h2 style="margin: 0; color: #ffffff; text-transform: uppercase;">SmartPE India</h2>
       <p style="margin: 6px 0 0 0; color: #D4A017; font-size: 12px; font-weight: 700;">School Workspace Invitation</p>
     </div>
     <div class="content">
       <p style="font-size: 17px; font-weight: 800; color: #0D2B52; margin-top: 0;">Dear ${htmlName},</p>
       <p>
-        <strong>${htmlInviter}</strong> has added you to the <strong>${htmlSchool}</strong> PE department workspace on <strong>Smart PE India</strong> with the role: <strong>${htmlRole}</strong>.
+        <strong>${htmlInviter}</strong> has added you to the <strong>${htmlSchool}</strong> PE department workspace on <strong>SmartPE India</strong> with the role: <strong>${htmlRole}</strong>.
       </p>
       <p>
         Sign in using this exact email address (via Google Sign-In or email registration) to automatically link with your school's student directory, fitness assessments, and lesson plans.
       </p>
       <div style="text-align: center; margin: 28px 0;">
-        <a href="https://smartpeindia.app" class="btn-primary">Open Smart PE Portal →</a>
+        <a href="https://www.smartpeindia.app/" class="btn-primary">Open SmartPE India Portal →</a>
       </div>
       <p style="font-size: 13px; color: #64748b;">
         Need assistance? Reply or contact <a href="mailto:contact@smartpeindia.app" style="color: #0D2B52; font-weight: bold;">contact@smartpeindia.app</a>.
       </p>
     </div>
     <div class="footer">
-      Smart PE India • PE Digital Platform for Indian Schools (<a href="https://smartpeindia.app/#privacy" style="color: #D4A017;">Privacy Policy</a>)
+      SmartPE India • Your Digital PE Department for CBSE Schools (<a href="https://www.smartpeindia.app/privacy-policy" style="color: #D4A017;">Privacy Policy</a>)
     </div>
   </div>
 </body>
 </html>`;
 
-  const text = `Dear ${safeName},\n\n${safeInviter} has added you to ${safeSchool} on Smart PE India (${safeRole}).\nSign in using this email address at https://smartpeindia.app to access your school workspace.\n\nSupport: contact@smartpeindia.app`;
+  const text = `Dear ${safeName},\n\n${safeInviter} has added you to ${safeSchool} on SmartPE India (${safeRole}).\nSign in using this email address at https://www.smartpeindia.app/ to access your school workspace.\n\nSupport: contact@smartpeindia.app`;
   return { subject, html, text };
 }
 
@@ -1071,6 +1072,7 @@ export interface IncidentEmailData {
   };
   details?: any;
   userContact?: string;
+  senderName?: string;
   userNote?: string;
   timestamp: string;
 }
@@ -1081,6 +1083,8 @@ export function buildAdminIncidentAlertEmail(data: IncidentEmailData): { subject
   const safeModule = redactFreeTextPII(data.module || "General Application").slice(0, 80);
   const safeMessage = redactFreeTextPII(data.message || "No error details available").slice(0, 500);
   const safeUserNote = data.userNote ? redactFreeTextPII(data.userNote).slice(0, 500) : "";
+  const safeSenderName = data.senderName ? String(data.senderName).replace(/[\r\n\t]+/g, " ").trim().slice(0, 100) : "";
+  const safeReplyContact = data.userContact ? String(data.userContact).replace(/[\r\n\t]+/g, " ").trim().slice(0, 160) : "";
   const safeReporter = data.userContext?.isGuest === false
     ? `Authenticated ${data.userContext?.role || "User"}`
     : "Guest Visitor";
@@ -1090,16 +1094,16 @@ export function buildAdminIncidentAlertEmail(data: IncidentEmailData): { subject
     ? (typeof sanitizedDetailsObj === "object" ? JSON.stringify(sanitizedDetailsObj, null, 2) : String(sanitizedDetailsObj))
     : "None recorded";
 
-  const aiPromptSnippet = `In SmartPE India, a failure occurred:
+  const aiPromptSnippet = `In SmartPE India, an event occurred:
 - Module: ${safeModule}
-- Error Category: ${safeCategory}
-- Error Summary: ${safeTitle}
-- Error Message: ${safeMessage}
+- Category: ${safeCategory}
+- Summary: ${safeTitle}
+- Message: ${safeMessage}
 - Page Route: ${safeUrl}
 - Technical Context:
 ${safeDetails.slice(0, 400)}
 
-Please inspect the code in SmartPE India and provide the exact fix.`;
+Please inspect the code in SmartPE India if a fix is needed.`;
 
   const subject = `[SmartPE Alert] ${safeCategory}: ${safeTitle}`;
 
@@ -1111,9 +1115,17 @@ Please inspect the code in SmartPE India and provide the exact fix.`;
   const htmlUrl = escapeHtml(safeUrl);
   const htmlDetails = escapeHtml(safeDetails);
   const htmlNote = escapeHtml(safeUserNote);
+  const htmlSenderName = escapeHtml(safeSenderName);
+  const htmlReplyContact = escapeHtml(safeReplyContact);
   const htmlPromptSnippet = escapeHtml(aiPromptSnippet);
   const htmlIncidentId = escapeHtml(String(data.incidentId || ""));
   const htmlTimestamp = escapeHtml(String(data.timestamp || ""));
+
+  const contactDigits = safeReplyContact.replace(/[^0-9]/g, "");
+  const normalizedReplyWaPhone = contactDigits.length === 10 ? `91${contactDigits}` : (contactDigits.length >= 11 && contactDigits.length <= 15 ? contactDigits : "");
+  const replyWaUrl = normalizedReplyWaPhone
+    ? `https://api.whatsapp.com/send?phone=${normalizedReplyWaPhone}&text=${encodeURIComponent("Hello from SmartPE India Support! Thank you for reaching out.")}`
+    : "";
 
   const html = `
 <!DOCTYPE html>
@@ -1124,7 +1136,7 @@ Please inspect the code in SmartPE India and provide the exact fix.`;
   <style>
     body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #0f172a; margin: 0; padding: 24px; color: #1e293b; }
     .card { background-color: #ffffff; max-width: 650px; margin: 0 auto; border-radius: 16px; overflow: hidden; box-shadow: 0 10px 30px rgba(0,0,0,0.3); border: 1px solid #334155; }
-    .header { background: linear-gradient(135deg, #b91c1c 0%, #7f1d1d 100%); color: #ffffff; padding: 28px 24px; text-align: left; }
+    .header { background: linear-gradient(135deg, #0D2B52 0%, #1e3a8a 100%); color: #ffffff; padding: 28px 24px; text-align: left; }
     .badge { display: inline-block; background-color: rgba(255,255,255,0.2); color: #ffffff; padding: 4px 10px; border-radius: 9999px; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 8px; }
     .content { padding: 28px 24px; }
     .meta-table { width: 100%; border-collapse: collapse; margin-bottom: 20px; }
@@ -1135,22 +1147,19 @@ Please inspect the code in SmartPE India and provide the exact fix.`;
     .prompt-box { background-color: #f0fdf4; border: 1px solid #86efac; border-left: 4px solid #16a34a; padding: 16px; border-radius: 8px; margin: 20px 0; font-size: 13px; color: #14532d; }
     .prompt-pre { background-color: #ffffff; border: 1px solid #bbf7d0; padding: 12px; border-radius: 6px; font-family: monospace; font-size: 11px; color: #166534; white-space: pre-wrap; margin-top: 8px; }
     .cta-btn { display: inline-block; background-color: #0f172a; color: #ffffff !important; padding: 12px 24px; border-radius: 8px; font-weight: 700; font-size: 13px; text-decoration: none; text-transform: uppercase; letter-spacing: 0.05em; margin-top: 12px; }
+    .wa-btn { display: inline-block; background-color: #16a34a; color: #ffffff !important; padding: 10px 20px; border-radius: 8px; font-weight: 700; font-size: 12px; text-decoration: none; text-transform: uppercase; margin-top: 10px; }
     .footer { background-color: #f8fafc; padding: 16px 24px; border-top: 1px solid #e2e8f0; font-size: 12px; color: #64748b; text-align: center; }
   </style>
 </head>
 <body>
   <div class="card">
     <div class="header">
-      <div class="badge">Failure Alert • Action Required</div>
+      <div class="badge">SmartPE Notification • Private Admin Dispatch</div>
       <h1 style="margin: 0; font-size: 22px; font-weight: 900; line-height: 1.2;">${htmlTitle}</h1>
-      <p style="margin: 6px 0 0 0; font-size: 13px; opacity: 0.9;">Module: <strong>${htmlModule}</strong> • Incident ID: <code>${htmlIncidentId}</code></p>
+      <p style="margin: 6px 0 0 0; font-size: 13px; opacity: 0.9;">Module: <strong>${htmlModule}</strong> • ID: <code>${htmlIncidentId}</code></p>
     </div>
 
     <div class="content">
-      <p style="font-size: 14px; margin-top: 0; color: #334155;">
-        A failure occurred in SmartPE India. Here are the sanitized diagnostics captured for this incident:
-      </p>
-
       <table class="meta-table">
         <tr>
           <td class="label">Category</td>
@@ -1164,7 +1173,9 @@ Please inspect the code in SmartPE India and provide the exact fix.`;
           <td class="label">Session Type</td>
           <td class="val">${htmlReporter}</td>
         </tr>
-        ${htmlNote ? `<tr><td class="label">Feedback Summary</td><td class="val" style="color: #b91c1c; font-weight: 700;">"${htmlNote}"</td></tr>` : ''}
+        ${htmlSenderName ? `<tr><td class="label">Sender Name</td><td class="val">${htmlSenderName}</td></tr>` : ''}
+        ${htmlReplyContact ? `<tr><td class="label">Reply Contact</td><td class="val">${htmlReplyContact}</td></tr>` : ''}
+        ${htmlNote ? `<tr><td class="label">Message</td><td class="val" style="color: #0f172a; font-weight: 700;">"${htmlNote}"</td></tr>` : ''}
         <tr>
           <td class="label">Page / Route</td>
           <td class="val"><a href="${htmlUrl}" style="color: #2563eb; text-decoration: none;">${htmlUrl}</a></td>
@@ -1175,29 +1186,28 @@ Please inspect the code in SmartPE India and provide the exact fix.`;
         </tr>
       </table>
 
-      <h3 style="font-size: 14px; text-transform: uppercase; color: #0f172a; margin: 20px 0 6px 0;">Error Message:</h3>
+      ${replyWaUrl ? `<div style="margin-bottom: 16px;"><a href="${escapeHtml(replyWaUrl)}" class="wa-btn">Reply on WhatsApp →</a></div>` : ''}
+
+      <h3 style="font-size: 14px; text-transform: uppercase; color: #0f172a; margin: 20px 0 6px 0;">Details:</h3>
       <div class="code-box">${htmlMessage}</div>
 
       ${sanitizedDetailsObj ? `
-        <h3 style="font-size: 14px; text-transform: uppercase; color: #0f172a; margin: 16px 0 6px 0;">Sanitized Technical Context:</h3>
+        <h3 style="font-size: 14px; text-transform: uppercase; color: #0f172a; margin: 16px 0 6px 0;">Sanitized Context:</h3>
         <div class="code-box" style="color: #94a3b8;">${htmlDetails}</div>
       ` : ''}
 
       <div class="prompt-box">
-        <strong>One-Click AI Studio Fix Prompt:</strong>
-        <p style="margin: 4px 0; font-size: 12px; color: #15803d;">
-          Copy and paste this directly to your AI Studio Assistant to rectify this issue:
-        </p>
+        <strong>Admin AI Prompt:</strong>
         <div class="prompt-pre">${htmlPromptSnippet}</div>
       </div>
 
       <div style="text-align: center; margin-top: 24px;">
-        <a href="https://smartpeindia.app/#logs" class="cta-btn">View Incident in System Health Hub →</a>
+        <a href="https://smartpeindia.app/#logs" class="cta-btn">Open Admin Logs →</a>
       </div>
     </div>
 
     <div class="footer">
-      SmartPE India Diagnostic Telemetry • Real-Time Alert System
+      SmartPE India Private Admin Notification
     </div>
   </div>
 </body>
@@ -1205,20 +1215,20 @@ Please inspect the code in SmartPE India and provide the exact fix.`;
   `;
 
   const text = `
-[SMARTPE ALERT] ${safeCategory}: ${safeTitle}
-Incident ID: ${data.incidentId}
+[SMARTPE NOTIFICATION] ${safeCategory}: ${safeTitle}
+ID: ${data.incidentId}
 Module: ${safeModule}
 Timestamp: ${data.timestamp}
 Session: ${safeReporter}
-Route: ${safeUrl}
+${safeSenderName ? `Sender: ${safeSenderName}\n` : ''}${safeReplyContact ? `Reply Contact: ${safeReplyContact}\n` : ''}Route: ${safeUrl}
 
-Error Message:
+Message:
 ${safeMessage}
 
-Sanitized Technical Context:
+Sanitized Context:
 ${safeDetails}
 
-AI Fix Prompt:
+Admin AI Prompt:
 ${aiPromptSnippet}
   `;
 

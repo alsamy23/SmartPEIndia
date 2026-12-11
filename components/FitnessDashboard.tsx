@@ -26,6 +26,22 @@ interface FitnessDashboardProps {
   onSelectStudent?: (id: string) => void;
 }
 
+const SAMPLE_FITNESS_STUDENTS: Student[] = [
+  { id: 'sample_stu_1', name: 'Aarav Nair (SAMPLE DATA)', rollNumber: '01', grade: '7', section: 'A', gender: 'Male', age: 12, schoolId: 'sample_school', teacherId: 'sample_teacher' },
+  { id: 'sample_stu_2', name: 'Diya Kapoor (SAMPLE DATA)', rollNumber: '02', grade: '7', section: 'A', gender: 'Female', age: 12, schoolId: 'sample_school', teacherId: 'sample_teacher' },
+  { id: 'sample_stu_3', name: 'Rohan Iyer (SAMPLE DATA)', rollNumber: '03', grade: '7', section: 'A', gender: 'Male', age: 12, schoolId: 'sample_school', teacherId: 'sample_teacher' },
+];
+
+const SAMPLE_FITNESS_RESULTS: FitnessResult[] = [
+  { id: 'sample_res_1', studentId: 'sample_stu_1', teacherId: 'sample_teacher', schoolId: 'sample_school', testId: 'kift_50m_dash', testName: '50m Sprint', value: '7.42', unit: 'sec', rating: 'Proficient', term: 'Term 1', date: new Date().toISOString() },
+  { id: 'sample_res_2', studentId: 'sample_stu_2', teacherId: 'sample_teacher', schoolId: 'sample_school', testId: 'kift_flamingo', testName: 'Flamingo Balance', value: '28', unit: 'sec', rating: 'Excellent', term: 'Term 1', date: new Date().toISOString() },
+  { id: 'sample_res_3', studentId: 'sample_stu_3', teacherId: 'sample_teacher', schoolId: 'sample_school', testId: 'kift_600m_run', testName: '600m Run/Walk', value: '138', unit: 'sec', rating: 'Developing', term: 'Term 1', date: new Date().toISOString() },
+];
+
+const SAMPLE_FITNESS_TEAMS: Team[] = [
+  { id: 'sample_team_1', name: 'Class 7-A Starter Cohort (SAMPLE DATA)', grade: '7', section: 'A', studentIds: ['sample_stu_1', 'sample_stu_2', 'sample_stu_3'], teacherId: 'sample_teacher', schoolId: 'sample_school' },
+];
+
 const FitnessDashboard: React.FC<FitnessDashboardProps> = ({ onNavigate, onSelectStudent }) => {
   const [results, setResults] = useState<FitnessResult[]>([]);
   const [teams, setTeams] = useState<Team[]>([]);
@@ -33,6 +49,7 @@ const FitnessDashboard: React.FC<FitnessDashboardProps> = ({ onNavigate, onSelec
   const [loading, setLoading] = useState(true);
   const [userProfile, setUserProfile] = useState<SchoolMember | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
+  const [showSampleClass, setShowSampleClass] = useState(false);
 
   useEffect(() => {
     let unsubResults: (() => void) | undefined;
@@ -101,26 +118,31 @@ const FitnessDashboard: React.FC<FitnessDashboardProps> = ({ onNavigate, onSelec
     });
   };
 
+  const isSampleActive = showSampleClass && results.length === 0;
+  const effectiveStudents = isSampleActive ? SAMPLE_FITNESS_STUDENTS : students;
+  const effectiveResults = isSampleActive ? SAMPLE_FITNESS_RESULTS : results;
+  const effectiveTeams = isSampleActive && teams.length === 0 ? SAMPLE_FITNESS_TEAMS : teams;
+
   const todayPrefix = new Date().toISOString().split('T')[0];
-  const resultsTodayList = results.filter(r => typeof r.date === 'string' && r.date.startsWith(todayPrefix));
+  const resultsTodayList = effectiveResults.filter(r => typeof r.date === 'string' && r.date.startsWith(todayPrefix));
 
   const stats = {
-    totalStudents: students.length,
+    totalStudents: effectiveStudents.length,
     resultsToday: resultsTodayList.length,
     activeStudentsToday: new Set(resultsTodayList.map(r => r.studentId)).size,
-    totalTracked: results.length
+    totalTracked: effectiveResults.length
   };
 
   const getStudentName = (id: string) => {
-    const student = students.find(s => s.id === id);
+    const student = effectiveStudents.find(s => s.id === id);
     if (!student) return `Student ${id.substring(0, 4)}`;
     return student.name;
   };
 
   const filteredResults = React.useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    if (!q) return results;
-    return results.filter(r => {
+    if (!q) return effectiveResults;
+    return effectiveResults.filter(r => {
       const sName = getStudentName(r.studentId).toLowerCase();
       return (
         sName.includes(q) ||
@@ -128,16 +150,16 @@ const FitnessDashboard: React.FC<FitnessDashboardProps> = ({ onNavigate, onSelec
         (r.rating || '').toLowerCase().includes(q)
       );
     });
-  }, [results, students, searchQuery]);
+  }, [effectiveResults, effectiveStudents, searchQuery]);
 
   const handleExportCSV = () => {
-    if (results.length === 0) {
+    if (effectiveResults.length === 0) {
       toast.error("No results to export.");
       return;
     }
 
     const headers = ['Student Name', 'Test Name', 'Value', 'Unit', 'Rating', 'Term', 'Date'];
-    const rows = results.map(r => [
+    const rows = effectiveResults.map(r => [
       getStudentName(r.studentId),
       r.testName,
       r.value,
@@ -163,14 +185,27 @@ const FitnessDashboard: React.FC<FitnessDashboardProps> = ({ onNavigate, onSelec
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center space-x-2 text-indigo-600 mb-1">
-            <div className="w-2 h-2 bg-emerald-500 rounded-full animate-pulse" />
+          <div className="flex flex-wrap items-center gap-2 text-indigo-600 mb-1">
             <span className="text-[10px] font-black uppercase tracking-widest">Live Results</span>
+            {isSampleActive && (
+              <span className="px-2 py-0.5 bg-amber-100 text-amber-900 border border-amber-300 rounded text-[9px] font-black uppercase tracking-widest">
+                SAMPLE DATA
+              </span>
+            )}
           </div>
           <h2 className="text-4xl font-black text-slate-900 uppercase tracking-tighter">School Overview</h2>
           <p className="text-slate-500 font-medium">Real-time fitness data from every student in your school.</p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
+          {results.length === 0 && (
+            <button
+              type="button"
+              onClick={() => setShowSampleClass(prev => !prev)}
+              className="px-5 py-3 bg-[#0A1931] text-white border-2 border-slate-900 rounded-2xl font-black text-xs uppercase tracking-widest hover:bg-[#13294B] transition-all"
+            >
+              {isSampleActive ? 'Clear Sample Class' : '+ Load Sample Class'}
+            </button>
+          )}
           <button 
             onClick={handleExportCSV}
             className="px-6 py-3 bg-white border border-slate-200 rounded-2xl font-black text-xs text-slate-600 uppercase tracking-widest hover:bg-slate-50 hover:text-indigo-600 transition-all shadow-sm flex items-center gap-2"
@@ -276,23 +311,34 @@ const FitnessDashboard: React.FC<FitnessDashboardProps> = ({ onNavigate, onSelec
                   </div>
                   <div className="space-y-2">
                     <p className="font-black text-slate-900 uppercase tracking-tight">
-                      {results.length === 0 ? 'No results yet' : 'No matching results'}
+                      {effectiveResults.length === 0 ? 'No plans yet. Make your first plan' : 'No matching results'}
                     </p>
-                    <p className="text-slate-400 text-sm font-medium max-w-xs mx-auto">
-                      {results.length === 0
-                        ? 'Start a testing session or create a team to see live results here.'
+                    <p className="text-slate-500 text-sm font-medium max-w-xs mx-auto">
+                      {effectiveResults.length === 0
+                        ? 'Start a Khelo India session or load a sample class preview to explore student tracking.'
                         : 'Try searching by a different student name, test name, or rating.'}
                     </p>
                   </div>
-                  {results.length === 0 ? (
-                    <button 
-                      onClick={() => onNavigate('fitness')}
-                      className="px-6 py-3 bg-indigo-600 text-white rounded-2xl font-black text-xs uppercase tracking-widest hover:bg-indigo-700 transition-all"
-                    >
-                      Start Testing
-                    </button>
+                  {effectiveResults.length === 0 ? (
+                    <div className="flex flex-wrap items-center justify-center gap-3">
+                      <button
+                        type="button"
+                        onClick={() => onNavigate('fitness')}
+                        className="px-6 py-3 bg-indigo-600 text-white rounded-2xl font-black text-xs uppercase tracking-widest hover:bg-indigo-700 transition-all"
+                      >
+                        Start Testing
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setShowSampleClass(true)}
+                        className="px-6 py-3 bg-[#0A1931] text-white rounded-2xl font-black text-xs uppercase tracking-widest hover:bg-[#13294B] transition-all"
+                      >
+                        + Load Sample Class
+                      </button>
+                    </div>
                   ) : (
-                    <button 
+                    <button
+                      type="button"
                       onClick={() => setSearchQuery('')}
                       className="px-6 py-3 bg-slate-900 text-white rounded-2xl font-black text-xs uppercase tracking-widest hover:bg-slate-800 transition-all"
                     >
@@ -352,18 +398,26 @@ const FitnessDashboard: React.FC<FitnessDashboardProps> = ({ onNavigate, onSelec
               <p className="text-slate-400 text-sm font-medium mb-6">Manage your classes and sports squads.</p>
               
               <div className="space-y-3">
-                {teams.length === 0 ? (
-                  <div className="p-6 border-2 border-dashed border-slate-800 rounded-2xl text-center">
-                    <p className="text-xs font-bold text-slate-500 uppercase tracking-widest mb-4">No teams created</p>
+                {effectiveTeams.length === 0 ? (
+                  <div className="p-6 border-2 border-dashed border-slate-800 rounded-2xl text-center space-y-3">
+                    <p className="text-xs font-bold text-slate-300 uppercase tracking-widest">No plans yet. Make your first plan</p>
                     <button 
+                      type="button"
                       onClick={() => onNavigate('school-teams')}
                       className="w-full py-3 bg-white text-slate-900 rounded-xl font-black text-[10px] uppercase tracking-widest hover:bg-slate-100 transition-all"
                     >
                       Create First Team
                     </button>
+                    <button
+                      type="button"
+                      onClick={() => setShowSampleClass(true)}
+                      className="w-full py-2.5 bg-[#13294B] text-white border border-slate-700 rounded-xl font-black text-[10px] uppercase tracking-widest hover:bg-[#1E3A63] transition-all"
+                    >
+                      + Load Sample Class
+                    </button>
                   </div>
                 ) : (
-                  teams.map(team => (
+                  effectiveTeams.map(team => (
                     <button
                       type="button"
                       key={team.id}
@@ -372,9 +426,9 @@ const FitnessDashboard: React.FC<FitnessDashboardProps> = ({ onNavigate, onSelec
                     >
                       <div>
                         <h4 className="font-black text-sm uppercase tracking-tight">{team.name}</h4>
-                        <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">{team.studentIds.length} Students</p>
+                        <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">{team.studentIds.length} Students</p>
                       </div>
-                      <ArrowUpRight size={16} className="text-slate-600 group-hover:text-white transition-colors" />
+                      <ArrowUpRight size={16} className="text-slate-500 group-hover:text-white transition-colors" />
                     </button>
                   ))
                 )}

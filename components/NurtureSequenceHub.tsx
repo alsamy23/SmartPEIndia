@@ -46,14 +46,14 @@ interface NurtureSequenceHubProps {
 export const NurtureSequenceHub: React.FC<NurtureSequenceHubProps> = ({
   userEmail = 'teacher@school.edu.in',
   userName = 'Physical Education Educator',
-  schoolName = 'Smart PE Partner School',
+  schoolName = 'SmartPE India Partner School',
   registrationDate,
   onNavigateToBrevo
 }) => {
   const [selectedStep, setSelectedStep] = useState<1 | 2 | 3>(1);
   const [recipientEmail, setRecipientEmail] = useState(userEmail || '');
   const [customName, setCustomName] = useState(userName || 'Physical Education Educator');
-  const [customSchool, setCustomSchool] = useState(schoolName || 'Smart PE Partner School');
+  const [customSchool, setCustomSchool] = useState(schoolName || 'SmartPE India Partner School');
   const [emailConfig, setEmailConfig] = useState<EmailServiceStatus | null>(null);
 
   // Simulation state
@@ -216,7 +216,7 @@ export const NurtureSequenceHub: React.FC<NurtureSequenceHubProps> = ({
               3-Part Email Nurture Sequence
             </h2>
             <p className="text-slate-300 text-sm md:text-base leading-relaxed">
-              Every educator who registers on Smart PE India automatically enters this corporate 3-stage nurture sequence to maximize activation, classroom adoption, and school-wide impact.
+              Every educator who registers on SmartPE India automatically enters this corporate 3-stage nurture sequence to maximize activation, classroom adoption, and school-wide impact.
             </p>
           </div>
 
@@ -340,7 +340,7 @@ export const NurtureSequenceHub: React.FC<NurtureSequenceHubProps> = ({
           <div>
             <h3 className="text-lg font-black text-[#0D2B52] uppercase font-display">Khelo India & Fitness</h3>
             <p className="text-xs text-slate-600 font-medium mt-1 leading-relaxed">
-              Showcases official SAI 8-test battery, instant national percentile computations, and 1-click printable Student Health Cards.
+              Showcases SAI-aligned 8-test battery, instant national percentile computations, and 1-click printable Student Health Cards.
             </p>
           </div>
           <div className="pt-2 border-t border-slate-200 flex items-center justify-between text-xs font-bold text-slate-700">

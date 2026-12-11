@@ -344,8 +344,8 @@ const SkillAnalysis: React.FC = () => {
 
   const handleShare = async () => {
     const shareData = {
-      title: 'smartpeindia Skill Analysis Lab',
-      text: 'Analyze your performance in the smartpeindia Skill Lab (Code: SKILL-A1)',
+      title: 'SmartPE India Skill Analysis Lab',
+      text: 'Analyze your performance in the SmartPE India Skill Lab (Code: SKILL-A1)',
       url: window.location.href
     };
 

@@ -128,7 +128,7 @@ export const APP_FEATURES_CATALOG: VoiceFeatureAction[] = [
       'fitness', 'fitness test', 'bmi', 'sit and reach', '50m', '600m', 
       'pushups', 'curl ups', 'assess students', 'fitness score', 'test battery', 'enter scores'
     ],
-    spokenGuide: 'The Student Fitness Assessment lets you record official Khelo India test scores including BMI, 50-meter dash, 600-meter run, sit and reach flexibility, and strength tests.',
+    spokenGuide: 'The Student Fitness Assessment lets you record standardized Khelo India test scores including BMI, 50-meter dash, 600-meter run, sit and reach flexibility, and strength tests.',
     screenGuidance: 'Select class and section, then enter test measurements or use voice input to log student scores directly.',
     quickActionLabel: 'Enter Student Fitness Scores',
     sampleQuestions: [
@@ -146,7 +146,7 @@ export const APP_FEATURES_CATALOG: VoiceFeatureAction[] = [
       'cbse practical', '30 marks', 'practical exam', 'viva', 'physical fitness test', 
       'class 11 practical', 'class 12 practical', 'practical score', 'award sheet'
     ],
-    spokenGuide: 'The CBSE Practical Hub manages official Class 11 and 12 30-mark practical exams with instant viva scoring, record book marks, and printable board award sheets.',
+    spokenGuide: 'The CBSE Practical Hub manages Class 11 and 12 30-mark practical exams with instant viva scoring, record book marks, and printable board award sheets.',
     screenGuidance: 'Choose Class 11 or 12, select your sports specialty, and grade students across the 4 CBSE practical components.',
     quickActionLabel: 'Open CBSE Practical (30M) Hub',
     sampleQuestions: [
@@ -305,7 +305,7 @@ export const APP_FEATURES_CATALOG: VoiceFeatureAction[] = [
     keywords: [
       'price', 'pricing', 'free pass', 'plans', 'cost', 'subscription', 'license', 'school pricing'
     ],
-    spokenGuide: 'SmartPE offers a 1-Year Free Pass for PE educators, along with full school-wide multi-teacher institutional plans.',
+    spokenGuide: 'SmartPE India offers a 1-Year Free Pass for PE educators, along with full school-wide multi-teacher institutional plans.',
     screenGuidance: 'View available subscription tiers or activate your 1-Year Free Pass with one click.',
     quickActionLabel: 'View Subscription & Free Pass',
     sampleQuestions: [
@@ -388,7 +388,7 @@ export class VoiceAgentService {
         description: f.spokenGuide
       }));
 
-      const systemPrompt = `You are the AI Voice Navigator & Sports Expert Copilot for "SmartPE India" (the world-class physical education platform by L. Samy).
+      const systemPrompt = `You are the AI Voice Navigator & Sports Expert Copilot for "SmartPE India" (the world-class physical education platform by L Samy).
 The user spoke a query in any language (English, Hindi, Tamil, Telugu, Marathi, Bengali, etc.).
 
 Your job:
@@ -451,7 +451,7 @@ ${JSON.stringify(catalogSummary, null, 2)}
       // Fallback
       return {
         query: spokenQuery,
-        understoodIntent: 'Explore SmartPE Features',
+        understoodIntent: 'Explore SmartPE India Features',
         matchedFeature: APP_FEATURES_CATALOG[0],
         directAnswer: 'You can explore all coaching batches, lesson planners, fitness tests, tournament fixtures, and board game rules using the menu.',
         spokenAudioText: 'You can explore all coaching batches, lesson planners, fitness tests, and tournament fixtures from the menu.',

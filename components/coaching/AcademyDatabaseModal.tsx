@@ -295,7 +295,7 @@ export const AcademyDatabaseModal: React.FC<AcademyDatabaseModalProps> = ({
           sendAutomatedWelcomeEmail(
             adminEmail.trim(),
             headCoachName.trim() || 'Head Coach',
-            academyName.trim() || 'Smart PE Coaching Academy'
+            academyName.trim() || 'SmartPE India Coaching Academy'
           ).catch(e => console.debug('[Email] Academy auto welcome note:', e));
         }
       }
@@ -358,7 +358,7 @@ export const AcademyDatabaseModal: React.FC<AcademyDatabaseModalProps> = ({
           sendTeacherInviteEmail({
             toEmail: email,
             recipientName: name,
-            schoolName: program.programName || 'Smart PE Coaching Academy',
+            schoolName: program.programName || 'SmartPE India Coaching Academy',
             inviterName: headCoachName.trim() || auth.currentUser?.displayName || 'Head Coach',
             role: colleagueRole || 'coach',
             programId: program.id
@@ -472,7 +472,7 @@ export const AcademyDatabaseModal: React.FC<AcademyDatabaseModalProps> = ({
                     Academy & Coaching Setup
                   </h2>
                   <span className="px-2 py-0.5 bg-emerald-100 text-emerald-800 rounded-md text-[10px] font-black uppercase tracking-wider flex items-center space-x-1">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 animate-pulse"></span>
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>
                     <span>Firebase Storage Isolated</span>
                   </span>
                 </div>
@@ -786,7 +786,7 @@ export const AcademyDatabaseModal: React.FC<AcademyDatabaseModalProps> = ({
                         />
                       </div>
                       <p className="text-[10px] text-slate-500 font-medium">
-                        This logo and your Academy Name will appear alongside SmartPE on Parent Progress Reports and Official Merit Award Certificates.
+                        This logo and your Academy Name will appear alongside SmartPE India on Parent Progress Reports and Official Merit Award Certificates.
                       </p>
                     </div>
                   </div>

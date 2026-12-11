@@ -105,7 +105,7 @@ export const PrivacyNoticeModal: React.FC<PrivacyNoticeModalProps> = ({
                   Key Privacy Highlights (India DPDP Principles)
                 </div>
                 <ul className="list-disc list-inside text-xs text-indigo-900/90 space-y-1 font-semibold">
-                  <li>SmartPE processes student names/identifiers, class/section, fitness scores, and CBSE practicals solely for PE educational management under India’s DPDP Act, 2023.</li>
+                  <li>SmartPE India processes student names/identifiers, class/section, fitness scores, and CBSE practicals solely for PE educational management under India’s DPDP Act, 2023.</li>
                   <li><strong>We NEVER sell student data, run behavioral tracking, or serve targeted ads.</strong></li>
                   <li><strong>Zero Student PII in AI Prompts:</strong> Only de-identified grade/sport curriculum context is sent to Gemini AI; student names and scores stay in your school database.</li>
                   <li><strong>Sanitized Usage Analytics:</strong> Telemetry strips student names, roll numbers, DOB, emails, and test marks before firing GA4 events.</li>
@@ -116,7 +116,7 @@ export const PrivacyNoticeModal: React.FC<PrivacyNoticeModalProps> = ({
               <section className="space-y-2">
                 <h3 className="text-sm font-black uppercase tracking-tight text-slate-900">1. Roles &amp; Information We Process</h3>
                 <p>
-                  For educator accounts, SmartPE India is the Data Fiduciary. For student records, the Partner School or Academy is the Data Fiduciary (responsible for obtaining parent/guardian consent for under-18 students) and SmartPE acts solely as Data Processor:
+                  For educator accounts, SmartPE India is the Data Fiduciary. For student records, the Partner School or Academy is the Data Fiduciary (responsible for obtaining parent/guardian consent for under-18 students) and SmartPE India acts solely as Data Processor:
                 </p>
                 <ul className="list-disc list-inside pl-2 space-y-1 text-slate-600 text-xs">
                   <li><strong>Teacher / Admin Information:</strong> Name, professional email, school affiliation, role, and Terms acceptance timestamp at login/registration.</li>
@@ -140,14 +140,14 @@ export const PrivacyNoticeModal: React.FC<PrivacyNoticeModalProps> = ({
               <section className="space-y-2">
                 <h3 className="text-sm font-black uppercase tracking-tight text-slate-900">3. Tenant Isolation &amp; Access Security</h3>
                 <p>
-                  SmartPE enforces database-level multi-tenancy rules on Google Cloud Firebase / Firestore. Teachers and staff can only access data belonging to their assigned school or coaching academy. Cross-school access is blocked server-side by Firestore security rules.
+                  SmartPE India enforces database-level multi-tenancy rules on Google Cloud Firebase / Firestore. Teachers and staff can only access data belonging to their assigned school or coaching academy. Cross-school access is blocked server-side by Firestore security rules.
                 </p>
               </section>
 
               <section className="space-y-2">
                 <h3 className="text-sm font-black uppercase tracking-tight text-slate-900">4. Data Retention, Export &amp; Immediate Deletion Anytime</h3>
                 <p>
-                  Schools and users retain full data ownership. If you do not wish to continue using SmartPE, you can export a complete JSON/CSV backup and <strong>permanently delete your school or personal data immediately anytime</strong> from <strong>School Settings → Data &amp; Privacy</strong>. School Admins and Platform Admins have direct deletion privileges without needing to wait or file a manual request.
+                  Schools and users retain full data ownership. If you do not wish to continue using SmartPE India, you can export a complete JSON/CSV backup and <strong>permanently delete your school or personal data immediately anytime</strong> from <strong>School Settings → Data &amp; Privacy</strong>. School Admins and Platform Admins have direct deletion privileges without needing to wait or file a manual request.
                 </p>
               </section>
 
@@ -174,7 +174,7 @@ export const PrivacyNoticeModal: React.FC<PrivacyNoticeModalProps> = ({
               <section className="space-y-2">
                 <h3 className="text-sm font-black uppercase tracking-tight text-slate-900">2. Permitted Educational Use</h3>
                 <p>
-                  SmartPE is provided to assist schools with Physical Education pedagogy, Khelo India assessment logging, CBSE/ICSE practical marks compilation, and sports coaching management. Users agree to enter only genuine educational and physical assessment information.
+                  SmartPE India is provided to assist schools with Physical Education pedagogy, Khelo India assessment logging, CBSE/ICSE practical marks compilation, and sports coaching management. Users agree to enter only genuine educational and physical assessment information.
                 </p>
               </section>
 
@@ -188,14 +188,14 @@ export const PrivacyNoticeModal: React.FC<PrivacyNoticeModalProps> = ({
               <section className="space-y-2">
                 <h3 className="text-sm font-black uppercase tracking-tight text-slate-900">4. Intellectual Property &amp; School Ownership</h3>
                 <p>
-                  SmartPE retains all rights to the platform software, algorithms, and interface designs. The partnering school retains full title, rights, and ownership of all student assessment records, custom curriculum notes, and uploaded school branding.
+                  SmartPE India retains all rights to the platform software, algorithms, and interface designs. The partnering school retains full title, rights, and ownership of all student assessment records, custom curriculum notes, and uploaded school branding.
                 </p>
               </section>
 
               <section className="space-y-2">
                 <h3 className="text-sm font-black uppercase tracking-tight text-slate-900">5. Discontinuing Use, Export &amp; Immediate Deletion</h3>
                 <p>
-                  Schools and educators may discontinue using SmartPE at any time, export all records in JSON or CSV formats, and exercise direct self-service deletion inside School Settings → Data &amp; Privacy to permanently remove their data immediately—no approval request required.
+                  Schools and educators may discontinue using SmartPE India at any time, export all records in JSON or CSV formats, and exercise direct self-service deletion inside School Settings → Data &amp; Privacy to permanently remove their data immediately—no approval request required.
                 </p>
               </section>
             </div>

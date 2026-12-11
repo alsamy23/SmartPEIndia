@@ -104,8 +104,8 @@ export const PrivacyPolicyPage: React.FC<PrivacyPolicyPageProps> = ({ onNavigate
                 SmartPE India operates under India’s Digital Personal Data Protection (DPDP) Act, 2023 principles:
               </p>
               <ul className="list-disc list-inside pl-2 space-y-1 text-slate-600">
-                <li><strong>Educator Account Data (SmartPE as Data Fiduciary):</strong> Display name, institutional email address, school/academy affiliation, role, and timestamped Terms &amp; Privacy acceptance recorded on login and signup.</li>
-                <li><strong>Student Educational Records (School as Data Fiduciary / SmartPE as Data Processor):</strong> Name/identifier, roll number, grade, section, age, gender, and PE assessment metrics entered by authorized school staff. Schools confirm valid parent/guardian notice and consent for under-18 students under their institutional Data Processing Agreement (DPA).</li>
+                <li><strong>Educator Account Data (SmartPE India as Data Fiduciary):</strong> Display name, institutional email address, school/academy affiliation, role, and timestamped Terms &amp; Privacy acceptance recorded on login and signup.</li>
+                <li><strong>Student Educational Records (School as Data Fiduciary / SmartPE India as Data Processor):</strong> Name/identifier, roll number, grade, section, age, gender, and PE assessment metrics entered by authorized school staff. Schools confirm valid parent/guardian notice and consent for under-18 students under their institutional Data Processing Agreement (DPA).</li>
               </ul>
             </section>
 
@@ -128,7 +128,7 @@ export const PrivacyPolicyPage: React.FC<PrivacyPolicyPageProps> = ({ onNavigate
             <section className="space-y-2">
               <h3 className="text-base font-black uppercase tracking-tight text-slate-900">4. Anytime Data Export &amp; Immediate Self-Deletion</h3>
               <p>
-                If an educator, school, or academy chooses not to continue using SmartPE, they may export their full records in JSON/CSV and <strong>permanently delete their data immediately anytime</strong> directly from <strong>School Settings → Data &amp; Privacy</strong>. School Administrators and Platform Administrators hold direct deletion privileges—no waiting period or manual approval request is required.
+                If an educator, school, or academy chooses not to continue using SmartPE India, they may export their full records in JSON/CSV and <strong>permanently delete their data immediately anytime</strong> directly from <strong>School Settings → Data &amp; Privacy</strong>. School Administrators and Platform Administrators hold direct deletion privileges—no waiting period or manual approval request is required.
               </p>
             </section>
 
@@ -176,7 +176,7 @@ export const PrivacyPolicyPage: React.FC<PrivacyPolicyPageProps> = ({ onNavigate
           <section className="space-y-2">
             <h3 className="text-base font-black uppercase tracking-tight text-slate-900">3. Data Ownership &amp; Immediate Termination Anytime</h3>
             <p>
-              Schools and academies retain 100% ownership of their student records, assessment histories, and institutional logos. Users and workspace administrators may discontinue using SmartPE at any time, export records, and permanently delete their workspace or account data immediately via School Settings → Data &amp; Privacy or by contacting <a href="mailto:contact@smartpeindia.app" className="text-indigo-600 underline font-bold">contact@smartpeindia.app</a>.
+              Schools and academies retain 100% ownership of their student records, assessment histories, and institutional logos. Users and workspace administrators may discontinue using SmartPE India at any time, export records, and permanently delete their workspace or account data immediately via School Settings → Data &amp; Privacy or by contacting <a href="mailto:contact@smartpeindia.app" className="text-indigo-600 underline font-bold">contact@smartpeindia.app</a>.
             </p>
           </section>
         </div>

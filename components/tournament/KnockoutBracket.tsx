@@ -464,8 +464,8 @@ export const KnockoutBracket: React.FC<KnockoutBracketProps> = ({
 ${sample}
 ${allMatches.length > 5 ? `\n• ... and ${allMatches.length - 5} more official matches.` : ''}${liveShareLine}
 
-Official CBSE PE Code 048 format.
-Generated via SmartPE India Official Tournament Studio.`;
+CBSE-aligned PE Code 048 format.
+Generated via SmartPE India Tournament Studio.`;
     safeOpenExternal(`https://api.whatsapp.com/send?text=${encodeURIComponent(msg)}`, "Opening WhatsApp with knockout tournament fixtures!");
   };
 

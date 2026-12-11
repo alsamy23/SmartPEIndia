@@ -22,6 +22,7 @@ import { toast } from '../services/toast';
 interface TelemetryConfigState {
   adminAlertEmail: string;
   adminWhatsAppNumber: string;
+  personalWhatsAppNumber?: string;
   emailAlertsEnabled: boolean;
 }
 
@@ -38,10 +39,11 @@ const AdminLogs: React.FC = () => {
     isBrandSuperAdmin(auth.currentUser.email)
   );
 
-  // Settings State
+  // Settings State (populated exclusively from authenticated admin API)
   const [config, setConfig] = useState<TelemetryConfigState>({
     adminAlertEmail: 'contact@smartpeindia.app',
-    adminWhatsAppNumber: '919443389025',
+    adminWhatsAppNumber: '',
+    personalWhatsAppNumber: '',
     emailAlertsEnabled: true
   });
   const [savingConfig, setSavingConfig] = useState(false);
@@ -197,8 +199,15 @@ const AdminLogs: React.FC = () => {
   };
 
   const handleOpenWhatsAppAlert = (incident: IncidentReport) => {
-    const url = buildWhatsAppSupportUrl(config.adminWhatsAppNumber, incident);
-    safeOpenExternal(url, 'Opening WhatsApp alert...');
+    const targetNumber = config.personalWhatsAppNumber || config.adminWhatsAppNumber;
+    if (!targetNumber) {
+      toast.error('Configure an admin WhatsApp number in Alert Settings first.');
+      return;
+    }
+    const url = buildWhatsAppSupportUrl(targetNumber, incident);
+    if (url) {
+      safeOpenExternal(url, 'Opening WhatsApp alert...');
+    }
   };
 
   const handleClearLogs = () => {
@@ -450,7 +459,7 @@ const AdminLogs: React.FC = () => {
               Real-Time Alert Channels & Settings
             </h2>
             <p className="text-slate-500 text-xs md:text-sm mt-1 leading-relaxed">
-              When any user or visitor faces a failure (AI generation timeout, fitness test login error, or tournament check-in issue), SmartPE will automatically send an email intimation and generate a WhatsApp message so you can immediately copy the diagnostics and fix it in AI Studio.
+              When any user or visitor faces a failure (AI generation timeout, fitness test login error, or tournament check-in issue), SmartPE India will automatically send an email intimation and generate a WhatsApp message so you can immediately copy the diagnostics and fix it in AI Studio.
             </p>
           </div>
 
@@ -474,7 +483,7 @@ const AdminLogs: React.FC = () => {
 
             <div className="space-y-1.5">
               <label className="text-xs font-black uppercase text-slate-700">
-                Admin WhatsApp Number (Country Code + Number, e.g. 919443389025)
+                Primary Support WhatsApp Number (Country Code + Number)
               </label>
               <input
                 type="text"
@@ -482,10 +491,23 @@ const AdminLogs: React.FC = () => {
                 value={config.adminWhatsAppNumber}
                 onChange={(e) => setConfig({ ...config, adminWhatsAppNumber: e.target.value })}
                 className="w-full px-4 py-3 text-sm bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 font-semibold text-slate-900"
-                placeholder="919443389025"
+                placeholder="Country code + 10-digit number"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-xs font-black uppercase text-slate-700">
+                Personal Admin WhatsApp Number (Also Receives All Messages Privately)
+              </label>
+              <input
+                type="text"
+                value={config.personalWhatsAppNumber || ''}
+                onChange={(e) => setConfig({ ...config, personalWhatsAppNumber: e.target.value })}
+                className="w-full px-4 py-3 text-sm bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 font-semibold text-slate-900"
+                placeholder="Personal country code + 10-digit number"
               />
               <span className="text-[11px] text-slate-400 block">
-                Visitors can tap to chat with you on WhatsApp with pre-filled error codes, and you can receive 1-tap WhatsApp alert messages.
+                Kept private on the server only — never exposed to visitors in public UI.
               </span>
             </div>
 

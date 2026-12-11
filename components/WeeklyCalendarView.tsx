@@ -225,6 +225,135 @@ export const WeeklyCalendarView: React.FC = () => {
 
   const activeTeacher = workloads.find(w => w.id === selectedTeacherId) || workloads[0] || DEFAULT_WORKLOADS[0];
 
+  const isUsingSampleWorkloads =
+    workloads.length > 0 &&
+    workloads.every((w) => ['workload_1', 'workload_2', 'workload_3', 'workload_4'].includes(w.id) || w.id.startsWith('sample_'));
+
+  const handleLoadSampleClass = (targetDay?: ParsedSlot['day'], targetPeriod?: number) => {
+    if (targetDay && targetPeriod && activeTeacher) {
+      const sampleEntry = `${targetDay} Period ${targetPeriod}: Class 7A`;
+      const sampleSchedule = {
+        period: targetPeriod,
+        game: 'Football (Sample)',
+        skill: 'Ball Control & Short Passing',
+        objective: 'Build first-touch control and 10m partner passing accuracy',
+        duration: '45 mins',
+        details: {
+          warmup: 'Dynamic agility ladder & light shuttle jog (10 min)',
+          mainDrill: 'Triangle cone passing & 4v4 possession square (25 min)',
+          cooldown: 'Static hamstring/quad stretches & deep breathing (10 min)'
+        }
+      };
+
+      const updatedWorkloads = workloads.map((w) => {
+        if (w.id !== activeTeacher.id) return w;
+        const currentText = w.timetableText || '';
+        const cleanedText = currentText
+          .split(',')
+          .map((s) => s.trim())
+          .filter((s) => s && !(s.toLowerCase().includes(targetDay.toLowerCase()) && new RegExp(`period\\s*${targetPeriod}\\b`, 'i').test(s)))
+          .join(', ');
+        const nextText = cleanedText ? `${cleanedText}, ${sampleEntry}` : sampleEntry;
+        const nextSchedules = [...(w.schedules || []).filter((s) => s.period !== targetPeriod), sampleSchedule];
+        return {
+          ...w,
+          timetableText: nextText,
+          schedules: nextSchedules,
+          periodsCount: Math.max(w.periodsCount || 0, nextSchedules.length)
+        };
+      });
+
+      setWorkloads(updatedWorkloads);
+      localStorage.setItem('smartpe_workloads', JSON.stringify(updatedWorkloads));
+      window.dispatchEvent(new Event('smartpe_workloads_updated'));
+      setNotification(`SAMPLE DATA: Loaded Class 7A sample lesson on ${targetDay} Period ${targetPeriod}.`);
+      setTimeout(() => setNotification(null), 3500);
+      return;
+    }
+
+    const sampleWorkload: Workload = {
+      id: 'sample_class_7a',
+      teacherId: 'sample_teacher',
+      teacherName: 'Sample Class 7-A (CBSE)',
+      curriculum: 'CBSE',
+      termsCount: 2,
+      periodsCount: 5,
+      assignedGrades: 'Class 7-A',
+      primaryGames: ['Football', 'Badminton', 'Athletics'],
+      timetableText: 'Monday Period 1: Class 7A, Tuesday Period 2: Class 7A, Wednesday Period 3: Class 7A, Thursday Period 4: Class 7A, Friday Period 5: Class 7A',
+      schedules: [
+        {
+          period: 1,
+          game: 'Football',
+          skill: 'Dribbling & First Touch',
+          objective: 'Control ball smoothly while moving through cones',
+          duration: '45 mins',
+          details: {
+            warmup: 'Dynamic ankle & hip mobility + light jog (10 min)',
+            mainDrill: '12m slalom cone dribble & partner pass gates (25 min)',
+            cooldown: 'Calves & hamstring stretches (10 min)'
+          }
+        },
+        {
+          period: 2,
+          game: 'Badminton',
+          skill: 'Forehand Clear & Footwork',
+          objective: 'Develop split-step readiness and high overhead clears',
+          duration: '45 mins',
+          details: {
+            warmup: 'Shadow badminton court corners footwork (10 min)',
+            mainDrill: 'Wall volley rally & high serve placement drill (25 min)',
+            cooldown: 'Shoulder & forearm release stretches (10 min)'
+          }
+        },
+        {
+          period: 3,
+          game: 'Athletics',
+          skill: 'Khelo India 50m Sprint Start',
+          objective: 'Improve acceleration stride over first 20 meters',
+          duration: '45 mins',
+          details: {
+            warmup: 'A-skips, B-skips, high knees (10 min)',
+            mainDrill: 'Standing start 30m bursts & 4x10m shuttle relays (25 min)',
+            cooldown: 'Walk-down recovery & quad holds (10 min)'
+          }
+        },
+        {
+          period: 4,
+          game: 'Basketball',
+          skill: 'Chest Pass & Pivot Footwork',
+          objective: 'Sharp chest passes without travelling',
+          duration: '45 mins',
+          details: {
+            warmup: 'Two-ball bounce warm-up & defensive slides (10 min)',
+            mainDrill: 'Stationary triple-threat & crisp chest pass relay (25 min)',
+            cooldown: 'Wrist, shoulder & lower back stretch (10 min)'
+          }
+        },
+        {
+          period: 5,
+          game: 'Yoga & SEWA',
+          skill: 'Surya Namaskar & Pranayama',
+          objective: 'Improve posture balance and breathing recovery',
+          duration: '45 mins',
+          details: {
+            warmup: 'Joint rotation Sukshma Vyayama (8 min)',
+            mainDrill: '6 guided rounds of Surya Namaskar & Tree Pose (27 min)',
+            cooldown: 'Anulom Vilom & Shavasana relaxation (10 min)'
+          }
+        }
+      ]
+    };
+
+    const nextWorkloads = [...workloads.filter((w) => w.id !== 'sample_class_7a'), sampleWorkload];
+    setWorkloads(nextWorkloads);
+    setSelectedTeacherId('sample_class_7a');
+    localStorage.setItem('smartpe_workloads', JSON.stringify(nextWorkloads));
+    window.dispatchEvent(new Event('smartpe_workloads_updated'));
+    setNotification('SAMPLE DATA: Sample Class 7-A weekly timetable loaded.');
+    setTimeout(() => setNotification(null), 3500);
+  };
+
   // Helper parser
   const parseTimetable = (w: Workload): ParsedSlot[] => {
     if (!w) return [];
@@ -510,11 +639,15 @@ Return exactly a valid JSON object matching this structure (no markdown envelope
       {/* Top action header bar */}
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 border-b-4 border-slate-900 pb-6 print:border-b-2">
         <div className="space-y-1.5">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <span className="p-1 px-2.5 bg-indigo-100 text-indigo-700 rounded-lg text-[9px] font-black uppercase tracking-widest">
               Live School Timetable Tracker
             </span>
-            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+            {isUsingSampleWorkloads && (
+              <span className="px-2 py-0.5 bg-amber-100 text-amber-900 border border-amber-300 rounded text-[9px] font-black uppercase tracking-widest">
+                SAMPLE DATA
+              </span>
+            )}
           </div>
           <h2 className="text-2xl md:text-3xl font-black text-slate-900 tracking-tight uppercase flex items-center gap-2">
             <Calendar className="text-[#FF6B00]" size={28} />
@@ -544,6 +677,16 @@ Return exactly a valid JSON object matching this structure (no markdown envelope
           </div>
 
           <button
+            type="button"
+            onClick={() => handleLoadSampleClass()}
+            className="p-3 bg-[#0A1931] text-white rounded-xl text-xs font-black uppercase tracking-widest border-2 border-slate-900 hover:bg-[#13294B] transition-colors shadow-sm flex items-center gap-1.5"
+          >
+            <Plus size={14} />
+            <span>+ Load Sample Class</span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => {
               setSlotDay('Monday');
               setSlotPeriod(1);
@@ -556,6 +699,7 @@ Return exactly a valid JSON object matching this structure (no markdown envelope
           </button>
 
           <button
+            type="button"
             onClick={handlePrint}
             className="p-3 bg-slate-900 text-white rounded-xl text-xs font-black uppercase tracking-widest hover:bg-slate-800 transition-colors shadow-sm flex items-center gap-1.5"
             title="Print Schedule"
@@ -577,16 +721,17 @@ Return exactly a valid JSON object matching this structure (no markdown envelope
           >
             <div className="flex items-start gap-3">
               <div className="p-2 bg-amber-100 text-amber-800 rounded-xl">
-                <AlertCircle size={20} className="animate-bounce" />
+                <AlertCircle size={20} />
               </div>
               <div className="space-y-0.5">
                 <h4 className="text-xs font-black text-amber-950 uppercase tracking-wider">Lesson Preparation Required</h4>
                 <p className="text-[11px] text-slate-650 font-semibold leading-relaxed">
-                  You have <span className="text-[#FF6B00] font-black">{fallbackCount} pending periods</span> this week without configured PE lesson plans. Tap the blinking <span className="bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded text-[9px] uppercase font-black">Due Soon</span> badges on your timetable to prepare plans with AI output instantly.
+                  You have <span className="text-[#FF6B00] font-black">{fallbackCount} pending periods</span> this week without configured PE lesson plans. Tap the <span className="bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded text-[9px] uppercase font-black">Due Soon</span> badges on your timetable to prepare plans with AI output instantly.
                 </p>
               </div>
             </div>
             <button
+              type="button"
               onClick={handleGenerateAllPending}
               className="p-2.5 px-4 bg-slate-900 text-white hover:bg-slate-800 rounded-xl text-[10px] font-black uppercase tracking-widest transition-colors flex items-center gap-1.5 w-full md:w-auto justify-center whitespace-nowrap"
             >
@@ -606,7 +751,7 @@ Return exactly a valid JSON object matching this structure (no markdown envelope
             exit={{ opacity: 0, y: -10 }}
             className="p-4 border-4 border-slate-900 rounded-2xl bg-indigo-50 text-indigo-950 flex items-center gap-2 font-black text-xs"
           >
-            <Sparkles size={18} className="text-indigo-600 animate-pulse" />
+            <Sparkles size={18} className="text-indigo-600" />
             <span>{notification}</span>
           </motion.div>
         )}
@@ -699,23 +844,32 @@ Return exactly a valid JSON object matching this structure (no markdown envelope
 
                           <div className="mt-2 pt-2 border-t border-slate-100 flex items-center justify-between text-[9px] font-bold text-[#FF6B00] uppercase tracking-wider">
                             <span className="flex items-center gap-1">
-                              <Sparkles size={8} className={isGenerating ? "animate-spin" : "animate-pulse"} />
+                              <Sparkles size={8} className={isGenerating ? "animate-spin" : ""} />
                               {slot.isFallback ? 'Auto-Plan' : 'View Plan'}
                             </span>
                             <span className="text-[8px] text-slate-400 font-black">P. {slot.periodNum}</span>
                           </div>
                         </div>
                       ) : (
-                        <div 
-                          onClick={() => {
-                            setSlotDay(day);
-                            setSlotPeriod(period);
-                            setIsAddingSlot(true);
-                          }}
-                          className="h-full border border-dashed border-slate-200 bg-white rounded-xl p-3 flex flex-col items-center justify-center text-slate-300 hover:text-[#FF6B00] hover:border-[#FF6B00] group cursor-pointer transition-all"
-                        >
-                          <Plus size={16} className="mb-1 group-hover:scale-110 transition-transform" />
-                          <span className="text-[9px] font-black uppercase tracking-wider">Empty Slot</span>
+                        <div className="h-full border border-dashed border-slate-200 bg-white rounded-xl p-2.5 flex flex-col items-center justify-center text-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSlotDay(day);
+                              setSlotPeriod(period);
+                              setIsAddingSlot(true);
+                            }}
+                            className="text-[10px] font-bold text-slate-600 hover:text-[#FF6B00] leading-tight transition-colors cursor-pointer"
+                          >
+                            No plans yet. Make your first plan
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleLoadSampleClass(day, period)}
+                            className="px-2 py-1 bg-[#0A1931] text-white hover:bg-[#13294B] rounded-lg text-[9px] font-black uppercase tracking-wider transition-colors cursor-pointer"
+                          >
+                            + Load Sample Class
+                          </button>
                         </div>
                       )}
                     </td>

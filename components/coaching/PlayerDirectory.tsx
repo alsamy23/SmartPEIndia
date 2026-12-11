@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useCallback } from 'react';
+import React, { useState, useMemo, useCallback, useEffect } from 'react';
 import { 
   Users, 
   Plus, 
@@ -31,6 +31,7 @@ import {
 } from 'lucide-react';
 import { 
   academyService, 
+  ACADEMY_DATA_UPDATED_EVENT,
   PlayerProfileData, 
   PlayerAssessmentRecord, 
   CoachingSportId, 
@@ -119,6 +120,11 @@ export const PlayerDirectory: React.FC<PlayerDirectoryProps> = ({
   const refreshPlayers = useCallback(() => {
     setPlayers(academyService.getPlayers());
   }, []);
+
+  useEffect(() => {
+    window.addEventListener(ACADEMY_DATA_UPDATED_EVENT, refreshPlayers);
+    return () => window.removeEventListener(ACADEMY_DATA_UPDATED_EVENT, refreshPlayers);
+  }, [refreshPlayers]);
 
   // Batches list for filter
   const batches = useMemo(() => {
@@ -404,48 +410,46 @@ export const PlayerDirectory: React.FC<PlayerDirectoryProps> = ({
     <div className="space-y-6">
       
       {/* Header & Controls */}
-      <div className="bg-white border-2 border-slate-900 rounded-3xl p-6 sm:p-8 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="bg-white border-2 border-[#0A1931] rounded-2xl p-6 sm:p-8 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center space-x-2 mb-1">
-            <span className="px-2.5 py-0.5 bg-blue-100 text-blue-800 rounded-md text-[10px] font-black uppercase tracking-wider">
-              Students & Batches
-            </span>
-            <span className="text-xs text-slate-400 font-bold">
-              {players.length} Registered Students
-            </span>
-          </div>
-          <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight font-display">
-            Student & Player Directory
+          <p className="text-[11px] font-black uppercase tracking-[0.16em] text-[#D4AF37] mb-1 tabular-nums">
+            Students &amp; Batches &middot; {players.length} Registered Students
+          </p>
+          <h1 className="text-2xl sm:text-3xl font-black text-[#0A1931] tracking-tight font-display">
+            Student &amp; Player Directory
           </h1>
-          <p className="text-xs text-slate-500 font-medium mt-0.5">
-            Manage player details, choose skills to assess (12 basic, 20 standard, or all 40), and track progress.
+          <p className="text-xs text-slate-600 font-medium mt-1">
+            Manage player details, configure skills to assess (12 basic, 20 standard, or all 40), and track progress.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <button
+            type="button"
             onClick={() => setIsExcelModalOpen(true)}
-            className="px-4 py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-black rounded-2xl text-xs uppercase tracking-wider transition shadow-md flex items-center justify-center space-x-2 active:scale-95 cursor-pointer"
+            className="px-4 min-h-[44px] bg-white hover:bg-slate-50 text-[#0A1931] border-2 border-[#0A1931] font-black rounded-xl text-xs uppercase tracking-wider transition flex items-center justify-center space-x-2"
             title="Export complete school management Excel workbook for all enrolled students"
           >
-            <FileSpreadsheet size={16} className="text-white" />
-            <span>Export Management Excel (Entire Roster)</span>
+            <FileSpreadsheet size={16} className="text-emerald-700" />
+            <span>Export Roster Excel</span>
           </button>
 
           <button
+            type="button"
             onClick={() => setIsImportModalOpen(true)}
-            className="px-4 py-3 bg-slate-900 hover:bg-slate-800 text-white font-black rounded-2xl text-xs uppercase tracking-wider transition shadow-md flex items-center justify-center space-x-2 active:scale-95"
+            className="px-4 min-h-[44px] bg-[#0A1931] hover:bg-[#13294B] text-white font-black rounded-xl text-xs uppercase tracking-wider transition shadow-sm flex items-center justify-center space-x-2"
           >
-            <Upload size={16} className="text-amber-400" />
-            <span>Upload Student List (CSV / Excel)</span>
+            <Upload size={16} className="text-[#D4AF37]" />
+            <span>Upload CSV / Excel</span>
           </button>
 
           <button
+            type="button"
             onClick={handleOpenAdd}
-            className="px-5 py-3 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black rounded-2xl text-xs uppercase tracking-wider transition shadow-md flex items-center justify-center space-x-2 active:scale-95"
+            className="px-5 min-h-[44px] bg-[#D4AF37] hover:bg-amber-400 text-[#0A1931] font-black rounded-xl text-xs uppercase tracking-wider transition shadow-sm flex items-center justify-center space-x-2"
           >
-            <Plus size={18} />
-            <span>+ Add New Player</span>
+            <Plus size={16} />
+            <span>Add New Player</span>
           </button>
         </div>
       </div>
@@ -459,7 +463,7 @@ export const PlayerDirectory: React.FC<PlayerDirectoryProps> = ({
             value={searchQuery}
             onChange={e => setSearchQuery(e.target.value)}
             placeholder="Search by student, parent, position..."
-            className="w-full bg-white border-2 border-slate-900 rounded-2xl pl-10 pr-4 py-2.5 text-xs font-bold text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-500"
+            className="w-full bg-white border-2 border-[#0A1931] rounded-xl pl-10 pr-4 min-h-[44px] text-xs font-bold text-[#0A1931] placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#D4AF37]"
           />
         </div>
 
@@ -467,7 +471,8 @@ export const PlayerDirectory: React.FC<PlayerDirectoryProps> = ({
           <select
             value={sportFilter}
             onChange={e => setSportFilter(e.target.value)}
-            className="w-full bg-white border-2 border-slate-900 rounded-2xl px-4 py-2.5 text-xs font-bold text-slate-900 focus:outline-none"
+            aria-label="Filter players by sport"
+            className="w-full bg-white border-2 border-[#0A1931] rounded-xl px-4 min-h-[44px] text-xs font-bold text-[#0A1931] focus:outline-none"
           >
             <option value="all">All Sports ({Object.keys(SPORT_TEMPLATES).length} Games)</option>
             {Object.values(SPORT_TEMPLATES).map(tmpl => (
@@ -482,9 +487,10 @@ export const PlayerDirectory: React.FC<PlayerDirectoryProps> = ({
           <select
             value={batchFilter}
             onChange={e => setBatchFilter(e.target.value)}
-            className="w-full bg-white border-2 border-slate-900 rounded-2xl px-4 py-2.5 text-xs font-bold text-slate-900 focus:outline-none"
+            aria-label="Filter players by batch"
+            className="w-full bg-white border-2 border-[#0A1931] rounded-xl px-4 min-h-[44px] text-xs font-bold text-[#0A1931] focus:outline-none"
           >
-            <option value="all">All Batches & Groups</option>
+            <option value="all">All Batches &amp; Groups</option>
             {batches.map(b => (
               <option key={b} value={b}>{b}</option>
             ))}
@@ -492,8 +498,8 @@ export const PlayerDirectory: React.FC<PlayerDirectoryProps> = ({
         </div>
       </div>
 
-      {/* Game-wise Quick Chips */}
-      <div className="flex items-center space-x-2 overflow-x-auto pb-1 scrollbar-none">
+      {/* Game-wise Quick Filter Tabs */}
+      <div className="flex items-center space-x-2 overflow-x-auto pb-1 scrollbar-none tabular-nums">
         <span className="text-[11px] font-black uppercase tracking-wider text-slate-500 mr-1 shrink-0">
           Game-wise:
         </span>
@@ -501,18 +507,13 @@ export const PlayerDirectory: React.FC<PlayerDirectoryProps> = ({
         <button
           type="button"
           onClick={() => setSportFilter('all')}
-          className={`px-3 py-1.5 rounded-xl text-xs font-black uppercase tracking-wider whitespace-nowrap transition flex items-center space-x-1.5 shrink-0 ${
+          className={`px-3 min-h-[38px] rounded-xl text-xs font-black uppercase tracking-wider whitespace-nowrap transition flex items-center space-x-1.5 shrink-0 border-2 ${
             sportFilter === 'all'
-              ? 'bg-slate-900 text-white shadow-sm'
-              : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
+              ? 'bg-[#0A1931] text-white border-[#0A1931]'
+              : 'bg-white border-slate-200 text-[#0A1931] hover:border-[#0A1931]'
           }`}
         >
-          <span>All Games</span>
-          <span className={`px-1.5 py-0.2 rounded-md text-[10px] ${
-            sportFilter === 'all' ? 'bg-amber-400 text-slate-950 font-black' : 'bg-slate-100 text-slate-600'
-          }`}>
-            {players.length}
-          </span>
+          <span>All Games ({players.length})</span>
         </button>
 
         {activeSportsWithCounts.map(({ sport, count, name }) => (
@@ -520,32 +521,27 @@ export const PlayerDirectory: React.FC<PlayerDirectoryProps> = ({
             key={sport}
             type="button"
             onClick={() => setSportFilter(sport)}
-            className={`px-3 py-1.5 rounded-xl text-xs font-black uppercase tracking-wider whitespace-nowrap transition flex items-center space-x-1.5 shrink-0 ${
+            className={`px-3 min-h-[38px] rounded-xl text-xs font-black uppercase tracking-wider whitespace-nowrap transition flex items-center space-x-1.5 shrink-0 border-2 ${
               sportFilter === sport
-                ? 'bg-amber-500 text-slate-950 border-2 border-slate-900 shadow-sm font-black'
-                : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
+                ? 'bg-[#D4AF37] text-[#0A1931] border-[#0A1931]'
+                : 'bg-white border-slate-200 text-[#0A1931] hover:border-[#0A1931]'
             }`}
           >
-            <span>{name}</span>
-            <span className={`px-1.5 py-0.2 rounded-md text-[10px] ${
-              sportFilter === sport ? 'bg-slate-950 text-white font-black' : 'bg-slate-100 text-slate-600'
-            }`}>
-              {count}
-            </span>
+            <span>{name} ({count})</span>
           </button>
         ))}
       </div>
 
       {/* List Controls: Bulk Operations & Selection */}
-      <div className="bg-slate-50 border-2 border-slate-200 rounded-2xl p-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+      <div className="bg-slate-50 border-2 border-slate-200 rounded-xl p-3 flex flex-wrap items-center justify-between gap-3 text-xs tabular-nums">
         <div className="flex items-center space-x-3">
           <button
             type="button"
             onClick={handleSelectAllFiltered}
-            className="flex items-center space-x-1.5 font-black text-slate-800 hover:text-slate-950"
+            className="flex items-center space-x-1.5 font-black text-[#0A1931] min-h-[36px] px-2"
           >
             {selectedPlayerIds.size > 0 && selectedPlayerIds.size === filteredPlayers.length ? (
-              <CheckSquare size={16} className="text-amber-500" />
+              <CheckSquare size={16} className="text-[#D4AF37]" />
             ) : (
               <Square size={16} className="text-slate-400" />
             )}
@@ -555,39 +551,36 @@ export const PlayerDirectory: React.FC<PlayerDirectoryProps> = ({
                 : `Select All (${filteredPlayers.length})`}
             </span>
           </button>
-          <span className="text-slate-400 font-bold">|</span>
-          <span className="text-slate-500 font-medium">
-            Showing <strong className="text-slate-900">{filteredPlayers.length}</strong> of {players.length} registered students
+          <span className="text-slate-300 font-bold">|</span>
+          <span className="text-slate-600 font-medium">
+            Showing <strong className="text-[#0A1931]">{filteredPlayers.length}</strong> of {players.length} registered students
           </span>
         </div>
 
-        <div className="flex items-center space-x-2">
-          {/* Quick Clear Dummy Students Button */}
+        <div className="flex flex-wrap items-center gap-2">
           {hasDummyStudents && (
             <button
               type="button"
               onClick={handlePromptClearDummy}
-              className="px-3.5 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border-2 border-rose-300 rounded-xl text-[11px] font-black uppercase tracking-wider transition flex items-center space-x-1.5 shadow-sm active:scale-95"
-              title="Delete all pre-seeded dummy students (Aarav, Diya, Rohan, etc.)"
+              className="px-3.5 min-h-[36px] bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-300 rounded-xl text-[11px] font-black uppercase tracking-wider transition flex items-center space-x-1.5"
+              title="Delete all pre-seeded dummy students"
             >
-              <Trash2 size={13} className="text-rose-600" />
-              <span>Delete Dummy Students</span>
+              <Trash2 size={13} />
+              <span>Delete Demo Students</span>
             </button>
           )}
 
-          {/* Delete Sport Batch Button if specific sport filter is active */}
           {sportFilter !== 'all' && (
             <button
               type="button"
               onClick={() => handleDeleteSportBatch(sportFilter as CoachingSportId, SPORT_TEMPLATES[sportFilter as CoachingSportId]?.name || sportFilter)}
-              className="px-3 py-1.5 bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 rounded-xl text-[11px] font-black uppercase tracking-wider transition flex items-center space-x-1"
+              className="px-3 min-h-[36px] bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 rounded-xl text-[11px] font-black uppercase tracking-wider transition flex items-center space-x-1"
             >
               <Trash2 size={13} />
               <span>Delete {SPORT_TEMPLATES[sportFilter as CoachingSportId]?.name || sportFilter} Batch</span>
             </button>
           )}
 
-          {/* Bulk Action Buttons when items are selected */}
           {selectedPlayerIds.size > 0 && (
             <div className="flex items-center space-x-2">
               <button
@@ -600,17 +593,16 @@ export const PlayerDirectory: React.FC<PlayerDirectoryProps> = ({
                   });
                   showToast(`Exported ${selected.length} selected students to Excel!`, 'success');
                 }}
-                className="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-[11px] font-black uppercase tracking-wider transition flex items-center space-x-1.5 shadow-sm cursor-pointer"
-                title="Download Excel report for selected students"
+                className="px-3.5 min-h-[36px] bg-[#0A1931] hover:bg-[#13294B] text-white rounded-xl text-[11px] font-black uppercase tracking-wider transition flex items-center space-x-1.5"
               >
-                <FileSpreadsheet size={14} />
-                <span>Export Selected ({selectedPlayerIds.size}) to Excel</span>
+                <FileSpreadsheet size={14} className="text-[#D4AF37]" />
+                <span>Export Selected ({selectedPlayerIds.size})</span>
               </button>
 
               <button
                 type="button"
                 onClick={handleBulkDelete}
-                className="px-4 py-1.5 bg-red-600 hover:bg-red-500 text-white rounded-xl text-[11px] font-black uppercase tracking-wider transition flex items-center space-x-1.5 shadow-sm animate-pulse"
+                className="px-4 min-h-[36px] bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-[11px] font-black uppercase tracking-wider transition flex items-center space-x-1.5"
               >
                 <Trash2 size={14} />
                 <span>Delete Selected ({selectedPlayerIds.size})</span>
@@ -626,114 +618,120 @@ export const PlayerDirectory: React.FC<PlayerDirectoryProps> = ({
           const sportTemplate = SPORT_TEMPLATES[player.sport] || SPORT_TEMPLATES.football;
           const playerAssessments = academyService.getAssessmentsForPlayer(player.id);
           const latest = playerAssessments.length > 0 ? playerAssessments[playerAssessments.length - 1] : null;
-          const levelStyle = latest ? getDevelopmentLevelColor(latest.developmentLevel) : null;
           const isSelected = selectedPlayerIds.has(player.id);
           const configuredSkillsCount = player.selectedSkillIds?.length || 12;
 
           return (
             <div
               key={player.id}
-              className={`bg-white border-2 rounded-3xl p-5 shadow-sm hover:shadow-md transition flex flex-col justify-between space-y-4 group relative ${
-                isSelected ? 'border-amber-500 bg-amber-50/20 ring-2 ring-amber-400' : 'border-slate-900'
+              className={`bg-white border-2 rounded-2xl p-5 shadow-sm transition flex flex-col justify-between space-y-4 relative ${
+                isSelected ? 'border-[#D4AF37] bg-[#FFF9E6]/30 ring-2 ring-[#D4AF37]' : 'border-[#0A1931]'
               }`}
             >
               <div>
-                {/* Top Badge, Checkbox & Status */}
-                <div className="flex items-center justify-between mb-3">
-                  <div className="flex items-center space-x-2">
+                {/* Top Checkbox & Sport / Level Meta */}
+                <div className="flex items-center justify-between mb-3 gap-2">
+                  <label className="flex items-center space-x-2 cursor-pointer">
                     <input
                       type="checkbox"
                       checked={isSelected}
                       onChange={() => handleToggleSelect(player.id)}
-                      className="w-4 h-4 rounded text-amber-500 border-2 border-slate-900 focus:ring-0 cursor-pointer accent-amber-500"
+                      className="w-4 h-4 rounded text-[#D4AF37] border-2 border-[#0A1931] focus:ring-0 cursor-pointer accent-[#D4AF37]"
                     />
-                    <span className="px-2.5 py-0.5 rounded-lg text-[10px] font-black uppercase tracking-wider bg-slate-100 text-slate-700 border border-slate-200">
+                    <span className="text-[11px] font-black uppercase tracking-wider text-slate-600">
                       {sportTemplate.name}
                     </span>
-                  </div>
+                  </label>
 
                   {latest ? (
-                    <span className={`text-[10px] font-black px-2 py-0.5 rounded-md border ${levelStyle?.bg} ${levelStyle?.text} ${levelStyle?.border}`}>
-                      Level: {latest.developmentLevel} ({latest.overallScore}/100)
+                    <span className="text-[11px] font-black text-[#0A1931] tabular-nums">
+                      {latest.developmentLevel} &middot; {latest.overallScore}/100
                     </span>
                   ) : (
-                    <span className="text-[10px] font-bold text-slate-400">
-                      Pending Assessment
+                    <span className="text-[11px] font-bold text-slate-400">
+                      Pending Baseline
                     </span>
                   )}
                 </div>
 
                 {/* Player Name & Role */}
                 <div className="flex items-start space-x-3">
-                  <div className="w-12 h-12 rounded-2xl bg-slate-900 text-amber-400 font-black flex items-center justify-center text-base flex-shrink-0">
+                  <div className="w-12 h-12 rounded-xl bg-[#0A1931] text-[#D4AF37] font-black flex items-center justify-center text-base flex-shrink-0">
                     {player.name.charAt(0)}
                   </div>
-                  <div>
-                    <h3 className="text-base font-black text-slate-900 leading-tight group-hover:text-blue-600 transition">
+                  <div className="min-w-0">
+                    <h3 className="text-base font-black text-[#0A1931] leading-tight truncate">
                       {player.name}
                     </h3>
-                    <p className="text-xs text-slate-500 font-semibold mt-0.5">
-                      {player.position} • {player.age} yrs • {player.gender}
+                    <p className="text-xs text-slate-600 font-semibold mt-0.5 tabular-nums">
+                      {player.position} &middot; {player.age} yrs &middot; {player.gender}
                     </p>
-                    <p className="text-[11px] text-slate-500 font-medium mt-0.5">
-                      Batch: <span className="text-slate-800 font-bold">{player.batchOrTeam || 'Individual'}</span>
+                    <p className="text-[11px] text-slate-500 font-medium mt-0.5 truncate">
+                      Batch: <span className="text-[#0A1931] font-bold">{player.batchOrTeam || 'Individual'}</span>
                     </p>
                   </div>
                 </div>
 
-                {/* Skill Plan Badge on Card */}
-                <div className="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between text-[11px]">
-                  <span className="text-slate-500 font-semibold">Configured Skills:</span>
-                  <span className="px-2 py-0.5 bg-emerald-50 text-emerald-800 rounded font-black border border-emerald-200">
+                {/* Skill Plan Summary */}
+                <div className="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between text-[11px] tabular-nums">
+                  <span className="text-slate-500 font-semibold">Skill Syllabus:</span>
+                  <span className="font-black text-[#0A1931]">
                     {configuredSkillsCount} Skills ({player.skillPlanPreset === 'master40' ? 'All 40' : player.skillPlanPreset === 'development' ? '20 Standard' : player.skillPlanPreset === 'core' ? '12 Basic' : 'Custom'})
                   </span>
                 </div>
               </div>
 
               {/* Card Action Buttons */}
-              <div className="pt-3 border-t-2 border-slate-100 flex items-center justify-between gap-1.5 flex-wrap">
+              <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-1.5 flex-wrap">
                 <button
+                  type="button"
                   onClick={() => {
                     setProfilePlayer(player);
                     setActiveProfileTab('overview');
                   }}
-                  className="flex-1 py-2 bg-slate-100 hover:bg-slate-900 hover:text-white text-slate-900 rounded-xl text-xs font-black uppercase tracking-wider transition text-center min-w-[85px]"
+                  className="flex-1 min-h-[44px] bg-slate-100 hover:bg-[#0A1931] hover:text-white text-[#0A1931] rounded-xl text-xs font-black uppercase tracking-wider transition text-center min-w-[90px]"
                 >
-                  View Profile
+                  Profile
                 </button>
 
                 <button
+                  type="button"
                   onClick={() => {
                     setSkillConfigAthlete(player);
                     setModalMode('profile');
                     setIsSkillConfigOpen(true);
                   }}
-                  className="px-2.5 py-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 rounded-xl text-xs font-black transition flex items-center space-x-1"
+                  className="px-3 min-h-[44px] bg-white hover:bg-slate-50 text-[#0A1931] border border-slate-300 rounded-xl text-xs font-black transition flex items-center space-x-1 tabular-nums"
                   title="Configure skills for this student"
                 >
                   <Sliders size={13} />
-                  <span>{configuredSkillsCount} Skills</span>
+                  <span>{configuredSkillsCount}</span>
                 </button>
 
                 <button
+                  type="button"
                   onClick={() => onNewAssessment(player.id)}
-                  className="px-3.5 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-xl text-xs font-black uppercase tracking-wider transition shadow-sm"
+                  className="px-3.5 min-h-[44px] bg-[#D4AF37] hover:bg-amber-400 text-[#0A1931] rounded-xl text-xs font-black uppercase tracking-wider transition"
                   title="Conduct Assessment"
                 >
                   Assess
                 </button>
 
                 <button
+                  type="button"
                   onClick={() => handleOpenEdit(player)}
-                  className="p-2 text-slate-400 hover:text-slate-900 hover:bg-slate-100 rounded-xl transition"
+                  aria-label={`Edit ${player.name}`}
+                  className="min-w-[44px] min-h-[44px] flex items-center justify-center text-slate-500 hover:text-[#0A1931] hover:bg-slate-100 rounded-xl transition border border-slate-200"
                   title="Edit details"
                 >
                   <Edit3 size={15} />
                 </button>
 
                 <button
+                  type="button"
                   onClick={() => handleDeletePlayer(player.id, player.name)}
-                  className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-xl transition"
+                  aria-label={`Delete ${player.name}`}
+                  className="min-w-[44px] min-h-[44px] flex items-center justify-center text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition border border-slate-200"
                   title="Delete student profile"
                 >
                   <Trash2 size={15} />
@@ -908,17 +906,12 @@ export const PlayerDirectory: React.FC<PlayerDirectoryProps> = ({
               </div>
 
               {/* SKILL LEVEL SELECTOR (Direct on the Form) */}
-              <div className="bg-slate-900 text-white p-4 rounded-2xl border-2 border-slate-900 space-y-2.5">
+              <div className="bg-[#0A1931] text-white p-4 rounded-2xl border-2 border-[#D4AF37] space-y-2.5">
                 <div className="flex items-center justify-between flex-wrap gap-2">
-                  <div className="flex items-center space-x-2">
-                    <span className="w-6 h-6 rounded-lg bg-amber-400 text-slate-950 font-black flex items-center justify-center text-xs">
-                      ★
-                    </span>
-                    <span className="text-xs font-black uppercase tracking-wider text-amber-300">
-                      Skill Level to Assess for {formData.name || 'this Student'}:
-                    </span>
-                  </div>
-                  <span className="text-xs font-black bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded border border-emerald-400/30">
+                  <span className="text-xs font-black uppercase tracking-wider text-[#D4AF37]">
+                    Skill Syllabus for {formData.name || 'this Student'}
+                  </span>
+                  <span className="text-xs font-black text-white tabular-nums">
                     {formData.selectedSkillIds?.length || 12} Skills Active
                   </span>
                 </div>
@@ -936,14 +929,14 @@ export const PlayerDirectory: React.FC<PlayerDirectoryProps> = ({
                         key={p.id}
                         type="button"
                         onClick={() => handlePresetChangeInForm(p.id as SkillPresetType)}
-                        className={`p-2 rounded-xl text-left transition border ${
+                        className={`p-2.5 rounded-xl text-left transition border ${
                           isSelected
-                            ? 'bg-amber-400 text-slate-950 border-amber-400 font-black shadow-md'
-                            : 'bg-slate-800 text-slate-200 border-slate-700 hover:bg-slate-700'
+                            ? 'bg-[#D4AF37] text-[#0A1931] border-[#D4AF37] font-black'
+                            : 'bg-white/10 text-slate-200 border-white/15 hover:bg-white/20'
                         }`}
                       >
                         <p className="text-[11px] font-black">{p.label}</p>
-                        <p className={`text-[9px] ${isSelected ? 'text-slate-800 font-bold' : 'text-slate-400'}`}>{p.desc}</p>
+                        <p className={`text-[9px] ${isSelected ? 'text-[#0A1931] font-bold' : 'text-slate-300'}`}>{p.desc}</p>
                       </button>
                     );
                   })}
@@ -956,7 +949,7 @@ export const PlayerDirectory: React.FC<PlayerDirectoryProps> = ({
                   <button
                     type="button"
                     onClick={handleOpenCustomSkillsFromForm}
-                    className="px-3 py-1 bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-400/40 rounded-lg text-xs font-bold transition flex items-center space-x-1"
+                    className="px-3 min-h-[36px] bg-white/10 hover:bg-white/20 text-[#D4AF37] border border-[#D4AF37]/50 rounded-lg text-xs font-bold transition flex items-center space-x-1"
                   >
                     <Sliders size={12} />
                     <span>Customize Skill List</span>
@@ -965,38 +958,38 @@ export const PlayerDirectory: React.FC<PlayerDirectoryProps> = ({
               </div>
 
               <div>
-                <label className="block text-slate-700 uppercase tracking-wider mb-1">Student's Goals (Optional)</label>
+                <label className="block text-[#0A1931] uppercase tracking-wider mb-1">Student&apos;s Goals (Optional)</label>
                 <textarea
                   rows={2}
                   value={formData.playerGoals || ''}
                   onChange={e => setFormData({ ...formData, playerGoals: e.target.value })}
                   placeholder="e.g. Master weak-foot passing and improve match stamina..."
-                  className="w-full bg-slate-50 border-2 border-slate-900 rounded-xl p-2.5 text-xs font-medium text-slate-900"
+                  className="w-full bg-slate-50 border-2 border-[#0A1931] rounded-xl p-2.5 text-xs font-medium text-[#0A1931]"
                 />
               </div>
 
               <div>
-                <label className="block text-slate-700 uppercase tracking-wider mb-1">Health & Injury Notes (Optional)</label>
+                <label className="block text-[#0A1931] uppercase tracking-wider mb-1">Health &amp; Injury Notes (Optional)</label>
                 <input
                   type="text"
                   value={formData.medicalNotes || ''}
                   onChange={e => setFormData({ ...formData, medicalNotes: e.target.value })}
                   placeholder="e.g. Cleared for all activities"
-                  className="w-full bg-slate-50 border-2 border-slate-900 rounded-xl px-3 py-2 text-xs font-medium text-slate-900"
+                  className="w-full bg-slate-50 border-2 border-[#0A1931] rounded-xl px-3 min-h-[44px] text-xs font-medium text-[#0A1931]"
                 />
               </div>
 
-              <div className="flex items-center justify-end space-x-3 pt-3 border-t-2 border-slate-100">
+              <div className="flex items-center justify-end space-x-3 pt-3 border-t border-slate-100">
                 <button
                   type="button"
                   onClick={() => setIsAddEditOpen(false)}
-                  className="px-5 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-xl uppercase tracking-wider font-black text-xs"
+                  className="px-5 min-h-[44px] bg-slate-100 hover:bg-slate-200 text-[#0A1931] rounded-xl uppercase tracking-wider font-black text-xs"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-6 py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl uppercase tracking-wider font-black text-xs shadow-md"
+                  className="px-6 min-h-[44px] bg-[#0A1931] hover:bg-[#13294B] text-white rounded-xl uppercase tracking-wider font-black text-xs shadow-sm"
                 >
                   Save Student Profile
                 </button>
@@ -1008,22 +1001,19 @@ export const PlayerDirectory: React.FC<PlayerDirectoryProps> = ({
 
       {/* Student Profile Modal with 6 Tabs */}
       {profilePlayer && (
-        <div className="fixed inset-0 z-[310] bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
-          <div className="bg-white border-2 border-slate-900 rounded-3xl max-w-4xl w-full max-h-[92vh] flex flex-col overflow-hidden shadow-2xl">
-            
+        <div className="fixed inset-0 z-[310] bg-[#0A1931]/75 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
+          <div className="bg-white border-2 border-[#0A1931] rounded-2xl max-w-4xl w-full max-h-[92vh] flex flex-col overflow-hidden shadow-2xl">
             {/* Profile Modal Top Header */}
-            <div className="bg-slate-900 text-white p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 flex-shrink-0">
+            <div className="bg-[#0A1931] text-white p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 flex-shrink-0 border-b-2 border-[#D4AF37]">
               <div className="flex items-center space-x-4">
-                <div className="w-14 h-14 rounded-2xl bg-amber-500 text-slate-950 font-black text-2xl flex items-center justify-center shadow-lg">
+                <div className="w-14 h-14 rounded-xl bg-[#D4AF37] text-[#0A1931] font-black text-2xl flex items-center justify-center">
                   {profilePlayer.name.charAt(0)}
                 </div>
                 <div>
-                  <div className="flex items-center space-x-2">
-                    <h2 className="text-xl font-black">{profilePlayer.name}</h2>
-                    <span className="px-2.5 py-0.5 bg-blue-500 text-white rounded-md text-[10px] font-black uppercase tracking-wider">
-                      {profilePlayer.sport}
-                    </span>
-                  </div>
+                  <p className="text-[11px] font-black uppercase tracking-wider text-[#D4AF37]">
+                    {profilePlayer.sport}
+                  </p>
+                  <h2 className="text-xl font-black text-white">{profilePlayer.name}</h2>
                   <p className="text-xs text-slate-300 font-medium mt-0.5">
                     {profilePlayer.position} • {profilePlayer.age} Years • Batch: {profilePlayer.batchOrTeam || 'Individual'}
                   </p>
@@ -1343,16 +1333,17 @@ export const PlayerDirectory: React.FC<PlayerDirectoryProps> = ({
                     Parent Report
                   </h4>
                   {latestAssessment ? (
-                    <div className="p-5 bg-amber-50/70 border-2 border-amber-900/30 rounded-2xl flex items-center justify-between">
+                    <div className="p-5 bg-[#FFF9E6] border-2 border-[#D4AF37] rounded-2xl flex flex-wrap items-center justify-between gap-3">
                       <div>
-                        <p className="text-sm font-black text-amber-950">Official Assessment Report Ready</p>
-                        <p className="text-xs text-slate-600 font-medium">
+                        <p className="text-sm font-black text-[#0A1931]">Merit Assessment Report Ready</p>
+                        <p className="text-xs text-slate-600 font-medium tabular-nums">
                           Latest: {latestAssessment.assessmentType} ({latestAssessment.assessmentDate})
                         </p>
                       </div>
                       <button
+                        type="button"
                         onClick={() => onViewReport(profilePlayer, latestAssessment)}
-                        className="px-5 py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black rounded-xl text-xs uppercase tracking-wider transition shadow-md"
+                        className="px-5 min-h-[44px] bg-[#0A1931] hover:bg-[#13294B] text-[#D4AF37] font-black rounded-xl text-xs uppercase tracking-wider transition"
                       >
                         Open Parent Report
                       </button>

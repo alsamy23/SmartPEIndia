@@ -945,15 +945,17 @@ export const academicCoachingCloudService = {
       }
     } catch (e) {}
 
-    // Check academyService assessments
-    try {
-      const rawAcad = localStorage.getItem('smartpe_academy_assessments_v1');
-      if (rawAcad) {
-        const list = JSON.parse(rawAcad);
-        const found = list.find((a: any) => a.id === assessmentId);
-        if (found) return found;
-      }
-    } catch (e) {}
+    // Check academyService assessments (v2 and legacy v1)
+    for (const key of ['smartpe_academy_evaluations_v2', 'smartpe_academy_assessments_v1']) {
+      try {
+        const rawAcad = localStorage.getItem(key);
+        if (rawAcad) {
+          const list = JSON.parse(rawAcad);
+          const found = list.find((a: any) => a.id === assessmentId);
+          if (found) return found;
+        }
+      } catch (e) {}
+    }
 
     // Query Firestore collection 'academic_assessments'
     try {

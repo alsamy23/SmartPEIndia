@@ -1,6 +1,6 @@
 import { auth } from './firebase';
 
-// Client-side service to trigger corporate transactional emails via the Smart PE backend API
+// Client-side service to trigger corporate transactional emails via the SmartPE India backend API
 
 async function getAuthHeaders(): Promise<Record<string, string>> {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
@@ -106,7 +106,7 @@ export async function sendAutomatedWelcomeEmail(
       body: JSON.stringify({
         toEmail,
         recipientName: recipientName || 'Physical Education Educator',
-        schoolName: schoolName || 'Smart PE Partner School'
+        schoolName: schoolName || 'SmartPE India Partner School'
       })
     });
 
@@ -156,7 +156,7 @@ export function generateWelcomeEmailHtml(recipientName?: string, schoolName?: st
   const rawSchool = (schoolName && schoolName.trim() ? schoolName.trim() : "your school").replace(/[\r\n]+/g, ' ');
   const safeName = escapeHtml(rawName);
   const safeSchool = escapeHtml(rawSchool);
-  const subject = `Welcome to Smart PE India, ${rawName} — Your 1-Year Free Founding Educator Pass is Active! 🏆`;
+  const subject = `Welcome to SmartPE India, ${rawName} — Your 1-Year Free Founding Educator Pass is Active! 🏆`;
 
   const html = `<!DOCTYPE html>
 <html lang="en" xmlns="http://www.w3.org/1999/xhtml" xmlns:o="urn:schemas-microsoft-com:office:office">
@@ -232,9 +232,9 @@ export function generateWelcomeEmailHtml(recipientName?: string, schoolName?: st
             <!-- Header Banner -->
             <div class="header">
               <div class="badge">1-Year Free Founding Pass Active</div>
-              <h1 class="brand-title">Smart PE India</h1>
-              <p class="brand-slogan">Plan Smarter. Teach Better.</p>
-              <p class="brand-subtitle">PE Digital Platform for Physical Education Teachers &amp; Sports Departments</p>
+              <h1 class="brand-title">SmartPE India</h1>
+              <p class="brand-slogan">PLAN SMARTER. TEACH BETTER.</p>
+              <p class="brand-subtitle">Your Digital PE Department for Physical Education Teachers &amp; Sports Departments</p>
             </div>
 
             <!-- Main Content Area -->
@@ -243,7 +243,7 @@ export function generateWelcomeEmailHtml(recipientName?: string, schoolName?: st
               <p class="greeting">Dear ${safeName},</p>
               
               <p class="intro-p">
-                Welcome to <strong>Smart PE India</strong>! We are delighted to partner with you and <strong>${safeSchool}</strong> in modernizing physical education across India.
+                Welcome to <strong>SmartPE India</strong>! We are delighted to partner with you and <strong>${safeSchool}</strong> in modernizing physical education across India.
               </p>
 
               <!-- Highlight Pass Activation Card -->
@@ -255,7 +255,7 @@ export function generateWelcomeEmailHtml(recipientName?: string, schoolName?: st
               </div>
 
               <!-- Key Benefits Section -->
-              <div class="section-heading">⚡ Key Benefits of Your Smart PE India Portal:</div>
+              <div class="section-heading">⚡ Key Benefits of Your SmartPE India Portal:</div>
 
               <!-- Benefit 1: AI Lesson Planner -->
               <div class="benefit-card">
@@ -368,26 +368,26 @@ export function generateWelcomeEmailHtml(recipientName?: string, schoolName?: st
                 <p style="margin: 0 0 16px 0; font-size: 13px; color: #64748b;">
                   Feel free to reply directly to this email or reach out to us at <a href="mailto:contact@smartpeindia.app" style="color: #0D2B52; font-weight: bold;">contact@smartpeindia.app</a>. We are dedicated to supporting every Physical Education teacher across India.
                 </p>
-                <p class="founder-name">Lurtha Samy (L. Samy)</p>
-                <p class="founder-title">Founder & Physical Education Educator • Smart PE India</p>
+                <p class="founder-name">L Samy</p>
+                <p class="founder-title">PE Teacher, 15+ years, Founder and Physical Education Lead • SmartPE India</p>
               </div>
             </div>
 
             <!-- Footer -->
             <div class="footer">
-              <p style="margin: 0 0 6px 0; font-weight: 800; color: #ffffff; font-size: 14px;">Smart PE India</p>
+              <p style="margin: 0 0 6px 0; font-weight: 800; color: #ffffff; font-size: 14px;">SmartPE India — Your Digital PE Department</p>
               <p style="margin: 0 0 10px 0; color: #94a3b8;">
-                Empowering Physical Educators across India with AI Curriculum, Khelo India Assessments & Sports Analytics.
+                SmartPE India is a Physical Education platform for schools. Not a payment, recharge or wallet app.
               </p>
               <div class="footer-links">
-                <a href="https://smartpeindia.app">Portal Home</a> •
-                <a href="https://smartpeindia.app/#yearly-planner">Curriculum</a> •
-                <a href="https://smartpeindia.app/#khelo-india">Khelo India</a> •
-                <a href="https://smartpeindia.app/#privacy">Privacy Policy</a> •
+                <a href="https://www.smartpeindia.app/">Portal Home</a> •
+                <a href="https://www.smartpeindia.app/lesson-planner">Lesson Planner</a> •
+                <a href="https://www.smartpeindia.app/khelo-india">Khelo India</a> •
+                <a href="https://www.smartpeindia.app/privacy-policy">Privacy Policy</a> •
                 <a href="mailto:contact@smartpeindia.app">Contact Support</a>
               </div>
               <p style="margin: 0; font-size: 11px; color: #64748b;">
-                © 2026 Smart PE India. All rights reserved. You are receiving this because your account was registered on smartpeindia.app.
+                © 2026 SmartPE India. All rights reserved. You are receiving this because your account was registered on smartpeindia.app.
               </p>
             </div>
           </div>
@@ -401,9 +401,9 @@ export function generateWelcomeEmailHtml(recipientName?: string, schoolName?: st
   const text = `
 Dear ${rawName},
 
-Welcome to Smart PE India! Your 1-Year Free Founding Educator Pass has been activated for ${rawSchool}.
+Welcome to SmartPE India! Your 1-Year Free Founding Educator Pass has been activated for ${rawSchool}.
 
-🌟 Key Highlights of Your Smart PE India Portal:
+🌟 Key Highlights of Your SmartPE India Portal:
 1. ⚡ AI PE Lesson Planner & Drill Generator — Generate CBSE/ICSE/State aligned lesson plans in under 60 seconds with diagrams and safety cues.
 2. 🏆 Khelo India & SAI–Aligned Assessment Battery — Instant age- and gender-graded fitness scores, BMI percentiles, and printable student health report cards.
 3. 📝 CBSE Theory Master & Exam Question Paper Maker — Board-pattern PE question papers with ready-to-use answer keys for Classes 9–12.
@@ -411,14 +411,15 @@ Welcome to Smart PE India! Your 1-Year Free Founding Educator Pass has been acti
 5. 🏅 Tournament & Sports Day Manager — Knockout brackets with structured bye calculations and round-robin league schedules.
 6. 🏃 AI Sports Biomechanics Lab — Movement analysis and coaching cues for athletics, football, and cricket.
 
-Launch your PE portal anytime at: https://smartpeindia.app
+Launch your PE portal anytime at: https://www.smartpeindia.app/
 
-Need help or custom school onboarding? Contact Founder L. Samy directly at contact@smartpeindia.app.
+Need help or custom school onboarding? Contact Founder L Samy directly at contact@smartpeindia.app.
 
 Best regards,
-Lurtha Samy (L. Samy)
-Founder & Physical Education Educator
-Smart PE India (https://smartpeindia.app)
+L Samy
+PE Teacher, 15+ years, Founder and Physical Education Lead
+SmartPE India (https://www.smartpeindia.app/)
+SmartPE India is a Physical Education platform for schools. Not a payment, recharge or wallet app.
   `;
 
   return { subject, html, text };
@@ -439,7 +440,7 @@ export async function triggerNurtureStep(
         toEmail,
         step,
         recipientName: recipientName || 'Physical Education Educator',
-        schoolName: schoolName || 'Smart PE Partner School'
+        schoolName: schoolName || 'SmartPE India Partner School'
       })
     });
 
@@ -531,7 +532,7 @@ export async function fetchNurturePreview(
     const params = new URLSearchParams({
       step: String(step),
       name: name || 'Physical Education Educator',
-      school: school || 'Smart PE Partner School'
+      school: school || 'SmartPE India Partner School'
     });
     const headers = await getAuthHeaders();
     const res = await fetch(`/api/email/nurture/preview?${params.toString()}`, { headers });
@@ -545,7 +546,7 @@ export async function fetchNurturePreview(
       step,
       stepName: `Part ${step}`,
       triggerDay: step === 1 ? 'Day 0' : step === 2 ? 'Day 2' : 'Day 5',
-      subject: `Smart PE India • Nurture Series Part ${step}`,
+      subject: `SmartPE India • Nurture Series Part ${step}`,
       html: `<p>Nurture Part ${step}</p>`,
       text: `Nurture Part ${step}`
     };

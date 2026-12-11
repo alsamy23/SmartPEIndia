@@ -1,31 +1,17 @@
 import React, { useState, useMemo } from 'react';
-import { 
-  Trophy, 
-  Activity, 
-  Target, 
-  Layers, 
-  ShieldCheck, 
-  BookOpen, 
-  Flame, 
-  Zap,
+import {
   CheckCircle2,
-  ChevronRight,
   Search,
-  Filter,
   Sparkles,
-  Sliders,
-  Check,
-  Clock,
   Ruler,
   Gamepad2,
   ClipboardList,
   Copy
 } from 'lucide-react';
-import { 
-  SPORT_TEMPLATES, 
-  CoachingSportId, 
-  COACHING_SCALE_LABELS,
-  SportTemplate 
+import {
+  SPORT_TEMPLATES,
+  CoachingSportId,
+  SportTemplate
 } from '../../services/academyService';
 import { SKILL_PRESETS_META } from '../../services/coachingSkillsDatabase';
 import {
@@ -55,6 +41,15 @@ export const SportTemplates: React.FC = () => {
   const [cachedOfflineIndicator, setCachedOfflineIndicator] = useState(false);
 
   const currentTemplate: SportTemplate = SPORT_TEMPLATES[selectedSport] || SPORT_TEMPLATES.football;
+
+  const handleSelectSport = (sportId: CoachingSportId) => {
+    setSelectedSport(sportId);
+    const nextTemplate = SPORT_TEMPLATES[sportId];
+    if (nextTemplate && nextTemplate.skills.length > 0) {
+      setProtocolSkillName(nextTemplate.skills[0].name);
+    }
+    setGeneratedProtocol(null);
+  };
 
   const handleGenerateProtocol = async () => {
     setIsGeneratingProtocol(true);
@@ -100,7 +95,7 @@ export const SportTemplates: React.FC = () => {
       `Equipment: ${generatedProtocol.equipmentAndMeasurements.equipmentList.join(', ')}`,
       `Measurements: ${generatedProtocol.equipmentAndMeasurements.groundMeasurementsMetricAndFeet.join(' | ')}`,
       `Warm-Up: ${generatedProtocol.executionRules.warmUpTrial}`,
-      `Official Trials: ${generatedProtocol.executionRules.officialTrials}`,
+      `Assessment Trials: ${generatedProtocol.executionRules.officialTrials}`,
       `Scoring (${generatedProtocol.scoringAndBenchmarks.ageBand}): ${generatedProtocol.scoringAndBenchmarks.scoringFormula}`,
       `Benchmarks -> Beginner: ${generatedProtocol.scoringAndBenchmarks.ranges.beginner} | Developing: ${generatedProtocol.scoringAndBenchmarks.ranges.developing} | Proficient: ${generatedProtocol.scoringAndBenchmarks.ranges.proficient} | Advanced: ${generatedProtocol.scoringAndBenchmarks.ranges.advanced}`,
       `5-Min Lead-Up Game (${generatedProtocol.beginnerLeadUpGame.gameName}): ${generatedProtocol.beginnerLeadUpGame.objective}`
@@ -120,59 +115,49 @@ export const SportTemplates: React.FC = () => {
 
   const filteredSkills = useMemo(() => {
     return currentTemplate.skills.filter(s => {
-      // Pillar filter
       if (selectedPillar !== 'all' && s.category !== selectedPillar) return false;
-
-      // Preset filter
       if (selectedPresetFilter === 'core' && !s.isCore) return false;
-
-      // Search query
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase();
-        const matches = s.name.toLowerCase().includes(q) || 
-                        s.description.toLowerCase().includes(q) || 
-                        s.coachingCue.toLowerCase().includes(q);
+        const matches =
+          s.name.toLowerCase().includes(q) ||
+          s.description.toLowerCase().includes(q) ||
+          s.coachingCue.toLowerCase().includes(q);
         if (!matches) return false;
       }
-
       return true;
     });
   }, [currentTemplate, selectedPillar, selectedPresetFilter, searchQuery]);
 
   return (
     <div className="space-y-6">
-      
       {/* Header */}
-      <div className="bg-white border-2 border-slate-900 rounded-3xl p-6 sm:p-8 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="bg-white border-2 border-[#0A1931] rounded-2xl p-6 sm:p-8 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center space-x-2 mb-1">
-            <span className="px-2.5 py-0.5 bg-emerald-100 text-emerald-800 rounded-md text-[10px] font-black uppercase tracking-wider">
-              Curriculum & 40-Skill Libraries
-            </span>
-            <span className="text-xs text-slate-400 font-bold">
-              Standardized 1–5 Youth Coaching Competencies
-            </span>
-          </div>
-          <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight font-display">
-            Sport Frameworks & Skill Matrices
+          <p className="text-[11px] font-black uppercase tracking-[0.16em] text-[#D4AF37] mb-1">
+            Curriculum &amp; 40-Skill Libraries &middot; Standardized 1–5 Scale
+          </p>
+          <h1 className="text-2xl sm:text-3xl font-black text-[#0A1931] tracking-tight font-display">
+            Sport Frameworks &amp; Skill Matrices
           </h1>
-          <p className="text-xs text-slate-500 font-medium mt-0.5">
-            Explore comprehensive 40-skill frameworks, foundational core criteria, coaching cues, and training drills.
+          <p className="text-xs text-slate-600 font-medium mt-1">
+            Explore 40-skill frameworks, foundational core criteria, coaching cues, and ground-ready drills.
           </p>
         </div>
 
-        {/* Sport Selector Chips */}
+        {/* Sport Selector */}
         <div className="flex flex-wrap gap-2">
           {Object.values(SPORT_TEMPLATES).map(tmpl => {
             const isSelected = selectedSport === tmpl.id;
             return (
               <button
                 key={tmpl.id}
-                onClick={() => setSelectedSport(tmpl.id)}
-                className={`px-4 py-2.5 rounded-2xl text-xs font-black uppercase tracking-wider transition border-2 flex items-center space-x-2 ${
+                type="button"
+                onClick={() => handleSelectSport(tmpl.id)}
+                className={`px-3.5 min-h-[44px] rounded-xl text-xs font-black uppercase tracking-wider transition border-2 flex items-center space-x-2 ${
                   isSelected
-                    ? 'bg-slate-900 text-white border-slate-900 shadow-md scale-105'
-                    : 'bg-white text-slate-700 border-slate-300 hover:border-slate-900'
+                    ? 'bg-[#0A1931] text-white border-[#0A1931] shadow-sm'
+                    : 'bg-white text-[#0A1931] border-slate-300 hover:border-[#0A1931]'
                 }`}
               >
                 <div className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: tmpl.color }} />
@@ -184,76 +169,65 @@ export const SportTemplates: React.FC = () => {
       </div>
 
       {/* Sport Overview Hero */}
-      <div className="bg-slate-900 text-white rounded-3xl p-6 sm:p-8 border-2 border-slate-900 shadow-xl space-y-4">
+      <div className="bg-[#0A1931] text-white rounded-2xl p-6 sm:p-8 border-2 border-[#D4AF37] shadow-lg space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <span className="text-xs font-black uppercase tracking-wider text-amber-400">
+            <p className="text-[11px] font-black uppercase tracking-[0.16em] text-[#D4AF37]">
               {currentTemplate.tagline}
-            </span>
+            </p>
             <h2 className="text-2xl sm:text-3xl font-black tracking-tight mt-0.5">{currentTemplate.name}</h2>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="px-3.5 py-1.5 bg-emerald-500/20 text-emerald-300 rounded-xl text-xs font-black border border-emerald-400/30 flex items-center space-x-1">
-              <Trophy className="w-3.5 h-3.5" />
-              <span>{currentTemplate.skills.length} Competencies</span>
-            </span>
-            <span className="px-3.5 py-1.5 bg-slate-800 rounded-xl text-xs font-bold border border-slate-700">
-              {currentTemplate.positions.length} Playing Roles
-            </span>
-          </div>
+          <p className="text-xs font-bold text-slate-200 tabular-nums">
+            {currentTemplate.skills.length} Competencies &middot; {currentTemplate.positions.length} Playing Roles
+          </p>
         </div>
 
         {/* Pillar Breakdown Stats */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-slate-800">
-          <div className="bg-slate-800/80 p-2.5 rounded-xl border border-slate-700">
-            <span className="text-[10px] font-bold text-slate-400 uppercase block">Technical Skills</span>
-            <span className="text-base font-black text-emerald-400">{pillarCounts.technical} Criteria</span>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-3 border-t border-white/15 tabular-nums">
+          <div className="bg-white/5 p-3 rounded-xl border border-white/10">
+            <span className="text-[10px] font-bold text-slate-300 uppercase block">Technical Skills</span>
+            <span className="text-base font-black text-[#D4AF37]">{pillarCounts.technical} Criteria</span>
           </div>
-          <div className="bg-slate-800/80 p-2.5 rounded-xl border border-slate-700">
-            <span className="text-[10px] font-bold text-slate-400 uppercase block">Tactical & Game IQ</span>
-            <span className="text-base font-black text-blue-400">{pillarCounts.tactical} Criteria</span>
+          <div className="bg-white/5 p-3 rounded-xl border border-white/10">
+            <span className="text-[10px] font-bold text-slate-300 uppercase block">Tactical &amp; Game IQ</span>
+            <span className="text-base font-black text-white">{pillarCounts.tactical} Criteria</span>
           </div>
-          <div className="bg-slate-800/80 p-2.5 rounded-xl border border-slate-700">
-            <span className="text-[10px] font-bold text-slate-400 uppercase block">Physical Conditioning</span>
-            <span className="text-base font-black text-amber-400">{pillarCounts.physical} Criteria</span>
+          <div className="bg-white/5 p-3 rounded-xl border border-white/10">
+            <span className="text-[10px] font-bold text-slate-300 uppercase block">Physical Conditioning</span>
+            <span className="text-base font-black text-white">{pillarCounts.physical} Criteria</span>
           </div>
-          <div className="bg-slate-800/80 p-2.5 rounded-xl border border-slate-700">
-            <span className="text-[10px] font-bold text-slate-400 uppercase block">Game Behaviour & Mind</span>
-            <span className="text-base font-black text-purple-400">{pillarCounts.gameBehaviour} Criteria</span>
+          <div className="bg-white/5 p-3 rounded-xl border border-white/10">
+            <span className="text-[10px] font-bold text-slate-300 uppercase block">Game Behaviour</span>
+            <span className="text-base font-black text-white">{pillarCounts.gameBehaviour} Criteria</span>
           </div>
         </div>
 
-        {/* Positions Pills */}
-        <div className="pt-2 border-t border-slate-800">
-          <p className="text-[10px] font-black uppercase tracking-wider text-slate-400 mb-2">Specialized Playing Roles</p>
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2">
+        {/* Positions */}
+        <div className="pt-3 border-t border-white/15">
+          <p className="text-[10px] font-black uppercase tracking-wider text-slate-300 mb-2">Specialized Playing Roles</p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2.5">
             {currentTemplate.positions.map(pos => (
-              <div key={pos.id} className="p-3 bg-slate-800/80 rounded-xl border border-slate-700">
-                <p className="text-xs font-black text-amber-300">{pos.name}</p>
-                <p className="text-[11px] text-slate-400 leading-snug mt-1">{pos.description}</p>
+              <div key={pos.id} className="p-3 bg-white/5 rounded-xl border border-white/10">
+                <p className="text-xs font-black text-[#D4AF37]">{pos.name}</p>
+                <p className="text-[11px] text-slate-300 leading-snug mt-1">{pos.description}</p>
               </div>
             ))}
           </div>
         </div>
       </div>
 
-      {/* TASK 1: Head Sports Scientist Standardized Test Setup & Coach Guideline Generator */}
-      <div className="bg-white border-2 border-slate-900 rounded-3xl p-6 sm:p-8 shadow-md space-y-5">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b-2 border-slate-100 pb-4">
+      {/* Head Sports Scientist Standardized Test Setup & Coach Guideline Generator */}
+      <div className="bg-white border-2 border-[#0A1931] rounded-2xl p-6 sm:p-8 shadow-sm space-y-5">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200 pb-4">
           <div>
-            <div className="flex items-center space-x-2 mb-1">
-              <span className="px-2.5 py-0.5 bg-indigo-100 text-indigo-900 rounded-md text-[10px] font-black uppercase tracking-wider">
-                Head Sports Scientist AI • Task 1
-              </span>
-              <span className="px-2 py-0.5 bg-emerald-100 text-emerald-800 rounded-md text-[10px] font-black uppercase flex items-center gap-1">
-                <Clock className="w-3 h-3" /> &lt;3 Min School Ground Setup
-              </span>
-            </div>
-            <h3 className="text-lg sm:text-xl font-black text-slate-900 tracking-tight">
+            <p className="text-[11px] font-black uppercase tracking-[0.16em] text-[#D4AF37] mb-1">
+              Sports Scientist Protocol Generator &middot; Under 3 Min School Ground Setup
+            </p>
+            <h3 className="text-lg sm:text-xl font-black text-[#0A1931] tracking-tight">
               Standardized Test Setup &amp; Coach Guideline
             </h3>
-            <p className="text-xs text-slate-500 font-medium mt-0.5">
-              FIFA Grassroots/TDS, AAHPERD, Miller, Mor-Christian &amp; SAI Khelo India protocols using basic cones, whistle, stopwatch, chalk &amp; balls.
+            <p className="text-xs text-slate-600 font-medium mt-0.5">
+              FIFA Grassroots/TDS, AAHPERD, Miller, Mor-Christian &amp; Khelo India aligned protocols using basic cones, whistle, stopwatch &amp; chalk.
             </p>
           </div>
 
@@ -261,7 +235,7 @@ export const SportTemplates: React.FC = () => {
             type="button"
             onClick={handleGenerateProtocol}
             disabled={isGeneratingProtocol}
-            className="px-5 py-2.5 bg-slate-900 hover:bg-slate-800 text-amber-400 font-black rounded-2xl text-xs uppercase tracking-wider shadow-md flex items-center justify-center space-x-2 transition disabled:opacity-50"
+            className="px-5 min-h-[44px] bg-[#D4AF37] hover:bg-amber-400 text-[#0A1931] font-black rounded-xl text-xs uppercase tracking-wider shadow-sm flex items-center justify-center space-x-2 transition disabled:opacity-50 shrink-0"
           >
             <Sparkles className="w-4 h-4" />
             <span>{isGeneratingProtocol ? 'Building Protocol...' : 'Generate Ground Protocol'}</span>
@@ -280,7 +254,7 @@ export const SportTemplates: React.FC = () => {
               value={protocolSkillName}
               onChange={(e) => setProtocolSkillName(e.target.value)}
               placeholder="e.g. Slalom Dribble, Chest Pass, Wall Volley"
-              className="w-full bg-slate-50 border-2 border-slate-200 focus:border-slate-900 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 outline-none"
+              className="w-full bg-slate-50 border-2 border-slate-200 focus:border-[#0A1931] rounded-xl px-3 min-h-[44px] text-xs font-bold text-[#0A1931] outline-none"
             />
             <datalist id="sport-skills-datalist">
               {currentTemplate.skills.slice(0, 20).map((sk) => (
@@ -299,7 +273,7 @@ export const SportTemplates: React.FC = () => {
               max={18}
               value={protocolAge}
               onChange={(e) => setProtocolAge(Math.max(6, Math.min(18, parseInt(e.target.value, 10) || 12)))}
-              className="w-full bg-slate-50 border-2 border-slate-200 focus:border-slate-900 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 outline-none"
+              className="w-full bg-slate-50 border-2 border-slate-200 focus:border-[#0A1931] rounded-xl px-3 min-h-[44px] text-xs font-bold text-[#0A1931] outline-none tabular-nums"
             />
           </div>
 
@@ -310,7 +284,7 @@ export const SportTemplates: React.FC = () => {
             <select
               value={protocolStandard}
               onChange={(e) => setProtocolStandard(e.target.value as any)}
-              className="w-full bg-slate-50 border-2 border-slate-200 focus:border-slate-900 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 outline-none"
+              className="w-full bg-slate-50 border-2 border-slate-200 focus:border-[#0A1931] rounded-xl px-3 min-h-[44px] text-xs font-bold text-[#0A1931] outline-none"
             >
               <option value="Auto-Select Best Standard">Auto-Select Best Standard</option>
               <option value="FIFA Grassroots/TDS">FIFA Grassroots / TDS</option>
@@ -324,26 +298,14 @@ export const SportTemplates: React.FC = () => {
 
         {/* Rendered Ground-Ready Guideline Card */}
         {generatedProtocol && (
-          <div className="bg-slate-50 border-2 border-slate-900 rounded-2xl p-5 space-y-4 animate-in fade-in duration-200">
+          <div className="bg-slate-50 border-2 border-[#0A1931] rounded-2xl p-5 space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 border-b border-slate-200 pb-3">
               <div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="px-2 py-0.5 bg-slate-900 text-amber-400 rounded text-[10px] font-black uppercase">
-                    {generatedProtocol.internationalStandardReference}
-                  </span>
-                  <span className="px-2 py-0.5 bg-emerald-100 text-emerald-800 rounded text-[10px] font-black uppercase">
-                    Setup: &le;{generatedProtocol.setupTimeMinutes} Min
-                  </span>
-                  <span className="px-2 py-0.5 bg-blue-100 text-blue-800 rounded text-[10px] font-black uppercase">
-                    {generatedProtocol.scoringAndBenchmarks.ageBand}
-                  </span>
-                  {cachedOfflineIndicator && (
-                    <span className="text-[10px] font-bold text-emerald-700">
-                      · Cached Offline
-                    </span>
-                  )}
-                </div>
-                <h4 className="text-base sm:text-lg font-black text-slate-900 mt-1.5">
+                <p className="text-[11px] font-black uppercase tracking-wider text-slate-600 tabular-nums">
+                  {generatedProtocol.internationalStandardReference} &middot; Setup &le;{generatedProtocol.setupTimeMinutes} Min &middot; {generatedProtocol.scoringAndBenchmarks.ageBand}
+                  {cachedOfflineIndicator ? ' · Cached Offline' : ''}
+                </p>
+                <h4 className="text-base sm:text-lg font-black text-[#0A1931] mt-1">
                   {generatedProtocol.officialTestName}
                 </h4>
               </div>
@@ -351,7 +313,7 @@ export const SportTemplates: React.FC = () => {
               <button
                 type="button"
                 onClick={handleCopyProtocol}
-                className="px-3 py-1.5 bg-white hover:bg-slate-100 border border-slate-300 rounded-xl text-xs font-bold text-slate-700 flex items-center space-x-1.5 self-start shrink-0"
+                className="px-3.5 min-h-[44px] bg-white hover:bg-slate-100 border-2 border-[#0A1931] rounded-xl text-xs font-black text-[#0A1931] flex items-center space-x-1.5 self-start shrink-0"
               >
                 <Copy className="w-3.5 h-3.5" />
                 <span>Copy Card</span>
@@ -361,8 +323,8 @@ export const SportTemplates: React.FC = () => {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {/* Equipment & Ground Measurements */}
               <div className="bg-white p-4 rounded-xl border border-slate-200 space-y-2">
-                <h5 className="text-xs font-black uppercase tracking-wider text-slate-900 flex items-center gap-1.5">
-                  <Ruler className="w-4 h-4 text-indigo-600" />
+                <h5 className="text-xs font-black uppercase tracking-wider text-[#0A1931] flex items-center gap-1.5">
+                  <Ruler className="w-4 h-4 text-[#0A1931]" />
                   <span>Equipment &amp; Ground Measurements (m / ft)</span>
                 </h5>
                 <p className="text-xs text-slate-600 font-medium">{generatedProtocol.equipmentAndMeasurements.layoutSummary}</p>
@@ -371,23 +333,19 @@ export const SportTemplates: React.FC = () => {
                     <li key={i} className="font-semibold">{m}</li>
                   ))}
                 </ul>
-                <div className="flex flex-wrap gap-1.5 pt-1">
-                  {generatedProtocol.equipmentAndMeasurements.equipmentList.map((eq, i) => (
-                    <span key={i} className="px-2 py-0.5 bg-slate-100 text-slate-700 rounded text-[11px] font-bold">
-                      {eq}
-                    </span>
-                  ))}
-                </div>
+                <p className="text-[11px] font-bold text-slate-600 pt-1">
+                  Equipment: {generatedProtocol.equipmentAndMeasurements.equipmentList.join(', ')}
+                </p>
               </div>
 
               {/* Execution Rules & Fouls */}
               <div className="bg-white p-4 rounded-xl border border-slate-200 space-y-2">
-                <h5 className="text-xs font-black uppercase tracking-wider text-slate-900 flex items-center gap-1.5">
-                  <ClipboardList className="w-4 h-4 text-emerald-600" />
+                <h5 className="text-xs font-black uppercase tracking-wider text-[#0A1931] flex items-center gap-1.5">
+                  <ClipboardList className="w-4 h-4 text-[#0A1931]" />
                   <span>Execution Rules &amp; Fouls</span>
                 </h5>
                 <p className="text-xs text-slate-700"><strong>Warm-Up Trial:</strong> {generatedProtocol.executionRules.warmUpTrial}</p>
-                <p className="text-xs text-slate-700"><strong>Official Trials:</strong> {generatedProtocol.executionRules.officialTrials}</p>
+                <p className="text-xs text-slate-700"><strong>Scored Trials:</strong> {generatedProtocol.executionRules.officialTrials}</p>
                 <div className="pt-1">
                   <span className="text-[10px] font-black uppercase text-rose-700 block mb-1">Fouls &amp; Penalties:</span>
                   <ul className="text-xs text-slate-700 space-y-1 list-disc list-inside">
@@ -402,7 +360,7 @@ export const SportTemplates: React.FC = () => {
             {/* Scoring Formula & Age-Group Benchmark Ranges */}
             <div className="bg-white p-4 rounded-xl border border-slate-200 space-y-3">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                <h5 className="text-xs font-black uppercase tracking-wider text-slate-900">
+                <h5 className="text-xs font-black uppercase tracking-wider text-[#0A1931]">
                   Scoring Formula &amp; {generatedProtocol.scoringAndBenchmarks.ageBand} Benchmarks
                 </h5>
                 <span className="text-[11px] font-bold text-slate-500">
@@ -410,39 +368,39 @@ export const SportTemplates: React.FC = () => {
                 </span>
               </div>
               <p className="text-xs text-slate-700 font-medium">{generatedProtocol.scoringAndBenchmarks.scoringFormula}</p>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 tabular-nums">
                 <div className="p-2.5 bg-slate-100 rounded-xl border border-slate-200">
                   <span className="text-[10px] font-black uppercase text-slate-500 block">Beginner</span>
-                  <span className="text-xs font-black text-slate-900">{generatedProtocol.scoringAndBenchmarks.ranges.beginner}</span>
+                  <span className="text-xs font-black text-[#0A1931]">{generatedProtocol.scoringAndBenchmarks.ranges.beginner}</span>
                 </div>
-                <div className="p-2.5 bg-amber-50 rounded-xl border border-amber-200">
-                  <span className="text-[10px] font-black uppercase text-amber-700 block">Developing</span>
-                  <span className="text-xs font-black text-amber-950">{generatedProtocol.scoringAndBenchmarks.ranges.developing}</span>
+                <div className="p-2.5 bg-[#FFF9E6] rounded-xl border border-[#D4AF37]">
+                  <span className="text-[10px] font-black uppercase text-[#0A1931] block">Developing</span>
+                  <span className="text-xs font-black text-[#0A1931]">{generatedProtocol.scoringAndBenchmarks.ranges.developing}</span>
                 </div>
                 <div className="p-2.5 bg-blue-50 rounded-xl border border-blue-200">
-                  <span className="text-[10px] font-black uppercase text-blue-700 block">Proficient</span>
+                  <span className="text-[10px] font-black uppercase text-blue-800 block">Proficient</span>
                   <span className="text-xs font-black text-blue-950">{generatedProtocol.scoringAndBenchmarks.ranges.proficient}</span>
                 </div>
                 <div className="p-2.5 bg-emerald-50 rounded-xl border border-emerald-200">
-                  <span className="text-[10px] font-black uppercase text-emerald-700 block">Advanced</span>
+                  <span className="text-[10px] font-black uppercase text-emerald-800 block">Advanced</span>
                   <span className="text-xs font-black text-emerald-950">{generatedProtocol.scoringAndBenchmarks.ranges.advanced}</span>
                 </div>
               </div>
             </div>
 
             {/* 5-Minute Beginner Lead-Up Game */}
-            <div className="bg-amber-50 border border-amber-300 rounded-xl p-4 space-y-2">
-              <div className="flex items-center justify-between">
-                <h5 className="text-xs font-black uppercase tracking-wider text-amber-950 flex items-center gap-1.5">
-                  <Gamepad2 className="w-4 h-4 text-amber-700" />
+            <div className="bg-[#FFF9E6] border border-[#D4AF37] rounded-xl p-4 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <h5 className="text-xs font-black uppercase tracking-wider text-[#0A1931] flex items-center gap-1.5">
+                  <Gamepad2 className="w-4 h-4 text-[#0A1931]" />
                   <span>Beginner Lead-Up Game: {generatedProtocol.beginnerLeadUpGame.gameName}</span>
                 </h5>
-                <span className="px-2 py-0.5 bg-amber-200 text-amber-950 rounded text-[10px] font-black">
-                  {generatedProtocol.beginnerLeadUpGame.durationMinutes} Mins Warm-Up
+                <span className="text-[11px] font-black text-[#0A1931] tabular-nums">
+                  {generatedProtocol.beginnerLeadUpGame.durationMinutes} Mins
                 </span>
               </div>
-              <p className="text-xs font-bold text-amber-900">{generatedProtocol.beginnerLeadUpGame.objective}</p>
-              <ul className="text-xs text-amber-900/90 space-y-1 list-disc list-inside">
+              <p className="text-xs font-bold text-[#0A1931]">{generatedProtocol.beginnerLeadUpGame.objective}</p>
+              <ul className="text-xs text-slate-700 space-y-1 list-disc list-inside">
                 {generatedProtocol.beginnerLeadUpGame.rules.map((r, i) => (
                   <li key={i}>{r}</li>
                 ))}
@@ -453,53 +411,48 @@ export const SportTemplates: React.FC = () => {
       </div>
 
       {/* Preset Syllabus Packages Overview */}
-      <div className="bg-gradient-to-r from-amber-50 to-orange-50 border-2 border-amber-300 rounded-3xl p-6 shadow-sm space-y-4">
-        <div className="flex items-center space-x-2">
-          <Sparkles className="w-5 h-5 text-amber-600" />
-          <h3 className="text-base font-black text-slate-900 uppercase tracking-tight">
+      <div className="bg-[#FFF9E6] border-2 border-[#D4AF37] rounded-2xl p-6 shadow-sm space-y-4">
+        <div>
+          <h3 className="text-base font-black text-[#0A1931] uppercase tracking-tight">
             Flexible Skill Criteria Presets for Coaches
           </h3>
+          <p className="text-xs text-slate-700 font-medium mt-0.5">
+            Select 12 basic essentials, an intermediate 20-skill syllabus, or the complete 40-skill matrix.
+          </p>
         </div>
-        <p className="text-xs text-slate-700 font-medium">
-          Coaches and teachers can choose to evaluate basic essentials only (10-12 skills), an intermediate academy syllabus (20 skills), or the complete 40-skill master matrix.
-        </p>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           {SKILL_PRESETS_META.filter(p => ['core', 'development', 'master40'].includes(p.id)).map(preset => (
-            <div 
+            <button
               key={preset.id}
+              type="button"
               onClick={() => setSelectedPresetFilter(preset.id as any)}
-              className={`p-4 bg-white rounded-2xl border-2 transition cursor-pointer ${
-                selectedPresetFilter === preset.id 
-                  ? 'border-slate-900 ring-2 ring-amber-400 shadow-md' 
-                  : 'border-amber-200 hover:border-amber-400'
+              className={`p-4 bg-white rounded-xl border-2 text-left transition ${
+                selectedPresetFilter === preset.id
+                  ? 'border-[#0A1931] ring-2 ring-[#D4AF37] shadow-sm'
+                  : 'border-slate-200 hover:border-[#0A1931]'
               }`}
             >
-              <div className="flex items-center justify-between mb-1.5">
-                <span className="px-2 py-0.5 rounded text-[10px] font-black uppercase bg-amber-100 text-amber-900">
+              <div className="flex items-center justify-between mb-1">
+                <span className="text-[10px] font-black uppercase tracking-wider text-[#D4AF37]">
                   {preset.badge}
                 </span>
-                {selectedPresetFilter === preset.id && <CheckCircle2 className="w-4 h-4 text-emerald-600" />}
+                {selectedPresetFilter === preset.id && <CheckCircle2 className="w-4 h-4 text-[#0A1931]" />}
               </div>
-              <h4 className="text-xs font-black text-slate-900">{preset.name}</h4>
+              <h4 className="text-xs font-black text-[#0A1931]">{preset.name}</h4>
               <p className="text-[11px] text-slate-600 mt-1">{preset.description}</p>
-            </div>
+            </button>
           ))}
         </div>
       </div>
 
       {/* Skills Matrix Explorer */}
-      <div className="bg-white border-2 border-slate-900 rounded-3xl p-6 sm:p-8 shadow-sm space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b-2 border-slate-100 pb-4 gap-4">
+      <div className="bg-white border-2 border-[#0A1931] rounded-2xl p-6 sm:p-8 shadow-sm space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-slate-200 pb-4 gap-4">
           <div>
-            <div className="flex items-center space-x-2">
-              <h3 className="text-base font-black text-slate-900 uppercase tracking-tight">
-                Skill Competencies & Coaching Cues
-              </h3>
-              <span className="px-2 py-0.5 bg-slate-900 text-white rounded text-[10px] font-black">
-                {filteredSkills.length} of {currentTemplate.skills.length} Listed
-              </span>
-            </div>
+            <h3 className="text-base font-black text-[#0A1931] uppercase tracking-tight tabular-nums">
+              Skill Competencies &amp; Coaching Cues ({filteredSkills.length} of {currentTemplate.skills.length})
+            </h3>
             <p className="text-xs text-slate-500 font-medium mt-0.5">
               Browse technical cues, instructional guidance, and baseline scoring scale.
             </p>
@@ -514,7 +467,7 @@ export const SportTemplates: React.FC = () => {
                 placeholder="Search skills..."
                 value={searchQuery}
                 onChange={e => setSearchQuery(e.target.value)}
-                className="bg-slate-50 border border-slate-300 rounded-xl pl-8 pr-3 py-1.5 text-xs font-bold text-slate-900 focus:outline-none focus:border-slate-900 w-36 sm:w-48"
+                className="bg-slate-50 border-2 border-slate-300 rounded-xl pl-8 pr-3 min-h-[40px] text-xs font-bold text-[#0A1931] focus:outline-none focus:border-[#0A1931] w-40 sm:w-48"
               />
             </div>
 
@@ -523,11 +476,12 @@ export const SportTemplates: React.FC = () => {
               {(['all', 'technical', 'tactical', 'physical', 'gameBehaviour'] as const).map(pill => (
                 <button
                   key={pill}
+                  type="button"
                   onClick={() => setSelectedPillar(pill)}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-black uppercase tracking-wider transition ${
+                  className={`px-3 min-h-[40px] rounded-xl text-xs font-black uppercase tracking-wider transition ${
                     selectedPillar === pill
-                      ? 'bg-slate-900 text-white shadow-md'
-                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                      ? 'bg-[#0A1931] text-white'
+                      : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
                   }`}
                 >
                   {pill === 'gameBehaviour' ? 'Behaviour' : pill}
@@ -539,72 +493,54 @@ export const SportTemplates: React.FC = () => {
 
         {/* Skills Cards Grid */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {filteredSkills.map(skill => {
-            const pillarBadgeColor = 
-              skill.category === 'technical' ? 'bg-emerald-100 text-emerald-800' :
-              skill.category === 'tactical' ? 'bg-blue-100 text-blue-800' :
-              skill.category === 'physical' ? 'bg-amber-100 text-amber-900' :
-              'bg-purple-100 text-purple-800';
-
-            return (
-              <div
-                key={skill.id}
-                className="p-4 bg-slate-50 border-2 border-slate-200 rounded-2xl space-y-2 hover:border-slate-900 transition"
-              >
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center space-x-2">
-                    <span className={`px-2 py-0.5 rounded text-[10px] font-black uppercase ${pillarBadgeColor}`}>
-                      {skill.category}
-                    </span>
-                    {skill.isCore && (
-                      <span className="text-[10px] font-black px-1.5 py-0.5 bg-amber-100 text-amber-800 rounded">
-                        ★ Core
-                      </span>
-                    )}
-                  </div>
-                  {skill.positionSpecificFor && skill.positionSpecificFor.length > 0 && (
-                    <span className="px-2 py-0.5 rounded text-[9px] font-black uppercase bg-blue-100 text-blue-800">
-                      {skill.positionSpecificFor.join(', ')}
-                    </span>
-                  )}
-                </div>
-
-                <h4 className="text-sm font-black text-slate-900">{skill.name}</h4>
-                <p className="text-xs text-slate-600 font-medium leading-relaxed">{skill.description}</p>
-
-                {skill.coachingCue && (
-                  <div className="pt-2 border-t border-slate-200">
-                    <span className="text-xs text-emerald-700 font-bold bg-emerald-50/80 px-2.5 py-1 rounded-lg block">
-                      💡 Coaching Cue: {skill.coachingCue}
-                    </span>
-                  </div>
+          {filteredSkills.map(skill => (
+            <div
+              key={skill.id}
+              className="p-4 bg-slate-50 border-2 border-slate-200 rounded-2xl space-y-2 hover:border-[#0A1931] transition"
+            >
+              <div className="flex items-center justify-between text-[11px] font-black uppercase tracking-wider">
+                <span className="text-[#0A1931]">
+                  {skill.category === 'gameBehaviour' ? 'Behaviour' : skill.category}
+                  {skill.isCore ? ' · Core' : ''}
+                </span>
+                {skill.positionSpecificFor && skill.positionSpecificFor.length > 0 && (
+                  <span className="text-slate-500 font-bold">
+                    {skill.positionSpecificFor.join(', ')}
+                  </span>
                 )}
               </div>
-            );
-          })}
+
+              <h4 className="text-sm font-black text-[#0A1931]">{skill.name}</h4>
+              <p className="text-xs text-slate-600 font-medium leading-relaxed">{skill.description}</p>
+
+              {skill.coachingCue && (
+                <div className="pt-2 border-t border-slate-200">
+                  <span className="text-xs text-[#0A1931] font-semibold bg-[#FFF9E6] px-2.5 py-1.5 rounded-lg block border border-[#D4AF37]/40">
+                    Coaching Cue: {skill.coachingCue}
+                  </span>
+                </div>
+              )}
+            </div>
+          ))}
         </div>
 
         {/* Recommended Training Drills */}
         {currentTemplate.drills && currentTemplate.drills.length > 0 && (
-          <div className="pt-6 border-t-2 border-slate-100 space-y-4">
-            <h3 className="text-base font-black text-slate-900 uppercase tracking-tight">
-              Recommended Training Drills & Protocols
+          <div className="pt-6 border-t border-slate-200 space-y-4">
+            <h3 className="text-base font-black text-[#0A1931] uppercase tracking-tight">
+              Recommended Training Drills &amp; Protocols
             </h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {currentTemplate.drills.map(drill => (
-                <div key={drill.id} className="p-4 bg-blue-50/70 border-2 border-blue-900/20 rounded-2xl space-y-2">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[10px] font-black uppercase px-2 py-0.5 bg-blue-200 text-blue-900 rounded">
-                      Focus: {drill.skillName}
-                    </span>
-                    <span className="text-[10px] font-bold text-slate-500">
-                      Intensity: <strong>{drill.intensity}</strong>
-                    </span>
+                <div key={drill.id} className="p-4 bg-slate-50 border-2 border-[#0A1931] rounded-2xl space-y-2">
+                  <div className="flex items-center justify-between text-[11px] font-bold text-slate-600">
+                    <span className="uppercase font-black text-[#D4AF37]">Focus: {drill.skillName}</span>
+                    <span>Intensity: <strong>{drill.intensity}</strong></span>
                   </div>
-                  <h4 className="text-xs font-black text-blue-950">{drill.drillName}</h4>
+                  <h4 className="text-xs font-black text-[#0A1931]">{drill.drillName}</h4>
                   <p className="text-xs text-slate-700 font-medium">{drill.description}</p>
-                  <p className="text-[10px] text-blue-700 font-bold">
-                    ⏱ Recommended Frequency: {drill.recommendedFrequency}
+                  <p className="text-[11px] text-[#0A1931] font-bold">
+                    Frequency: {drill.recommendedFrequency}
                   </p>
                 </div>
               ))}
@@ -612,7 +548,7 @@ export const SportTemplates: React.FC = () => {
           </div>
         )}
       </div>
-
     </div>
   );
 };
+

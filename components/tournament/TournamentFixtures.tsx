@@ -18,6 +18,7 @@ import {
   RecentLiveTournamentEntry
 } from '../../services/tournamentLiveService.ts';
 import { LiveTournament } from './liveBracketResolver.ts';
+import { CombinationPoolSelection } from './tournamentDrawEngine.ts';
 
 export type FixtureMode = 'knockout' | 'roundrobin' | 'combination';
 
@@ -78,6 +79,7 @@ export const TournamentFixtures: React.FC<TournamentFixturesProps> = ({
 
   // Global Print Preview Modal state
   const [isPrintModalOpen, setIsPrintModalOpen] = useState(false);
+  const [combinationPoolCount, setCombinationPoolCount] = useState<CombinationPoolSelection>('auto');
 
   // Quick WhatsApp bulletin trigger
   const handleQuickWhatsApp = () => {
@@ -93,7 +95,7 @@ export const TournamentFixtures: React.FC<TournamentFixturesProps> = ({
 ⚽ *Sport:* ${sport} | 📍 *Venue:* ${venue}
 📅 *Date:* ${startDate} | 👥 *Teams:* ${teamsList.length} Teams
 🏅 *Format:* ${formatLabel}
-Official CBSE PE (Code 048) compliant draw.
+CBSE-aligned PE (Code 048) fixture draw.
 
 Create free fixtures for your school:
 https://smartpeindia.app/tournament-fixtures`;
@@ -109,10 +111,6 @@ https://smartpeindia.app/tournament-fixtures`;
     <div className="space-y-8 pb-20 max-w-7xl mx-auto">
       {/* Top Banner & Tagline Header in SmartPE Brand Palette (Navy #0D2B52 & Gold #D4A017) */}
       <div className="bg-[#0D2B52] text-white p-4 sm:p-8 md:p-10 rounded-[2rem] sm:rounded-[2.5rem] border-2 border-[#164077] shadow-xl relative overflow-hidden">
-        {/* Subtle decorative brand shapes */}
-        <div className="absolute -right-10 -bottom-10 w-72 h-72 bg-[#D4A017]/10 rounded-full blur-3xl pointer-events-none"></div>
-        <div className="absolute left-1/3 -top-10 w-56 h-56 bg-[#164077]/40 rounded-full blur-2xl pointer-events-none"></div>
-
         <div className="relative z-10 space-y-4">
           {/* Top Badges & Quick Action Row */}
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -156,7 +154,7 @@ https://smartpeindia.app/tournament-fixtures`;
                 Tournament Fixtures Studio
               </h1>
               <p className="text-slate-300 text-xs sm:text-sm md:text-base font-medium mt-2 max-w-2xl leading-relaxed">
-                Create official, CBSE-compliant <strong className="text-[#D4A017] font-black">Knockout Brackets</strong>, <strong className="text-emerald-300 font-black">Round Robin League Schedules</strong>, and <strong className="text-amber-200 font-black">Combination Tournaments</strong>.
+                Create CBSE-aligned <strong className="text-[#D4A017] font-black">Knockout Brackets</strong>, <strong className="text-emerald-300 font-black">Round Robin League Schedules</strong>, and <strong className="text-amber-200 font-black">Combination Tournaments</strong>.
               </p>
             </div>
 
@@ -210,7 +208,7 @@ https://smartpeindia.app/tournament-fixtures`;
         <div className="bg-white rounded-3xl border border-slate-200 shadow-sm p-4 sm:p-5 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-[#0D2B52]">
-              <Radio size={15} className="text-emerald-600 animate-pulse" />
+              <Radio size={15} className="text-emerald-600" />
               <span>Active Live Tournaments</span>
             </div>
             <span className="text-[11px] font-medium text-slate-500">
@@ -332,6 +330,8 @@ https://smartpeindia.app/tournament-fixtures`;
           setSport={setSport}
           venue={venue}
           courtsCount={courtsCount}
+          poolCountMode={combinationPoolCount}
+          setPoolCountMode={setCombinationPoolCount}
         />
       )}
 
@@ -348,6 +348,7 @@ https://smartpeindia.app/tournament-fixtures`;
         startTime={startTime}
         courtsCount={courtsCount}
         format={fixtureMode}
+        poolCount={combinationPoolCount}
         teamsList={teamsList}
       />
     </div>

@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { 
   Trophy, 
   Users, 
@@ -7,31 +7,25 @@ import {
   Calendar, 
   Plus, 
   ArrowRight, 
-  Sparkles, 
-  ShieldCheck, 
-  AlertCircle, 
-  CheckCircle2, 
   FileText,
-  Activity,
   Layers,
   ChevronRight,
   Search,
-  Filter,
   CheckSquare,
   Square,
   Trash2,
-  DollarSign,
   CreditCard,
-  Award,
-  Video
+  Video,
+  Target,
+  BookOpen
 } from 'lucide-react';
 import { 
   academyService, 
+  ACADEMY_DATA_UPDATED_EVENT,
   PlayerProfileData, 
   PlayerAssessmentRecord, 
   SPORT_TEMPLATES, 
   CoachingSportId,
-  AssessmentType,
   getDevelopmentLevelColor 
 } from '../../services/academyService';
 import { showToast, toast } from '../../services/toast';
@@ -50,8 +44,8 @@ export const CoachingDashboard: React.FC<CoachingDashboardProps> = ({
   onViewReport
 }) => {
   const [playersList, setPlayersList] = useState<PlayerProfileData[]>(() => academyService.getPlayers());
-  const assessments = useMemo(() => academyService.getAssessments(), [playersList]);
-  const batches = useMemo(() => academyService.getBatches(), []);
+  const [assessmentsList, setAssessmentsList] = useState<PlayerAssessmentRecord[]>(() => academyService.getAssessments());
+  const [batchesList, setBatchesList] = useState(() => academyService.getBatches());
 
   // Game-wise filtering state
   const [selectedSport, setSelectedSport] = useState<string>('all');
@@ -60,47 +54,65 @@ export const CoachingDashboard: React.FC<CoachingDashboardProps> = ({
   const [feeFilter, setFeeFilter] = useState<string>('all');
   const [selectedStudentIds, setSelectedStudentIds] = useState<Set<string>>(new Set());
 
-  const refreshPlayers = () => {
+  const refreshAll = () => {
     setPlayersList(academyService.getPlayers());
+    setAssessmentsList(academyService.getAssessments());
+    setBatchesList(academyService.getBatches());
   };
+
+  useEffect(() => {
+    const handler = () => refreshAll();
+    window.addEventListener(ACADEMY_DATA_UPDATED_EVENT, handler);
+    return () => window.removeEventListener(ACADEMY_DATA_UPDATED_EVENT, handler);
+  }, []);
 
   // Compute key stats
   const totalPlayers = playersList.length;
   const activePlayers = playersList.filter(p => p.active).length;
-  const totalAssessments = assessments.length;
+  const totalAssessments = assessmentsList.length;
+
+  // Latest assessments indexed per player
+  const latestByPlayerId = useMemo(() => {
+    const map = new Map<string, PlayerAssessmentRecord>();
+    const sorted = [...assessmentsList].sort(
+      (a, b) => new Date(a.assessmentDate).getTime() - new Date(b.assessmentDate).getTime()
+    );
+    sorted.forEach(a => map.set(a.playerId, a));
+    return map;
+  }, [assessmentsList]);
 
   // Assessments due
   const upcomingReviews = useMemo(() => {
     return playersList.map(p => {
-      const latest = academyService.getLatestAssessmentForPlayer(p.id);
+      const latest = latestByPlayerId.get(p.id) || null;
       return {
         player: p,
         latestAssessment: latest,
         nextDate: latest?.nextAssessmentDate || p.createdAt
       };
     }).sort((a, b) => new Date(a.nextDate).getTime() - new Date(b.nextDate).getTime());
-  }, [playersList]);
+  }, [playersList, latestByPlayerId]);
 
   // Improving players
   const improvingCount = useMemo(() => {
     let count = 0;
     playersList.forEach(p => {
-      const history = academyService.getAssessmentsForPlayer(p.id);
-      if (history.length >= 2) {
-        if (history[history.length - 1].overallScore > history[0].overallScore) {
-          count++;
-        }
+      const history = assessmentsList
+        .filter(a => a.playerId === p.id)
+        .sort((a, b) => new Date(a.assessmentDate).getTime() - new Date(b.assessmentDate).getTime());
+      if (history.length >= 2 && history[history.length - 1].overallScore > history[0].overallScore) {
+        count++;
       }
     });
     return count;
-  }, [playersList]);
+  }, [playersList, assessmentsList]);
 
   // Recent assessments list
   const recentAssessments = useMemo(() => {
-    return [...assessments]
+    return [...assessmentsList]
       .sort((a, b) => new Date(b.assessmentDate).getTime() - new Date(a.assessmentDate).getTime())
       .slice(0, 5);
-  }, [assessments]);
+  }, [assessmentsList]);
 
   // Sport distribution counts
   const sportCounts = useMemo(() => {
@@ -133,14 +145,13 @@ export const CoachingDashboard: React.FC<CoachingDashboardProps> = ({
         if (feeFilter === 'due' && status !== 'Due') return false;
       }
       if (cycleFilter !== 'all') {
-        const latest = academyService.getLatestAssessmentForPlayer(p.id);
+        const latest = latestByPlayerId.get(p.id);
         if (!latest || latest.assessmentType !== cycleFilter) return false;
       }
       return true;
     });
-  }, [playersList, selectedSport, searchQuery, feeFilter, cycleFilter]);
+  }, [playersList, selectedSport, searchQuery, feeFilter, cycleFilter, latestByPlayerId]);
 
-  // Bulk operations
   const handleToggleSelectStudent = (id: string) => {
     setSelectedStudentIds(prev => {
       const next = new Set(prev);
@@ -161,11 +172,11 @@ export const CoachingDashboard: React.FC<CoachingDashboardProps> = ({
   const handleBulkDeleteStudents = () => {
     if (selectedStudentIds.size === 0) return;
     const count = selectedStudentIds.size;
-    toast.confirm(`Are you sure you want to delete ${count} selected student profile(s) from the academy cloud database?`, () => {
+    toast.confirm(`Are you sure you want to delete ${count} selected athlete profile(s) from the academy database?`, () => {
       academyService.deletePlayersBulk(Array.from(selectedStudentIds));
       setSelectedStudentIds(new Set());
-      refreshPlayers();
-      showToast(`Successfully deleted ${count} athlete profiles`, 'success');
+      refreshAll();
+      showToast(`Deleted ${count} athlete profile(s)`, 'success');
     });
   };
 
@@ -177,7 +188,7 @@ export const CoachingDashboard: React.FC<CoachingDashboardProps> = ({
         next.delete(id);
         return next;
       });
-      refreshPlayers();
+      refreshAll();
       showToast(`${name} removed from roster`, 'info');
     });
   };
@@ -190,203 +201,299 @@ export const CoachingDashboard: React.FC<CoachingDashboardProps> = ({
       monthlyFeeAmount: student.monthlyFeeAmount || 1500
     };
     academyService.savePlayer(updated);
-    refreshPlayers();
-    showToast(`Smart Fee status updated to ${nextStatus} for ${student.name}`, 'success');
+    refreshAll();
+    showToast(`Smart Fee updated to ${nextStatus} for ${student.name}`, 'success');
   };
 
+  const coreAcademyModules = [
+    {
+      id: 'players',
+      title: 'Player Roster & Profiles',
+      line: 'Manage athlete profiles, age groups, and bulk imports',
+      buttonText: 'Open Players',
+      icon: Users,
+      onClick: () => onNavigateTab('players')
+    },
+    {
+      id: 'assessments',
+      title: 'Skill Assessment Entry',
+      line: '1-5 coaching scale with AI video & Sports Scientist review',
+      buttonText: 'New Assessment',
+      icon: ClipboardCheck,
+      onClick: () => onNewAssessment()
+    },
+    {
+      id: 'teams-batches',
+      title: 'Teams & Training Batches',
+      line: 'Organize age-group squads, schedules, and assigned coaches',
+      buttonText: 'Open Batches',
+      icon: Layers,
+      onClick: () => onNavigateTab('teams-batches')
+    },
+    {
+      id: 'skill-progress',
+      title: 'Player Progress Analytics',
+      line: 'Compare baseline vs latest ratings across 4 development pillars',
+      buttonText: 'View Progress',
+      icon: TrendingUp,
+      onClick: () => onNavigateTab('skill-progress')
+    },
+    {
+      id: 'reports',
+      title: 'Parent Merit Reports',
+      line: 'Print, preview, and share co-branded progress report cards',
+      buttonText: 'Open Reports',
+      icon: FileText,
+      onClick: () => onNavigateTab('reports')
+    },
+    {
+      id: 'training-plans',
+      title: 'Training Goals & Drills',
+      line: 'Track skill targets, review dates, and 12 sport templates',
+      buttonText: 'Open Goals',
+      icon: Target,
+      onClick: () => onNavigateTab('training-plans')
+    }
+  ];
+
   return (
-    <div className="space-y-6">
-      
-      {/* Welcome & Quick Action Hero Banner */}
-      <div className="bg-gradient-to-br from-slate-900 via-slate-950 to-blue-950 text-white rounded-3xl p-6 sm:p-8 border-2 border-slate-900 shadow-xl relative overflow-hidden">
-        <div className="absolute top-0 right-0 w-96 h-96 bg-blue-500/10 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute bottom-0 left-1/3 w-64 h-64 bg-amber-500/10 rounded-full blur-3xl pointer-events-none" />
+    <div className="space-y-8 sm:space-y-10 pb-4">
+      {/* Unified Navy & Gold Hero matching School PE Dashboard */}
+      <section className="bg-[#0B192C] text-white rounded-2xl p-6 sm:p-10 lg:p-12 border-2 border-[#D4AF37] space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-white/15 pb-4">
+          <p className="text-xs font-extrabold uppercase tracking-wider text-[#D4AF37]">
+            FOR SPORTS ACADEMIES &amp; CLUBS IN INDIA
+          </p>
+          <p className="text-xs text-slate-200">
+            Head Coaches &middot; Technical Directors &middot; Scouts
+          </p>
+        </div>
 
-        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
-          <div className="space-y-2 max-w-2xl">
-            <div className="flex items-center space-x-2">
-              <span className="px-3 py-1 bg-amber-500 text-slate-950 rounded-lg text-xs font-black uppercase tracking-wider">
-                Coaching & Academy
-              </span>
-              <span className="text-xs text-blue-300 font-bold hidden sm:inline">
-                Player Development & Roster Hub
-              </span>
-            </div>
-            <h1 className="text-2xl sm:text-3xl lg:text-4xl font-black tracking-tight font-display text-white">
-              Academy Dashboard
-            </h1>
-            <p className="text-xs sm:text-sm text-slate-300 font-medium leading-relaxed">
-              Select sport-wise player rosters (Football, Basketball, Cricket, etc.), evaluate baseline & cycle progress, track Smart Fee status, and generate co-branded player development reports.
-            </p>
-          </div>
+        <div className="max-w-3xl space-y-3">
+          <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black font-display tracking-tight leading-tight text-white">
+            Coaching &amp; Academy Hub
+          </h1>
 
-          {/* Quick Action Buttons */}
-          <div className="flex flex-wrap sm:flex-nowrap items-center gap-3">
+          <p className="text-sm sm:text-base font-extrabold uppercase tracking-widest text-[#D4AF37]">
+            PLAN SMARTER. COACH BETTER.
+          </p>
+
+          <p className="text-lg sm:text-xl font-bold text-white leading-snug">
+            Athlete Skill Tracking &amp; Parent Report Card System
+          </p>
+
+          <p className="text-base sm:text-lg text-slate-100 leading-relaxed max-w-2xl pt-1">
+            Evaluate players across 12 sports, capture on-field video skill checks, track Smart Fee status, and generate co-branded parent progress reports in one click.
+          </p>
+
+          <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-3 pt-2">
             <button
+              type="button"
+              onClick={() => onNewAssessment()}
+              className="min-h-[48px] px-6 py-3.5 bg-[#D4AF37] hover:bg-[#c5a02e] text-[#0B192C] font-extrabold text-sm rounded-xl border border-[#D4AF37] inline-flex items-center justify-center gap-2 transition-colors shadow-sm cursor-pointer"
+            >
+              <ClipboardCheck size={17} className="shrink-0" />
+              <span>Start New Assessment</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onNewAssessment(undefined, true)}
+              className="min-h-[48px] px-6 py-3.5 bg-white hover:bg-slate-50 text-[#0B192C] font-extrabold text-sm rounded-xl border border-slate-200 hover:border-slate-300 inline-flex items-center justify-center gap-2 transition-colors shadow-sm cursor-pointer"
+            >
+              <Video size={17} className="shrink-0 text-[#0B192C]" />
+              <span>AI Video Skill Test</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={onNewPlayer}
+              className="min-h-[48px] px-5 py-3.5 bg-white/10 hover:bg-white/20 text-white font-bold text-sm rounded-xl border border-white/25 inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+            >
+              <Plus size={17} className="shrink-0 text-[#D4AF37]" />
+              <span>Enroll Athlete</span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => {
                 const samplePlayer = playersList[0];
-                const sampleAssess = assessments.find(a => a.playerId === samplePlayer?.id) || assessments[0];
+                const sampleAssess = assessmentsList.find(a => a.playerId === samplePlayer?.id) || assessmentsList[0];
                 if (samplePlayer && sampleAssess) {
                   onViewReport(samplePlayer, sampleAssess);
                 } else {
                   showToast('Add athletes and assessments first', 'info');
                 }
               }}
-              className="w-full sm:w-auto px-5 py-3 bg-white hover:bg-slate-100 text-slate-900 font-black rounded-2xl text-xs uppercase tracking-wider transition shadow-lg flex items-center justify-center space-x-2 active:scale-95 border-2 border-slate-900"
+              className="min-h-[48px] px-5 py-3.5 bg-white/10 hover:bg-white/20 text-white font-bold text-sm rounded-xl border border-white/25 inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
             >
-              <FileText size={18} className="text-amber-500" />
+              <FileText size={17} className="shrink-0 text-[#D4AF37]" />
               <span>Preview Report</span>
             </button>
-            <button
-              onClick={() => onNewAssessment(undefined, true)}
-              className="w-full sm:w-auto px-5 py-3 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black rounded-2xl text-xs uppercase tracking-wider transition shadow-lg shadow-emerald-500/20 flex items-center justify-center space-x-2 active:scale-95"
-            >
-              <Video size={18} />
-              <span>AI Video Skill Test</span>
-            </button>
-            <button
-              onClick={() => onNewAssessment()}
-              className="w-full sm:w-auto px-5 py-3 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black rounded-2xl text-xs uppercase tracking-wider transition shadow-lg shadow-amber-500/20 flex items-center justify-center space-x-2 active:scale-95"
-            >
-              <ClipboardCheck size={18} />
-              <span>+ New Assessment</span>
-            </button>
-            <button
-              onClick={onNewPlayer}
-              className="w-full sm:w-auto px-5 py-3 bg-blue-600 hover:bg-blue-500 text-white font-black rounded-2xl text-xs uppercase tracking-wider transition shadow-lg shadow-blue-600/20 flex items-center justify-center space-x-2 active:scale-95"
-            >
-              <Plus size={18} />
-              <span>+ Add Athlete</span>
-            </button>
           </div>
         </div>
-      </div>
+      </section>
 
-      {/* 4 Stat Overview Metrics Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        {/* Total Active Players */}
-        <div 
+      {/* 4 Clean KPI Cards */}
+      <section aria-label="Academy Overview Metrics" className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <button
+          type="button"
           onClick={() => onNavigateTab('players')}
-          className="bg-white border-2 border-slate-900 rounded-2xl p-5 shadow-sm hover:shadow-md transition cursor-pointer group"
+          className="text-left bg-white border-2 border-[#0A1931] rounded-2xl p-5 shadow-sm hover:shadow-md transition-shadow cursor-pointer"
         >
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">Total Players</span>
-            <div className="w-8 h-8 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center group-hover:scale-110 transition">
-              <Users size={16} />
+          <div className="flex items-center justify-between mb-3">
+            <span className="text-xs font-extrabold uppercase tracking-wider text-slate-500">Total Players</span>
+            <div className="w-10 h-10 rounded-xl bg-[#0A1931] text-[#D4AF37] flex items-center justify-center shrink-0">
+              <Users size={18} />
             </div>
           </div>
-          <div className="flex items-baseline space-x-2">
-            <span className="text-3xl font-black text-slate-900">{totalPlayers}</span>
-            <span className="text-xs font-bold text-emerald-600">({activePlayers} Active)</span>
+          <div className="flex items-baseline gap-2 tabular-nums">
+            <span className="text-3xl font-black text-[#0A1931]">{totalPlayers}</span>
+            <span className="text-xs font-bold text-emerald-700">{activePlayers} active</span>
           </div>
-          <p className="text-[11px] text-slate-500 font-medium mt-1">Across all squads & sports</p>
-        </div>
+          <p className="text-xs text-slate-600 mt-1">Across squads and individual athletes</p>
+        </button>
 
-        {/* Assessments Completed */}
-        <div 
+        <button
+          type="button"
           onClick={() => onNavigateTab('reports')}
-          className="bg-white border-2 border-slate-900 rounded-2xl p-5 shadow-sm hover:shadow-md transition cursor-pointer group"
+          className="text-left bg-white border-2 border-[#0A1931] rounded-2xl p-5 shadow-sm hover:shadow-md transition-shadow cursor-pointer"
         >
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">Evaluations Logged</span>
-            <div className="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center group-hover:scale-110 transition">
-              <ClipboardCheck size={16} />
+          <div className="flex items-center justify-between mb-3">
+            <span className="text-xs font-extrabold uppercase tracking-wider text-slate-500">Evaluations</span>
+            <div className="w-10 h-10 rounded-xl bg-[#0A1931] text-[#D4AF37] flex items-center justify-center shrink-0">
+              <ClipboardCheck size={18} />
             </div>
           </div>
-          <div className="flex items-baseline space-x-2">
-            <span className="text-3xl font-black text-slate-900">{totalAssessments}</span>
-            <span className="text-xs font-bold text-slate-400">Cycles</span>
+          <div className="flex items-baseline gap-2 tabular-nums">
+            <span className="text-3xl font-black text-[#0A1931]">{totalAssessments}</span>
+            <span className="text-xs font-bold text-slate-500">cycles logged</span>
           </div>
-          <p className="text-[11px] text-slate-500 font-medium mt-1">1–5 scale developmental records</p>
-        </div>
+          <p className="text-xs text-slate-600 mt-1">1-5 coaching scale assessments</p>
+        </button>
 
-        {/* Players Improving */}
-        <div 
+        <button
+          type="button"
           onClick={() => onNavigateTab('skill-progress')}
-          className="bg-white border-2 border-slate-900 rounded-2xl p-5 shadow-sm hover:shadow-md transition cursor-pointer group"
+          className="text-left bg-white border-2 border-[#0A1931] rounded-2xl p-5 shadow-sm hover:shadow-md transition-shadow cursor-pointer"
         >
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">Progression Rate</span>
-            <div className="w-8 h-8 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center group-hover:scale-110 transition">
-              <TrendingUp size={16} />
+          <div className="flex items-center justify-between mb-3">
+            <span className="text-xs font-extrabold uppercase tracking-wider text-slate-500">Progressing</span>
+            <div className="w-10 h-10 rounded-xl bg-[#0A1931] text-[#D4AF37] flex items-center justify-center shrink-0">
+              <TrendingUp size={18} />
             </div>
           </div>
-          <div className="flex items-baseline space-x-2">
-            <span className="text-3xl font-black text-slate-900">{improvingCount}</span>
-            <span className="text-xs font-bold text-emerald-600">Positive Trend</span>
+          <div className="flex items-baseline gap-2 tabular-nums">
+            <span className="text-3xl font-black text-[#0A1931]">{improvingCount}</span>
+            <span className="text-xs font-bold text-emerald-700">positive trend</span>
           </div>
-          <p className="text-[11px] text-slate-500 font-medium mt-1">Multi-cycle growth confirmed</p>
-        </div>
+          <p className="text-xs text-slate-600 mt-1">Multi-cycle score growth</p>
+        </button>
 
-        {/* Batches & Teams */}
-        <div 
+        <button
+          type="button"
           onClick={() => onNavigateTab('teams-batches')}
-          className="bg-white border-2 border-slate-900 rounded-2xl p-5 shadow-sm hover:shadow-md transition cursor-pointer group"
+          className="text-left bg-white border-2 border-[#0A1931] rounded-2xl p-5 shadow-sm hover:shadow-md transition-shadow cursor-pointer"
         >
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">Batches & Squads</span>
-            <div className="w-8 h-8 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center group-hover:scale-110 transition">
-              <Layers size={16} />
+          <div className="flex items-center justify-between mb-3">
+            <span className="text-xs font-extrabold uppercase tracking-wider text-slate-500">Batches</span>
+            <div className="w-10 h-10 rounded-xl bg-[#0A1931] text-[#D4AF37] flex items-center justify-center shrink-0">
+              <Layers size={18} />
             </div>
           </div>
-          <div className="flex items-baseline space-x-2">
-            <span className="text-3xl font-black text-slate-900">{batches.length}</span>
-            <span className="text-xs font-bold text-slate-400">Active</span>
+          <div className="flex items-baseline gap-2 tabular-nums">
+            <span className="text-3xl font-black text-[#0A1931]">{batchesList.length}</span>
+            <span className="text-xs font-bold text-slate-500">active squads</span>
           </div>
-          <p className="text-[11px] text-slate-500 font-medium mt-1">Group & 1-on-1 programs</p>
-        </div>
-      </div>
+          <p className="text-xs text-slate-600 mt-1">Age-group &amp; team sessions</p>
+        </button>
+      </section>
 
-      {/* ============================================================ */}
-      {/* GAME-WISE STUDENT ROSTER & RAPID ASSESSMENT HUB */}
-      {/* ============================================================ */}
-      <div className="bg-white border-2 border-slate-900 rounded-3xl p-6 sm:p-8 shadow-sm space-y-6">
-        
-        {/* Section Title */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b-2 border-slate-100 pb-5">
+      {/* 6 Core Academy Click Cards matching School PE Homepage */}
+      <section aria-label="Core Academy Modules" className="space-y-4">
+        <div>
+          <h2 className="text-xl sm:text-2xl font-black text-[#0A1931] font-display">
+            Everything Your Sports Academy Needs
+          </h2>
+          <p className="text-sm text-slate-600">
+            Open any coaching module directly — built for fast mobile and desktop use on the ground.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+          {coreAcademyModules.map((card) => {
+            const Icon = card.icon;
+            return (
+              <article
+                key={card.id}
+                className="bg-white border-2 border-[#0A1931] rounded-2xl p-6 flex flex-col justify-between gap-5 shadow-sm hover:shadow-md transition-shadow"
+              >
+                <div className="space-y-2.5">
+                  <div className="w-11 h-11 rounded-xl bg-[#0A1931] text-[#D4AF37] flex items-center justify-center">
+                    <Icon size={22} />
+                  </div>
+                  <h3 className="text-lg font-black text-[#0A1931] font-display">
+                    {card.title}
+                  </h3>
+                  <p className="text-sm font-medium text-slate-700">
+                    {card.line}
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={card.onClick}
+                  className="min-h-[46px] px-5 py-3 bg-[#0A1931] hover:bg-[#13294d] text-white font-extrabold text-sm rounded-xl inline-flex items-center justify-between gap-2 transition-colors cursor-pointer"
+                >
+                  <span>{card.buttonText}</span>
+                  <ArrowRight size={17} className="text-[#D4AF37] shrink-0" />
+                </button>
+              </article>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Sport-Wise Player Roster */}
+      <section className="bg-white border-2 border-[#0A1931] rounded-2xl p-5 sm:p-8 shadow-sm space-y-6">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200 pb-5">
           <div>
-            <div className="flex items-center space-x-2 mb-1">
-              <span className="px-2.5 py-0.5 bg-amber-500 text-slate-950 rounded-md text-[10px] font-black uppercase tracking-wider">
-                Live Roster Dashboard
-              </span>
-              <span className="text-xs font-bold text-slate-500">
-                Sport-Wise Selection & Direct Assessment
-              </span>
+            <div className="flex items-center gap-2 text-xs text-slate-500 font-bold mb-1">
+              <span className="text-[#0A1931] uppercase tracking-wider font-extrabold">Live Academy Roster</span>
+              <span aria-hidden="true">&middot;</span>
+              <span>Sport-Wise Selection &amp; Direct Assessment</span>
             </div>
-            <h2 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
+            <h2 className="text-xl sm:text-2xl font-black text-[#0A1931] font-display">
               Sport-Wise Player Roster
             </h2>
-            <p className="text-xs text-slate-500 font-medium mt-0.5">
-              Select any sport to view registered players, assess their skills (Baseline, Monthly, 3-Month, Review Period, etc.), manage Smart Fee status, and print/share reports.
+            <p className="text-xs sm:text-sm text-slate-600 mt-1">
+              Filter by sport or assessment cycle, toggle Smart Fee status, and launch video or coaching assessments.
             </p>
           </div>
 
-          <div className="flex items-center space-x-2">
-            <button
-              onClick={() => onNavigateTab('players')}
-              className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-900 rounded-xl text-xs font-black uppercase tracking-wider transition flex items-center space-x-1.5"
-            >
-              <span>Full Player Directory</span>
-              <ChevronRight size={14} />
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => onNavigateTab('players')}
+            className="min-h-[44px] px-4 py-2.5 bg-white hover:bg-slate-50 text-[#0A1931] border-2 border-[#0A1931] rounded-xl text-xs font-extrabold transition flex items-center gap-1.5 self-start md:self-auto cursor-pointer whitespace-nowrap"
+          >
+            <span>Full Player Directory</span>
+            <ChevronRight size={15} />
+          </button>
         </div>
 
-        {/* Game Selector Chips */}
-        <div className="flex items-center space-x-2 overflow-x-auto pb-2 scrollbar-none">
+        {/* Sport Selector Segmented Controls */}
+        <div className="flex items-center gap-2 overflow-x-auto pb-2 no-scrollbar">
           <button
             type="button"
             onClick={() => setSelectedSport('all')}
-            className={`px-4 py-2 rounded-2xl text-xs font-black uppercase tracking-wider whitespace-nowrap transition flex items-center space-x-2 shrink-0 ${
+            className={`min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-extrabold whitespace-nowrap transition flex items-center gap-2 shrink-0 cursor-pointer border ${
               selectedSport === 'all'
-                ? 'bg-slate-900 text-white shadow-md'
-                : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                ? 'bg-[#0A1931] text-white border-[#D4AF37]'
+                : 'bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200'
             }`}
           >
-            <span>All Games</span>
-            <span className={`px-2 py-0.5 rounded-full text-[10px] ${
-              selectedSport === 'all' ? 'bg-amber-400 text-slate-950 font-black' : 'bg-slate-200 text-slate-700'
-            }`}>
+            <span>All Sports</span>
+            <span className={`tabular-nums text-xs ${selectedSport === 'all' ? 'text-[#D4AF37]' : 'text-slate-500'}`}>
               {playersList.length}
             </span>
           </button>
@@ -396,31 +503,22 @@ export const CoachingDashboard: React.FC<CoachingDashboardProps> = ({
               key={tmpl.sport}
               type="button"
               onClick={() => setSelectedSport(tmpl.sport)}
-              className={`px-4 py-2 rounded-2xl text-xs font-black uppercase tracking-wider whitespace-nowrap transition flex items-center space-x-2 shrink-0 ${
+              className={`min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-extrabold whitespace-nowrap transition flex items-center gap-2 shrink-0 cursor-pointer border ${
                 selectedSport === tmpl.sport
-                  ? 'bg-amber-500 text-slate-950 border-2 border-slate-900 shadow-md font-black'
-                  : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                  ? 'bg-[#D4AF37] text-[#0A1931] border-[#0A1931]'
+                  : 'bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200'
               }`}
             >
-              <div 
-                className="w-2.5 h-2.5 rounded-full" 
-                style={{ backgroundColor: tmpl.color }} 
-              />
+              <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: tmpl.color }} />
               <span>{tmpl.name}</span>
-              <span className={`px-2 py-0.5 rounded-full text-[10px] ${
-                selectedSport === tmpl.sport ? 'bg-slate-950 text-white font-black' : 'bg-slate-200 text-slate-700'
-              }`}>
-                {tmpl.count}
-              </span>
+              <span className="tabular-nums text-xs opacity-80">{tmpl.count}</span>
             </button>
           ))}
         </div>
 
         {/* Filter Controls Bar */}
-        <div className="bg-slate-50 border-2 border-slate-200 rounded-2xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-3 text-xs">
-          
+        <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 flex flex-col md:flex-row md:items-center justify-between gap-3 text-xs">
           <div className="flex flex-wrap items-center gap-2 flex-1">
-            {/* Search */}
             <div className="relative min-w-[200px] flex-1 max-w-xs">
               <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
               <input
@@ -428,15 +526,14 @@ export const CoachingDashboard: React.FC<CoachingDashboardProps> = ({
                 placeholder="Search athlete or squad..."
                 value={searchQuery}
                 onChange={e => setSearchQuery(e.target.value)}
-                className="w-full pl-9 pr-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-bold text-slate-900 focus:outline-none focus:border-slate-900"
+                className="w-full min-h-[40px] pl-9 pr-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-bold text-[#0A1931] focus:outline-none focus:border-[#0A1931]"
               />
             </div>
 
-            {/* Assessment Cycle Filter */}
             <select
               value={cycleFilter}
               onChange={e => setCycleFilter(e.target.value)}
-              className="bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 focus:outline-none"
+              className="min-h-[40px] bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold text-[#0A1931] focus:outline-none focus:border-[#0A1931]"
             >
               <option value="all">All Assessment Cycles</option>
               <option value="Baseline Assessment">Baseline Assessment</option>
@@ -448,11 +545,10 @@ export const CoachingDashboard: React.FC<CoachingDashboardProps> = ({
               <option value="Annual / Final Assessment">Annual Assessment</option>
             </select>
 
-            {/* Smart Fee Status Filter */}
             <select
               value={feeFilter}
               onChange={e => setFeeFilter(e.target.value)}
-              className="bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 focus:outline-none"
+              className="min-h-[40px] bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold text-[#0A1931] focus:outline-none focus:border-[#0A1931]"
             >
               <option value="all">All Fee Statuses</option>
               <option value="paid">Smart Fee: Paid</option>
@@ -460,15 +556,14 @@ export const CoachingDashboard: React.FC<CoachingDashboardProps> = ({
             </select>
           </div>
 
-          {/* Action Row: Selection & Bulk Actions */}
-          <div className="flex items-center space-x-3">
+          <div className="flex items-center gap-3">
             <button
               type="button"
               onClick={handleSelectAllFiltered}
-              className="flex items-center space-x-1.5 font-black text-slate-700 hover:text-slate-950"
+              className="min-h-[40px] px-2 flex items-center gap-1.5 font-extrabold text-[#0A1931] hover:text-slate-700 cursor-pointer"
             >
               {selectedStudentIds.size > 0 && selectedStudentIds.size === filteredStudents.length ? (
-                <CheckSquare size={16} className="text-amber-500" />
+                <CheckSquare size={16} className="text-[#0A1931]" />
               ) : (
                 <Square size={16} className="text-slate-400" />
               )}
@@ -483,147 +578,137 @@ export const CoachingDashboard: React.FC<CoachingDashboardProps> = ({
               <button
                 type="button"
                 onClick={handleBulkDeleteStudents}
-                className="px-3.5 py-1.5 bg-red-600 hover:bg-red-500 text-white rounded-xl font-black uppercase tracking-wider text-[11px] flex items-center space-x-1 transition shadow-sm animate-pulse"
+                className="min-h-[40px] px-3.5 py-2 bg-red-600 hover:bg-red-700 text-white rounded-xl font-extrabold text-xs flex items-center gap-1.5 transition cursor-pointer"
               >
-                <Trash2 size={13} />
+                <Trash2 size={14} />
                 <span>Delete Selected ({selectedStudentIds.size})</span>
               </button>
             )}
           </div>
         </div>
 
-        {/* Students Table / Grid */}
+        {/* Students Table */}
         {filteredStudents.length === 0 ? (
-          <div className="text-center py-12 bg-slate-50 rounded-2xl border-2 border-dashed border-slate-200 space-y-3">
-            <p className="text-sm font-black text-slate-700">No athletes found matching criteria.</p>
-            <p className="text-xs text-slate-400">Try changing the game selector or search query.</p>
+          <div className="text-center py-12 bg-slate-50 rounded-xl border border-slate-200 space-y-3">
+            <p className="text-sm font-black text-[#0A1931]">No athletes found matching these filters.</p>
+            <p className="text-xs text-slate-600">Change the sport filter or enroll a new athlete to get started.</p>
             <button
+              type="button"
               onClick={onNewPlayer}
-              className="px-4 py-2 bg-slate-900 text-white rounded-xl text-xs font-black uppercase tracking-wider hover:bg-slate-800 transition"
+              className="min-h-[44px] px-5 py-2.5 bg-[#0A1931] hover:bg-[#13294d] text-white rounded-xl text-xs font-extrabold transition cursor-pointer"
             >
-              + Enroll Athlete to {selectedSport === 'all' ? 'Academy' : SPORT_TEMPLATES[selectedSport as CoachingSportId]?.name}
+              + Enroll Athlete
             </button>
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto rounded-xl border border-slate-200">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b-2 border-slate-200 text-[10px] font-black uppercase tracking-wider text-slate-400 bg-slate-50/50">
-                  <th className="py-3 px-3 w-8"></th>
-                  <th className="py-3 px-3">Athlete</th>
-                  <th className="py-3 px-3">Sport & Role</th>
-                  <th className="py-3 px-3">Latest Assessment</th>
-                  <th className="py-3 px-3">Smart Fee</th>
-                  <th className="py-3 px-3 text-right">Actions</th>
+                <tr className="bg-[#0A1931] text-white text-[11px] font-extrabold uppercase tracking-wider">
+                  <th className="py-3.5 px-3 w-8"></th>
+                  <th className="py-3.5 px-3">Athlete</th>
+                  <th className="py-3.5 px-3">Sport &amp; Role</th>
+                  <th className="py-3.5 px-3">Latest Assessment</th>
+                  <th className="py-3.5 px-3">Smart Fee</th>
+                  <th className="py-3.5 px-3 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 text-xs">
+              <tbody className="divide-y divide-slate-200 text-xs bg-white">
                 {filteredStudents.map(student => {
                   const sportTmpl = SPORT_TEMPLATES[student.sport] || SPORT_TEMPLATES.football;
-                  const latestAssess = academyService.getLatestAssessmentForPlayer(student.id);
+                  const latestAssess = latestByPlayerId.get(student.id) || null;
                   const levelStyle = latestAssess ? getDevelopmentLevelColor(latestAssess.developmentLevel) : null;
                   const isSelected = selectedStudentIds.has(student.id);
                   const isFeePaid = student.feeStatus !== 'Due';
 
                   return (
-                    <tr 
+                    <tr
                       key={student.id}
-                      className={`hover:bg-slate-50/80 transition ${isSelected ? 'bg-amber-50/30' : ''}`}
+                      className={`hover:bg-slate-50 transition ${isSelected ? 'bg-amber-50/40' : ''}`}
                     >
-                      {/* Checkbox */}
                       <td className="py-3.5 px-3">
                         <input
                           type="checkbox"
                           checked={isSelected}
                           onChange={() => handleToggleSelectStudent(student.id)}
-                          className="w-4 h-4 rounded text-amber-500 border-2 border-slate-900 focus:ring-0 cursor-pointer accent-amber-500"
+                          className="w-4 h-4 rounded border-2 border-[#0A1931] focus:ring-0 cursor-pointer accent-[#0A1931]"
+                          aria-label={`Select ${student.name}`}
                         />
                       </td>
 
-                      {/* Athlete Info */}
                       <td className="py-3.5 px-3">
-                        <div className="flex items-center space-x-3">
-                          <div className="w-10 h-10 rounded-xl bg-slate-900 text-amber-400 font-black flex items-center justify-center text-sm shrink-0">
+                        <div className="flex items-center gap-3">
+                          <div className="w-10 h-10 rounded-xl bg-[#0A1931] text-[#D4AF37] font-black flex items-center justify-center text-sm shrink-0">
                             {student.name.charAt(0)}
                           </div>
-                          <div>
-                            <p className="font-black text-slate-900 hover:text-blue-600 transition">
-                              {student.name}
-                            </p>
-                            <p className="text-[11px] text-slate-400 font-medium">
-                              {student.age} yrs • {student.batchOrTeam || 'Squad Batch'}
+                          <div className="min-w-0">
+                            <p className="font-black text-[#0A1931]">{student.name}</p>
+                            <p className="text-[11px] text-slate-600 tabular-nums">
+                              {student.age} yrs &middot; {student.batchOrTeam || 'Squad Batch'}
                             </p>
                           </div>
                         </div>
                       </td>
 
-                      {/* Sport & Role */}
                       <td className="py-3.5 px-3">
-                        <div>
-                          <span className="px-2 py-0.5 bg-slate-100 text-slate-800 rounded text-[10px] font-black uppercase">
-                            {sportTmpl.name}
-                          </span>
-                          <p className="text-[11px] text-slate-500 font-semibold mt-0.5">
-                            {student.position}
-                          </p>
-                        </div>
+                        <p className="font-extrabold text-[#0A1931]">{sportTmpl.name}</p>
+                        <p className="text-[11px] text-slate-600">{student.position}</p>
                       </td>
 
-                      {/* Assessment Status */}
                       <td className="py-3.5 px-3">
                         {latestAssess ? (
-                          <div className="space-y-0.5">
-                            <div className="flex items-center space-x-1.5">
-                              <span className="font-black text-slate-900 text-xs">
+                          <div className="space-y-0.5 tabular-nums">
+                            <div className="flex items-center gap-2">
+                              <span className="font-black text-[#0A1931] text-sm">
                                 {latestAssess.overallScore}/100
                               </span>
-                              <span className={`px-1.5 py-0.2 rounded text-[9px] font-black uppercase border ${levelStyle?.bg} ${levelStyle?.text} ${levelStyle?.border}`}>
+                              <span className={`text-[11px] font-bold ${levelStyle?.text || 'text-slate-700'}`}>
                                 {latestAssess.developmentLevel}
                               </span>
                             </div>
-                            <p className="text-[10px] text-slate-400 font-medium">
-                              {latestAssess.assessmentType} ({latestAssess.assessmentDate})
+                            <p className="text-[11px] text-slate-500">
+                              {latestAssess.assessmentType} &middot; {latestAssess.assessmentDate}
                             </p>
                           </div>
                         ) : (
-                          <span className="px-2 py-0.5 bg-slate-100 text-slate-400 rounded text-[10px] font-bold">
+                          <span className="text-xs font-medium text-slate-500">
                             Pending First Review
                           </span>
                         )}
                       </td>
 
-                      {/* Smart Fee Status Badge & Toggle */}
-                      <td className="py-3.5 px-3">
+                      <td className="py-3.5 px-3 tabular-nums">
                         <button
                           type="button"
                           onClick={() => handleToggleFeeStatus(student)}
-                          className={`px-2.5 py-1 rounded-lg text-[10px] font-black uppercase tracking-wider transition flex items-center space-x-1 ${
-                            isFeePaid 
-                              ? 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200' 
-                              : 'bg-red-100 text-red-800 hover:bg-red-200'
+                          className={`min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-bold transition inline-flex items-center gap-1.5 cursor-pointer border ${
+                            isFeePaid
+                              ? 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100'
+                              : 'bg-red-50 text-red-800 border-red-200 hover:bg-red-100'
                           }`}
                           title="Click to toggle fee payment status"
                         >
-                          <CreditCard size={12} />
+                          <CreditCard size={13} />
                           <span>{isFeePaid ? 'Paid' : 'Due (₹1,500)'}</span>
                         </button>
                       </td>
 
-                      {/* Action Buttons */}
                       <td className="py-3.5 px-3 text-right">
-                        <div className="flex items-center justify-end space-x-1.5">
+                        <div className="flex items-center justify-end gap-1.5">
                           <button
+                            type="button"
                             onClick={() => onNewAssessment(student.id, true)}
-                            className="px-2.5 py-1.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black rounded-xl text-[11px] uppercase tracking-wider transition shadow-sm flex items-center space-x-1"
+                            className="min-h-[38px] px-3 py-1.5 bg-white hover:bg-slate-50 text-[#0A1931] border border-[#0A1931] font-bold rounded-lg text-xs transition inline-flex items-center gap-1 cursor-pointer"
                             title="Launch AI Video Skill Test for student"
                           >
-                            <Video size={12} />
+                            <Video size={13} />
                             <span className="hidden sm:inline">Video</span>
                           </button>
 
                           <button
+                            type="button"
                             onClick={() => onNewAssessment(student.id)}
-                            className="px-3 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black rounded-xl text-[11px] uppercase tracking-wider transition shadow-sm"
+                            className="min-h-[38px] px-3 py-1.5 bg-[#D4AF37] hover:bg-[#c5a02e] text-[#0A1931] font-extrabold rounded-lg text-xs transition cursor-pointer"
                             title="Conduct assessment for student"
                           >
                             Assess
@@ -631,18 +716,20 @@ export const CoachingDashboard: React.FC<CoachingDashboardProps> = ({
 
                           {latestAssess && (
                             <button
+                              type="button"
                               onClick={() => onViewReport(student, latestAssess)}
-                              className="px-3 py-1.5 bg-slate-900 hover:bg-slate-800 text-white font-black rounded-xl text-[11px] uppercase tracking-wider transition shadow-sm flex items-center space-x-1"
+                              className="min-h-[38px] px-3 py-1.5 bg-[#0A1931] hover:bg-[#13294d] text-white font-bold rounded-lg text-xs transition inline-flex items-center gap-1 cursor-pointer"
                               title="Open Parent Report"
                             >
-                              <FileText size={12} />
+                              <FileText size={13} className="text-[#D4AF37]" />
                               <span className="hidden sm:inline">Report</span>
                             </button>
                           )}
 
                           <button
+                            type="button"
                             onClick={() => handleDeleteSingleStudent(student.id, student.name)}
-                            className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition"
+                            className="min-h-[38px] min-w-[38px] p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition inline-flex items-center justify-center cursor-pointer"
                             title="Delete profile"
                           >
                             <Trash2 size={14} />
@@ -656,140 +743,157 @@ export const CoachingDashboard: React.FC<CoachingDashboardProps> = ({
             </table>
           </div>
         )}
+      </section>
 
-      </div>
-
-      {/* Two Column Layout: Recent Evaluations & Upcoming Reassessments */}
+      {/* Recent Player Evaluations & Upcoming Reviews / Sport Frameworks */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
-        
-        {/* Left 2 Cols: Recent Evaluations */}
-        <div className="lg:col-span-2 bg-white border-2 border-slate-900 rounded-3xl p-6 shadow-sm space-y-4">
-          <div className="flex items-center justify-between border-b-2 border-slate-100 pb-4">
+        <div className="lg:col-span-2 bg-white border-2 border-[#0A1931] rounded-2xl p-6 shadow-sm space-y-4">
+          <div className="flex items-center justify-between border-b border-slate-200 pb-4">
             <div>
-              <h2 className="text-base font-black text-slate-900 uppercase tracking-tight">
+              <h2 className="text-lg font-black text-[#0A1931] font-display">
                 Recent Player Evaluations
               </h2>
-              <p className="text-xs text-slate-500 font-medium">
-                Latest completed development reports with instant parent review.
+              <p className="text-xs text-slate-600">
+                Latest completed development reports ready for parent review.
               </p>
             </div>
             <button
+              type="button"
               onClick={() => onNavigateTab('reports')}
-              className="text-xs font-black uppercase tracking-wider text-blue-600 hover:text-blue-800 flex items-center space-x-1"
+              className="text-xs font-extrabold text-[#0A1931] hover:underline flex items-center gap-1 cursor-pointer"
             >
               <span>View All</span>
               <ChevronRight size={14} />
             </button>
           </div>
 
-          <div className="space-y-3">
-            {recentAssessments.map(record => {
-              const player = playersList.find(p => p.id === record.playerId);
-              const sportTemplate = SPORT_TEMPLATES[record.sport] || SPORT_TEMPLATES.football;
-              const levelStyle = getDevelopmentLevelColor(record.developmentLevel);
+          {recentAssessments.length === 0 ? (
+            <div className="py-8 text-center bg-slate-50 rounded-xl border border-slate-200 space-y-2">
+              <p className="text-sm font-bold text-[#0A1931]">No player evaluations recorded yet.</p>
+              <button
+                type="button"
+                onClick={() => onNewAssessment()}
+                className="min-h-[44px] px-4 py-2 bg-[#D4AF37] text-[#0A1931] rounded-xl text-xs font-extrabold cursor-pointer"
+              >
+                Create First Assessment
+              </button>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {recentAssessments.map(record => {
+                const player = playersList.find(p => p.id === record.playerId);
+                const sportTemplate = SPORT_TEMPLATES[record.sport] || SPORT_TEMPLATES.football;
 
-              return (
-                <div
-                  key={record.id}
-                  className="bg-slate-50 hover:bg-slate-100/80 border-2 border-slate-200 hover:border-slate-900 rounded-2xl p-4 transition flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-                >
-                  <div className="flex items-center space-x-3.5">
-                    <div className="w-12 h-12 rounded-xl bg-slate-900 text-amber-400 font-black flex items-center justify-center text-base flex-shrink-0">
-                      {record.overallScore}
-                    </div>
-                    <div>
-                      <div className="flex items-center space-x-2">
-                        <h3 className="text-sm font-black text-slate-900">{record.playerName}</h3>
-                        <span className={`px-2 py-0.5 rounded-md text-[9px] font-black uppercase border ${levelStyle.bg} ${levelStyle.text} ${levelStyle.border}`}>
-                          {record.developmentLevel}
-                        </span>
+                return (
+                  <div
+                    key={record.id}
+                    className="bg-slate-50 hover:bg-white border border-slate-200 hover:border-[#0A1931] rounded-xl p-4 transition flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                  >
+                    <div className="flex items-center gap-3.5">
+                      <div className="w-12 h-12 rounded-xl bg-[#0A1931] text-[#D4AF37] font-black flex items-center justify-center text-base shrink-0 tabular-nums">
+                        {record.overallScore}
                       </div>
-                      <p className="text-xs text-slate-500 font-medium mt-0.5">
-                        {sportTemplate.name} • {record.position} • {record.assessmentType} ({record.assessmentDate})
-                      </p>
+                      <div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h3 className="text-sm font-black text-[#0A1931]">{record.playerName}</h3>
+                          <span className="text-xs font-bold text-slate-600">
+                            &middot; {record.developmentLevel}
+                          </span>
+                        </div>
+                        <p className="text-xs text-slate-600 mt-0.5 tabular-nums">
+                          {sportTemplate.name} &middot; {record.position} &middot; {record.assessmentType} ({record.assessmentDate})
+                        </p>
+                      </div>
                     </div>
-                  </div>
 
-                  <div className="flex items-center space-x-2">
                     {player && (
                       <button
+                        type="button"
                         onClick={() => onViewReport(player, record)}
-                        className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-black uppercase tracking-wider transition shadow-sm flex items-center space-x-1.5"
+                        className="min-h-[42px] px-4 py-2 bg-[#0A1931] hover:bg-[#13294d] text-white rounded-xl text-xs font-extrabold transition flex items-center gap-1.5 shrink-0 cursor-pointer"
                       >
-                        <FileText size={14} className="text-amber-400" />
+                        <FileText size={14} className="text-[#D4AF37]" />
                         <span>View Report</span>
                       </button>
                     )}
                   </div>
-                </div>
-              );
-            })}
-          </div>
+                );
+              })}
+            </div>
+          )}
         </div>
 
-        {/* Right Col: Scheduled Reviews & Frameworks */}
         <div className="space-y-6">
-          
-          {/* Upcoming Reviews */}
-          <div className="bg-white border-2 border-slate-900 rounded-3xl p-6 shadow-sm space-y-4">
-            <div className="flex items-center space-x-2">
-              <Calendar size={18} className="text-blue-600" />
-              <h2 className="text-sm font-black text-slate-900 uppercase tracking-tight">
+          <div className="bg-white border-2 border-[#0A1931] rounded-2xl p-6 shadow-sm space-y-4">
+            <div className="flex items-center gap-2">
+              <Calendar size={18} className="text-[#0A1931]" />
+              <h2 className="text-base font-black text-[#0A1931] font-display">
                 Scheduled Reviews
               </h2>
             </div>
 
-            <div className="space-y-2.5">
-              {upcomingReviews.slice(0, 4).map(({ player, latestAssessment, nextDate }) => (
-                <div key={player.id} className="p-3 bg-slate-50 rounded-xl border border-slate-200 flex items-center justify-between">
-                  <div>
-                    <p className="text-xs font-black text-slate-900">{player.name}</p>
-                    <p className="text-[11px] text-slate-500">{player.sport.toUpperCase()} • {player.batchOrTeam || '1-on-1'}</p>
+            {upcomingReviews.length === 0 ? (
+              <p className="text-xs text-slate-600">No upcoming athlete reviews queued.</p>
+            ) : (
+              <div className="space-y-2.5">
+                {upcomingReviews.slice(0, 4).map(({ player }) => (
+                  <div key={player.id} className="p-3 bg-slate-50 rounded-xl border border-slate-200 flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-xs font-black text-[#0A1931] truncate">{player.name}</p>
+                      <p className="text-[11px] text-slate-600 truncate">
+                        {(SPORT_TEMPLATES[player.sport]?.name || player.sport)} &middot; {player.batchOrTeam || '1-on-1'}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => onNewAssessment(player.id)}
+                      className="min-h-[36px] px-3 py-1.5 bg-[#0A1931] hover:bg-[#13294d] text-white rounded-lg text-xs font-bold transition shrink-0 cursor-pointer"
+                    >
+                      Assess
+                    </button>
                   </div>
-                  <button
-                    onClick={() => onNewAssessment(player.id)}
-                    className="px-2.5 py-1 bg-slate-900 text-white rounded-lg text-[10px] font-black uppercase tracking-wider hover:bg-slate-800 transition"
-                  >
-                    Assess
-                  </button>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            )}
           </div>
 
-          {/* Supported Sport Frameworks */}
-          <div className="bg-slate-900 text-white border-2 border-slate-900 rounded-3xl p-6 shadow-sm space-y-4">
+          <div className="bg-[#0A1931] text-white border-2 border-[#D4AF37] rounded-2xl p-6 shadow-sm space-y-4">
             <div className="flex items-center justify-between">
-              <h2 className="text-sm font-black uppercase tracking-tight text-white flex items-center space-x-2">
-                <Trophy size={16} className="text-amber-400" />
+              <h2 className="text-base font-black text-white font-display flex items-center gap-2">
+                <Trophy size={16} className="text-[#D4AF37]" />
                 <span>Sport Frameworks</span>
               </h2>
-              <span className="text-[10px] font-bold text-slate-400">Extensible</span>
+              <button
+                type="button"
+                onClick={() => onNavigateTab('sports')}
+                className="text-xs font-bold text-[#D4AF37] hover:underline flex items-center gap-1 cursor-pointer"
+              >
+                <BookOpen size={13} />
+                <span>Explore</span>
+              </button>
             </div>
 
-            <div className="space-y-2">
+            <div className="space-y-2 tabular-nums">
               {Object.values(SPORT_TEMPLATES).map(tmpl => (
-                <div
+                <button
                   key={tmpl.id}
+                  type="button"
                   onClick={() => onNavigateTab('sports')}
-                  className="p-2.5 bg-slate-800/80 hover:bg-slate-800 rounded-xl border border-slate-700 transition cursor-pointer flex items-center justify-between"
+                  className="w-full p-2.5 bg-white/5 hover:bg-white/10 rounded-xl border border-white/10 transition cursor-pointer flex items-center justify-between text-left"
                 >
-                  <div className="flex items-center space-x-2.5">
-                    <div className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: tmpl.color }} />
-                    <span className="text-xs font-black text-slate-200">{tmpl.name}</span>
+                  <div className="flex items-center gap-2.5">
+                    <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: tmpl.color }} />
+                    <span className="text-xs font-bold text-white">{tmpl.name}</span>
                   </div>
-                  <span className="text-[10px] font-bold text-slate-400">
-                    {tmpl.skills.length} Skills
+                  <span className="text-xs text-slate-300">
+                    {tmpl.skills.length} skills
                   </span>
-                </div>
+                </button>
               ))}
             </div>
           </div>
-
         </div>
-
       </div>
-
     </div>
   );
 };

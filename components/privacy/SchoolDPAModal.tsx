@@ -140,7 +140,7 @@ export const SchoolDPAModal: React.FC<SchoolDPAModalProps> = ({
                 This Data Processing Agreement ("<strong>Agreement</strong>") governs the processing of student, educator, and physical education assessment data by <strong>SmartPE India</strong> ("<strong>Data Processor</strong>") on behalf of the partnering school, academy, or educational institution ("<strong>Data Fiduciary</strong>").
               </p>
               <p>
-                SmartPE processes student fitness records solely to facilitate digital PE curriculum delivery, Khelo India Fitness Assessment scoring, CBSE Board Practical Examination grading (Strands 1–4), timetable scheduling, and academic physical literacy reporting.
+                SmartPE India processes student fitness records solely to facilitate digital PE curriculum delivery, Khelo India Fitness Assessment scoring, CBSE Board Practical Examination grading (Strands 1–4), timetable scheduling, and academic physical literacy reporting.
               </p>
             </section>
 
@@ -159,10 +159,10 @@ export const SchoolDPAModal: React.FC<SchoolDPAModalProps> = ({
                 <li><strong>CBSE Practical Exam Records:</strong> 30-Mark Board practical assessments, portfolio logs, teacher observations.</li>
               </ul>
               <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-amber-900 text-xs font-bold">
-                🔒 <strong>Data Minimization Guarantee:</strong> SmartPE does not collect or require student home addresses, personal telephone numbers, Aadhaar numbers, or unrelated medical histories.
+                🔒 <strong>Data Minimization Guarantee:</strong> SmartPE India does not collect or require student home addresses, personal telephone numbers, Aadhaar numbers, or unrelated medical histories.
               </div>
               <div className="p-3 bg-indigo-50 border border-indigo-200 rounded-xl text-indigo-950 text-xs font-semibold">
-                👨‍👩‍👧 <strong>Parental &amp; Guardian Consent (DPDP Act Sec. 9):</strong> Because school students are under 18 years of age, the Partner Institution (<strong>Data Fiduciary</strong>) confirms and warrants that it has provided appropriate notice and obtained valid parent/guardian consent under school admission or PE program policies before authorizing educators to record student records in SmartPE.
+                👨‍👩‍👧 <strong>Parental &amp; Guardian Consent (DPDP Act Sec. 9):</strong> Because school students are under 18 years of age, the Partner Institution (<strong>Data Fiduciary</strong>) confirms and warrants that it has provided appropriate notice and obtained valid parent/guardian consent under school admission or PE program policies before authorizing educators to record student records in SmartPE India.
               </div>
             </section>
 
@@ -174,7 +174,7 @@ export const SchoolDPAModal: React.FC<SchoolDPAModalProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
                 <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl">
                   <div className="font-black text-rose-800 text-xs uppercase tracking-wider">Zero Sale of Data</div>
-                  <p className="text-[11px] text-rose-900/90 mt-1 font-medium">SmartPE will never sell, lease, monetize, or trade student records or school rosters to any third party.</p>
+                  <p className="text-[11px] text-rose-900/90 mt-1 font-medium">SmartPE India will never sell, lease, monetize, or trade student records or school rosters to any third party.</p>
                 </div>
                 <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl">
                   <div className="font-black text-rose-800 text-xs uppercase tracking-wider">No Targeted Advertising</div>
@@ -189,7 +189,7 @@ export const SchoolDPAModal: React.FC<SchoolDPAModalProps> = ({
                 Security, Access Control & Encryption
               </h3>
               <p>
-                SmartPE implements robust organizational and technical safeguards:
+                SmartPE India implements robust organizational and technical safeguards:
               </p>
               <ul className="list-disc list-inside pl-2 space-y-1 text-slate-600 font-semibold text-xs">
                 <li><strong>Role-Based Access Control (RBAC):</strong> Student records are accessible solely to authenticated teachers and administrators belonging to the specific school.</li>
@@ -218,7 +218,7 @@ export const SchoolDPAModal: React.FC<SchoolDPAModalProps> = ({
                 Breach Notification &amp; Support Cooperation
               </h3>
               <p>
-                In the unlikely event of a confirmed security incident impacting school data, SmartPE will notify the designated School Administrator without undue delay and within 72 hours of verification, providing details and remedial actions taken.
+                In the unlikely event of a confirmed security incident impacting school data, SmartPE India will notify the designated School Administrator without undue delay and within 72 hours of verification, providing details and remedial actions taken.
               </p>
               <p className="text-xs text-slate-500">
                 Official Privacy &amp; Data Protection Contact: <a href="mailto:contact@smartpeindia.app" className="font-bold text-indigo-600 underline">contact@smartpeindia.app</a>

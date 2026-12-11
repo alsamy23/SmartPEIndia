@@ -1329,7 +1329,7 @@ Friday Period 3: Grade 7B - Fitness`;
                   </div>
 
                   <div className="text-center py-6 text-slate-400 text-xs font-mono border-2 border-dashed border-slate-300 rounded-xl bg-white space-y-1">
-                    <p className="font-sans font-black text-slate-700 uppercase">Official CBSE & KIFT Physical Literacy Scorecard</p>
+                    <p className="font-sans font-black text-slate-700 uppercase">CBSE-Aligned &amp; KIFT Physical Literacy Scorecard</p>
                     <p className="text-[10px] text-slate-400">[ Co-branded Report Content & Trend Analytics ]</p>
                   </div>
                 </div>
@@ -1977,7 +1977,7 @@ Friday Period 3: Grade 7B - Fitness`;
                           value={seoConfig.canonicalUrl}
                           onChange={e => setSeoConfig({ ...seoConfig, canonicalUrl: e.target.value })}
                           className="w-full px-4 py-3 bg-slate-50 border-2 border-slate-200 rounded-xl font-bold text-sm outline-none focus:border-[#0D2B52] focus:bg-white transition-all font-mono"
-                          placeholder="https://smartpeindia.app/"
+                          placeholder="https://www.smartpeindia.app/"
                         />
                       </div>
                     </div>
@@ -1992,7 +1992,7 @@ Friday Period 3: Grade 7B - Fitness`;
                           className="w-full px-4 py-3 bg-slate-50 border-2 border-slate-200 rounded-xl font-bold text-sm outline-none focus:border-[#0D2B52] focus:bg-white transition-all"
                           value={seoConfig.metaTitlePrefix}
                           onChange={e => setSeoConfig({ ...seoConfig, metaTitlePrefix: e.target.value })}
-                          placeholder="e.g. Smart PE India"
+                          placeholder="e.g. SmartPE India"
                         />
                       </div>
 
@@ -2003,9 +2003,9 @@ Friday Period 3: Grade 7B - Fitness`;
                           type="text"
                           required
                           className="w-full px-4 py-3 bg-slate-50 border-2 border-slate-200 rounded-xl font-bold text-sm outline-none focus:border-[#0D2B52] focus:bg-white transition-all"
-                          value={seoConfig.siteName || 'Smart PE India'}
+                          value={seoConfig.siteName || 'SmartPE India'}
                           onChange={e => setSeoConfig({ ...seoConfig, siteName: e.target.value })}
-                          placeholder="Smart PE India"
+                          placeholder="SmartPE India"
                         />
                       </div>
                     </div>
@@ -2042,9 +2042,9 @@ Friday Period 3: Grade 7B - Fitness`;
                         <input
                           type="text"
                           className="w-full px-4 py-3 bg-slate-50 border-2 border-slate-200 rounded-xl font-bold text-sm outline-none focus:border-[#0D2B52] focus:bg-white transition-all"
-                          value={seoConfig.author || 'Smart PE India Team'}
+                          value={seoConfig.author || 'L Samy, SmartPE India'}
                           onChange={e => setSeoConfig({ ...seoConfig, author: e.target.value })}
-                          placeholder="Smart PE India Team"
+                          placeholder="L Samy, SmartPE India"
                         />
                       </div>
 
@@ -2074,7 +2074,7 @@ Friday Period 3: Grade 7B - Fitness`;
                         Per-Route Dynamic Meta Tag Customizer
                       </h4>
                       <p className="text-xs text-slate-500 font-semibold leading-relaxed">
-                        Customize route-specific titles, meta descriptions, and canonical sub-paths so each tab on <strong className="text-[#0D2B52]">smartpeindia.app</strong> has unique search metadata.
+                        Customize route-specific titles, meta descriptions, and canonical sub-paths so each tab on <strong className="text-[#0D2B52]">www.smartpeindia.app</strong> has unique search metadata.
                       </p>
                     </div>
 
@@ -2087,15 +2087,15 @@ Friday Period 3: Grade 7B - Fitness`;
                         className="w-full p-4 bg-slate-50 border-2 border-slate-900 rounded-2xl font-black text-sm uppercase tracking-wider text-[#0D2B52] outline-none focus:bg-white shadow-sm"
                       >
                         <option value="dashboard">Dashboard & Overview (/)</option>
-                        <option value="planner">AI PE Lesson Planner (/#lesson-planner)</option>
-                        <option value="yearly">Yearly Curriculum Planner (/#yearly-planner)</option>
-                        <option value="weekly-planner">Academic Weekly Planner (/#weekly-planner)</option>
-                        <option value="fitness">Khelo India Fitness Tests (/#fitness-tests)</option>
-                        <option value="khelo">Khelo India Battery & Cards (/#khelo-india)</option>
-                        <option value="school-admin">School Admin Center (/#school-admin)</option>
-                        <option value="subscription-plans">Pricing & Plans (/#pricing)</option>
-                        <option value="about">About Smart PE India (/#about)</option>
-                        <option value="contact">Contact & Support (/#contact)</option>
+                        <option value="planner">Lesson Planner (/lesson-planner)</option>
+                        <option value="yearly">Yearly Curriculum Planner (/yearly-planner)</option>
+                        <option value="weekly-planner">Academic Weekly Planner (/weekly-planner)</option>
+                        <option value="fitness">Khelo India Fitness Tests (/fitness-tests)</option>
+                        <option value="khelo">Khelo India Calculator (/khelo-india)</option>
+                        <option value="school-admin">School Admin Center (/school-admin)</option>
+                        <option value="subscription-plans">Pricing & Pilot (/pricing)</option>
+                        <option value="about">About SmartPE India (/about)</option>
+                        <option value="contact">Contact & Support (/contact)</option>
                       </select>
                     </div>
 
@@ -2147,7 +2147,7 @@ Friday Period 3: Grade 7B - Fitness`;
                               placeholder="e.g., AI PE Lesson Plan Generator (CBSE/ICSE)"
                             />
                             <p className="text-[10px] text-slate-400 font-semibold mt-1">
-                              Rendered as: <code className="text-[#0D2B52]">{currentOverride.title || 'Default Title'} | {seoConfig.metaTitlePrefix || 'Smart PE India'}</code>
+                              Rendered as: <code className="text-[#0D2B52]">{currentOverride.title || 'Default Title'} | {seoConfig.metaTitlePrefix || 'SmartPE India'}</code>
                             </p>
                           </div>
 
@@ -2373,14 +2373,14 @@ Friday Period 3: Grade 7B - Fitness`;
                       {/* Brand Favicon & Site Name Line (Google's Search format) */}
                       <div className="flex items-center gap-2.5">
                         <div className="w-7 h-7 rounded-full bg-slate-100 border border-slate-200 flex items-center justify-center overflow-hidden flex-shrink-0 p-0.5">
-                          <img src="/favicon-48x48.png" alt="Smart PE Logo" className="w-full h-full object-contain" />
+                          <img src="/favicon-48x48.png" alt="SmartPE India Logo" className="w-full h-full object-contain" />
                         </div>
                         <div className="flex flex-col min-w-0">
                           <span className="text-xs font-bold text-slate-900 leading-none truncate">
-                            {seoConfig.siteName || 'Smart PE India'}
+                            {seoConfig.siteName || 'SmartPE India'}
                           </span>
                           <span className="text-[11px] text-slate-500 font-mono leading-tight truncate">
-                            {(seoConfig.canonicalUrl || 'https://smartpeindia.app/').replace(/\/$/, '')}{selectedSeoSubTab === 'routes' ? (seoConfig.routeOverrides?.[selectedRouteKey]?.canonicalPath || `/#${selectedRouteKey}`) : ''}
+                            {(seoConfig.canonicalUrl || 'https://www.smartpeindia.app/').replace(/\/$/, '')}{selectedSeoSubTab === 'routes' ? (seoConfig.routeOverrides?.[selectedRouteKey]?.canonicalPath || `/${selectedRouteKey}`) : ''}
                           </span>
                         </div>
                       </div>
@@ -2388,15 +2388,15 @@ Friday Period 3: Grade 7B - Fitness`;
                       {/* Snippet Title */}
                       <h5 className="text-[#1a0dab] hover:underline font-normal text-base leading-snug cursor-pointer font-sans line-clamp-2">
                         {selectedSeoSubTab === 'routes' && seoConfig.routeOverrides?.[selectedRouteKey]?.title
-                          ? `${seoConfig.routeOverrides[selectedRouteKey].title} | ${seoConfig.metaTitlePrefix || 'Smart PE India'}`
-                          : `${seoConfig.metaTitlePrefix || 'Smart PE India (smartpeindia.app)'} | PE Digital Platform for Schools`}
+                          ? `${seoConfig.routeOverrides[selectedRouteKey].title} | ${seoConfig.metaTitlePrefix || 'SmartPE India'}`
+                          : `${seoConfig.metaTitlePrefix || 'SmartPE India'} | Your Digital PE Department`}
                       </h5>
 
                       {/* Snippet Description */}
                       <p className="text-xs text-[#4d5156] font-normal leading-relaxed line-clamp-3">
                         <strong className="text-slate-800">SmartPE India</strong> {selectedSeoSubTab === 'routes' && seoConfig.routeOverrides?.[selectedRouteKey]?.description
                           ? seoConfig.routeOverrides[selectedRouteKey].description
-                          : (seoConfig.metaDescription || "PE Digital Platform for Indian Physical Education teachers and schools.")}
+                          : (seoConfig.metaDescription || "PE Digital Department for CBSE teachers and schools in India.")}
                       </p>
 
                       {/* Google Sitelinks */}
@@ -2404,7 +2404,7 @@ Friday Period 3: Grade 7B - Fitness`;
                         <span className="hover:underline cursor-pointer font-medium">PE Lesson Planner</span>
                         <span className="hover:underline cursor-pointer font-medium">Khelo India Tests</span>
                         <span className="hover:underline cursor-pointer font-medium">Curriculum Planner</span>
-                        <span className="hover:underline cursor-pointer font-medium">1-Year Free Pass</span>
+                        <span className="hover:underline cursor-pointer font-medium">Pricing &amp; Free Pilot</span>
                       </div>
                     </div>
                   </div>
@@ -2434,17 +2434,17 @@ Friday Period 3: Grade 7B - Fitness`;
 
                         <div className="p-3.5 space-y-1">
                           <span className="text-[9px] font-black uppercase text-[#0D2B52] tracking-widest block">
-                            {seoConfig.metaTitlePrefix || 'Smart PE India'}
+                            {seoConfig.metaTitlePrefix || 'SmartPE India'}
                           </span>
                           <h5 className="font-bold text-xs text-slate-800 line-clamp-1">
-                            {seoConfig.socialTitle || 'Smart PE India - PE Teacher Platform'}
+                            {seoConfig.socialTitle || 'SmartPE India - Your Digital PE Department'}
                           </h5>
                           <p className="text-[10px] text-slate-500 font-medium leading-relaxed line-clamp-2">
-                            {seoConfig.socialDescription || 'Generate CBSE/ICSE PE lesson plans in seconds.'}
+                            {seoConfig.socialDescription || 'Generate CBSE/ICSE PE lesson plans in 60 seconds.'}
                           </p>
                           <div className="text-[9px] text-slate-400 font-bold flex items-center gap-1 pt-1.5 border-t border-slate-100 uppercase tracking-widest font-mono">
                             <Link size={8} />
-                            <span>{(seoConfig.canonicalUrl || 'https://smartpeindia.app/').replace('https://', '').replace(/\/$/, '')}</span>
+                            <span>{(seoConfig.canonicalUrl || 'https://www.smartpeindia.app/').replace('https://', '').replace(/\/$/, '')}</span>
                           </div>
                         </div>
                       </div>
@@ -2460,7 +2460,7 @@ Friday Period 3: Grade 7B - Fitness`;
                       <button
                         type="button"
                         onClick={() => {
-                          const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url>\n    <loc>${seoConfig.canonicalUrl || 'https://smartpeindia.app/'}</loc>\n    <priority>1.0</priority>\n  </url>\n</urlset>`;
+                          const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url>\n    <loc>${seoConfig.canonicalUrl || 'https://www.smartpeindia.app/'}</loc>\n    <priority>1.0</priority>\n  </url>\n</urlset>`;
                           safeCopyToClipboard(xml, "XML Sitemap copied to clipboard!");
                           setCopiedText('xml');
                           setTimeout(() => isMountedRef.current && setCopiedText(null), 2000);
@@ -2475,15 +2475,15 @@ Friday Period 3: Grade 7B - Fitness`;
                     <div className="bg-slate-900 border-2 border-slate-950 p-4 rounded-2xl font-mono text-[9px] text-emerald-400 space-y-1 overflow-x-auto max-h-[220px] select-all scrollbar-thin">
                       <div>&lt;?xml version="1.0" encoding="UTF-8"?&gt;</div>
                       <div>&lt;urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"&gt;</div>
-                      <div className="pl-4 text-slate-500">&lt;!-- Target Domain: smartpeindia.app --&gt;</div>
+                      <div className="pl-4 text-slate-500">&lt;!-- Target Domain: www.smartpeindia.app --&gt;</div>
                       <div className="pl-4">&lt;url&gt;</div>
-                      <div className="pl-8">&lt;loc&gt;{seoConfig.canonicalUrl || 'https://smartpeindia.app/'}&lt;/loc&gt;</div>
+                      <div className="pl-8">&lt;loc&gt;{seoConfig.canonicalUrl || 'https://www.smartpeindia.app/'}&lt;/loc&gt;</div>
                       <div className="pl-8">&lt;priority&gt;1.0&lt;/priority&gt;</div>
                       <div className="pl-4">&lt;/url&gt;</div>
-                      {['planner', 'yearly', 'fitness', 'khelo', 'school-admin', 'subscription-plans', 'about', 'contact'].map(rKey => (
+                      {['lesson-planner', 'khelo-india', 'cbse-practical', 'compliance', 'principal-dashboard', 'pricing', 'contact', 'about'].map(rKey => (
                         <React.Fragment key={rKey}>
                           <div className="pl-4">&lt;url&gt;</div>
-                          <div className="pl-8">&lt;loc&gt;{(seoConfig.canonicalUrl || 'https://smartpeindia.app/').replace(/\/$/, '')}/#{rKey}&lt;/loc&gt;</div>
+                          <div className="pl-8">&lt;loc&gt;{(seoConfig.canonicalUrl || 'https://www.smartpeindia.app/').replace(/\/$/, '')}/{rKey}&lt;/loc&gt;</div>
                           <div className="pl-8">&lt;priority&gt;0.8&lt;/priority&gt;</div>
                           <div className="pl-4">&lt;/url&gt;</div>
                         </React.Fragment>
@@ -2501,7 +2501,7 @@ Friday Period 3: Grade 7B - Fitness`;
                       <button
                         type="button"
                         onClick={() => {
-                          const txt = `User-agent: *\n${seoConfig.allowCrawling ? 'Allow: /' : 'Disallow: /'}\nSitemap: ${(seoConfig.canonicalUrl || 'https://smartpeindia.app/').replace(/\/$/, '')}/sitemap.xml`;
+                          const txt = `User-agent: *\n${seoConfig.allowCrawling ? 'Allow: /' : 'Disallow: /'}\nSitemap: ${(seoConfig.canonicalUrl || 'https://www.smartpeindia.app/').replace(/\/$/, '')}/sitemap.xml`;
                           safeCopyToClipboard(txt, "robots.txt copied to clipboard!");
                           setCopiedText('robots');
                           setTimeout(() => isMountedRef.current && setCopiedText(null), 2000);
@@ -2519,7 +2519,7 @@ Friday Period 3: Grade 7B - Fitness`;
                         {seoConfig.allowCrawling ? 'Allow: /' : 'Disallow: /'}
                       </div>
                       <div className="text-slate-400 pt-1">
-                        Sitemap: {(seoConfig.canonicalUrl || 'https://smartpeindia.app/').replace(/\/$/, '')}/sitemap.xml
+                        Sitemap: {(seoConfig.canonicalUrl || 'https://www.smartpeindia.app/').replace(/\/$/, '')}/sitemap.xml
                       </div>
                     </div>
                   </div>

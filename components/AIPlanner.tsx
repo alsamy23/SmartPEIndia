@@ -9,13 +9,21 @@ import { offlineCacheService, PRELOADED_OFFLINE_LESSON_PLANS } from '../services
 import { exportToPdf, exportToWord } from '../lib/exportUtils.ts';
 import { trackEvent } from '../services/analytics.ts';
 import { safeOpenExternal } from '../utils/safeBrowser.ts';
+import { PageEditorialGuide } from './seo/PageEditorialGuide.tsx';
+import { PAGE_EDITORIAL_GUIDES } from './seo/pageGuidesData.ts';
+import { DualActionButtons } from './SiteNavigation.tsx';
 
 declare var html2pdf: any;
 
-const AIPlanner: React.FC = () => {
+interface AIPlannerProps {
+  onNavigate?: (tab: any) => void;
+  onOpenAuth?: () => void;
+}
+
+const AIPlanner: React.FC<AIPlannerProps> = ({ onNavigate, onOpenAuth }) => {
   const [loading, setLoading] = useState(false);
   const [loadingStep, setLoadingStep] = useState('');
-  const [error, setError] = useState<{ message: string; type: 'network' | 'quota' | 'key' | 'blocked' | 'generic' } | null>(null);
+  const [error, setError] = useState<{ message: string; type: 'auth' | 'network' | 'quota' | 'key' | 'blocked' | 'generic' } | null>(null);
   const contentRef = useRef<HTMLDivElement>(null);
 
   const [teacherName, setTeacherName] = useState('Mr. Coach');
@@ -114,13 +122,15 @@ const AIPlanner: React.FC = () => {
     } catch (err: any) {
       console.error(err);
       const message = err?.message || "An unexpected error occurred.";
-      let type: 'network' | 'quota' | 'key' | 'blocked' | 'generic' = 'generic';
+      let type: 'auth' | 'network' | 'quota' | 'key' | 'blocked' | 'generic' = 'generic';
 
-      if (err?.isNetworkError || /unable to reach the ai service|internet|network/i.test(message)) {
+      if (err?.code === 'AUTH_REQUIRED' || err?.status === 401 || /authentication required|please sign in/i.test(message)) {
+        type = 'auth';
+      } else if (err?.isNetworkError || /unable to reach the ai service|internet|network/i.test(message)) {
         type = 'network';
       } else if (err?.status === 429 || /quota|resource_exhausted/i.test(message)) {
         type = 'quota';
-      } else if (/api_key_invalid|api key not valid|authentication/i.test(message)) {
+      } else if (/api_key_invalid|api key not valid/i.test(message)) {
         type = 'key';
       } else if (/blocked|safety/i.test(message)) {
         type = 'blocked';
@@ -234,7 +244,7 @@ const AIPlanner: React.FC = () => {
 🎒 *Equipment:* ${eqList}
 
 Create free CBSE/ICSE PE lesson plans in 60 seconds:
-https://smartpeindia.app/lesson-planner`;
+https://www.smartpeindia.app/lesson-planner`;
     trackEvent('resource_shared', {
       resource_type: 'Lesson Plan',
       channel: 'WhatsApp'
@@ -243,8 +253,25 @@ https://smartpeindia.app/lesson-planner`;
     safeOpenExternal(waUrl, "Opening WhatsApp to share lesson plan link!");
   };
 
+  const navigateSafe = onNavigate || (() => {});
+
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-10">
+    <div className="space-y-8 pb-12">
+      {/* Top Navy & Gold SEO Hero Header */}
+      <header className="bg-[#0A1931] text-white rounded-2xl p-6 sm:p-8 lg:p-10 border-2 border-[#D4AF37] space-y-4 print:hidden">
+        <p className="text-xs font-extrabold uppercase tracking-wider text-[#D4AF37]">
+          SmartPE India · PLAN SMARTER. TEACH BETTER. · Your Digital PE Department
+        </p>
+        <h1 className="text-2xl sm:text-3xl lg:text-4xl font-black font-display tracking-tight text-white">
+          CBSE PE Lesson Planner - Make Plan in 60 Seconds
+        </h1>
+        <p className="text-sm sm:text-base text-slate-200 max-w-3xl leading-relaxed">
+          Generate structured Class 1 to 12 CBSE Physical Education lesson plans with dynamic warm-ups, progressive skill drills, equipment checklists, safety cues, and Strands 1–4 mapping in under 60 seconds.
+        </p>
+        <DualActionButtons onNavigate={navigateSafe} className="pt-1" />
+      </header>
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-10">
       <div className="lg:col-span-5 xl:col-span-4 space-y-8 animate-slide-up print:hidden min-w-0">
         <div className="bg-white p-6 xl:p-7 rounded-[2rem] shadow-xl shadow-indigo-100/50 border border-slate-100 sticky top-8">
           <div className="flex items-center space-x-4 mb-8">
@@ -387,6 +414,7 @@ https://smartpeindia.app/lesson-planner`;
                 initial={{ opacity: 0, y: -10 }}
                 animate={{ opacity: 1, y: 0 }}
                 className={`p-4 rounded-xl border-2 flex flex-col space-y-3 ${
+                  error.type === 'auth' ? 'bg-[#0A1931] border-[#D4AF37] text-white' :
                   error.type === 'quota' ? 'bg-amber-50 border-amber-200 text-amber-900' :
                   error.type === 'key' ? 'bg-indigo-50 border-indigo-200 text-indigo-900' :
                   'bg-red-50 border-red-200 text-red-900'
@@ -394,14 +422,16 @@ https://smartpeindia.app/lesson-planner`;
               >
                 <div className="flex items-start space-x-3">
                   <div className="mt-0.5">
+                    {error.type === 'auth' && <KeyRound size={18} className="text-[#D4AF37]" />}
                     {error.type === 'network' && <WifiOff size={18} />}
                     {error.type === 'quota' && <ZapOff size={18} />}
                     {error.type === 'key' && <KeyRound size={18} />}
                     {(error.type === 'blocked' || error.type === 'generic') && <AlertCircle size={18} />}
                   </div>
                   <div>
-                    <h5 className="font-black text-[10px] uppercase tracking-widest mb-1">
-                      {error.type === 'network' ? 'Connection Error' :
+                    <h5 className={`font-black text-[10px] uppercase tracking-widest mb-1 ${error.type === 'auth' ? 'text-[#D4AF37]' : ''}`}>
+                      {error.type === 'auth' ? 'Sign In Required for Live AI' :
+                       error.type === 'network' ? 'Connection Error' :
                        error.type === 'quota' ? 'System Busy / Quota' :
                        error.type === 'key' ? 'License / API Issue' :
                        error.type === 'blocked' ? 'Content Blocked' : 'Intelligence Error'}
@@ -415,16 +445,25 @@ https://smartpeindia.app/lesson-planner`;
                 </div>
 
                 <div className="flex gap-2">
-                  <button 
-                    onClick={handleGenerate}
-                    className={`w-full py-2.5 rounded-lg font-black text-xs uppercase tracking-widest transition-all ${
-                      error.type === 'quota' ? 'bg-amber-900 text-white hover:bg-black' :
-                      error.type === 'key' ? 'bg-indigo-900 text-white hover:bg-indigo-800' :
-                      'bg-red-900 text-white hover:bg-black'
-                    }`}
-                  >
-                    Try Again
-                  </button>
+                  {error.type === 'auth' && onOpenAuth ? (
+                    <button 
+                      onClick={onOpenAuth}
+                      className="w-full py-2.5 rounded-lg font-black text-xs uppercase tracking-widest transition-all bg-[#D4AF37] text-[#0A1931] hover:bg-amber-400 cursor-pointer"
+                    >
+                      Sign In Free to Generate
+                    </button>
+                  ) : (
+                    <button 
+                      onClick={handleGenerate}
+                      className={`w-full py-2.5 rounded-lg font-black text-xs uppercase tracking-widest transition-all ${
+                        error.type === 'quota' ? 'bg-amber-900 text-white hover:bg-black' :
+                        error.type === 'key' ? 'bg-indigo-900 text-white hover:bg-indigo-800' :
+                        'bg-red-900 text-white hover:bg-black'
+                      }`}
+                    >
+                      Try Again
+                    </button>
+                  )}
                 </div>
               </motion.div>
             )}
@@ -476,7 +515,27 @@ https://smartpeindia.app/lesson-planner`;
                </motion.div>
              </div>
            ) : (
-             <div className="bg-white rounded-[2.5rem] p-12 shadow-sm border border-slate-100 animate-in fade-in slide-in-from-bottom-8 duration-700">
+             <div className="bg-white rounded-[2.5rem] p-6 sm:p-10 lg:p-12 shadow-sm border border-slate-100 animate-in fade-in slide-in-from-bottom-8 duration-700">
+               {plan.isFallbackPreview && (
+                 <div className="mb-6 p-4 rounded-2xl bg-[#0A1931] text-white border-2 border-[#D4AF37] flex flex-col sm:flex-row sm:items-center justify-between gap-3 print:hidden">
+                   <div>
+                     <p className="text-[11px] font-black uppercase tracking-wider text-[#D4AF37]">
+                       Instant Free CBSE Lesson Plan Ready
+                     </p>
+                     <p className="text-xs text-slate-200 mt-0.5">
+                       Sign in free to unlock live AI customization across Indian languages and cloud department saving.
+                     </p>
+                   </div>
+                   {onOpenAuth && (
+                     <button
+                       onClick={onOpenAuth}
+                       className="shrink-0 px-4 py-2 rounded-xl bg-[#D4AF37] text-[#0A1931] font-black text-xs uppercase tracking-wider hover:bg-amber-400 transition-colors cursor-pointer"
+                     >
+                       Sign In Free
+                     </button>
+                   )}
+                 </div>
+               )}
                <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center mb-10 pb-6 border-b border-slate-100 print:hidden gap-4">
                  <h2 className="text-2xl md:text-3xl font-black text-slate-800 uppercase tracking-tighter">Plan Preview</h2>
                  <div className="flex flex-wrap gap-2 md:gap-3">
@@ -507,7 +566,7 @@ https://smartpeindia.app/lesson-planner`;
                <div ref={contentRef} className="space-y-8 text-slate-900" id="print-area">
                   <div className="flex justify-between items-start border-b-2 border-slate-900 pb-6 mb-8">
                     <div>
-                      <h1 className="text-4xl font-black uppercase tracking-tighter mb-2">{sport}</h1>
+                      <h2 className="text-4xl font-black uppercase tracking-tighter mb-2">{sport}</h2>
                       <input 
                         className="text-xl text-slate-600 font-medium bg-transparent border-b border-transparent hover:border-slate-200 focus:border-indigo-500 outline-none w-full"
                         value={plan.topic}
@@ -772,6 +831,15 @@ https://smartpeindia.app/lesson-planner`;
           )}
         </AnimatePresence>
       </div>
+
+      <div className="print:hidden">
+        <PageEditorialGuide
+          guide={PAGE_EDITORIAL_GUIDES.planner}
+          onNavigate={navigateSafe}
+          showHeroHeader={false}
+        />
+      </div>
+    </div>
     );
   };
 

@@ -39,9 +39,9 @@ export const TestFieldTooltip: React.FC<TestFieldTooltipProps> = ({
         } else if (isSecondary) {
           return '30s Khelo India Standard / 60s CBSE Practical Cadence. Lie flat, knees at 140°, slide fingers across 10cm strip.';
         } else if (isMiddle) {
-          return '30s Time Limit (Official Khelo India Standard). Lie flat, knees at 140°, slide fingers across 10cm strip. Count reps in 30s.';
+          return '30s Time Limit (Khelo India Protocol). Lie flat, knees at 140°, slide fingers across 10cm strip. Count reps in 30s.';
         }
-        return '30s Time Limit (Official Khelo India Standard) or 60s CBSE Cadence. Lie flat, knees at 140°, slide fingers across 10cm strip.';
+        return '30s Time Limit (Khelo India Protocol) or 60s CBSE Cadence. Lie flat, knees at 140°, slide fingers across 10cm strip.';
       case 'plate_tapping':
         return '30s Time Limit. Rapid back-and-forth hand taps between two 20cm discs across center table.';
       case 'flamingo':

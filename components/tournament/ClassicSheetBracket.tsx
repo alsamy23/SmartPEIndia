@@ -174,7 +174,7 @@ export const ClassicSheetBracket: React.FC<ClassicSheetBracketProps> = ({
 📅 *Date:* ${startDate} | 👥 *Teams:* ${teamsList.length} | 🎯 *Byes:* ${byesCount}
 ⏰ *First Match:* ${startTime}
 
-Official CBSE / Federation Standard Draw.
+CBSE-Aligned / Federation Standard Draw.
 Generated via SmartPE India (smartpeindia.app).`;
     const url = `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`;
     safeOpenExternal(url, "Opening WhatsApp with tournament bracket draw!");
@@ -471,7 +471,7 @@ Generated via SmartPE India (smartpeindia.app).`;
 ⚽ *Sport:* ${sport} | 📍 *Venue:* ${venue}
 📅 *Date:* ${formattedDateTag || startDate} | ⏰ *Start:* ${startTime}
 👥 *Teams:* ${N} Teams | 🎯 *Byes:* ${byesCount} Byes
-Official CBSE / Federation standard draw.`;
+CBSE-Aligned / Federation standard draw.`;
 
       if (navigator.canShare && navigator.canShare({ files: [pdfFile] })) {
         toast.dismiss('classic-wa');
@@ -736,8 +736,8 @@ Official CBSE / Federation standard draw.`;
 
       {/* Footer Notes on Sheet */}
       <div className="mt-12 pt-4 border-t border-slate-300 flex flex-col md:flex-row justify-between items-center text-[10px] font-black text-slate-500 uppercase tracking-widest gap-2">
-        <span>Official Fixture Draw • CBSE & SGFI Standard Bye Allocation</span>
-        <span>Generated via SmartPE Tournament Studio</span>
+        <span>Fixture Draw &bull; CBSE &amp; SGFI Standard Bye Allocation</span>
+        <span>Generated via SmartPE India Tournament Studio</span>
       </div>
     </>
   );

@@ -435,6 +435,12 @@ export const offlineCacheService = {
       localStorage.removeItem('smartpe_academic_athletes_v1');
       localStorage.removeItem('smartpe_academic_assessments_v1');
       localStorage.removeItem('smartpe_academic_program');
+      localStorage.removeItem('smartpe_academy_athletes_v2');
+      localStorage.removeItem('smartpe_academy_evaluations_v2');
+      localStorage.removeItem('smartpe_academy_squads_v2');
+      localStorage.removeItem('smartpe_sports_academy_athletes');
+      localStorage.removeItem('smartpe_sports_academy_assessments');
+      localStorage.removeItem('smartpe_academic_coaching_program');
       localStorage.removeItem('smartpe_school_name');
       localStorage.removeItem('smartpe_school_logo');
 
@@ -466,6 +472,12 @@ export const offlineCacheService = {
       localStorage.removeItem('smartpe_academic_athletes_v1');
       localStorage.removeItem('smartpe_academic_assessments_v1');
       localStorage.removeItem('smartpe_academic_program');
+      localStorage.removeItem('smartpe_academy_athletes_v2');
+      localStorage.removeItem('smartpe_academy_evaluations_v2');
+      localStorage.removeItem('smartpe_academy_squads_v2');
+      localStorage.removeItem('smartpe_sports_academy_athletes');
+      localStorage.removeItem('smartpe_sports_academy_assessments');
+      localStorage.removeItem('smartpe_academic_coaching_program');
 
       const keysToRemove: string[] = [];
       for (let i = 0; i < localStorage.length; i++) {

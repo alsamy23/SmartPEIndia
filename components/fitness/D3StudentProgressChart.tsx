@@ -721,7 +721,7 @@ export const D3StudentProgressChart: React.FC<D3StudentProgressChartProps> = ({
             <span className="text-xs font-bold text-slate-400 normal-case hidden sm:inline">({student.name})</span>
           </h3>
           <p className="text-xs font-bold text-slate-500 mt-0.5">
-            Longitudinal visualization mapping student performance across academic terms against official CBSE benchmarks.
+            Longitudinal visualization mapping student performance across academic terms against CBSE-aligned benchmarks.
           </p>
         </div>
 

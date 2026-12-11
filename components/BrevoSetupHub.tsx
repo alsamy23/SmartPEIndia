@@ -432,7 +432,7 @@ EMAIL_PROVIDER=brevo`;
             </div>
             <h4 className="font-black text-slate-900 uppercase text-sm">Generate API Key (v3)</h4>
             <p className="text-xs text-slate-600 leading-relaxed font-medium">
-              Go to <strong>SMTP & API → API Keys</strong> (<a href="https://app.brevo.com/settings/keys/api" target="_blank" rel="noopener noreferrer" className="text-primary font-bold underline">direct link</a>). Click <strong>"Generate a new API key"</strong>, name it <em>Smart PE India</em>, and copy the key string (starts with <span className="font-mono font-bold">xkeysib-</span>).
+              Go to <strong>SMTP & API → API Keys</strong> (<a href="https://app.brevo.com/settings/keys/api" target="_blank" rel="noopener noreferrer" className="text-primary font-bold underline">direct link</a>). Click <strong>"Generate a new API key"</strong>, name it <em>SmartPE India</em>, and copy the key string (starts with <span className="font-mono font-bold">xkeysib-</span>).
             </p>
           </div>
 
@@ -470,10 +470,10 @@ EMAIL_PROVIDER=brevo`;
           </pre>
         </div>
 
-        {/* What Brevo Powers in Smart PE India */}
+        {/* What Brevo Powers in SmartPE India */}
         <div className="pt-6 border-t border-slate-200 space-y-4">
           <h4 className="text-base font-black uppercase text-slate-900">
-            Automations Powered by Brevo in Smart PE India:
+            Automations Powered by Brevo in SmartPE India:
           </h4>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div className="p-4 bg-slate-50 border border-slate-200 rounded-xl space-y-1">

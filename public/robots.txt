@@ -2,6 +2,9 @@
 User-agent: *
 Allow: /
 Disallow: /api/
+Disallow: /super-admin
+Disallow: /logs
+Disallow: /brand-welcome
 
 # Public assets & brand identity
 Allow: /favicon.ico
@@ -17,14 +20,8 @@ Allow: /logo.jpg
 Allow: /site.webmanifest
 Allow: /manifest.json
 
-# Public SEO Landing Pages
-Allow: /cbse-physical-education
-Allow: /khelo-india-fitness-assessment
-Allow: /ai-pe-lesson-planner
-Allow: /physical-education-assessment
-
 # Explicitly allow Googlebot-Image to index logos and brand favicons
 User-agent: Googlebot-Image
 Allow: /
 
-Sitemap: https://smartpeindia.app/sitemap.xml
+Sitemap: https://www.smartpeindia.app/sitemap.xml

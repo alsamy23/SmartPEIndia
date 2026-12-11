@@ -173,7 +173,7 @@ export const DataPrivacyTab: React.FC<DataPrivacyTabProps> = ({
     setSubmittingDeletion(true);
     try {
       const summary = await privacyAuditService.deletePersonalAccountData(
-        deletionReason || 'Educator chose to discontinue using SmartPE'
+        deletionReason || 'Educator chose to discontinue using SmartPE India'
       );
       setIsDeletionModalOpen(false);
       setDeletionConfirmText('');
@@ -223,7 +223,7 @@ export const DataPrivacyTab: React.FC<DataPrivacyTabProps> = ({
               <div className="font-black text-emerald-400 uppercase tracking-wider flex items-center gap-1.5">
                 <CheckCircle2 size={16} /> Zero Sale of Data
               </div>
-              <p className="text-[11px] text-slate-300 mt-1 font-medium">SmartPE never sells, leases, or trades student or school information.</p>
+              <p className="text-[11px] text-slate-300 mt-1 font-medium">SmartPE India never sells, leases, or trades student or school information.</p>
             </div>
 
             <div className="p-3 bg-white/5 border border-white/10 rounded-2xl">
@@ -298,7 +298,7 @@ export const DataPrivacyTab: React.FC<DataPrivacyTabProps> = ({
                 School Data Processing Agreement (DPA)
               </h4>
               <p className="text-xs text-slate-500 font-medium mt-1">
-                Formal legal agreement governing data fiduciary (School) and data processor (SmartPE) obligations, DPDP Act alignment, and student data safeguards.
+                Formal legal agreement governing data fiduciary (School) and data processor (SmartPE India) obligations, DPDP Act alignment, and student data safeguards.
               </p>
             </div>
 

@@ -20,7 +20,7 @@ import { sendAutomatedWelcomeEmail } from '../services/emailService.ts';
 import { academicCoachingCloudService, AcademicCoachingProgram } from '../services/academicCoachingCloudService.ts';
 import { PrivacyNoticeModal } from './privacy/PrivacyNoticeModal.tsx';
 import { userActivityService } from '../services/userActivityService.ts';
-import { reportAuthFailure, buildWhatsAppSupportUrl } from '../services/telemetryService.ts';
+import { reportAuthFailure } from '../services/telemetryService.ts';
 import { fitnessService } from '../services/fitnessService.ts';
 import { isBrandSuperAdmin } from '../types.ts';
 
@@ -846,14 +846,22 @@ const Auth: React.FC<AuthProps> = ({ onBack }) => {
                 <p className="text-rose-600 text-xs font-bold">{error}</p>
                 <div className="flex items-center justify-between pt-1 border-t border-rose-100">
                   <span className="text-[10px] text-slate-500 font-medium">Need help logging in?</span>
-                  <a
-                    href={buildWhatsAppSupportUrl('919443389025', undefined, `Hi SmartPE Support, I am unable to login with email ${email}. Error: ${error}`)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-[11px] font-black text-emerald-700 hover:text-emerald-800 flex items-center gap-1 uppercase tracking-wider"
+                  <button
+                    type="button"
+                    onClick={() => {
+                      window.dispatchEvent(
+                        new CustomEvent('smartpe:open_support', {
+                          detail: {
+                            tab: 'whatsapp',
+                            prefill: `Unable to sign in${email ? ` (${email})` : ''}. Error: ${error}`
+                          }
+                        })
+                      );
+                    }}
+                    className="text-[11px] font-black text-emerald-700 hover:text-emerald-800 flex items-center gap-1 uppercase tracking-wider cursor-pointer"
                   >
                     <span>WhatsApp Help →</span>
-                  </a>
+                  </button>
                 </div>
               </div>
             )}
@@ -867,11 +875,11 @@ const Auth: React.FC<AuthProps> = ({ onBack }) => {
                     <span>Privacy &amp; Data Protection Notice</span>
                   </div>
                   <p>
-                    SmartPE processes student names/identifiers, class/section, PE assessments, fitness results, sports performance records and progress reports solely to provide PE assessment, curriculum management and reporting services.
+                    SmartPE India processes student names/identifiers, class/section, PE assessments, fitness results, sports performance records and progress reports solely to provide PE assessment, curriculum management and reporting services.
                   </p>
                   <ul className="list-disc list-inside space-y-0.5 text-slate-500 font-semibold text-[10px]">
                     <li>Enter only information necessary for the intended educational purpose.</li>
-                    <li>SmartPE does <strong>not</strong> sell student data or use it for targeted advertising.</li>
+                    <li>SmartPE India does <strong>not</strong> sell student data or use it for targeted advertising.</li>
                     <li>You or your school admin can export or permanently delete workspace data anytime.</li>
                   </ul>
                 </div>
@@ -891,7 +899,7 @@ const Auth: React.FC<AuthProps> = ({ onBack }) => {
                 className="mt-0.5 w-4 h-4 rounded border-2 border-slate-400 text-indigo-600 focus:ring-indigo-500 cursor-pointer shrink-0"
               />
               <span className="text-xs font-bold text-slate-700 leading-snug">
-                I have read and agree to the SmartPE{' '}
+                I have read and agree to the SmartPE India{' '}
                 <button
                   type="button"
                   onClick={(e) => {

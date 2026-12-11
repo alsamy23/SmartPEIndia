@@ -370,10 +370,10 @@ const resolveDemoData = (test: KIFTTest): TestDemoData => {
   if (idLower.includes('plate') || nameLower.includes('tapping')) return TEST_DEMO_REGISTRY.plate_tapping;
 
   return {
-    title: `${test.name} Official CBSE Demonstration`,
+    title: `${test.name} CBSE-Aligned Demonstration`,
     youtubeId: 'IODxDxX7oi4',
     embedUrl: `https://www.youtube-nocookie.com/embed/IODxDxX7oi4?autoplay=1&rel=0&modestbranding=1`,
-    durationLabel: test.duration || 'Official CBSE Protocol',
+    durationLabel: test.duration || 'CBSE-Aligned Protocol',
     viewingAngle: 'Side Angle (Perpendicular View)',
     keyFormPoints: [
       'Execute movement through full anatomical range of motion.',
@@ -443,7 +443,7 @@ export const TestVideoModal: React.FC<TestVideoModalProps> = ({
             <div>
               <div className="flex flex-wrap items-center gap-2 mb-1">
                 <span className="px-2.5 py-0.5 bg-white/15 text-[#D4A017] rounded-full text-[10px] font-black uppercase tracking-wider border border-[#D4A017]/30">
-                  {categoryName || battery?.category || 'Official KIFT Demonstration'}
+                  {categoryName || battery?.category || 'KIFT Protocol Demonstration'}
                 </span>
                 <span className="px-2.5 py-0.5 bg-emerald-500/20 text-emerald-300 rounded-full text-[10px] font-black uppercase tracking-wider flex items-center gap-1 border border-emerald-400/30">
                   <Clock size={11} />

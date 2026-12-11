@@ -6,8 +6,15 @@ import { FitnessAssessment } from '../types.ts';
 import { getDescriptiveFieldInfo } from '../utils/bmiUtils.ts';
 import { safeOpenExternal } from '../utils/safeBrowser.ts';
 import { trackEvent } from '../services/analytics.ts';
+import { PageEditorialGuide } from './seo/PageEditorialGuide.tsx';
+import { PAGE_EDITORIAL_GUIDES } from './seo/pageGuidesData.ts';
+import { DualActionButtons } from './SiteNavigation.tsx';
 
-const KheloIndia: React.FC = () => {
+interface KheloIndiaProps {
+  onNavigate?: (tab: any) => void;
+}
+
+const KheloIndia: React.FC<KheloIndiaProps> = ({ onNavigate }) => {
   const [age, setAge] = useState('12');
   const [gender, setGender] = useState('Male');
   const [loading, setLoading] = useState(false);
@@ -86,8 +93,8 @@ const KheloIndia: React.FC = () => {
   const handleShareWhatsApp = () => {
     const categoryLabel = `Age ${age} (${gender === 'Male' ? 'Boy' : 'Girl'})`;
     const text = result
-      ? `🏃 *KHELO INDIA FITNESS BENCHMARK*\n📊 *Category:* ${categoryLabel}\n🏅 *Tests Evaluated:* ${result.tests?.length || 0} SAI Battery Tests\n\nCheck Khelo India percentiles & CBSE fitness ratings for free:\nhttps://smartpeindia.app/khelo-india`
-      : `🏃 *FREE KHELO INDIA FITNESS CALCULATOR*\nInstant percentile & medal ratings for school PE teachers (50m/30m/25m sprint, 600m run, sit & reach, curl-ups & push-ups).\n\nTry it on SmartPE India:\nhttps://smartpeindia.app/khelo-india`;
+      ? `🏃 *KHELO INDIA FITNESS BENCHMARK*\n📊 *Category:* ${categoryLabel}\n🏅 *Tests Evaluated:* ${result.tests?.length || 0} SAI Battery Tests\n\nCheck Khelo India percentiles & CBSE fitness ratings for free:\nhttps://www.smartpeindia.app/khelo-india`
+      : `🏃 *FREE KHELO INDIA FITNESS CALCULATOR*\nInstant percentile & medal ratings for school PE teachers (50m/30m/25m sprint, 600m run, sit & reach, curl-ups & push-ups).\n\nTry it on SmartPE India:\nhttps://www.smartpeindia.app/khelo-india`;
     trackEvent('resource_shared', {
       resource_type: 'Khelo India Calculator',
       channel: 'WhatsApp'
@@ -96,27 +103,34 @@ const KheloIndia: React.FC = () => {
     safeOpenExternal(waUrl, "Opening WhatsApp to share Khelo India Calculator!");
   };
 
+  const navigateSafe = onNavigate || (() => {});
+
   return (
-    <div className="space-y-8 animate-in fade-in pb-20">
-      <div className="bg-gradient-to-r from-orange-500 to-orange-600 rounded-[2.5rem] p-10 text-white shadow-xl relative overflow-hidden">
-        <div className="relative z-10 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div>
-            <h2 className="text-4xl font-black mb-4 uppercase tracking-tighter">Khelo India Assessment</h2>
-            <p className="text-orange-100 max-w-xl text-lg font-medium leading-relaxed">
-              Instant percentile calculations and medal criteria based on the official National Fitness Protocols and CBSE metrics.
+    <div className="space-y-8 animate-in fade-in pb-12">
+      <header className="bg-[#0A1931] rounded-2xl p-6 sm:p-8 lg:p-10 text-white border-2 border-[#D4AF37] relative overflow-hidden">
+        <div className="relative z-10 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
+          <div className="space-y-3 max-w-3xl">
+            <p className="text-xs font-extrabold uppercase tracking-wider text-[#D4AF37]">
+              SmartPE India · PLAN SMARTER. TEACH BETTER. · Your Digital PE Department
             </p>
+            <h1 className="text-2xl sm:text-3xl lg:text-4xl font-black font-display tracking-tight text-white">
+              Khelo India Fitness Calculator - BMI, 50m, 600m
+            </h1>
+            <p className="text-slate-200 text-sm sm:text-base font-medium leading-relaxed">
+              Instant percentile calculations and SAI fitness band ratings for BMI, 50m/30m/25m sprint, 600m run/walk, Sit &amp; Reach, Curl-Ups, and Push-Ups.
+            </p>
+            <DualActionButtons onNavigate={navigateSafe} className="pt-1" />
           </div>
           <button
             type="button"
             onClick={handleShareWhatsApp}
-            className="self-start sm:self-center px-4 py-2.5 bg-[#25D366] hover:bg-[#20bd5a] text-white rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-2 shadow-lg transition-all active:scale-95 shrink-0 cursor-pointer"
+            className="self-start lg:self-center min-h-[44px] px-4 py-2.5 bg-[#D4AF37] hover:bg-[#c5a02e] text-[#0A1931] rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-2 transition-all shrink-0 cursor-pointer"
           >
             <Share2 size={15} />
             <span>Share on WhatsApp</span>
           </button>
         </div>
-        <Trophy className="absolute right-[-20px] bottom-[-40px] w-64 h-64 text-white/10 rotate-12" />
-      </div>
+      </header>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
         <div className="lg:col-span-4 space-y-6">
@@ -295,6 +309,12 @@ const KheloIndia: React.FC = () => {
           )}
         </div>
       </div>
+
+      <PageEditorialGuide
+        guide={PAGE_EDITORIAL_GUIDES.khelo}
+        onNavigate={navigateSafe}
+        showHeroHeader={false}
+      />
     </div>
   );
 };

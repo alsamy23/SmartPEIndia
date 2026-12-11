@@ -349,9 +349,9 @@ export const KIFT_BATTERIES: KIFTBattery[] = [
         name: 'Sit-Ups / Partial Curl-Ups', 
         unit: 'count', 
         description: 'Abdominal core muscle strength & endurance for Middle School (Class 6-8).',
-        duration: '30 Seconds (Official KIFT)',
+        duration: '30 Seconds (KIFT Protocol)',
         equipment: ['Exercise Mat', '10cm Measuring Strip / Tape', 'Stopwatch'],
-        scoringGuide: 'Enter total valid repetitions completed in 30 seconds (Official Khelo India Standard).',
+        scoringGuide: 'Enter total valid repetitions completed in 30 seconds (Khelo India Protocol).',
         protocol: 'Student lies flat on back with knees bent at 140 degrees, feet flat on floor. Arms extended at sides touching measuring strip. On whistle, curl upper body until fingers slide across 10cm measuring strip. Lower down until head touches mat. Record total valid repetitions completed in 30 seconds.'
       }
     ]
@@ -388,8 +388,8 @@ export const KIFT_BATTERIES: KIFTBattery[] = [
         description: 'Abdominal core muscle strength & endurance for Secondary School (Class 9-10).',
         duration: '30s (KIFT) / 60s (CBSE)',
         equipment: ['Exercise Mat', 'Measuring Strip (10cm wide)', 'Stopwatch'],
-        scoringGuide: 'Enter total valid curl-up repetitions completed. (Official Khelo India standard: 30 seconds; CBSE 60s cadence supported).',
-        protocol: 'Student lies flat on back with knees bent at 140 degrees, feet flat on floor. Arms extended at sides touching measuring strip. Curl upper body until fingers slide across 10cm strip. Lower down until head touches mat. Record valid repetitions in 30s (Official Khelo India) or 60s (CBSE Practical Cadence).'
+        scoringGuide: 'Enter total valid curl-up repetitions completed. (Khelo India protocol: 30 seconds; CBSE 60s cadence supported).',
+        protocol: 'Student lies flat on back with knees bent at 140 degrees, feet flat on floor. Arms extended at sides touching measuring strip. Curl upper body until fingers slide across 10cm strip. Lower down until head touches mat. Record valid repetitions in 30s (Khelo India Protocol) or 60s (CBSE Practical Cadence).'
       },
       { 
         id: 'sit_reach', 

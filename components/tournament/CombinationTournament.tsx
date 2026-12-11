@@ -1,8 +1,9 @@
 import React, { useEffect, useState, useMemo, useRef } from 'react';
-import { 
-  Layers, Trophy, RefreshCw, Calendar, Clock, Printer, 
+import {
+  Layers, Trophy, Clock, Printer,
   Share2, FileText, Sparkles, CheckCircle2,
-  Users, AlertCircle, Download, FileSpreadsheet, Image as ImageIcon, Save
+  Users, Download, FileSpreadsheet, Image as ImageIcon, Save,
+  ChevronDown, ChevronUp, Info, SlidersHorizontal
 } from 'lucide-react';
 import { toPng } from 'html-to-image';
 import { User as FirebaseUser } from 'firebase/auth';
@@ -13,6 +14,7 @@ import LiveTournamentControlBar from './LiveTournamentControlBar.tsx';
 import {
   LiveTournament,
   LiveTournamentMatch,
+  computeLiveRoundRobinStandings,
   extractAvailableCourts,
   resolveCombinationLiveMatches,
   stripSeedPrefix
@@ -29,11 +31,13 @@ import {
 } from '../../services/tournamentLiveService.ts';
 import { safeOpenExternal, downloadBlobFile } from '../../utils/safeBrowser.ts';
 import {
+  CombinationPoolSelection,
   TournamentPdfConfig,
+  buildPoolsAndStandings,
   exportTournamentToCsv,
   formatDisplayDate,
-  getCourtLabel,
-  inferCourtPrefix
+  getRecommendedCombinationPoolCount,
+  resolveCombinationPoolCount
 } from './tournamentDrawEngine.ts';
 import { buildTournamentVectorPdf } from './TournamentVectorPdf.ts';
 
@@ -57,7 +61,11 @@ interface CombinationTournamentProps {
   setNumTeams: (val: number) => void;
   teamsList: string[];
   setTeamsList: React.Dispatch<React.SetStateAction<string[]>>;
+  poolCountMode?: CombinationPoolSelection;
+  setPoolCountMode?: (val: CombinationPoolSelection) => void;
 }
+
+const POOL_SIZE_PRESETS = [8, 10, 12, 16, 24];
 
 export const CombinationTournament: React.FC<CombinationTournamentProps> = ({
   user = null,
@@ -68,23 +76,28 @@ export const CombinationTournament: React.FC<CombinationTournamentProps> = ({
   venue = 'School Main Sports Ground',
   courtsCount = 2,
   tournamentName,
-  setTournamentName,
   subTitle,
-  setSubTitle,
   category,
-  setCategory,
   startDate,
-  setStartDate,
   numTeams,
   setNumTeams,
   teamsList,
-  setTeamsList
+  setTeamsList,
+  poolCountMode: controlledPoolCountMode,
+  setPoolCountMode: setControlledPoolCountMode
 }) => {
   const [combType, setCombType] = useState<'league-knockout' | 'knockout-league'>('league-knockout');
   const [localSport, setLocalSport] = useState<string>('Football');
   const sport = controlledSport ?? localSport;
-  const setSport = setControlledSport ?? setLocalSport;
+  void setControlledSport;
+  void setLocalSport;
+
+  const [localPoolCountMode, setLocalPoolCountMode] = useState<CombinationPoolSelection>('auto');
+  const poolCountMode = controlledPoolCountMode ?? localPoolCountMode;
+  const setPoolCountMode = setControlledPoolCountMode ?? setLocalPoolCountMode;
+
   const [startTime, setStartTime] = useState('08:30');
+  const [showTeamEditor, setShowTeamEditor] = useState(false);
   const [isPrintModalOpen, setIsPrintModalOpen] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
   const captureRef = useRef<HTMLDivElement>(null);
@@ -158,36 +171,148 @@ export const CombinationTournament: React.FC<CombinationTournamentProps> = ({
     }
   };
 
-  // Divide teams into 4 pools (Pool A, B, C, D)
-  const pools = useMemo(() => {
-    const pA: string[] = [];
-    const pB: string[] = [];
-    const pC: string[] = [];
-    const pD: string[] = [];
-    
-    teamsList.forEach((team, idx) => {
-      const rem = idx % 4;
-      if (rem === 0) pA.push(team);
-      else if (rem === 1) pB.push(team);
-      else if (rem === 2) pC.push(team);
-      else pD.push(team);
+  // Team roster & group division helpers
+  const recommendedPoolCount = useMemo(
+    () => getRecommendedCombinationPoolCount(teamsList.length),
+    [teamsList.length]
+  );
+
+  const effectivePoolCount = useMemo(
+    () => resolveCombinationPoolCount(teamsList.length, poolCountMode),
+    [teamsList.length, poolCountMode]
+  );
+
+  const handleNumTeamsChange = (rawCount: number) => {
+    const clean = Math.max(2, Math.min(64, Math.floor(Number.isFinite(rawCount) ? rawCount : 8)));
+    setNumTeams(clean);
+    setTeamsList((prev) => {
+      const next = [...prev];
+      if (clean > next.length) {
+        for (let i = next.length; i < clean; i++) {
+          next.push(`Team ${i + 1}`);
+        }
+      } else {
+        next.length = clean;
+      }
+      return next;
     });
+  };
 
-    return [
-      { name: 'Pool A (Zone 1)', teams: pA },
-      { name: 'Pool B (Zone 2)', teams: pB },
-      { name: 'Pool C (Zone 3)', teams: pC },
-      { name: 'Pool D (Zone 4)', teams: pD }
-    ];
-  }, [teamsList]);
+  const handleTeamNameChange = (idx: number, val: string) => {
+    setTeamsList((prev) => {
+      const next = [...prev];
+      next[idx] = val;
+      return next;
+    });
+  };
 
-  // Generate round-robin match fixtures for each pool
+  // Master Stage 1 + Stage 2 generation from shared tournamentDrawEngine (1:1 parity with PDF, Print & CSV)
+  const drawBundle = useMemo(() => {
+    return buildPoolsAndStandings({
+      organizationName: getSchoolName(),
+      tournamentName,
+      subTitle,
+      sport,
+      category,
+      venue,
+      startDate,
+      startTime,
+      format: 'combination',
+      paperSize: 'A4',
+      viewMode: 'round-robin-pools',
+      teamsList,
+      courtsCount,
+      poolCount: effectivePoolCount,
+      matchDurationMins: 35,
+      restGapMins: 10
+    });
+  }, [tournamentName, subTitle, sport, category, venue, startDate, startTime, teamsList, courtsCount, effectivePoolCount]);
+
+  // Flatten chronological Stage 1 pool matches with local score overlays
   const poolMatches = useMemo(() => {
+    const all = drawBundle.pools.flatMap((pool, poolIdx) =>
+      pool.matches.map((m) => {
+        const docId = `m_pool_${m.id}`;
+        const saved = localScores[docId];
+        const s1 = saved?.score1 ?? null;
+        const s2 = saved?.score2 ?? null;
+        return {
+          id: m.id,
+          docId,
+          poolName: pool.poolName,
+          zoneLabel: drawBundle.pools.length === 1 ? 'Single Group' : `${pool.poolName} (Zone ${poolIdx + 1})`,
+          roundNumber: m.roundNumber || 1,
+          matchId: m.matchCode,
+          team1: m.team1,
+          team2: m.team2,
+          time: m.time,
+          court: m.court,
+          score1: s1,
+          score2: s2,
+          completed: s1 !== null && s2 !== null
+        };
+      })
+    );
+    return all.sort((a, b) => a.id - b.id);
+  }, [drawBundle.pools, localScores]);
+
+  // Stage 1 Pool Cards with live computed standings inside each group
+  const pools = useMemo(() => {
+    return drawBundle.pools.map((pool, poolIdx) => {
+      const groupMatches = poolMatches.filter((m) => m.poolName === pool.poolName);
+      const syntheticMatches: LiveTournamentMatch[] = groupMatches.map((m, idx) => ({
+        id: m.docId,
+        tournamentId: liveTournamentId || 'local',
+        matchNumber: m.id,
+        matchCode: m.matchId,
+        stage: m.poolName,
+        poolName: m.poolName,
+        roundIndex: m.roundNumber - 1,
+        roundNumber: m.roundNumber,
+        matchIndexInRound: idx,
+        team1: m.team1,
+        team2: m.team2,
+        date: startDate,
+        time: m.time,
+        court: m.court,
+        score1: m.score1,
+        score2: m.score2,
+        winner:
+          m.completed && m.score1 !== null && m.score2 !== null
+            ? m.score1 > m.score2
+              ? m.team1
+              : m.score2 > m.score1
+              ? m.team2
+              : null
+            : null,
+        loser: null,
+        status: m.completed ? ('completed' as const) : ('upcoming' as const),
+        updatedAt: ''
+      }));
+      const liveStandings = computeLiveRoundRobinStandings(pool.teams, syntheticMatches, 3, 1, 0);
+      const anyMatchPlayed = groupMatches.some((m) => m.completed);
+      return {
+        shortLabel: pool.poolName,
+        name: drawBundle.pools.length === 1 ? 'Pool A (Single Group)' : `${pool.poolName} (Zone ${poolIdx + 1})`,
+        teams: pool.teams,
+        standings: liveStandings,
+        anyMatchPlayed,
+        matchesCount: groupMatches.length
+      };
+    });
+  }, [drawBundle.pools, poolMatches, liveTournamentId, startDate]);
+
+  // Base Playoff Stage Matches derived dynamically from drawBundle.playoffTree
+  const basePlayoffMatches = useMemo(() => {
+    const tree = drawBundle.playoffTree;
+    if (!tree) return [];
     const list: Array<{
       id: number;
       docId: string;
-      poolName: string;
-      matchId: string;
+      roundIndex: number;
+      matchIndexInRound: number;
+      roundName: string;
+      name: string;
       team1: string;
       team2: string;
       time: string;
@@ -196,65 +321,33 @@ export const CombinationTournament: React.FC<CombinationTournamentProps> = ({
       score2: number | null;
       completed: boolean;
     }> = [];
-    let counter = 1;
-    const courtPrefix = inferCourtPrefix(sport);
 
-    pools.forEach((pool) => {
-      const ts = pool.teams;
-      for (let i = 0; i < ts.length; i++) {
-        for (let j = i + 1; j < ts.length; j++) {
-          const idNum = counter++;
-          const docId = `m_pool_${idNum}`;
-          const saved = localScores[docId];
-          const s1 = saved?.score1 ?? null;
-          const s2 = saved?.score2 ?? null;
-          list.push({
-            id: idNum,
-            docId,
-            poolName: pool.name,
-            matchId: `M${idNum}`,
-            team1: ts[i],
-            team2: ts[j],
-            time: `${8 + Math.floor((idNum * 35) / 60)}:${String((idNum * 35) % 60).padStart(2, '0')} AM`,
-            court: getCourtLabel(idNum - 1, courtsCount, courtPrefix),
-            score1: s1,
-            score2: s2,
-            completed: s1 !== null && s2 !== null
-          });
-        }
-      }
+    tree.rounds.forEach((round) => {
+      round.matches.forEach((m) => {
+        if (m.isBye) return;
+        const docId = `m_${m.matchCode}`;
+        const saved = localScores[docId];
+        const s1 = saved?.score1 ?? null;
+        const s2 = saved?.score2 ?? null;
+        list.push({
+          id: m.id,
+          docId,
+          roundIndex: round.roundIndex + 1,
+          matchIndexInRound: m.matchIndexInRound,
+          roundName: m.stage || round.roundName,
+          name: m.matchCode,
+          team1: m.team1,
+          team2: m.team2,
+          time: m.time,
+          court: m.court,
+          score1: s1,
+          score2: s2,
+          completed: s1 !== null && s2 !== null
+        });
+      });
     });
-
     return list;
-  }, [pools, sport, courtsCount, localScores]);
-
-  // Base Playoff Stage Matches (Quarter-Finals, Semi-Finals, Championship Final)
-  const basePlayoffMatches = useMemo(() => {
-    const courtPrefix = inferCourtPrefix(sport);
-    const defs = [
-      { id: 901, roundIndex: 1, matchIndexInRound: 0, roundName: 'Quarter-Finals', name: 'QF-1', team1: 'Winner Pool A', team2: 'Runner-up Pool B', time: '02:00 PM' },
-      { id: 902, roundIndex: 1, matchIndexInRound: 1, roundName: 'Quarter-Finals', name: 'QF-2', team1: 'Winner Pool C', team2: 'Runner-up Pool D', time: '02:45 PM' },
-      { id: 903, roundIndex: 1, matchIndexInRound: 2, roundName: 'Quarter-Finals', name: 'QF-3', team1: 'Winner Pool B', team2: 'Runner-up Pool A', time: '03:30 PM' },
-      { id: 904, roundIndex: 1, matchIndexInRound: 3, roundName: 'Quarter-Finals', name: 'QF-4', team1: 'Winner Pool D', team2: 'Runner-up Pool C', time: '04:15 PM' },
-      { id: 905, roundIndex: 2, matchIndexInRound: 0, roundName: 'Semi-Finals', name: 'SF-1', team1: 'Winner QF-1', team2: 'Winner QF-2', time: '05:00 PM' },
-      { id: 906, roundIndex: 2, matchIndexInRound: 1, roundName: 'Semi-Finals', name: 'SF-2', team1: 'Winner QF-3', team2: 'Winner QF-4', time: '05:45 PM' },
-      { id: 907, roundIndex: 3, matchIndexInRound: 0, roundName: 'Championship Final', name: 'FINAL', team1: 'Winner SF-1', team2: 'Winner SF-2', time: '06:45 PM' }
-    ];
-    return defs.map((d, idx) => {
-      const docId = `m_${d.name}`;
-      const saved = localScores[docId];
-      const s1 = saved?.score1 ?? null;
-      const s2 = saved?.score2 ?? null;
-      return {
-        ...d,
-        docId,
-        court: getCourtLabel(idx, courtsCount, courtPrefix),
-        score1: s1,
-        score2: s2,
-        completed: s1 !== null && s2 !== null
-      };
-    });
-  }, [sport, courtsCount, localScores]);
+  }, [drawBundle.playoffTree, localScores]);
 
   // Resolved playoff teams (auto-populated whenever pool or QF/SF matches finish!)
   const playoffMatches = useMemo(() => {
@@ -276,7 +369,14 @@ export const CombinationTournament: React.FC<CombinationTournamentProps> = ({
         court: m.court,
         score1: m.score1,
         score2: m.score2,
-        winner: m.completed && m.score1 !== null && m.score2 !== null ? (m.score1 > m.score2 ? m.team1 : m.score2 > m.score1 ? m.team2 : null) : null,
+        winner:
+          m.completed && m.score1 !== null && m.score2 !== null
+            ? m.score1 > m.score2
+              ? m.team1
+              : m.score2 > m.score1
+              ? m.team2
+              : null
+            : null,
         loser: null,
         status: m.completed ? ('completed' as const) : ('upcoming' as const),
         updatedAt: ''
@@ -317,6 +417,53 @@ export const CombinationTournament: React.FC<CombinationTournamentProps> = ({
     });
   }, [poolMatches, basePlayoffMatches, liveTournamentId, startDate]);
 
+  // Group Stage 2 matches dynamically by round column
+  const playoffColumns = useMemo(() => {
+    const byRound = new Map<number, {
+      roundIndex: number;
+      roundName: string;
+      isFinal: boolean;
+      matches: typeof playoffMatches;
+      byeAdvances: string[];
+    }>();
+
+    playoffMatches.forEach((pm) => {
+      const existing = byRound.get(pm.roundIndex);
+      if (existing) {
+        existing.matches.push(pm);
+      } else {
+        byRound.set(pm.roundIndex, {
+          roundIndex: pm.roundIndex,
+          roundName: pm.roundName,
+          isFinal: pm.name === 'FINAL' || pm.roundName.toLowerCase().includes('final') && !pm.roundName.toLowerCase().includes('semi') && !pm.roundName.toLowerCase().includes('quarter'),
+          matches: [pm],
+          byeAdvances: []
+        });
+      }
+    });
+
+    // Attach R1 Bye info when poolCount === 3
+    if (drawBundle.playoffTree) {
+      drawBundle.playoffTree.rounds.forEach((r) => {
+        const col = byRound.get(r.roundIndex + 1);
+        if (!col) return;
+        const byes = r.matches
+          .filter((m) => m.isBye && m.advancesTeam)
+          .map((m) => m.advancesTeam as string);
+        if (byes.length > 0) {
+          col.byeAdvances = byes;
+        }
+      });
+    }
+
+    return Array.from(byRound.values()).sort((a, b) => a.roundIndex - b.roundIndex);
+  }, [playoffMatches, drawBundle.playoffTree]);
+
+  const playoffSequenceLabel = useMemo(() => {
+    if (playoffColumns.length === 0) return 'Championship Final';
+    return playoffColumns.map((c) => c.roundName).join(' → ');
+  }, [playoffColumns]);
+
   const availableLiveCourts = useMemo(() => {
     if (liveMatches.length > 0) {
       return extractAvailableCourts(liveMatches, courtsCount);
@@ -328,14 +475,21 @@ export const CombinationTournament: React.FC<CombinationTournamentProps> = ({
 
   const [selectedPoolFilter, setSelectedPoolFilter] = useState<string>('all');
 
+  // Reset pool filter if pool count shrinks and selected pool no longer exists
+  useEffect(() => {
+    if (selectedPoolFilter === 'all') return;
+    const stillExists = pools.some(
+      (p) => p.shortLabel.toLowerCase() === selectedPoolFilter.toLowerCase()
+    );
+    if (!stillExists) {
+      setSelectedPoolFilter('all');
+    }
+  }, [pools, selectedPoolFilter]);
+
   const filteredPoolMatches = useMemo(() => {
     if (selectedPoolFilter === 'all') return poolMatches;
-    return poolMatches.filter(m => m.poolName.toLowerCase().includes(selectedPoolFilter.toLowerCase()));
+    return poolMatches.filter((m) => m.poolName.toLowerCase() === selectedPoolFilter.toLowerCase());
   }, [poolMatches, selectedPoolFilter]);
-
-  const qfMatches = useMemo(() => playoffMatches.filter(m => m.roundName === 'Quarter-Finals'), [playoffMatches]);
-  const sfMatches = useMemo(() => playoffMatches.filter(m => m.roundName === 'Semi-Finals'), [playoffMatches]);
-  const finalMatch = useMemo(() => playoffMatches.find(m => m.roundName === 'Championship Final'), [playoffMatches]);
 
   const handlePublishOrSyncLive = async (forceCreateNew = false): Promise<boolean> => {
     if (!user) {
@@ -529,15 +683,36 @@ export const CombinationTournament: React.FC<CombinationTournamentProps> = ({
     viewMode: 'round-robin-pools',
     teamsList,
     courtsCount,
-    existingMatches: poolMatches.map((m) => ({
-      name: m.matchId,
-      roundName: m.poolName,
-      poolName: m.poolName,
-      team1: m.team1,
-      team2: m.team2,
-      date: startDate,
-      time: m.time
-    }))
+    poolCount: effectivePoolCount,
+    matchDurationMins: 35,
+    restGapMins: 10,
+    existingMatches: [
+      ...poolMatches.map((m) => ({
+        name: m.matchId,
+        roundName: m.poolName,
+        poolName: m.poolName,
+        team1: m.team1,
+        team2: m.team2,
+        date: startDate,
+        time: m.time,
+        court: m.court,
+        score1: m.score1,
+        score2: m.score2,
+        completed: m.completed
+      })),
+      ...playoffMatches.map((pm) => ({
+        name: pm.name,
+        roundName: pm.roundName,
+        team1: pm.resolvedTeam1,
+        team2: pm.resolvedTeam2,
+        date: startDate,
+        time: pm.time,
+        court: pm.court,
+        score1: pm.score1,
+        score2: pm.score2,
+        completed: pm.completed
+      }))
+    ]
   });
 
   const handleDownloadPdf = () => {
@@ -613,7 +788,7 @@ export const CombinationTournament: React.FC<CombinationTournamentProps> = ({
       const matchRows = poolMatches
         .map(
           (m) =>
-            `<tr><td>${esc(m.matchId)}</td><td>${esc(m.poolName)}</td><td>${esc(m.time)}</td><td><b>${esc(m.team1)}</b></td><td>vs</td><td><b>${esc(m.team2)}</b></td></tr>`
+            `<tr><td>${esc(m.matchId)}</td><td>${esc(m.poolName)}</td><td>${esc(m.time)}</td><td>${esc(m.court)}</td><td><b>${esc(m.team1)}</b></td><td>vs</td><td><b>${esc(m.team2)}</b></td></tr>`
         )
         .join('');
       const playoffRows = playoffMatches
@@ -622,7 +797,7 @@ export const CombinationTournament: React.FC<CombinationTournamentProps> = ({
             `<tr><td><b>${esc(pm.name)}</b></td><td>${esc(pm.roundName)}</td><td>${esc(pm.time)}</td><td>${esc(pm.resolvedTeam1)}</td><td>vs</td><td>${esc(pm.resolvedTeam2)}</td></tr>`
         )
         .join('');
-      const html = `<!DOCTYPE html><html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"/><title>${esc(tournamentName)}</title><style>body{font-family:Calibri,Arial,sans-serif;color:#0f172a;padding:18px;}h1{color:#0D2B52;font-size:20px;margin-bottom:4px;}table{width:100%;border-collapse:collapse;margin:12px 0;font-size:11px;}th{background:#0D2B52;color:#fff;padding:6px;border:1px solid #cbd5e1;text-align:left;}td{padding:6px;border:1px solid #cbd5e1;}</style></head><body><h1>${esc(tournamentName)} (${esc(category)})</h1><p>${esc(getSchoolName())} | ${esc(sport)} | ${esc(venue)} | ${esc(formatDisplayDate(startDate))}</p><h3>Stage 1: Pool Division</h3>${poolHtml}<h3>Intra-Pool Schedule</h3><table><thead><tr><th>Match</th><th>Pool</th><th>Time</th><th>Team 1</th><th></th><th>Team 2</th></tr></thead><tbody>${matchRows}</tbody></table><h3>Stage 2: Playoff Bracket</h3><table><thead><tr><th>Code</th><th>Stage</th><th>Time</th><th>Team 1</th><th></th><th>Team 2</th></tr></thead><tbody>${playoffRows}</tbody></table></body></html>`;
+      const html = `<!DOCTYPE html><html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"/><title>${esc(tournamentName)}</title><style>body{font-family:Calibri,Arial,sans-serif;color:#0f172a;padding:18px;}h1{color:#0D2B52;font-size:20px;margin-bottom:4px;}table{width:100%;border-collapse:collapse;margin:12px 0;font-size:11px;}th{background:#0D2B52;color:#fff;padding:6px;border:1px solid #cbd5e1;text-align:left;}td{padding:6px;border:1px solid #cbd5e1;}</style></head><body><h1>${esc(tournamentName)} (${esc(category)})</h1><p>${esc(getSchoolName())} | ${esc(sport)} | ${esc(venue)} | ${esc(formatDisplayDate(startDate))} | ${effectivePoolCount} ${effectivePoolCount === 1 ? 'Group' : 'Groups'}</p><h3>Stage 1: Pool Division (${effectivePoolCount} ${effectivePoolCount === 1 ? 'Group' : 'Pools'})</h3>${poolHtml}<h3>Intra-Pool Schedule</h3><table><thead><tr><th>Match</th><th>Pool</th><th>Time</th><th>Court</th><th>Team 1</th><th></th><th>Team 2</th></tr></thead><tbody>${matchRows}</tbody></table><h3>Stage 2: Playoff Bracket (${esc(playoffSequenceLabel)})</h3><table><thead><tr><th>Code</th><th>Stage</th><th>Time</th><th>Team 1</th><th></th><th>Team 2</th></tr></thead><tbody>${playoffRows}</tbody></table></body></html>`;
       const blob = new Blob(['\ufeff', html], { type: 'application/msword' });
       const safeName = (tournamentName || 'Combination').replace(/[^a-z0-9]+/gi, '_');
       downloadBlobFile(blob, `${safeName}_Combination.doc`);
@@ -637,18 +812,92 @@ export const CombinationTournament: React.FC<CombinationTournamentProps> = ({
     const liveShareLine = liveTournament
       ? `\n\n🔴 *LIVE SCORES & PLAYOFF LINK:*\n${buildLiveShareUrl(liveTournament.id)}`
       : '';
-    const text = 
+    const poolLabelSummary = pools.map((p) => p.shortLabel).join(', ');
+    const text =
 `🏆 *COMBINATION TOURNAMENT FIXTURES (${combType === 'league-knockout' ? 'League-cum-Knockout' : 'Knockout-cum-League'})*
 📌 *Tournament:* ${tournamentName} (${category})
 ⚽ *Sport:* ${sport} | 📅 *Date:* ${startDate}
-👥 *Teams:* ${teamsList.length} divided into 4 Pools (Pool A, B, C, D)
+👥 *Teams:* ${teamsList.length} divided into ${effectivePoolCount} ${effectivePoolCount === 1 ? 'Group' : 'Pools'} (${poolLabelSummary})
 🎯 *Stage 1:* Intra-pool Round Robin League (${poolMatches.length} matches)
-🏅 *Stage 2:* Knockout Quarter-Finals, Semi-Finals & Championship Final
-Official CBSE PE Unit 1 format.${liveShareLine}`;
+🏅 *Stage 2:* Knockout (${playoffSequenceLabel})
+CBSE-aligned PE Unit 1 format.${liveShareLine}`;
 
     const url = `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`;
-    safeOpenExternal(url, "Opening WhatsApp with combination fixtures summary!");
+    safeOpenExternal(url, 'Opening WhatsApp with combination fixtures summary!');
   };
+
+  const poolSizesText = useMemo(() => {
+    if (pools.length === 0) return '0';
+    const sizes = pools.map((p) => p.teams.length);
+    const minS = Math.min(...sizes);
+    const maxS = Math.max(...sizes);
+    return minS === maxS ? `${minS} teams/pool` : `${minS}–${maxS} teams/pool`;
+  }, [pools]);
+
+  const poolGridClass =
+    pools.length === 1
+      ? 'sm:grid sm:grid-cols-1 max-w-xl'
+      : pools.length === 2
+      ? 'sm:grid sm:grid-cols-2'
+      : pools.length === 3
+      ? 'sm:grid sm:grid-cols-3'
+      : 'sm:grid sm:grid-cols-2 lg:grid-cols-4';
+
+  const groupSelectOptions: Array<{
+    value: CombinationPoolSelection;
+    label: string;
+    sub: string;
+    disabled?: boolean;
+    disabledTitle?: string;
+  }> = [
+    {
+      value: 'auto',
+      label: `Auto (Recommended → ${recommendedPoolCount} ${recommendedPoolCount === 1 ? 'Group' : 'Groups'})`,
+      sub: 'Smart CBSE sizing'
+    },
+    ...(teamsList.length <= 5
+      ? [
+          {
+            value: 1 as const,
+            label: '1 Group',
+            sub: 'Single league + Final',
+            disabled: teamsList.length < 2,
+            disabledTitle: 'Requires at least 2 teams'
+          }
+        ]
+      : []),
+    {
+      value: 2,
+      label: '2 Groups',
+      sub: 'Pools A & B → Semi-Finals',
+      disabled: teamsList.length < 4,
+      disabledTitle: 'Requires at least 4 teams (2 per group)'
+    },
+    {
+      value: 3,
+      label: '3 Groups',
+      sub: 'Pools A–C → Play-In + SF',
+      disabled: teamsList.length < 6,
+      disabledTitle: 'Requires at least 6 teams (2 per group)'
+    },
+    {
+      value: 4,
+      label: '4 Groups',
+      sub: 'Pools A–D → Quarter-Finals',
+      disabled: teamsList.length < 8,
+      disabledTitle: 'Requires at least 8 teams (2 per group)'
+    },
+    {
+      value: 8,
+      label: '8 Groups',
+      sub: 'Pools A–H → Round of 16',
+      disabled: teamsList.length < 16,
+      disabledTitle: 'Requires at least 16 teams (2 per group)'
+    }
+  ];
+
+  const showForcedFourGroupsAdvisory =
+    poolCountMode === 4 && teamsList.length >= 8 && teamsList.length <= 11;
 
   return (
     <div className="space-y-8 animate-in fade-in duration-200">
@@ -747,7 +996,7 @@ Official CBSE PE Unit 1 format.${liveShareLine}`;
               {combType === 'league-knockout' && <CheckCircle2 size={16} className="text-[#0D2B52] shrink-0" />}
             </div>
             <p className="text-xs text-slate-600 font-medium leading-relaxed">
-              Teams are split into 4 Pools (A, B, C, D) playing round-robin within pools. Top 2 teams per pool qualify for Quarter-Final knockout rounds.
+              Teams are split into {effectivePoolCount} {effectivePoolCount === 1 ? 'Pool' : 'Pools'} ({pools.map((p) => p.shortLabel.replace('Pool ', '')).join(', ')}) playing intra-pool round-robin. Top 2 teams per pool advance to {playoffSequenceLabel}.
             </p>
           </button>
 
@@ -768,9 +1017,161 @@ Official CBSE PE Unit 1 format.${liveShareLine}`;
               {combType === 'knockout-league' && <CheckCircle2 size={16} className="text-[#0D2B52] shrink-0" />}
             </div>
             <p className="text-xs text-slate-600 font-medium leading-relaxed">
-              Teams play preliminary elimination knockout matches to identify 4 zone winners, who then compete in a final Round-Robin Super League.
+              Teams compete across {effectivePoolCount} {effectivePoolCount === 1 ? 'Zone' : 'Zones'} in preliminary knockouts to crown zone qualifiers for the final Championship Stage.
             </p>
           </button>
+        </div>
+
+        {/* Combination Setup: Teams Count, Group/Pool Selector & Team Name Editor */}
+        <div className="p-4 sm:p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-4">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="flex items-center gap-2">
+                <Users size={16} className="text-[#0D2B52]" />
+                <label htmlFor="comb-team-count" className="text-xs font-black uppercase tracking-wider text-slate-800">
+                  Total Teams:
+                </label>
+                <input
+                  id="comb-team-count"
+                  type="number"
+                  min={2}
+                  max={64}
+                  value={numTeams}
+                  onChange={(e) => handleNumTeamsChange(parseInt(e.target.value, 10) || 2)}
+                  className="w-16 h-9 px-2 bg-white border border-slate-300 rounded-xl text-center font-black text-sm text-[#0D2B52] outline-none focus:border-[#0D2B52]"
+                />
+              </div>
+
+              <div className="flex items-center gap-1.5 flex-wrap">
+                {POOL_SIZE_PRESETS.map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    onClick={() => handleNumTeamsChange(preset)}
+                    className={`min-h-[34px] px-2.5 py-1 rounded-lg text-[11px] font-black transition-all ${
+                      teamsList.length === preset
+                        ? 'bg-[#0D2B52] text-white shadow-xs'
+                        : 'bg-white border border-slate-200 text-slate-700 hover:border-slate-400'
+                    }`}
+                  >
+                    {preset}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2.5">
+              <div className="flex items-center gap-2 bg-white border border-slate-200 rounded-xl px-2.5 py-1.5">
+                <Clock size={14} className="text-[#0D2B52]" />
+                <label htmlFor="comb-start-time" className="text-[11px] font-black uppercase text-slate-600">
+                  Start:
+                </label>
+                <input
+                  id="comb-start-time"
+                  type="time"
+                  value={startTime}
+                  onChange={(e) => setStartTime(e.target.value || '08:30')}
+                  className="text-xs font-black text-slate-900 bg-transparent outline-none"
+                />
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setShowTeamEditor((v) => !v)}
+                className="min-h-[38px] px-3 py-1.5 bg-white hover:bg-slate-100 border border-slate-300 rounded-xl text-xs font-black uppercase tracking-wider text-[#0D2B52] flex items-center gap-1.5 transition-all"
+              >
+                <span>Edit Teams ({teamsList.length})</span>
+                {showTeamEditor ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+              </button>
+            </div>
+          </div>
+
+          {showTeamEditor && (
+            <div className="pt-3 border-t border-slate-200 space-y-2.5">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-black uppercase tracking-wider text-slate-600">
+                  Team / School Names (Snake-seeded fairly across {effectivePoolCount} {effectivePoolCount === 1 ? 'Group' : 'Groups'})
+                </span>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2 max-h-60 overflow-y-auto pr-1">
+                {teamsList.map((team, idx) => (
+                  <div key={idx} className="flex items-center gap-1.5 bg-white border border-slate-200 rounded-xl px-2.5 py-1.5">
+                    <span className="text-[10px] font-black text-slate-400 w-5 shrink-0">#{idx + 1}</span>
+                    <input
+                      type="text"
+                      value={team}
+                      onChange={(e) => handleTeamNameChange(idx, e.target.value)}
+                      placeholder={`Team ${idx + 1}`}
+                      aria-label={`Team ${idx + 1} name`}
+                      className="w-full text-xs font-bold text-slate-900 bg-transparent outline-none"
+                    />
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Group / Pool Division Selector */}
+          <div className="pt-3 border-t border-slate-200 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <SlidersHorizontal size={14} className="text-[#0D2B52]" />
+                <span className="text-xs font-black uppercase tracking-wider text-[#0D2B52]">
+                  Number of Groups / Pools
+                </span>
+              </div>
+              <span className="px-2.5 py-1 bg-[#0D2B52]/10 text-[#0D2B52] rounded-lg text-[11px] font-black">
+                {teamsList.length} Teams → {effectivePoolCount} {effectivePoolCount === 1 ? 'Group' : 'Groups'} ({poolSizesText}) • {poolMatches.length} Pool + {playoffMatches.length} Knockout Matches
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
+              {groupSelectOptions.map((opt) => {
+                const isSelected = poolCountMode === opt.value;
+                return (
+                  <button
+                    key={String(opt.value)}
+                    type="button"
+                    disabled={opt.disabled}
+                    title={opt.disabled ? opt.disabledTitle : opt.sub}
+                    onClick={() => setPoolCountMode(opt.value)}
+                    className={`p-2.5 rounded-xl border text-left transition-all ${
+                      opt.disabled
+                        ? 'bg-slate-100 border-slate-200 text-slate-400 cursor-not-allowed opacity-60'
+                        : isSelected
+                        ? 'bg-[#0D2B52] border-[#0D2B52] text-white shadow-sm'
+                        : 'bg-white border-slate-200 hover:border-[#0D2B52]/50 text-slate-800'
+                    }`}
+                  >
+                    <div className={`text-xs font-black leading-tight ${isSelected ? 'text-[#D4A017]' : ''}`}>
+                      {opt.label}
+                    </div>
+                    <div className={`text-[10px] font-semibold mt-0.5 ${isSelected ? 'text-slate-200' : 'text-slate-500'}`}>
+                      {opt.disabled ? opt.disabledTitle : opt.sub}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            {showForcedFourGroupsAdvisory && (
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-xl bg-amber-50 border border-amber-300 text-xs text-amber-950">
+                <div className="flex items-start gap-2">
+                  <Info size={15} className="text-amber-600 shrink-0 mt-0.5" />
+                  <span className="font-semibold">
+                    With {teamsList.length} teams, 4 groups puts only {poolSizesText} and qualifies almost every team. For richer league matches, <strong>2 Groups (Semi-Finals → Final)</strong> is recommended.
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setPoolCountMode(2)}
+                  className="shrink-0 px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-[11px] font-black uppercase tracking-wider"
+                >
+                  Use 2 Groups
+                </button>
+              </div>
+            )}
+          </div>
         </div>
 
         {/* Save & Publish Live Combination Button */}
@@ -799,18 +1200,18 @@ Official CBSE PE Unit 1 format.${liveShareLine}`;
           matchesCount={poolMatches.length + playoffMatches.length}
         />
 
-        {/* 4 Pools Grid with horizontal swipe on mobile so no vertical sprawl */}
+        {/* Dynamic Stage 1 Pools Grid with horizontal swipe on mobile */}
         <div className="space-y-3">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <h4 className="text-sm font-black uppercase tracking-wider text-slate-800">
-              Stage 1: 4 Pool Division ({teamsList.length} Total Teams)
+              Stage 1: {effectivePoolCount} {effectivePoolCount === 1 ? 'Group' : 'Pool'} Division ({teamsList.length} Total Teams)
             </h4>
-            <span className="text-xs font-bold text-slate-500">
-              {Math.ceil(teamsList.length / 4)} Teams per Pool
+            <span className="text-xs font-bold text-slate-500 capitalize">
+              {poolSizesText} • Top 2 qualify
             </span>
           </div>
 
-          <div className="flex sm:grid sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 overflow-x-auto [touch-action:pan-x_pan-y] no-scrollbar pb-2 sm:pb-0">
+          <div className={`flex ${poolGridClass} gap-3 sm:gap-4 overflow-x-auto [touch-action:pan-x_pan-y] no-scrollbar pb-2 sm:pb-0`}>
             {pools.map((pool, pIdx) => (
               <div key={pIdx} className="min-w-[240px] sm:min-w-0 flex-1 shrink-0 sm:shrink bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-3">
                 <div className="flex items-center justify-between border-b border-slate-200 pb-2">
@@ -818,11 +1219,31 @@ Official CBSE PE Unit 1 format.${liveShareLine}`;
                   <span className="text-[10px] font-bold text-slate-500">{pool.teams.length} Teams</span>
                 </div>
                 <ul className="space-y-1.5 text-xs font-semibold text-slate-700">
-                  {pool.teams.map((t, tIdx) => (
-                    <li key={tIdx} className="p-1.5 bg-white rounded-lg border border-slate-100 truncate shadow-2xs">
-                      {t}
-                    </li>
-                  ))}
+                  {pool.standings.map((row, tIdx) => {
+                    const isQualifier = pool.anyMatchPlayed && tIdx < 2;
+                    return (
+                      <li
+                        key={row.team + tIdx}
+                        className={`p-1.5 rounded-lg border flex items-center justify-between gap-2 shadow-2xs ${
+                          isQualifier ? 'bg-emerald-50/70 border-emerald-200' : 'bg-white border-slate-100'
+                        }`}
+                      >
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <span className={`w-4 h-4 rounded text-[9px] font-black flex items-center justify-center shrink-0 ${
+                            isQualifier ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-500'
+                          }`}>
+                            {tIdx + 1}
+                          </span>
+                          <span className="truncate">{row.team}</span>
+                        </div>
+                        {pool.anyMatchPlayed && (
+                          <span className="text-[10px] font-black text-[#0D2B52] shrink-0 tabular-nums">
+                            {row.pts} pts
+                          </span>
+                        )}
+                      </li>
+                    );
+                  })}
                 </ul>
               </div>
             ))}
@@ -836,29 +1257,36 @@ Official CBSE PE Unit 1 format.${liveShareLine}`;
               Intra-Pool Match Schedule ({filteredPoolMatches.length} of {poolMatches.length} Matches)
             </h4>
 
-            {/* Quick pool filter chips on mobile/desktop */}
-            <div className="flex items-center overflow-x-auto [touch-action:pan-x_pan-y] no-scrollbar gap-1.5 pb-1">
-              {[
-                { id: 'all', label: 'All Pools' },
-                { id: 'Pool A', label: 'Pool A' },
-                { id: 'Pool B', label: 'Pool B' },
-                { id: 'Pool C', label: 'Pool C' },
-                { id: 'Pool D', label: 'Pool D' }
-              ].map(chip => (
+            {/* Dynamic pool filter chips matching active pools */}
+            {pools.length > 1 && (
+              <div className="flex items-center overflow-x-auto [touch-action:pan-x_pan-y] no-scrollbar gap-1.5 pb-1">
                 <button
-                  key={chip.id}
                   type="button"
-                  onClick={() => setSelectedPoolFilter(chip.id)}
+                  onClick={() => setSelectedPoolFilter('all')}
                   className={`min-h-[44px] sm:min-h-0 px-3 py-1.5 rounded-lg text-[11px] font-black uppercase whitespace-nowrap transition-all ${
-                    selectedPoolFilter === chip.id
+                    selectedPoolFilter === 'all'
                       ? 'bg-[#0D2B52] text-white shadow-xs'
                       : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                   }`}
                 >
-                  {chip.label}
+                  All Pools
                 </button>
-              ))}
-            </div>
+                {pools.map((p) => (
+                  <button
+                    key={p.shortLabel}
+                    type="button"
+                    onClick={() => setSelectedPoolFilter(p.shortLabel)}
+                    className={`min-h-[44px] sm:min-h-0 px-3 py-1.5 rounded-lg text-[11px] font-black uppercase whitespace-nowrap transition-all ${
+                      selectedPoolFilter === p.shortLabel
+                        ? 'bg-[#0D2B52] text-white shadow-xs'
+                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                    }`}
+                  >
+                    {p.shortLabel}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
@@ -866,7 +1294,7 @@ Official CBSE PE Unit 1 format.${liveShareLine}`;
               <div key={m.docId} className="p-3 bg-slate-50 hover:bg-slate-100/80 rounded-xl border border-slate-200 text-xs space-y-2 transition-colors">
                 <div className="flex justify-between items-center text-[9px] font-black text-slate-400">
                   <span className="text-[#0D2B52] font-black uppercase px-1.5 py-0.5 bg-white rounded border border-slate-200">
-                    {m.matchId} • {m.poolName}
+                    {m.matchId} • {m.poolName} • R{m.roundNumber}
                   </span>
                   <span className="text-rose-600 font-bold flex items-center gap-1">
                     <Clock size={10} />
@@ -937,7 +1365,7 @@ Official CBSE PE Unit 1 format.${liveShareLine}`;
           </div>
         </div>
 
-        {/* Stage 2 Playoff Knockout Bracket: Horizontal progression on mobile */}
+        {/* Dynamic Stage 2 Playoff Knockout Bracket */}
         <div className="space-y-4 pt-6 border-t border-slate-100">
           <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
             <h4 className="text-sm font-black uppercase tracking-wider text-[#0D2B52] flex items-center gap-2">
@@ -945,225 +1373,209 @@ Official CBSE PE Unit 1 format.${liveShareLine}`;
               <span>Stage 2: Championship Playoff Stage (Knockout Finals)</span>
             </h4>
             <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
-              Quarter-Finals → Semi-Finals → Championship Final (auto-advances when pools finish)
+              {playoffSequenceLabel} (auto-advances when pools finish)
             </span>
           </div>
 
-          {/* Swipe indicator for mobile */}
-          <div className="sm:hidden px-3 py-1.5 bg-indigo-50 border border-indigo-200 rounded-xl text-[10px] font-bold text-indigo-900 flex items-center justify-between">
-            <span>Swipe horizontally to view full playoff bracket →</span>
-          </div>
+          {playoffColumns.length > 1 && (
+            <div className="sm:hidden px-3 py-1.5 bg-indigo-50 border border-indigo-200 rounded-xl text-[10px] font-bold text-indigo-900 flex items-center justify-between">
+              <span>Swipe horizontally to view full playoff bracket →</span>
+            </div>
+          )}
 
-          {/* Sequential Playoff Columns with smooth horizontal overflow */}
+          {/* Dynamic Horizontal Playoff Columns matching poolCount (1, 2, 3, or 4 columns) */}
           <div className="w-full overflow-x-auto [touch-action:pan-x_pan-y] pb-3 -mx-1 px-1">
-            <div className="min-w-[700px] grid grid-cols-3 gap-4 items-start">
-              {/* Column 1: Quarter-Finals */}
-              <div className="space-y-3 bg-slate-50/70 p-3 rounded-2xl border border-slate-200">
-                <div className="flex items-center justify-between border-b border-slate-200 pb-2">
-                  <span className="text-[11px] font-black uppercase text-slate-700">Quarter-Finals</span>
-                  <span className="text-[10px] font-bold text-slate-400">4 Matches</span>
-                </div>
-                <div className="space-y-2.5">
-                  {qfMatches.map((pm) => (
-                    <div key={pm.docId} className="p-3 bg-white rounded-xl border border-slate-200 text-xs space-y-1.5 shadow-2xs">
-                      <div className="flex justify-between items-center text-[9px] font-black">
-                        <span className="text-[#0D2B52] uppercase font-black">{pm.name}</span>
-                        <span className="text-rose-600 font-bold">{pm.time}</span>
-                      </div>
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-bold text-slate-900 text-[11px] truncate">{pm.resolvedTeam1}</span>
-                        {pm.isReady && (
-                          <input
-                            type="number"
-                            min={0}
-                            max={999}
-                            placeholder="-"
-                            value={pm.score1 !== null ? pm.score1 : ''}
-                            onChange={(e) =>
-                              handleScoreInputChange(
-                                pm.docId,
-                                pm.resolvedTeam1,
-                                pm.resolvedTeam2,
-                                e.target.value,
-                                pm.score2 !== null ? String(pm.score2) : ''
-                              )
-                            }
-                            aria-label={`${pm.resolvedTeam1} score`}
-                            className="w-10 h-6 bg-slate-50 border border-slate-300 rounded text-center font-black text-[11px] tabular-nums"
-                          />
-                        )}
-                      </div>
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-bold text-slate-900 text-[11px] truncate">{pm.resolvedTeam2}</span>
-                        {pm.isReady && (
-                          <input
-                            type="number"
-                            min={0}
-                            max={999}
-                            placeholder="-"
-                            value={pm.score2 !== null ? pm.score2 : ''}
-                            onChange={(e) =>
-                              handleScoreInputChange(
-                                pm.docId,
-                                pm.resolvedTeam1,
-                                pm.resolvedTeam2,
-                                pm.score1 !== null ? String(pm.score1) : '',
-                                e.target.value
-                              )
-                            }
-                            aria-label={`${pm.resolvedTeam2} score`}
-                            className="w-10 h-6 bg-slate-50 border border-slate-300 rounded text-center font-black text-[11px] tabular-nums"
-                          />
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* Column 2: Semi-Finals */}
-              <div className="space-y-3 bg-indigo-50/60 p-3 rounded-2xl border border-indigo-200/60">
-                <div className="flex items-center justify-between border-b border-indigo-200/60 pb-2">
-                  <span className="text-[11px] font-black uppercase text-indigo-950">Semi-Finals</span>
-                  <span className="text-[10px] font-bold text-indigo-500">2 Matches</span>
-                </div>
-                <div className="space-y-3 pt-3">
-                  {sfMatches.map((pm) => (
-                    <div key={pm.docId} className="p-3.5 bg-white rounded-xl border border-indigo-200 text-xs space-y-1.5 shadow-2xs">
-                      <div className="flex justify-between items-center text-[9px] font-black">
-                        <span className="text-indigo-900 uppercase font-black">{pm.name}</span>
-                        <span className="text-rose-600 font-bold">{pm.time}</span>
-                      </div>
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-bold text-slate-900 text-[11px] truncate">{pm.resolvedTeam1}</span>
-                        {pm.isReady && (
-                          <input
-                            type="number"
-                            min={0}
-                            max={999}
-                            placeholder="-"
-                            value={pm.score1 !== null ? pm.score1 : ''}
-                            onChange={(e) =>
-                              handleScoreInputChange(
-                                pm.docId,
-                                pm.resolvedTeam1,
-                                pm.resolvedTeam2,
-                                e.target.value,
-                                pm.score2 !== null ? String(pm.score2) : ''
-                              )
-                            }
-                            aria-label={`${pm.resolvedTeam1} score`}
-                            className="w-10 h-6 bg-slate-50 border border-slate-300 rounded text-center font-black text-[11px] tabular-nums"
-                          />
-                        )}
-                      </div>
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-bold text-slate-900 text-[11px] truncate">{pm.resolvedTeam2}</span>
-                        {pm.isReady && (
-                          <input
-                            type="number"
-                            min={0}
-                            max={999}
-                            placeholder="-"
-                            value={pm.score2 !== null ? pm.score2 : ''}
-                            onChange={(e) =>
-                              handleScoreInputChange(
-                                pm.docId,
-                                pm.resolvedTeam1,
-                                pm.resolvedTeam2,
-                                pm.score1 !== null ? String(pm.score1) : '',
-                                e.target.value
-                              )
-                            }
-                            aria-label={`${pm.resolvedTeam2} score`}
-                            className="w-10 h-6 bg-slate-50 border border-slate-300 rounded text-center font-black text-[11px] tabular-nums"
-                          />
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* Column 3: Championship Final */}
-              <div className="space-y-3 bg-amber-50/70 p-3 rounded-2xl border border-[#D4A017]/40">
-                <div className="flex items-center justify-between border-b border-[#D4A017]/40 pb-2">
-                  <span className="text-[11px] font-black uppercase text-[#0D2B52] flex items-center gap-1.5">
-                    <Trophy size={13} className="text-[#D4A017]" />
-                    <span>Grand Final</span>
-                  </span>
-                  <span className="text-[10px] font-black text-[#D4A017]">Trophy</span>
-                </div>
-                <div className="pt-6">
-                  {finalMatch && (
-                    <div className="p-4 bg-white rounded-xl border-2 border-[#D4A017] text-xs space-y-2 shadow-md">
-                      <div className="flex justify-between items-center text-[9px] font-black">
-                        <span className="px-2 py-0.5 bg-[#D4A017] text-[#0D2B52] rounded font-black uppercase tracking-wider">
-                          FINAL MATCH
+            <div
+              className={`grid gap-4 items-start ${
+                playoffColumns.length === 1
+                  ? 'grid-cols-1 max-w-md'
+                  : playoffColumns.length === 2
+                  ? 'min-w-[540px] grid-cols-2'
+                  : playoffColumns.length === 3
+                  ? 'min-w-[700px] grid-cols-3'
+                  : 'min-w-[920px] grid-cols-4'
+              }`}
+            >
+              {playoffColumns.map((col, colIdx) => {
+                const isSemi = col.roundName.toLowerCase().includes('semi');
+                if (col.isFinal) {
+                  const finalMatch = col.matches[0];
+                  return (
+                    <div key={col.roundIndex} className="space-y-3 bg-amber-50/70 p-3 rounded-2xl border border-[#D4A017]/40">
+                      <div className="flex items-center justify-between border-b border-[#D4A017]/40 pb-2">
+                        <span className="text-[11px] font-black uppercase text-[#0D2B52] flex items-center gap-1.5">
+                          <Trophy size={13} className="text-[#D4A017]" />
+                          <span>Grand Final</span>
                         </span>
-                        <span className="text-rose-600 font-bold">{finalMatch.time}</span>
+                        <span className="text-[10px] font-black text-[#D4A017]">Trophy</span>
                       </div>
-                      <div className="flex items-center justify-between gap-2 pt-1">
-                        <span className="font-black text-slate-900 text-xs truncate">{finalMatch.resolvedTeam1}</span>
-                        {finalMatch.isReady && (
-                          <input
-                            type="number"
-                            min={0}
-                            max={999}
-                            placeholder="-"
-                            value={finalMatch.score1 !== null ? finalMatch.score1 : ''}
-                            onChange={(e) =>
-                              handleScoreInputChange(
-                                finalMatch.docId,
-                                finalMatch.resolvedTeam1,
-                                finalMatch.resolvedTeam2,
-                                e.target.value,
-                                finalMatch.score2 !== null ? String(finalMatch.score2) : ''
-                              )
-                            }
-                            aria-label={`${finalMatch.resolvedTeam1} score`}
-                            className="w-10 h-6 bg-slate-50 border border-slate-300 rounded text-center font-black text-xs tabular-nums"
-                          />
+                      <div className={playoffColumns.length > 1 ? 'pt-4' : ''}>
+                        {finalMatch && (
+                          <div className="p-4 bg-white rounded-xl border-2 border-[#D4A017] text-xs space-y-2 shadow-md">
+                            <div className="flex justify-between items-center text-[9px] font-black">
+                              <span className="px-2 py-0.5 bg-[#D4A017] text-[#0D2B52] rounded font-black uppercase tracking-wider">
+                                FINAL MATCH
+                              </span>
+                              <span className="text-rose-600 font-bold">{finalMatch.time}</span>
+                            </div>
+                            <div className="flex items-center justify-between gap-2 pt-1">
+                              <span className="font-black text-slate-900 text-xs truncate">{finalMatch.resolvedTeam1}</span>
+                              {finalMatch.isReady && (
+                                <input
+                                  type="number"
+                                  min={0}
+                                  max={999}
+                                  placeholder="-"
+                                  value={finalMatch.score1 !== null ? finalMatch.score1 : ''}
+                                  onChange={(e) =>
+                                    handleScoreInputChange(
+                                      finalMatch.docId,
+                                      finalMatch.resolvedTeam1,
+                                      finalMatch.resolvedTeam2,
+                                      e.target.value,
+                                      finalMatch.score2 !== null ? String(finalMatch.score2) : ''
+                                    )
+                                  }
+                                  aria-label={`${finalMatch.resolvedTeam1} score`}
+                                  className="w-10 h-6 bg-slate-50 border border-slate-300 rounded text-center font-black text-xs tabular-nums"
+                                />
+                              )}
+                            </div>
+                            <div className="text-[10px] text-amber-700 font-black text-center my-1 bg-amber-100/60 py-0.5 rounded">
+                              VS (GOLD MEDAL MATCH)
+                            </div>
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-black text-slate-900 text-xs truncate">{finalMatch.resolvedTeam2}</span>
+                              {finalMatch.isReady && (
+                                <input
+                                  type="number"
+                                  min={0}
+                                  max={999}
+                                  placeholder="-"
+                                  value={finalMatch.score2 !== null ? finalMatch.score2 : ''}
+                                  onChange={(e) =>
+                                    handleScoreInputChange(
+                                      finalMatch.docId,
+                                      finalMatch.resolvedTeam1,
+                                      finalMatch.resolvedTeam2,
+                                      finalMatch.score1 !== null ? String(finalMatch.score1) : '',
+                                      e.target.value
+                                    )
+                                  }
+                                  aria-label={`${finalMatch.resolvedTeam2} score`}
+                                  className="w-10 h-6 bg-slate-50 border border-slate-300 rounded text-center font-black text-xs tabular-nums"
+                                />
+                              )}
+                            </div>
+                            <div className="mt-2 pt-2 border-t border-slate-100 flex items-center justify-center gap-1 text-[10px] font-black text-emerald-600">
+                              <CheckCircle2 size={12} />
+                              <span>
+                                {finalMatch.completed && finalMatch.score1 !== null && finalMatch.score2 !== null && finalMatch.score1 !== finalMatch.score2
+                                  ? `CHAMPION: ${finalMatch.score1 > finalMatch.score2 ? finalMatch.resolvedTeam1 : finalMatch.resolvedTeam2}`
+                                  : 'TOURNAMENT CHAMPION'}
+                              </span>
+                            </div>
+                          </div>
                         )}
-                      </div>
-                      <div className="text-[10px] text-amber-700 font-black text-center my-1 bg-amber-100/60 py-0.5 rounded">
-                        VS (GOLD MEDAL MATCH)
-                      </div>
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-black text-slate-900 text-xs truncate">{finalMatch.resolvedTeam2}</span>
-                        {finalMatch.isReady && (
-                          <input
-                            type="number"
-                            min={0}
-                            max={999}
-                            placeholder="-"
-                            value={finalMatch.score2 !== null ? finalMatch.score2 : ''}
-                            onChange={(e) =>
-                              handleScoreInputChange(
-                                finalMatch.docId,
-                                finalMatch.resolvedTeam1,
-                                finalMatch.resolvedTeam2,
-                                finalMatch.score1 !== null ? String(finalMatch.score1) : '',
-                                e.target.value
-                              )
-                            }
-                            aria-label={`${finalMatch.resolvedTeam2} score`}
-                            className="w-10 h-6 bg-slate-50 border border-slate-300 rounded text-center font-black text-xs tabular-nums"
-                          />
-                        )}
-                      </div>
-                      <div className="mt-2 pt-2 border-t border-slate-100 flex items-center justify-center gap-1 text-[10px] font-black text-emerald-600">
-                        <CheckCircle2 size={12} />
-                        <span>
-                          {finalMatch.completed && finalMatch.score1 !== null && finalMatch.score2 !== null && finalMatch.score1 !== finalMatch.score2
-                            ? `CHAMPION: ${finalMatch.score1 > finalMatch.score2 ? finalMatch.resolvedTeam1 : finalMatch.resolvedTeam2}`
-                            : 'TOURNAMENT CHAMPION'}
-                        </span>
                       </div>
                     </div>
-                  )}
-                </div>
-              </div>
+                  );
+                }
+
+                return (
+                  <div
+                    key={col.roundIndex}
+                    className={`space-y-3 p-3 rounded-2xl border ${
+                      isSemi
+                        ? 'bg-indigo-50/60 border-indigo-200/60'
+                        : 'bg-slate-50/70 border-slate-200'
+                    }`}
+                  >
+                    <div
+                      className={`flex items-center justify-between border-b pb-2 ${
+                        isSemi ? 'border-indigo-200/60' : 'border-slate-200'
+                      }`}
+                    >
+                      <span className={`text-[11px] font-black uppercase ${isSemi ? 'text-indigo-950' : 'text-slate-700'}`}>
+                        {col.roundName}
+                      </span>
+                      <span className={`text-[10px] font-bold ${isSemi ? 'text-indigo-500' : 'text-slate-400'}`}>
+                        {col.matches.length} {col.matches.length === 1 ? 'Match' : 'Matches'}
+                      </span>
+                    </div>
+
+                    {col.byeAdvances.length > 0 && (
+                      <div className="px-2.5 py-1.5 bg-indigo-50 border border-indigo-200 rounded-xl text-[10px] font-bold text-indigo-900">
+                        SF Byes: {col.byeAdvances.join(' & ')}
+                      </div>
+                    )}
+
+                    <div className={`space-y-2.5 ${isSemi && colIdx > 0 ? 'pt-2' : ''}`}>
+                      {col.matches.map((pm) => (
+                        <div
+                          key={pm.docId}
+                          className={`p-3 bg-white rounded-xl border text-xs space-y-1.5 shadow-2xs ${
+                            isSemi ? 'border-indigo-200' : 'border-slate-200'
+                          }`}
+                        >
+                          <div className="flex justify-between items-center text-[9px] font-black">
+                            <span className={`uppercase font-black ${isSemi ? 'text-indigo-900' : 'text-[#0D2B52]'}`}>
+                              {pm.name}
+                            </span>
+                            <span className="text-rose-600 font-bold">{pm.time}</span>
+                          </div>
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-bold text-slate-900 text-[11px] truncate">{pm.resolvedTeam1}</span>
+                            {pm.isReady && (
+                              <input
+                                type="number"
+                                min={0}
+                                max={999}
+                                placeholder="-"
+                                value={pm.score1 !== null ? pm.score1 : ''}
+                                onChange={(e) =>
+                                  handleScoreInputChange(
+                                    pm.docId,
+                                    pm.resolvedTeam1,
+                                    pm.resolvedTeam2,
+                                    e.target.value,
+                                    pm.score2 !== null ? String(pm.score2) : ''
+                                  )
+                                }
+                                aria-label={`${pm.resolvedTeam1} score`}
+                                className="w-10 h-6 bg-slate-50 border border-slate-300 rounded text-center font-black text-[11px] tabular-nums"
+                              />
+                            )}
+                          </div>
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-bold text-slate-900 text-[11px] truncate">{pm.resolvedTeam2}</span>
+                            {pm.isReady && (
+                              <input
+                                type="number"
+                                min={0}
+                                max={999}
+                                placeholder="-"
+                                value={pm.score2 !== null ? pm.score2 : ''}
+                                onChange={(e) =>
+                                  handleScoreInputChange(
+                                    pm.docId,
+                                    pm.resolvedTeam1,
+                                    pm.resolvedTeam2,
+                                    pm.score1 !== null ? String(pm.score1) : '',
+                                    e.target.value
+                                  )
+                                }
+                                aria-label={`${pm.resolvedTeam2} score`}
+                                className="w-10 h-6 bg-slate-50 border border-slate-300 rounded text-center font-black text-[11px] tabular-nums"
+                              />
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           </div>
         </div>
@@ -1185,12 +1597,24 @@ Official CBSE PE Unit 1 format.${liveShareLine}`;
           </div>
           <div className="text-right text-xs font-bold text-slate-600">
             <div>Format: {combType === 'league-knockout' ? 'League-cum-Knockout' : 'Knockout-cum-League'}</div>
-            <div>{teamsList.length} Teams • 4 Pools</div>
+            <div>{teamsList.length} Teams • {effectivePoolCount} {effectivePoolCount === 1 ? 'Group' : 'Pools'}</div>
           </div>
         </div>
 
-        <h3 className="text-sm font-black uppercase tracking-wider text-[#0D2B52] mb-2">Stage 1: Pool Division</h3>
-        <div className="grid grid-cols-4 gap-4 mb-6">
+        <h3 className="text-sm font-black uppercase tracking-wider text-[#0D2B52] mb-2">
+          Stage 1: {effectivePoolCount} {effectivePoolCount === 1 ? 'Group' : 'Pool'} Division
+        </h3>
+        <div
+          className={`grid gap-4 mb-6 ${
+            pools.length === 1
+              ? 'grid-cols-1'
+              : pools.length === 2
+              ? 'grid-cols-2'
+              : pools.length === 3
+              ? 'grid-cols-3'
+              : 'grid-cols-4'
+          }`}
+        >
           {pools.map((pool, idx) => (
             <div key={idx} className="bg-slate-50 border border-slate-300 rounded-xl p-3">
               <div className="text-xs font-black uppercase text-[#0D2B52] border-b border-slate-200 pb-1.5 mb-2">
@@ -1206,34 +1630,44 @@ Official CBSE PE Unit 1 format.${liveShareLine}`;
         </div>
 
         <h3 className="text-sm font-black uppercase tracking-wider text-[#0D2B52] mb-2">Stage 2: Playoff Knockout Bracket</h3>
-        <div className="grid grid-cols-3 gap-4 text-xs">
-          <div className="bg-slate-50 border border-slate-300 rounded-xl p-3 space-y-2">
-            <div className="font-black uppercase text-[#0D2B52]">Quarter-Finals</div>
-            {qfMatches.map((m, i) => (
-              <div key={i} className="bg-white border border-slate-200 rounded p-2">
-                <div className="font-black text-[10px] text-[#0D2B52]">{m.name} • {m.time}</div>
-                <div className="font-bold">{m.team1} vs {m.team2}</div>
-              </div>
-            ))}
-          </div>
-          <div className="bg-indigo-50 border border-indigo-200 rounded-xl p-3 space-y-2">
-            <div className="font-black uppercase text-indigo-950">Semi-Finals</div>
-            {sfMatches.map((m, i) => (
-              <div key={i} className="bg-white border border-indigo-200 rounded p-2">
-                <div className="font-black text-[10px] text-indigo-900">{m.name} • {m.time}</div>
-                <div className="font-bold">{m.team1} vs {m.team2}</div>
-              </div>
-            ))}
-          </div>
-          <div className="bg-amber-50 border border-[#D4A017] rounded-xl p-3 space-y-2">
-            <div className="font-black uppercase text-[#0D2B52]">Championship Final</div>
-            {finalMatch && (
-              <div className="bg-white border-2 border-[#D4A017] rounded p-3">
-                <div className="font-black text-[10px] text-[#0D2B52]">{finalMatch.name} • {finalMatch.time}</div>
-                <div className="font-black text-sm mt-1">{finalMatch.team1} vs {finalMatch.team2}</div>
-              </div>
-            )}
-          </div>
+        <div
+          className={`grid gap-4 text-xs ${
+            playoffColumns.length === 1
+              ? 'grid-cols-1'
+              : playoffColumns.length === 2
+              ? 'grid-cols-2'
+              : playoffColumns.length === 3
+              ? 'grid-cols-3'
+              : 'grid-cols-4'
+          }`}
+        >
+          {playoffColumns.map((col) => (
+            <div
+              key={col.roundIndex}
+              className={`border rounded-xl p-3 space-y-2 ${
+                col.isFinal
+                  ? 'bg-amber-50 border-[#D4A017]'
+                  : col.roundName.toLowerCase().includes('semi')
+                  ? 'bg-indigo-50 border-indigo-200'
+                  : 'bg-slate-50 border-slate-300'
+              }`}
+            >
+              <div className="font-black uppercase text-[#0D2B52]">{col.roundName}</div>
+              {col.matches.map((m) => (
+                <div
+                  key={m.docId}
+                  className={`bg-white rounded p-2 ${
+                    col.isFinal ? 'border-2 border-[#D4A017] p-3' : 'border border-slate-200'
+                  }`}
+                >
+                  <div className="font-black text-[10px] text-[#0D2B52]">{m.name} • {m.time}</div>
+                  <div className={col.isFinal ? 'font-black text-sm mt-1' : 'font-bold'}>
+                    {m.resolvedTeam1} vs {m.resolvedTeam2}
+                  </div>
+                </div>
+              ))}
+            </div>
+          ))}
         </div>
       </div>
 
@@ -1250,6 +1684,7 @@ Official CBSE PE Unit 1 format.${liveShareLine}`;
         startTime={startTime}
         courtsCount={courtsCount}
         format="combination"
+        poolCount={effectivePoolCount}
         teamsList={teamsList}
         matches={poolMatches.map((m) => ({
           name: m.matchId,
@@ -1258,7 +1693,11 @@ Official CBSE PE Unit 1 format.${liveShareLine}`;
           team1: m.team1,
           team2: m.team2,
           date: startDate,
-          time: m.time
+          time: m.time,
+          court: m.court,
+          score1: m.score1,
+          score2: m.score2,
+          completed: m.completed
         }))}
       />
     </div>

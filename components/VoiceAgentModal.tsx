@@ -390,7 +390,7 @@ export const VoiceAgentModal: React.FC<VoiceAgentModalProps> = ({
                             Enable Microphone to Speak
                           </h4>
                           <p className="text-xs text-slate-600 mt-0.5 leading-relaxed font-medium">
-                            SmartPE uses your microphone to transcribe sports questions, CBSE curriculum queries, and coaching requests in any language.
+                            SmartPE India uses your microphone to transcribe sports questions, CBSE curriculum queries, and coaching requests in any language.
                           </p>
                         </div>
                       </div>

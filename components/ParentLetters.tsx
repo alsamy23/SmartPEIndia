@@ -33,7 +33,7 @@ const PURPOSES = [
 
 const ParentLetters: React.FC = () => {
   const [studentName, setStudentName] = useState('');
-  const [teacherName, setTeacherName] = useState('Mr. L. Samy');
+  const [teacherName, setTeacherName] = useState('Mr. L Samy');
   const [purpose, setPurpose] = useState(PURPOSES[0]);
   const [details, setDetails] = useState('');
   const [language, setLanguage] = useState<Language>('English');
@@ -181,7 +181,7 @@ Physical Education Department, ${schoolLabel}`;
                     type="text"
                     value={teacherName}
                     onChange={e => setTeacherName(e.target.value)}
-                    placeholder="e.g. Mr. L. Samy"
+                    placeholder="e.g. Mr. L Samy"
                     className="w-full pl-12 pr-4 py-4 bg-slate-50 border border-slate-100 rounded-2xl outline-none focus:ring-2 focus:ring-rose-200 font-bold text-slate-700"
                   />
                 </div>

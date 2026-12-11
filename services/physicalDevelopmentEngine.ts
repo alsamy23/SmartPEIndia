@@ -135,7 +135,7 @@ export const MASTER_TEST_DEFINITIONS: TestDefinition[] = [
     measurementType: 'numeric',
     direction: 'lower_is_better',
     scoringMethod: 'percentile',
-    description: 'Official Khelo India 50m sprint measuring maximum linear speed.',
+    description: 'Standardized Khelo India 50m sprint measuring maximum linear speed.',
     equipment: ['50m Straight Track', 'Stopwatch', 'Cones'],
     protocol: 'Standing start behind line. Sprint 50m full power.'
   },

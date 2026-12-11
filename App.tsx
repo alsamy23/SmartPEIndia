@@ -1,8 +1,9 @@
 
-import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef, Suspense, lazy } from 'react';
 import { HelmetProvider } from 'react-helmet-async';
 import { SEOHead } from './components/SEOHead.tsx';
 import { OfflineBanner } from './components/OfflineBanner.tsx';
+import { SiteTopNav, SiteFooter } from './components/SiteNavigation.tsx';
 import { 
   Users, 
   BookOpen, 
@@ -42,55 +43,65 @@ import {
 } from 'lucide-react';
 import Dashboard from './components/Dashboard.tsx';
 import AIPlanner from './components/AIPlanner.tsx';
-import YearlyPlanner from './components/YearlyPlanner.tsx';
-import SkillMastery from './components/SkillMastery.tsx';
 import ComplianceAdvisor from './components/ComplianceAdvisor.tsx';
-import AIToolCenter from './components/AIToolCenter.tsx';
-import TheoryHub from './components/TheoryHub.tsx';
 import About from './components/About.tsx';
 import Contact from './components/Contact.tsx';
 import KheloIndia from './components/KheloIndia.tsx';
-import RulesBot from './components/RulesBot.tsx';
-import FitnessDashboard from './components/FitnessDashboard.tsx';
-import StudentManagement from './components/StudentManagement.tsx';
-import TeamManagement from './components/TeamManagement.tsx';
-import TestPaperGenerator from './components/TestPaperGenerator.tsx';
-import TournamentMaker from './components/TournamentMaker.tsx';
-import LiveTournamentViewer from './components/tournament/LiveTournamentViewer.tsx';
-import ParentLetters from './components/ParentLetters.tsx';
-import ClassroomWidgets from './components/ClassroomWidgets.tsx';
-import Disclaimer from './components/Disclaimer.tsx';
 import Logo from './components/Logo.tsx';
 import ErrorBoundary from './components/ErrorBoundary.tsx';
 import Auth from './components/Auth.tsx';
-import FitnessManagementIntro from './components/FitnessManagementIntro.tsx';
-import SchoolAdmin from './components/SchoolAdmin.tsx';
-import FitnessReports from './components/FitnessReports.tsx';
-import SkillAnalysis from './components/SkillAnalysis.tsx';
-import AdminLogs from './components/AdminLogs.tsx';
-import DepartmentWorkloadPlanner from './components/DepartmentWorkloadPlanner.tsx';
-import AcademicWeeklyPlanner from './components/AcademicWeeklyPlanner.tsx';
 import PrincipalDashboard from './components/PrincipalDashboard.tsx';
-import DepartmentOffice from './components/DepartmentOffice.tsx';
-import BrandWelcomeHub from './components/BrandWelcomeHub.tsx';
 import PricingAndPlans from './components/PricingAndPlans.tsx';
 import PracticalAssessmentHub from './components/PracticalAssessmentHub.tsx';
-import PrivacyPolicyPage from './components/privacy/PrivacyPolicyPage.tsx';
 import WelcomeOnboardingModal from './components/WelcomeOnboardingModal.tsx';
 import CbsePhysicalEducationPage from './components/seo/CbsePhysicalEducationPage.tsx';
 import KheloIndiaFitnessPage from './components/seo/KheloIndiaFitnessPage.tsx';
 import AiLessonPlannerPage from './components/seo/AiLessonPlannerPage.tsx';
 import PeAssessmentPage from './components/seo/PeAssessmentPage.tsx';
-import { CoachingAcademyHub } from './components/coaching/CoachingAcademyHub.tsx';
-import { UnifiedPhysicalDevelopmentHub } from './components/fitness/UnifiedPhysicalDevelopmentHub.tsx';
-import { AICameraFitnessModule } from './components/fitness/AICameraFitnessModule.tsx';
 import { GlobalSearch } from './components/GlobalSearch.tsx';
-import { VoiceAgentModal } from './components/VoiceAgentModal.tsx';
-import { SpotlightBanner, SpotlightData } from './components/SpotlightBanner.tsx';
-import { FloatingVoiceAgentButton } from './components/FloatingVoiceAgentButton.tsx';
 import { UserSupportModal } from './components/UserSupportModal.tsx';
-import SuperAdminDashboard from './components/SuperAdminDashboard.tsx';
 import TeacherFeedbackModal from './components/TeacherFeedbackModal.tsx';
+
+// Lazy-loaded heavy & secondary modules to keep initial mobile load under 3 seconds
+const YearlyPlanner = lazy(() => import('./components/YearlyPlanner.tsx'));
+const SkillMastery = lazy(() => import('./components/SkillMastery.tsx'));
+const AIToolCenter = lazy(() => import('./components/AIToolCenter.tsx'));
+const TheoryHub = lazy(() => import('./components/TheoryHub.tsx'));
+const RulesBot = lazy(() => import('./components/RulesBot.tsx'));
+const FitnessDashboard = lazy(() => import('./components/FitnessDashboard.tsx'));
+const StudentManagement = lazy(() => import('./components/StudentManagement.tsx'));
+const TeamManagement = lazy(() => import('./components/TeamManagement.tsx'));
+const TestPaperGenerator = lazy(() => import('./components/TestPaperGenerator.tsx'));
+const TournamentMaker = lazy(() => import('./components/TournamentMaker.tsx'));
+const LiveTournamentViewer = lazy(() => import('./components/tournament/LiveTournamentViewer.tsx'));
+const ParentLetters = lazy(() => import('./components/ParentLetters.tsx'));
+const ClassroomWidgets = lazy(() => import('./components/ClassroomWidgets.tsx'));
+const FitnessManagementIntro = lazy(() => import('./components/FitnessManagementIntro.tsx'));
+const SchoolAdmin = lazy(() => import('./components/SchoolAdmin.tsx'));
+const FitnessReports = lazy(() => import('./components/FitnessReports.tsx'));
+const SkillAnalysis = lazy(() => import('./components/SkillAnalysis.tsx'));
+const AdminLogs = lazy(() => import('./components/AdminLogs.tsx'));
+const DepartmentWorkloadPlanner = lazy(() => import('./components/DepartmentWorkloadPlanner.tsx'));
+const AcademicWeeklyPlanner = lazy(() => import('./components/AcademicWeeklyPlanner.tsx'));
+const DepartmentOffice = lazy(() => import('./components/DepartmentOffice.tsx'));
+const BrandWelcomeHub = lazy(() => import('./components/BrandWelcomeHub.tsx'));
+const PrivacyPolicyPage = lazy(() => import('./components/privacy/PrivacyPolicyPage.tsx'));
+import type { CoachingSubTab } from './components/coaching/CoachingAcademyHub.tsx';
+const CoachingAcademyHub = lazy(() =>
+  import('./components/coaching/CoachingAcademyHub.tsx').then((m) => ({ default: m.CoachingAcademyHub }))
+);
+const UnifiedPhysicalDevelopmentHub = lazy(() =>
+  import('./components/fitness/UnifiedPhysicalDevelopmentHub.tsx').then((m) => ({
+    default: m.UnifiedPhysicalDevelopmentHub
+  }))
+);
+const AICameraFitnessModule = lazy(() =>
+  import('./components/fitness/AICameraFitnessModule.tsx').then((m) => ({
+    default: m.AICameraFitnessModule
+  }))
+);
+const SuperAdminDashboard = lazy(() => import('./components/SuperAdminDashboard.tsx'));
+
 import { logError } from './services/logService.ts';
 import { fitnessService } from './services/fitnessService.ts';
 import { offlineCacheService } from './services/offlineCacheService.ts';
@@ -165,7 +176,7 @@ const PROTECTED_ROUTE_COPY: Record<string, { title: string; subtitle: string; ba
   'fitness-reports': {
     badge: 'Fitness Reports',
     title: 'Sign In Required for Fitness Reports',
-    subtitle: 'Sign in with your school educator account to generate, filter, and print official student fitness and health report cards.',
+    subtitle: 'Sign in with your school educator account to generate, filter, and print student fitness and health report cards.',
   },
   'school-teams': {
     badge: 'Teams & Classes',
@@ -225,6 +236,9 @@ const getInitialTab = (): Tab => {
   };
 
   const hashToTab: Record<string, Tab> = {
+    'home': 'dashboard',
+    'index': 'dashboard',
+    'index.html': 'dashboard',
     'dashboard': 'dashboard',
     'physical-development': 'physical-development',
     'development-profile': 'physical-development',
@@ -254,6 +268,7 @@ const getInitialTab = (): Tab => {
     'parentletters': 'parentletters',
     'widgets': 'widgets',
     'compliance': 'compliance',
+    'hpe-sewa': 'compliance',
     'tools': 'tools',
     'school-fitness-database': 'school-overview',
     'school-overview': 'school-overview',
@@ -324,7 +339,7 @@ const navigation = [
       { id: 'physical-development', name: 'PE Fitness & Development', icon: Activity, isNew: true, subtitle: 'Fitness tests & BMI, 100-mark term grading (30+20+50) & report cards.' },
       { id: 'ai-camera-fitness', name: 'AI Camera Fitness (SAI)', icon: Camera, isNew: true, subtitle: 'One-click MediaPipe rep counter, 50m tripwire & SAI percentiles.' },
       { id: 'cbse-practical', name: 'CBSE Practical (30M)', icon: ClipboardCheck, subtitle: 'Class 11 & 12 30-mark practical scoring & award sheet.' },
-      { id: 'khelo', name: 'Khelo India Battery', icon: Trophy, subtitle: 'Official battery tests and student profiles.' },
+      { id: 'khelo', name: 'Khelo India Battery', icon: Trophy, subtitle: 'Standardized fitness battery tests and student profiles.' },
       { id: 'tournament-fixtures', name: 'Tournament Fixtures', icon: Trophy, subtitle: 'Generate Knockout Brackets & Round Robin League schedules.' },
       { id: 'testpaper', name: 'Question Paper Generator', icon: ClipboardList, subtitle: 'Create MCQ and theory papers for PE.' },
       { id: 'skill-analysis', name: 'Skill Analysis Lab', icon: Video, subtitle: 'Compare and analyze sports techniques.' },
@@ -335,7 +350,7 @@ const navigation = [
   { 
     section: 'Record',
     items: [
-      { id: 'principal-dashboard', name: 'Principal Dashboard', icon: ShieldCheck, protected: true, subtitle: 'Deliver inspection-ready reports to decision makers.' },
+      { id: 'principal-dashboard', name: 'Principal Dashboard', icon: ShieldCheck, subtitle: 'Deliver inspection-ready reports to decision makers.' },
       { id: 'school-students', name: 'Student Directory', icon: Users, protected: true },
       { id: 'school-overview', name: 'School Fitness Database', icon: Zap, subtitle: 'Store and track every student\'s scores.' },
       { id: 'school-results', name: 'Live Results', icon: Activity, protected: true },
@@ -350,7 +365,7 @@ const navigation = [
       { id: 'parentletters', name: 'Parent Letters', icon: Mail, subtitle: 'Draft ready-to-print letters for parents.' },
       { id: 'school-teams', name: 'Teams/Classes', icon: UserCheck, protected: true },
       { id: 'widgets', name: 'PE Classroom Widgets', icon: Zap, subtitle: 'Interactive timers and tools.' },
-      { id: 'compliance', name: 'State Compliance', icon: ShieldCheck, subtitle: 'CBSE and NEP 2020 alignment.' },
+      { id: 'compliance', name: 'HPE + SEWA Compliance', icon: ShieldCheck, subtitle: 'CBSE and NEP 2020 alignment.' },
       { id: 'tools', name: 'AI Tool Center', icon: Wrench, subtitle: 'AI tools that save you time daily.' },
       { id: 'school-admin', name: 'School Settings', icon: Shield, protected: true, subtitle: 'Manage school profile, logo branding, and add/remove teachers.' },
       { id: 'logs', name: 'System Logs', icon: Terminal, protected: true, superAdminOnly: true, subtitle: 'Monitor real-time error reports.' },
@@ -361,9 +376,9 @@ const navigation = [
     section: 'Corporate Info',
     items: [
       { id: 'brand-welcome', name: 'Brand & Email Console', icon: Sparkles, superAdminOnly: true, subtitle: 'Internal Brevo diagnostics, nurture simulator & welcome email templates.' },
-      { id: 'subscription-plans', name: 'Plans & Free Pass', icon: Zap, subtitle: 'View 1-Year Free Pass & affordable school plans.' },
+      { id: 'subscription-plans', name: 'Pricing / Pilot', icon: Zap, subtitle: 'View 1-Term Free Pilot & affordable school plans.' },
       { id: 'privacy', name: 'Privacy & Terms', icon: ShieldCheck, subtitle: 'Data privacy policy, student protection & terms.' },
-      { id: 'about', name: 'About smartpeindia', icon: GraduationCap, subtitle: 'Meet the founder L. Samy and the mission.' },
+      { id: 'about', name: 'About SmartPE India', icon: GraduationCap, subtitle: 'Meet the founder L Samy and our mission.' },
       { id: 'contact', name: 'Contact & Support', icon: Mail, subtitle: 'Get help, report a bug, or collaborate directly.' },
     ]
   }
@@ -387,48 +402,22 @@ interface MobileHeaderProps {
   setIsSidebarOpen: (open: boolean) => void;
   schoolName?: string | null;
   schoolLogo?: string | null;
-  onOpenVoiceAgent?: () => void;
 }
-const MobileHeader: React.FC<MobileHeaderProps> = React.memo(({ isSidebarOpen, setIsSidebarOpen, schoolName, schoolLogo, onOpenVoiceAgent }) => {
+const MobileHeader: React.FC<MobileHeaderProps> = React.memo(({ isSidebarOpen, setIsSidebarOpen, schoolName, schoolLogo }) => {
   return (
     <header className="lg:hidden sticky top-0 bg-white/95 backdrop-blur-xl text-slate-900 px-3 sm:px-4 py-2.5 flex items-center justify-between gap-2 z-30 border-b border-slate-200 shadow-sm print:hidden">
-      <div className="flex items-center gap-2 min-w-0">
+      <div className="flex items-center gap-2.5 min-w-0 flex-1">
         <button 
           type="button"
           onClick={() => setIsSidebarOpen(!isSidebarOpen)} 
-          className="min-w-[44px] min-h-[44px] p-2.5 bg-slate-100 border border-slate-200 rounded-2xl active:scale-90 transition-all flex items-center justify-center hover:bg-slate-200 text-slate-700 shrink-0"
+          className="min-w-[42px] min-h-[42px] p-2 bg-slate-50 border border-slate-200 rounded-xl active:scale-90 transition-all flex items-center justify-center hover:bg-slate-100 text-[#0B192C] shrink-0"
           aria-label="Toggle Navigation Menu"
         >
           {isSidebarOpen ? <X size={20} /> : <Menu size={20} />}
         </button>
-        <div className="flex-grow-0 flex-shrink-0 min-w-0">
+        <div className="min-w-0 flex items-center">
           <Logo variant="color" size="md" customLogoUrl={schoolLogo} customSchoolName={schoolName} />
         </div>
-      </div>
-
-      <div className="flex items-center gap-1.5 shrink-0">
-        {onOpenVoiceAgent && (
-          <button
-            type="button"
-            onClick={onOpenVoiceAgent}
-            className="min-h-[44px] px-2.5 py-2 bg-indigo-50 border border-indigo-200 text-indigo-700 rounded-2xl active:scale-90 transition-all flex items-center justify-center gap-1 text-xs font-black"
-            aria-label="Open Voice AI Assistant"
-            title="Voice Assistant"
-          >
-            <Sparkles size={15} className="text-amber-500 animate-pulse shrink-0" />
-            <span className="text-[10px]">Voice AI</span>
-          </button>
-        )}
-        <button
-          type="button"
-          onClick={() => window.dispatchEvent(new CustomEvent('smartpe:open_support'))}
-          className="min-w-[44px] min-h-[44px] px-2.5 py-2 bg-emerald-50 border border-emerald-200 text-emerald-700 rounded-2xl active:scale-90 transition-all flex items-center justify-center gap-1 text-xs font-black"
-          aria-label="Open WhatsApp Support and Help"
-          title="Support & Help"
-        >
-          <LifeBuoy size={16} className="shrink-0" />
-          <span className="hidden sm:inline text-[10px] uppercase">Help</span>
-        </button>
       </div>
     </header>
   );
@@ -496,7 +485,6 @@ const Sidebar: React.FC<SidebarProps> = React.memo(({
       <div className="mx-6 mb-4 p-1.5 bg-slate-900 border border-white/10 rounded-2xl shadow-inner">
         <div className="text-[10px] font-black uppercase tracking-widest text-slate-400 px-2 py-1 mb-1 flex items-center justify-between">
           <span>Active Workspace</span>
-          <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
         </div>
         <div className="grid grid-cols-2 gap-1.5">
           <button
@@ -506,13 +494,13 @@ const Sidebar: React.FC<SidebarProps> = React.memo(({
               localStorage.setItem('smartpe_active_workspace', 'school');
               handleTabChange('dashboard');
             }}
-            className={`flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-xl font-black text-[11px] uppercase tracking-wider transition-all ${
+            className={`flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-xl font-black text-[11px] uppercase tracking-wider transition-all whitespace-nowrap ${
               activeWorkspace === 'school'
-                ? 'bg-blue-600 text-white shadow-lg shadow-blue-900/30 ring-1 ring-white/20'
+                ? 'bg-[#0B192C] text-white border border-[#D4AF37] shadow-lg'
                 : 'text-slate-400 hover:text-white hover:bg-white/5'
             }`}
           >
-            <School size={14} />
+            <School size={14} className="shrink-0" />
             <span>School PE</span>
           </button>
           <button
@@ -522,14 +510,14 @@ const Sidebar: React.FC<SidebarProps> = React.memo(({
               localStorage.setItem('smartpe_active_workspace', 'academy');
               handleTabChange('coaching-academy');
             }}
-            className={`flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-xl font-black text-[11px] uppercase tracking-wider transition-all ${
+            className={`flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-xl font-black text-[11px] uppercase tracking-wider transition-all whitespace-nowrap ${
               activeWorkspace === 'academy'
-                ? 'bg-amber-500 text-slate-950 shadow-lg shadow-amber-900/30 ring-1 ring-white/20'
+                ? 'bg-[#D4AF37] text-[#0B192C] shadow-lg'
                 : 'text-slate-400 hover:text-white hover:bg-white/5'
             }`}
           >
-            <Trophy size={14} />
-            <span>Coaching & Academy</span>
+            <Trophy size={14} className="shrink-0" />
+            <span>Academy</span>
           </button>
         </div>
       </div>
@@ -543,8 +531,8 @@ const Sidebar: React.FC<SidebarProps> = React.memo(({
           <div className="flex items-center space-x-3">
             <div className={`w-2 h-2 rounded-full ${
               apiStatus === 'ok' 
-                ? 'bg-emerald-400 animate-pulse shadow-[0_0_8px_rgba(52,211,153,0.6)]' 
-                : 'bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.6)]'
+                ? 'bg-emerald-400' 
+                : 'bg-amber-400'
             }`}></div>
             <div className="flex flex-col items-start">
               <span className="text-[10px] font-black uppercase tracking-widest text-slate-200">
@@ -580,10 +568,6 @@ const Sidebar: React.FC<SidebarProps> = React.memo(({
                     >
                       <subItem.icon size={20} className={`flex-shrink-0 ${activeTab === subItem.id ? 'text-primary' : 'text-slate-600 group-hover:text-white'}`} />
                       <span className="text-sm tracking-wide uppercase font-display text-left flex-1 leading-snug">{subItem.name}</span>
-                      {(subItem as any).isNew && activeTab !== subItem.id && (
-                        <span className="absolute right-4 top-1/2 -translate-y-1/2 w-2 h-2 bg-secondary rounded-full animate-pulse"></span>
-                      )}
-                      {activeTab === subItem.id && <div className="ml-auto w-1.5 h-1.5 bg-primary rounded-full"></div>}
                     </button>
                   ))}
                 </div>
@@ -604,10 +588,6 @@ const Sidebar: React.FC<SidebarProps> = React.memo(({
               >
                 <item.icon size={20} className={`flex-shrink-0 ${activeTab === item.id ? 'text-primary' : 'text-slate-600 group-hover:text-white'}`} />
                 <span className="text-sm tracking-wide uppercase font-display text-left flex-1 leading-snug">{item.name}</span>
-                {(item as any).isNew && activeTab !== item.id && (
-                  <span className="absolute right-4 top-1/2 -translate-y-1/2 w-2 h-2 bg-secondary rounded-full animate-pulse"></span>
-                )}
-                {activeTab === item.id && <div className="ml-auto w-1.5 h-1.5 bg-primary rounded-full"></div>}
               </button>
             );
           }
@@ -696,7 +676,6 @@ interface StickyHeaderProps {
   schoolLogo?: string | null;
   activeWorkspace: 'school' | 'academy';
   setActiveWorkspace: (ws: 'school' | 'academy') => void;
-  onOpenVoiceAgent?: () => void;
   user?: FirebaseUser | null;
   accessLevel: UserAccessLevel;
 }
@@ -708,14 +687,13 @@ const StickyHeader: React.FC<StickyHeaderProps> = React.memo(({
   schoolLogo,
   activeWorkspace,
   setActiveWorkspace,
-  onOpenVoiceAgent,
   user,
   accessLevel
 }) => {
   const accessMeta = getAccessLevelMeta(accessLevel);
   return (
     <div className="relative lg:sticky lg:top-0 z-20 bg-white/95 backdrop-blur-md border-b border-slate-200/80 px-4 py-3 lg:px-8 lg:py-3.5 print:hidden shadow-sm flex items-center justify-between gap-4">
-      {/* Primary Header dedicated to Smart PE / Custom School Logo */}
+      {/* Primary Header dedicated to SmartPE India / Custom School Logo */}
       <div className="hidden lg:flex items-center gap-4">
         <div className="cursor-pointer" onClick={() => handleTabChange('dashboard')}>
           <Logo variant="color" size="lg" customLogoUrl={schoolLogo} customSchoolName={schoolName} />
@@ -741,56 +719,39 @@ const StickyHeader: React.FC<StickyHeaderProps> = React.memo(({
             localStorage.setItem('smartpe_active_workspace', nextWs);
             handleTabChange(nextWs === 'academy' ? 'coaching-academy' : 'dashboard');
           }}
-          className={`hidden lg:flex items-center gap-2 px-3 py-1.5 rounded-full border text-xs font-black uppercase tracking-wider transition-all shadow-sm ${
+          className={`hidden lg:flex items-center gap-2 px-3.5 py-1.5 rounded-xl border text-xs font-extrabold whitespace-nowrap transition-all ${
             activeWorkspace === 'academy'
-              ? 'bg-amber-500/10 border-amber-500/30 text-amber-900 hover:bg-amber-500/20'
-              : 'bg-blue-500/10 border-blue-500/30 text-blue-900 hover:bg-blue-500/20'
+              ? 'bg-[#0B192C] border-[#D4AF37] text-[#D4AF37] hover:bg-[#13294d]'
+              : 'bg-white border-slate-200 hover:border-slate-300 text-[#0B192C] hover:bg-slate-50'
           }`}
           title="Toggle between School and Academy workspaces"
         >
           {activeWorkspace === 'academy' ? (
             <>
-              <Trophy size={14} className="text-amber-600" />
-              <span>🏆 Coaching & Academy</span>
+              <Trophy size={14} className="text-[#D4AF37] shrink-0" />
+              <span>Coaching &amp; Academy</span>
             </>
           ) : (
             <>
-              <School size={14} className="text-blue-600" />
-              <span>🏫 School PE</span>
+              <School size={14} className="text-[#0B192C] shrink-0" />
+              <span>School PE</span>
             </>
           )}
         </button>
-
-        {/* Voice AI Guide Pill */}
-        {onOpenVoiceAgent && (
-          <button
-            type="button"
-            onClick={onOpenVoiceAgent}
-            className="hidden xl:flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-gradient-to-r from-indigo-50 to-blue-50 border border-indigo-200/80 text-indigo-900 hover:bg-indigo-100/70 text-xs font-black uppercase tracking-wider transition-all shadow-sm hover:scale-105 active:scale-95"
-            title="Ask Voice AI Assistant & Find Features"
-          >
-            <Sparkles size={14} className="text-amber-500 animate-pulse" />
-            <span>Voice Guide</span>
-          </button>
-        )}
 
         {/* Super Admin Quick Access to Complete Command Center */}
         {isVerifiedSuperAdminUser(user) && (
           <button
             type="button"
             onClick={() => handleTabChange('super-admin-dashboard')}
-            className={`hidden sm:flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border text-xs font-black uppercase tracking-wider transition-all shadow-sm cursor-pointer ${
+            className={`hidden sm:flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl border text-xs font-extrabold whitespace-nowrap transition-all cursor-pointer ${
               activeTab === 'super-admin-dashboard'
                 ? 'bg-emerald-600 border-emerald-500 text-white'
-                : 'bg-slate-900 border-emerald-400/60 text-white hover:bg-slate-800'
+                : 'bg-[#0A1931] border-[#D4AF37] text-white hover:bg-[#13294d]'
             }`}
             title="Super Admin: Registered Schools, Assigned Teachers, App Usage, Downloads & Teacher Feedback"
           >
-            <span className="relative flex h-2 w-2">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-              <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
-            </span>
-            <Shield size={13} className={activeTab === 'super-admin-dashboard' ? 'text-white' : 'text-emerald-400'} />
+            <Shield size={13} className={activeTab === 'super-admin-dashboard' ? 'text-white' : 'text-[#D4AF37]'} />
             <span>Super Admin Hub</span>
           </button>
         )}
@@ -798,7 +759,6 @@ const StickyHeader: React.FC<StickyHeaderProps> = React.memo(({
 
       <div className="w-full lg:max-w-sm">
         <GlobalSearch 
-          onOpenVoiceAgent={onOpenVoiceAgent}
           onNavigate={(tabId, data) => {
             handleTabChange(tabId as Tab);
             if (data?.studentId) {
@@ -817,9 +777,18 @@ const StickyHeader: React.FC<StickyHeaderProps> = React.memo(({
 interface MobileBottomNavProps {
   activeTab: Tab;
   handleTabChange: (tabId: Tab) => void;
+  isAcademyMode?: boolean;
+  activeAcademyTab?: CoachingSubTab;
+  onNavigateAcademyTab?: (subTab: CoachingSubTab) => void;
 }
-const MobileBottomNav: React.FC<MobileBottomNavProps> = React.memo(({ activeTab, handleTabChange }) => {
-  const bottomItems = useMemo(() => [
+const MobileBottomNav: React.FC<MobileBottomNavProps> = React.memo(({
+  activeTab,
+  handleTabChange,
+  isAcademyMode = false,
+  activeAcademyTab = 'dashboard',
+  onNavigateAcademyTab
+}) => {
+  const schoolItems = useMemo(() => [
     { id: 'dashboard', icon: LayoutDashboard, label: 'Home' },
     { id: 'planner', icon: Sparkles, label: 'Planner' },
     { id: 'testpaper', icon: ClipboardList, label: 'Tests' },
@@ -827,23 +796,39 @@ const MobileBottomNav: React.FC<MobileBottomNavProps> = React.memo(({ activeTab,
     { id: 'theory', icon: GraduationCap, label: 'Theory' }
   ] as const, []);
 
+  const academyItems = useMemo(() => [
+    { id: 'dashboard', icon: Activity, label: 'Home' },
+    { id: 'players', icon: Users, label: 'Players' },
+    { id: 'assessments', icon: ClipboardCheck, label: 'Assess' },
+    { id: 'skill-progress', icon: TrendingUp, label: 'Progress' },
+    { id: 'reports', icon: FileText, label: 'Reports' }
+  ] as const, []);
+
+  const bottomItems = isAcademyMode ? academyItems : schoolItems;
+
   return (
     <nav className="lg:hidden fixed bottom-3 left-3 right-3 bg-white/95 backdrop-blur-xl border border-slate-200/80 p-1.5 rounded-[1.5rem] flex justify-around items-center z-40 shadow-[0_8px_30px_rgb(0,0,0,0.08)] print:hidden">
       {bottomItems.map((item) => {
-        const isActive = activeTab === item.id;
+        const isActive = isAcademyMode ? activeAcademyTab === item.id : activeTab === item.id;
         return (
           <button
             key={item.id}
             type="button"
-            onClick={() => handleTabChange(item.id as Tab)}
-            className={`min-h-[44px] flex flex-col items-center justify-center py-1.5 px-3 rounded-2xl transition-all duration-300 active:scale-90 relative ${
+            onClick={() => {
+              if (isAcademyMode && onNavigateAcademyTab) {
+                onNavigateAcademyTab(item.id as CoachingSubTab);
+              } else {
+                handleTabChange(item.id as Tab);
+              }
+            }}
+            className={`min-h-[44px] flex flex-col items-center justify-center py-1.5 px-3 rounded-2xl transition-all duration-200 active:scale-95 relative ${
               isActive 
-                ? 'text-primary bg-primary/5 font-extrabold' 
-                : 'text-slate-400 hover:text-slate-600'
+                ? 'text-[#0A1931] bg-[#0A1931]/10 font-extrabold' 
+                : 'text-slate-500 hover:text-[#0A1931]'
             }`}
           >
-            <item.icon size={18} className={`transition-transform duration-300 ${isActive ? 'scale-110 stroke-[2.5px]' : 'stroke-[2px]'}`} />
-            <span className={`text-[9px] font-black uppercase tracking-widest mt-0.5 transition-all duration-300 ${isActive ? 'text-primary opacity-100' : 'text-slate-400 opacity-80'}`}>
+            <item.icon size={18} className={`transition-transform duration-200 ${isActive ? 'scale-110 stroke-[2.5px] text-[#0A1931]' : 'stroke-[2px]'}`} />
+            <span className={`text-[10px] font-extrabold uppercase tracking-wider mt-0.5 whitespace-nowrap ${isActive ? 'text-[#0A1931]' : 'text-slate-500'}`}>
               {item.label}
             </span>
           </button>
@@ -854,10 +839,15 @@ const MobileBottomNav: React.FC<MobileBottomNavProps> = React.memo(({ activeTab,
 });
 
 const App: React.FC = () => {
-  const [activeTab, setActiveTab] = useState<Tab>(() => getInitialTab());
+  const initialTabResolved = useMemo(() => getInitialTab(), []);
+  const [activeTab, setActiveTab] = useState<Tab>(initialTabResolved);
   const [activeWorkspace, setActiveWorkspace] = useState<'school' | 'academy'>(() => {
+    if (initialTabResolved === 'coaching-academy' || initialTabResolved === 'coaching-assessment') {
+      return 'academy';
+    }
     return (localStorage.getItem('smartpe_active_workspace') as 'school' | 'academy') || 'school';
   });
+  const [coachingSubTab, setCoachingSubTab] = useState<CoachingSubTab>('dashboard');
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [apiStatus, setApiStatus] = useState<'checking' | 'ok' | 'missing' | 'quota'>('checking');
   const [aiProviders, setAiProviders] = useState<{ gemini: boolean, groq: boolean }>({ gemini: false, groq: false });
@@ -891,9 +881,7 @@ const App: React.FC = () => {
   const [selectedReportStudentId, setSelectedReportStudentId] = useState<string | null>(null);
   const [coachingReportId, setCoachingReportId] = useState<string | null>(null);
   const [highlightStudentId, setHighlightStudentId] = useState<string | null>(null);
-  const [isVoiceAgentOpen, setIsVoiceAgentOpen] = useState(false);
   const [isFeedbackModalOpen, setIsFeedbackModalOpen] = useState(false);
-  const [spotlightInfo, setSpotlightInfo] = useState<SpotlightData | null>(null);
   const [showOnboardingModal, setShowOnboardingModal] = useState(false);
   const [liveTournamentId, setLiveTournamentId] = useState<string | null>(() => getLiveTournamentIdFromLocation());
   const liveTournamentIdRef = useRef<string | null>(liveTournamentId);
@@ -916,6 +904,8 @@ const App: React.FC = () => {
 
       if (repId) {
         setCoachingReportId(repId);
+        setActiveWorkspace('academy');
+        localStorage.setItem('smartpe_active_workspace', 'academy');
         setActiveTab('coaching-academy');
       }
     };
@@ -997,6 +987,17 @@ const App: React.FC = () => {
     return () => clearTimeout(timer);
   }, [activeTab, liveTournamentId, isAuthView]);
 
+  // Normalize duplicate homepage aliases (/home, /index, /index.html, /dashboard) to /
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const rawPath = window.location.pathname.replace(/^\/+/, '').replace(/\/+$/, '').toLowerCase();
+    if (rawPath === 'home' || rawPath === 'index' || rawPath === 'index.html' || rawPath === 'dashboard') {
+      window.history.replaceState({ tab: 'dashboard' }, '', '/');
+    } else if (rawPath === 'hpe-sewa') {
+      window.history.replaceState({ tab: 'compliance' }, '', '/compliance');
+    }
+  }, []);
+
   // Listen for browser popstate events (Forward/Back button navigation across paths, /live/:id, and /login)
   useEffect(() => {
     const handlePopState = () => {
@@ -1009,6 +1010,9 @@ const App: React.FC = () => {
         setLiveTournamentId(liveId);
         if (!liveId) {
           const resolvedTab = getInitialTab();
+          const nextWs = (resolvedTab === 'coaching-academy' || resolvedTab === 'coaching-assessment') ? 'academy' : 'school';
+          setActiveWorkspace(nextWs);
+          localStorage.setItem('smartpe_active_workspace', nextWs);
           setActiveTab(resolvedTab);
         }
       }
@@ -1351,6 +1355,11 @@ const App: React.FC = () => {
       trackEvent('tool_used', { tool_name: toolTabs[tabId] });
     }
 
+    // Synchronize workspace state automatically with active tab
+    const targetWorkspace = (tabId === 'coaching-academy' || tabId === 'coaching-assessment') ? 'academy' : 'school';
+    setActiveWorkspace(targetWorkspace);
+    localStorage.setItem('smartpe_active_workspace', targetWorkspace);
+
     // Synchronize browser URL pathname across all sidebar & page routes
     const targetPath = TAB_ROUTES[tabId];
     if (targetPath && window.location.pathname !== targetPath) {
@@ -1433,14 +1442,14 @@ const App: React.FC = () => {
       case 'yearly': return <YearlyPlanner onNavigate={handleTabChange} />;
       case 'weekly-planner': return <AcademicWeeklyPlanner />;
       case 'workload-planner': return <DepartmentWorkloadPlanner />;
-      case 'principal-dashboard': return <PrincipalDashboard onNavigate={handleTabChange} />;
+      case 'principal-dashboard': return <PrincipalDashboard onNavigate={handleTabChange} onOpenAuth={openAuth} />;
       case 'department-office': return <DepartmentOffice />;
       case 'tools': return <AIToolCenter />;
       case 'theory': return <TheoryHub />;
-      case 'planner': return <AIPlanner />;
+      case 'planner': return <AIPlanner onNavigate={handleTabChange} onOpenAuth={openAuth} />;
       case 'skillmastery': return <SkillMastery />;
-      case 'compliance': return <ComplianceAdvisor />;
-      case 'khelo': return <KheloIndia />;
+      case 'compliance': return <ComplianceAdvisor onNavigate={handleTabChange} />;
+      case 'khelo': return <KheloIndia onNavigate={handleTabChange} />;
       case 'ai-camera-fitness': return (
         <AICameraFitnessModule
           initialStudentId={selectedReportStudentId || undefined}
@@ -1465,9 +1474,17 @@ const App: React.FC = () => {
       case 'rules': return <RulesBot />;
       case 'physical-development': return <UnifiedPhysicalDevelopmentHub onNavigate={handleTabChange} initialStudentId={selectedReportStudentId || undefined} initialMode="term_grading" />;
       case 'fitness': return <UnifiedPhysicalDevelopmentHub onNavigate={handleTabChange} initialStudentId={selectedReportStudentId || undefined} initialMode="fitness_tests" />;
-      case 'cbse-practical': return <PracticalAssessmentHub />;
+      case 'cbse-practical': return <PracticalAssessmentHub onNavigate={handleTabChange} />;
       case 'coaching-assessment':
-      case 'coaching-academy': return <CoachingAcademyHub onSwitchToSchoolPe={() => handleTabChange('dashboard')} initialReportId={coachingReportId || undefined} />;
+      case 'coaching-academy':
+        return (
+          <CoachingAcademyHub
+            activeSubTab={coachingSubTab}
+            onSubTabChange={setCoachingSubTab}
+            onSwitchToSchoolPe={() => handleTabChange('dashboard')}
+            initialReportId={coachingReportId || undefined}
+          />
+        );
       case 'school-results': return <FitnessDashboard onNavigate={handleTabChange} onSelectStudent={(id) => { setSelectedReportStudentId(id); handleTabChange('fitness-reports'); }} />;
       case 'school-students': return <StudentManagement onNavigate={handleTabChange} onSelectStudent={(id) => { setSelectedReportStudentId(id); handleTabChange('fitness-reports'); }} onLaunchAICamera={(id) => { setSelectedReportStudentId(id); handleTabChange('ai-camera-fitness'); }} highlightStudentId={highlightStudentId} />;
       case 'school-teams': return <TeamManagement />;
@@ -1488,7 +1505,7 @@ const App: React.FC = () => {
           return <BrandWelcomeHub userEmail={user?.email} userName={user?.displayName} schoolName={schoolBranding.schoolName} onNavigateToPlans={() => handleTabChange('subscription-plans')} />;
         }
         return <Dashboard apiStatus={apiStatus} debugInfo={debugInfo} onTestConnection={handleTestConnection} isTesting={isTesting} onNavigate={handleTabChange} />;
-      case 'subscription-plans': return <PricingAndPlans userEmail={user?.email} />;
+      case 'subscription-plans': return <PricingAndPlans userEmail={user?.email} onNavigate={handleTabChange} />;
       case 'privacy': return <PrivacyPolicyPage onNavigate={handleTabChange} />;
       case 'school-overview': return <FitnessManagementIntro onLogin={() => {
         if (auth.currentUser) {
@@ -1507,6 +1524,7 @@ const App: React.FC = () => {
     return (
       <ErrorBoundary>
         <Auth onBack={handleCloseAuth} />
+        <UserSupportModal />
       </ErrorBoundary>
     );
   }
@@ -1535,13 +1553,22 @@ const App: React.FC = () => {
                 </div>
               ))}
             </div>
-            <LiveTournamentViewer
-              tournamentId={liveTournamentId}
-              user={user}
-              isAuthReady={isAuthReady}
-              onOpenAuth={openAuth}
-              onExitLive={exitLiveTournament}
-            />
+            <Suspense
+              fallback={
+                <div className="min-h-[320px] flex flex-col items-center justify-center p-8 text-center">
+                  <Loader2 className="animate-spin text-[#0A1931] mb-3" size={36} />
+                  <p className="text-sm font-bold text-slate-600">Loading SmartPE India Live Module...</p>
+                </div>
+              }
+            >
+              <LiveTournamentViewer
+                tournamentId={liveTournamentId}
+                user={user}
+                isAuthReady={isAuthReady}
+                onOpenAuth={openAuth}
+                onExitLive={exitLiveTournament}
+              />
+            </Suspense>
           </div>
         </ErrorBoundary>
       </HelmetProvider>
@@ -1617,7 +1644,6 @@ const App: React.FC = () => {
           setIsSidebarOpen={setIsSidebarOpen} 
           schoolName={schoolBranding.schoolName}
           schoolLogo={schoolBranding.schoolLogo}
-          onOpenVoiceAgent={() => setIsVoiceAgentOpen(true)}
         />
 
         {/* Mobile & Tablet Sidebar Backdrop */}
@@ -1660,15 +1686,21 @@ const App: React.FC = () => {
             schoolLogo={schoolBranding.schoolLogo}
             activeWorkspace={activeWorkspace}
             setActiveWorkspace={setActiveWorkspace}
-            onOpenVoiceAgent={() => setIsVoiceAgentOpen(true)}
             user={user}
             accessLevel={accessLevel}
           />
 
-          {/* Voice Guide Spotlight Beacon on Screen */}
-          <SpotlightBanner
-            spotlight={spotlightInfo}
-            onDismiss={() => setSpotlightInfo(null)}
+          <SiteTopNav
+            activeTab={activeTab}
+            onNavigate={handleTabChange}
+            mode={activeTab === 'coaching-academy' || activeTab === 'coaching-assessment' ? 'academy' : 'school'}
+            activeAcademyTab={coachingSubTab}
+            onNavigateAcademyTab={(subTab) => {
+              setCoachingSubTab(subTab);
+              if (activeTab !== 'coaching-academy') {
+                handleTabChange('coaching-academy');
+              }
+            }}
           />
           {globalError && (
             <div className="max-w-7xl mx-auto px-6 pt-6 md:px-12">
@@ -1693,30 +1725,21 @@ const App: React.FC = () => {
               </div>
             </div>
           )}
-          <div className="max-w-7xl mx-auto p-3 sm:p-4 md:p-6 lg:p-6 min-h-full print:p-0 pb-20 md:pb-6">
-            {renderContent()}
-          </div>
-          <Disclaimer />
-
-          {/* Floating Voice AI Copilot Button */}
-          <FloatingVoiceAgentButton 
-            onClick={() => setIsVoiceAgentOpen(true)} 
-            isOpen={isVoiceAgentOpen} 
-          />
-
-          {/* Voice AI Assistant & Feature Guide Modal */}
-          <VoiceAgentModal
-            isOpen={isVoiceAgentOpen}
-            onClose={() => setIsVoiceAgentOpen(false)}
-            onNavigate={(tabId, spotlight) => {
-              handleTabChange(tabId as Tab);
-              if (spotlight) {
-                setSpotlightInfo({ ...spotlight, tabId });
+          <div className="max-w-7xl mx-auto p-3 sm:p-4 md:p-6 lg:p-6 min-h-full print:p-0 pb-28 lg:pb-10">
+            <Suspense
+              fallback={
+                <div className="min-h-[300px] flex flex-col items-center justify-center p-8 text-center">
+                  <Loader2 className="animate-spin text-[#0A1931] mb-3" size={36} />
+                  <p className="text-sm font-bold text-slate-600">Loading SmartPE India Module...</p>
+                </div>
               }
-            }}
-          />
+            >
+              {renderContent()}
+            </Suspense>
+          </div>
+          <SiteFooter onNavigate={handleTabChange} />
 
-          {/* Instant WhatsApp Support & Automated Problem Reporter */}
+          {/* Sidebar Help & Private Support Modal */}
           <UserSupportModal />
 
           {/* Teacher Feedback Modal */}
@@ -1738,13 +1761,19 @@ const App: React.FC = () => {
             onNavigateTab={handleTabChange}
           />
 
-          {/* Mobile Bottom Navigation - Displayed exclusively for School PE, hidden in Coaching & Academy to avoid layout collision */}
-          {activeWorkspace !== 'academy' && activeTab !== 'coaching-academy' && activeTab !== 'coaching-assessment' && (
-            <MobileBottomNav 
-              activeTab={activeTab} 
-              handleTabChange={handleTabChange} 
-            />
-          )}
+          {/* Mobile Bottom Navigation - Adapts cleanly between School PE and Coaching & Academy */}
+          <MobileBottomNav
+            activeTab={activeTab}
+            handleTabChange={handleTabChange}
+            isAcademyMode={activeTab === 'coaching-academy' || activeTab === 'coaching-assessment'}
+            activeAcademyTab={coachingSubTab}
+            onNavigateAcademyTab={(subTab) => {
+              setCoachingSubTab(subTab);
+              if (activeTab !== 'coaching-academy') {
+                handleTabChange('coaching-academy');
+              }
+            }}
+          />
         </main>
     </div>
   </ErrorBoundary>

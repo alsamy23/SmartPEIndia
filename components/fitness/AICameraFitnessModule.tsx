@@ -2511,7 +2511,7 @@ export const AICameraFitnessModule: React.FC<AICameraFitnessModuleProps> = ({
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-700 pb-5">
               <div>
                 <div className="text-xs font-bold text-slate-400">
-                  Official SAI Khelo India Report Card
+                  SAI-Aligned Khelo India Report Card
                 </div>
                 <h2 className="text-2xl font-black text-white mt-1">
                   {step3AuditPayload.studentName}

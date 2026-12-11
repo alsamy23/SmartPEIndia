@@ -98,7 +98,7 @@ export const isBenignError = (msg?: string, stackOrDetails?: any): boolean => {
 /**
  * Universal incident and failure reporting pipeline
  */
-export const reportIncident = async (payload: IncidentReport): Promise<{ success: boolean; whatsappAlertUrl?: string; incidentId?: string }> => {
+export const reportIncident = async (payload: IncidentReport): Promise<{ success: boolean; incidentId?: string }> => {
   // Ignore harmless browser noise, Vite HMR WebSocket closures, and fetch aborts
   if (isBenignError(payload.message, payload.details) || isBenignError(payload.title, payload.details)) {
     return { success: true };
@@ -134,7 +134,7 @@ export const reportIncident = async (payload: IncidentReport): Promise<{ success
   // 1. Always save in localStorage so diagnostics are never lost
   saveLocalIncident(enriched);
 
-  // 2. Dispatch a local browser event so UI components (like Admin Logs or Help widget) can react
+  // 2. Dispatch a local browser event so Admin tools can react
   try {
     window.dispatchEvent(new CustomEvent('smartpe:incident_reported', { detail: enriched }));
   } catch (e) {
@@ -161,7 +161,7 @@ export const reportIncident = async (payload: IncidentReport): Promise<{ success
     }
   }
 
-  // 4. Send to Server Telemetry endpoint (Dispatches automated Email & generates WhatsApp link)
+  // 4. Send to Server Telemetry endpoint (Dispatches private admin notifications without exposing admin phone numbers)
   try {
     const headers: Record<string, string> = { 'Content-Type': 'application/json' };
     if (currentUser) {
@@ -183,20 +183,75 @@ export const reportIncident = async (payload: IncidentReport): Promise<{ success
       const data = await res.json();
       return {
         success: true,
-        incidentId: data.incidentId || enriched.id,
-        whatsappAlertUrl: data.whatsappAlertUrl
+        incidentId: data.incidentId || enriched.id
       };
     }
   } catch (err) {
     console.warn('[Telemetry] Server report could not be dispatched (offline/network):', err);
   }
 
-  // Fallback WhatsApp link if server is unreachable (no email/PII)
-  const cleanPhone = '919443389025';
-  const fallbackWaText = `SmartPE Incident: ${enriched.category} in ${enriched.module}\nError: ${enriched.message.slice(0, 100)}\nSession: ${isGuest ? 'Guest' : 'Authenticated User'}`;
-  const whatsappAlertUrl = `https://api.whatsapp.com/send?phone=${cleanPhone}&text=${encodeURIComponent(fallbackWaText)}`;
+  return { success: true, incidentId: enriched.id };
+};
 
-  return { success: true, incidentId: enriched.id, whatsappAlertUrl };
+/**
+ * Private Support & WhatsApp Message Relay (Never exposes admin phone numbers in browser)
+ */
+export interface PrivateSupportPayload {
+  message: string;
+  senderContact?: string;
+  senderName?: string;
+  schoolName?: string;
+  topic?: string;
+  channel?: 'whatsapp' | 'report' | 'contact';
+  recentIncident?: IncidentReport | null;
+}
+
+export const sendPrivateSupportMessage = async (
+  payload: PrivateSupportPayload
+): Promise<{ success: boolean; incidentId?: string; message?: string }> => {
+  const currentUser = auth.currentUser;
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (currentUser) {
+    try {
+      const idToken = await currentUser.getIdToken();
+      headers['Authorization'] = `Bearer ${idToken}`;
+    } catch {
+      // Optional auth
+    }
+  }
+
+  const pageUrl = sanitizePageUrl(typeof window !== 'undefined' ? window.location.href : undefined);
+  const res = await fetch('/api/support/message', {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({
+      message: payload.message.trim(),
+      senderContact: payload.senderContact?.trim() || '',
+      senderName: payload.senderName?.trim() || '',
+      schoolName: payload.schoolName?.trim() || '',
+      topic: payload.topic?.trim() || 'Support',
+      channel: payload.channel || 'whatsapp',
+      pageUrl,
+      recentIncident: payload.recentIncident
+        ? {
+            category: payload.recentIncident.category,
+            title: payload.recentIncident.title,
+            message: payload.recentIncident.message,
+            module: payload.recentIncident.module
+          }
+        : undefined
+    })
+  });
+
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data?.error || 'Could not deliver support message.');
+  }
+  return {
+    success: true,
+    incidentId: data.incidentId,
+    message: data.message
+  };
 };
 
 /**
@@ -208,13 +263,13 @@ export const reportAIFailure = async (error: any, moduleName: string, promptInfo
   const isTimeout = errMsg.toLowerCase().includes('timeout') || errMsg.toLowerCase().includes('aborted');
 
   const title = isQuota 
-    ? `AI Quota Exceeded in ${moduleName}` 
-    : (isTimeout ? `AI Generation Timeout in ${moduleName}` : `AI Generation Failed in ${moduleName}`);
+    ? `AI Limit Reached (${moduleName})` 
+    : (isTimeout ? `AI Timeout (${moduleName})` : `AI Notice (${moduleName})`);
 
   return reportIncident({
     category: 'AI_GENERATION_FAILED',
     title,
-    message: errMsg,
+    message: errMsg.slice(0, 140),
     module: moduleName,
     details: {
       isQuota,
@@ -231,8 +286,8 @@ export const reportAuthFailure = async (error: any, screenName: string, context?
   const errMsg = redactFreeTextPII(error?.message || String(error));
   return reportIncident({
     category: 'AUTH_LOGIN_FAILED',
-    title: `Login / Authentication Error in ${screenName}`,
-    message: errMsg,
+    title: `Login Notice (${screenName})`,
+    message: errMsg.slice(0, 140),
     module: screenName,
     details: sanitizeTelemetryDetails(context)
   });
@@ -245,9 +300,9 @@ export const reportFitnessTestFailure = async (error: any, actionName: string, c
   const errMsg = redactFreeTextPII(error?.message || String(error));
   return reportIncident({
     category: 'FITNESS_TEST_FAILED',
-    title: `Fitness Test Failure: ${actionName}`,
-    message: errMsg,
-    module: 'Khelo India & Fitness Assessment Hub',
+    title: `Fitness Notice: ${actionName}`,
+    message: errMsg.slice(0, 140),
+    module: 'Fitness Assessment',
     details: sanitizeTelemetryDetails(context)
   });
 };
@@ -259,9 +314,9 @@ export const reportTournamentFailure = async (error: any, actionName: string, co
   const errMsg = redactFreeTextPII(error?.message || String(error));
   return reportIncident({
     category: 'TOURNAMENT_CHECKIN_FAILED',
-    title: `Tournament Check-in Error: ${actionName}`,
-    message: errMsg,
-    module: 'Tournament Fixtures Studio',
+    title: `Tournament Notice: ${actionName}`,
+    message: errMsg.slice(0, 140),
+    module: 'Tournament Studio',
     details: sanitizeTelemetryDetails(context)
   });
 };
@@ -273,20 +328,21 @@ export const reportUserFeedback = async (userNote: string, _userContact: string,
   const safeNote = redactFreeTextPII(userNote);
   return reportIncident({
     category: 'USER_FEEDBACK',
-    title: `Visitor Problem Report: "${safeNote.slice(0, 50)}..."`,
+    title: `Issue Report: "${safeNote.slice(0, 50)}"`,
     message: safeNote,
-    module: context?.module || 'Visitor Help Widget',
+    module: context?.module || 'Help & Support',
     userNote: safeNote,
     details: sanitizeTelemetryDetails(context)
   });
 };
 
 /**
- * Helper to build pre-formatted WhatsApp Click-to-Chat URL
+ * Admin-only helper to build pre-formatted WhatsApp Click-to-Chat URL (phone comes strictly from AdminLogs server config)
  */
 export const buildWhatsAppSupportUrl = (phone: string, incident?: IncidentReport, userMessage?: string) => {
-  const cleanPhone = phone.replace(/[^0-9]/g, '');
-  let text = `Hello SmartPE Support,\n\n`;
+  const cleanPhone = String(phone || '').replace(/[^0-9]/g, '');
+  if (!cleanPhone) return '';
+  let text = `Hello SmartPE India Support,\n\n`;
   if (userMessage) {
     text += `${redactFreeTextPII(userMessage)}\n\n`;
   }
@@ -294,7 +350,7 @@ export const buildWhatsAppSupportUrl = (phone: string, incident?: IncidentReport
     const cleanRoute = sanitizePageUrl(typeof window !== 'undefined' ? window.location.pathname : undefined) || '/';
     text += `*Details:*\n- Module: ${redactFreeTextPII(incident.module)}\n- Issue: ${redactFreeTextPII(incident.title)}\n- Error: ${redactFreeTextPII(incident.message)?.slice(0, 100)}\n- Page: ${cleanRoute}\n\n`;
   }
-  text += `Please help me resolve this.`;
+  text += `Please help resolve this.`;
   return `https://api.whatsapp.com/send?phone=${cleanPhone}&text=${encodeURIComponent(text)}`;
 };
 
@@ -308,7 +364,7 @@ export const formatAIStudioPrompt = (incident: IncidentReport): string => {
 - Category: ${incident.category}
 - Summary: ${redactFreeTextPII(incident.title)}
 - Error: ${redactFreeTextPII(incident.message)}
-- Page Route: ${sanitizePageUrl(incident.userContext?.pageUrl) || 'SmartPE App'}
+- Page Route: ${sanitizePageUrl(incident.userContext?.pageUrl) || 'SmartPE India App'}
 - Sanitized Technical Details:
 ${cleanDetails ? (typeof cleanDetails === 'object' ? JSON.stringify(cleanDetails, null, 2) : String(cleanDetails)) : 'None'}
 
