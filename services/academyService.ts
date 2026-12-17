@@ -1,5 +1,13 @@
 import { storageService } from './storageService';
 import { academicCoachingCloudService } from './academicCoachingCloudService';
+import { localAcademyStore } from './localAcademyStore';
+import {
+  isLegacyDemoAssessment,
+  isLegacyDemoPlayer,
+  isLegacyDemoPlayerId,
+  purgeLegacyAcademyDemoStorage,
+  type PurgeResult
+} from '../utils/academyDemoPurge';
 import { 
   FOOTBALL_SKILLS, 
   BASKETBALL_SKILLS, 
@@ -1027,320 +1035,6 @@ const PLAYERS_KEY = 'smartpe_academy_athletes_v2';
 const ASSESSMENTS_KEY = 'smartpe_academy_evaluations_v2';
 const BATCHES_KEY = 'smartpe_academy_squads_v2';
 
-const SEED_PLAYERS: PlayerProfileData[] = [
-  {
-    id: 'player-fb-01',
-    name: 'Aarav Sharma',
-    dob: '2012-05-14',
-    age: 12,
-    gender: 'Male',
-    sport: 'football',
-    position: 'Midfielder',
-    batchOrTeam: 'U-12 Squad',
-    coachName: 'Coach Vikram Roy',
-    coachId: 'coach-001',
-    joiningDate: '2023-06-10',
-    parentName: 'Sunil Sharma',
-    parentContact: '+91 98765 43210',
-    dominantSide: 'Right Foot / Right Hand',
-    previousExperience: '2 years school training',
-    playerGoals: 'Improve weak-foot passing and transition speed to make state squad',
-    medicalNotes: 'No current injuries. Past mild ankle sprain fully recovered.',
-    createdAt: '2023-06-10T10:00:00.000Z',
-    active: true
-  },
-  {
-    id: 'player-fb-02',
-    name: 'Diya Patel',
-    dob: '2011-09-22',
-    age: 13,
-    gender: 'Female',
-    sport: 'football',
-    position: 'Forward',
-    batchOrTeam: 'U-14 Junior Squad',
-    coachName: 'Coach Vikram Roy',
-    coachId: 'coach-001',
-    joiningDate: '2023-08-15',
-    parentName: 'Kavita Patel',
-    parentContact: '+91 98123 45678',
-    dominantSide: 'Left Foot / Left Hand',
-    previousExperience: 'Districts championship U-12 finalist',
-    playerGoals: 'Enhance shooting accuracy under high pressure and 1v1 attacking',
-    medicalNotes: 'None',
-    createdAt: '2023-08-15T10:00:00.000Z',
-    active: true
-  },
-  {
-    id: 'player-bb-01',
-    name: 'Rohan Deshmukh',
-    dob: '2010-03-18',
-    age: 14,
-    gender: 'Male',
-    sport: 'basketball',
-    position: 'Guard',
-    batchOrTeam: 'U-14 Titans',
-    coachName: 'Coach Ananya Sen',
-    coachId: 'coach-002',
-    joiningDate: '2024-01-05',
-    parentName: 'Prakash Deshmukh',
-    parentContact: '+91 97654 32109',
-    dominantSide: 'Right Hand',
-    previousExperience: '1 year club training',
-    playerGoals: 'Develop confident pull-up jumpers and perimeter defense',
-    medicalNotes: 'None',
-    createdAt: '2024-01-05T10:00:00.000Z',
-    active: true
-  },
-  {
-    id: 'player-ck-01',
-    name: 'Karan Mehra',
-    dob: '2011-11-04',
-    age: 13,
-    gender: 'Male',
-    sport: 'cricket',
-    position: 'Batter',
-    batchOrTeam: 'U-14 Cricket Excellence',
-    coachName: 'Coach Rajesh Kumar',
-    coachId: 'coach-003',
-    joiningDate: '2023-11-20',
-    parentName: 'Anita Mehra',
-    parentContact: '+91 99887 76655',
-    dominantSide: 'Right Hand Batter / Right Arm Off-Spin',
-    previousExperience: 'School U-12 captain',
-    playerGoals: 'Master front foot driving and running between wickets',
-    medicalNotes: 'None',
-    createdAt: '2023-11-20T10:00:00.000Z',
-    active: true
-  },
-  {
-    id: 'player-ch-01',
-    name: 'Ananya Iyer',
-    dob: '2013-04-12',
-    age: 11,
-    gender: 'Female',
-    sport: 'chess',
-    position: 'Competitive Tournament Player',
-    batchOrTeam: 'Scholastic Chess Club',
-    coachName: 'Coach Viswanathan P.',
-    coachId: 'coach-004',
-    joiningDate: '2024-02-01',
-    parentName: 'Ramesh Iyer',
-    parentContact: '+91 98450 12345',
-    dominantSide: 'Right Hand',
-    previousExperience: 'State U-11 Ranked Player',
-    playerGoals: 'Improve rook endgame technique and speed of tactical puzzle solving',
-    medicalNotes: 'None',
-    createdAt: '2024-02-01T10:00:00.000Z',
-    active: true
-  },
-  {
-    id: 'player-bm-01',
-    name: 'Sameer Verma',
-    dob: '2012-08-19',
-    age: 12,
-    gender: 'Male',
-    sport: 'badminton',
-    position: 'Singles Specialist',
-    batchOrTeam: 'U-12 Badminton Squad',
-    coachName: 'Coach Saina Joseph',
-    coachId: 'coach-005',
-    joiningDate: '2023-10-15',
-    parentName: 'Deepak Verma',
-    parentContact: '+91 97110 54321',
-    dominantSide: 'Right Hand',
-    previousExperience: 'Inter-School singles runner-up',
-    playerGoals: 'Sharpen crosscourt drop shots and improve 6-corner court recovery',
-    medicalNotes: 'None',
-    createdAt: '2023-10-15T10:00:00.000Z',
-    active: true
-  }
-];
-
-const SEED_ASSESSMENTS: PlayerAssessmentRecord[] = [
-  {
-    id: 'assess-aarav-01',
-    playerId: 'player-fb-01',
-    playerName: 'Aarav Sharma',
-    sport: 'football',
-    position: 'Midfielder',
-    assessmentType: 'Initial Assessment',
-    assessmentDate: '2023-09-15',
-    coachName: 'Coach Vikram Roy',
-    skillRatings: {
-      fb_ball_control: 3,
-      fb_first_touch: 3,
-      fb_dribbling: 2,
-      fb_turning_cod: 3,
-      fb_short_passing: 3,
-      fb_long_passing: 2,
-      fb_receiving: 3,
-      fb_shooting_technique: 2,
-      fb_shooting_accuracy: 2,
-      fb_finishing: 2,
-      fb_1v1_attacking: 2,
-      fb_weak_foot: 2,
-      fb_positioning: 3,
-      fb_decision_making: 3,
-      fb_off_ball_movement: 3,
-      fb_defensive_awareness: 3,
-      fb_speed: 3,
-      fb_agility: 3,
-      fb_communication: 4,
-      fb_coachability: 4,
-      fb_mid_scanning: 3,
-      fb_mid_passing_range: 2,
-      fb_mid_decision: 3,
-      fb_mid_retention: 3,
-      fb_mid_transition: 3
-    },
-    skillObservations: {
-      fb_dribbling: 'Good close control at slow speed, but loses ball during high-speed acceleration.',
-      fb_weak_foot: 'Relies 90% on right foot. Hesitant to pass with left.',
-      fb_short_passing: 'Clean instep contact with good passing weight.'
-    },
-    skillTargets: {
-      fb_dribbling: 'Improve slalom speed and head-up vision while driving.',
-      fb_weak_foot: 'Complete 50 left-foot wall passes in every warmup.'
-    },
-    includedPositionSkills: ['fb_mid_scanning', 'fb_mid_passing_range', 'fb_mid_decision', 'fb_mid_retention', 'fb_mid_transition'],
-    domainScores: {
-      technical: 52,
-      tactical: 60,
-      physical: 60,
-      gameBehaviour: 80
-    },
-    overallScore: 58,
-    developmentLevel: 'Developing',
-    strengths: ['Communication & Teamwork', 'Coachability & Discipline', 'Short Passing', 'Receiving'],
-    developmentPriorities: ['Weak Foot Competence', 'Dribbling', 'Shooting Accuracy', 'Long Passing'],
-    coachObservation: 'Aarav is an exceptionally coachable athlete with a natural eye for passing. His baseline shows strong enthusiasm and spatial discipline. Priority focus for the next cycle is weak-foot passing and high-speed dribbling control.',
-    coachRecommendation: 'Encourage daily 10-minute left foot wall rebounds at home and high-tempo small sided rondo games.',
-    nextGoals: [],
-    nextAssessmentDate: '2023-12-15',
-    createdAt: '2023-09-15T10:00:00.000Z'
-  },
-  {
-    id: 'assess-aarav-03',
-    playerId: 'player-fb-01',
-    playerName: 'Aarav Sharma',
-    sport: 'football',
-    position: 'Midfielder',
-    assessmentType: '6-Month Review',
-    assessmentDate: '2024-03-15',
-    coachName: 'Coach Vikram Roy',
-    skillRatings: {
-      fb_ball_control: 4,
-      fb_first_touch: 4,
-      fb_dribbling: 4,
-      fb_turning_cod: 4,
-      fb_short_passing: 5,
-      fb_long_passing: 4,
-      fb_receiving: 4,
-      fb_shooting_technique: 3,
-      fb_shooting_accuracy: 3,
-      fb_finishing: 3,
-      fb_1v1_attacking: 4,
-      fb_weak_foot: 4,
-      fb_positioning: 4,
-      fb_decision_making: 4,
-      fb_off_ball_movement: 4,
-      fb_defensive_awareness: 4,
-      fb_speed: 4,
-      fb_agility: 4,
-      fb_communication: 5,
-      fb_coachability: 5,
-      fb_mid_scanning: 5,
-      fb_mid_passing_range: 4,
-      fb_mid_decision: 4,
-      fb_mid_retention: 4,
-      fb_mid_transition: 4
-    },
-    skillObservations: {
-      fb_short_passing: 'Mastery level ground passing. Weighted accurately into running channels.',
-      fb_mid_scanning: 'Scans over shoulder 4-5 times before receiving. Great spatial awareness.',
-      fb_weak_foot: 'Now consistently distributes with left foot under active pressure.',
-      fb_shooting_accuracy: 'Shooting technique is clean; consistency under heavy pressing is the next step.'
-    },
-    skillTargets: {
-      fb_shooting_accuracy: 'Improve corner pocket finishing from outside the box.',
-      fb_decision_making: 'Master progressive line-breaking through balls in tight matches.'
-    },
-    includedPositionSkills: ['fb_mid_scanning', 'fb_mid_passing_range', 'fb_mid_decision', 'fb_mid_retention', 'fb_mid_transition'],
-    domainScores: {
-      technical: 78,
-      tactical: 80,
-      physical: 80,
-      gameBehaviour: 100
-    },
-    overallScore: 78,
-    developmentLevel: 'Proficient',
-    strengths: ['Short Passing', 'Pre-Orientation & Scanning', 'Communication & Teamwork', 'Coachability & Discipline', 'Ball Control'],
-    developmentPriorities: ['Shooting Accuracy', 'Finishing'],
-    coachObservation: 'Outstanding 6-month journey. Aarav has progressed from 58 (Developing) to 78 (Proficient). He commands the central midfield with poise, scanning, and consistent 2-touch passing.',
-    coachRecommendation: 'Ready to take on vice-captaincy duties in upcoming regional matches. Focus training on edge-of-box finishing and direct free kicks.',
-    nextGoals: [
-      {
-        id: 'goal-01',
-        playerId: 'player-fb-01',
-        goal: 'Improve shooting accuracy into corner pockets under pressure',
-        skill: 'Shooting Accuracy',
-        target: 'Score 7 out of 10 rolling feeds into corner quadrants',
-        startDate: '2024-03-20',
-        reviewDate: '2024-06-20',
-        status: 'In Progress'
-      },
-      {
-        id: 'goal-02',
-        playerId: 'player-fb-01',
-        goal: 'Enhance weak-foot passing consistency across 15+ meters',
-        skill: 'Weak Foot Competence',
-        target: 'Hit 8/10 target gates with left foot from 15 meters',
-        startDate: '2024-03-20',
-        reviewDate: '2024-06-20',
-        status: 'In Progress'
-      }
-    ],
-    nextAssessmentDate: '2024-06-15',
-    createdAt: '2024-03-15T10:00:00.000Z'
-  }
-];
-
-const SEED_BATCHES: BatchTeamGroup[] = [
-  {
-    id: 'batch-u12-fb',
-    name: 'Football Development - U12 Squad',
-    sport: 'football',
-    ageGroup: 'U-12',
-    coachName: 'Coach Vikram Roy',
-    playerIds: ['player-fb-01'],
-    trainingSchedule: 'Mon, Wed, Fri 4:30 PM - 6:00 PM',
-    location: 'Main Turf Ground',
-    createdAt: '2023-06-01T10:00:00.000Z'
-  },
-  {
-    id: 'batch-u14-fb',
-    name: 'Junior Strikers - U14 Batch',
-    sport: 'football',
-    ageGroup: 'U-14',
-    coachName: 'Coach Vikram Roy',
-    playerIds: ['player-fb-02'],
-    trainingSchedule: 'Tue, Thu, Sat 5:00 PM - 6:30 PM',
-    location: 'Turf Pitch 2',
-    createdAt: '2023-08-01T10:00:00.000Z'
-  },
-  {
-    id: 'batch-u14-bb',
-    name: 'Hoops Excellence - U14 Squad',
-    sport: 'basketball',
-    ageGroup: 'U-14',
-    coachName: 'Coach Ananya Sen',
-    playerIds: ['player-bb-01'],
-    trainingSchedule: 'Mon, Wed, Fri 6:00 AM - 7:30 AM',
-    location: 'Indoor Court A',
-    createdAt: '2024-01-01T10:00:00.000Z'
-  }
-];
-
 export const ACADEMY_DATA_UPDATED_EVENT = 'smartpe:academy_data_updated';
 
 const notifyAcademyUpdated = (): void => {
@@ -1387,15 +1081,68 @@ const removeAssessmentsAndBatchMembers = (playerIds: Set<string>): void => {
 };
 
 class AcademyService {
+  // --- Demo Data Purge ---
+  async purgeDemoIndexedDbRecords(removedPlayerIds?: Set<string>, includeNameOnly = false): Promise<boolean> {
+    let changed = false;
+    try {
+      const assessments = await localAcademyStore.getAllSkillAssessments();
+      for (const a of assessments) {
+        if (isLegacyDemoAssessment(a, removedPlayerIds, includeNameOnly)) {
+          await localAcademyStore.deleteSkillAssessment(a.id);
+          changed = true;
+        }
+      }
+      const clips = await localAcademyStore.getAllVideoClipsMetadata();
+      for (const clip of clips) {
+        if (
+          isLegacyDemoPlayerId(clip.playerId) ||
+          removedPlayerIds?.has(clip.playerId) ||
+          isLegacyDemoAssessment({ id: clip.assessmentId, playerId: clip.playerId, playerName: clip.playerName }, removedPlayerIds, includeNameOnly)
+        ) {
+          await localAcademyStore.deleteVideoClip(clip.assessmentId);
+          changed = true;
+        }
+      }
+    } catch (err) {
+      console.warn('IndexedDB demo cleanup warning:', err);
+    }
+    return changed;
+  }
+
+  async purgeDemoData(forceNamePurge = false): Promise<PurgeResult> {
+    const result = purgeLegacyAcademyDemoStorage({ forceNamePurge });
+    const removedSet = new Set(result.removedPlayerIds);
+    const idbChanged = await this.purgeDemoIndexedDbRecords(removedSet, forceNamePurge);
+
+    const activeProgram = academicCoachingCloudService.getLocalProgram();
+    if (activeProgram?.id) {
+      if (result.removedPlayerIds.length > 0) {
+        academicCoachingCloudService
+          .deleteCloudAthletesBatch(result.removedPlayerIds)
+          .catch((err) => console.warn('Cloud demo athlete cleanup warning:', err));
+      }
+      if (result.removedAssessmentIds.length > 0) {
+        Promise.all(
+          result.removedAssessmentIds.map((id) =>
+            academicCoachingCloudService
+              .deleteCloudAssessment(id)
+              .catch((err) => console.warn('Cloud demo assessment cleanup warning:', err))
+          )
+        ).catch(() => {});
+      }
+    }
+
+    if (result.changed || idbChanged) {
+      notifyAcademyUpdated();
+    }
+    return { ...result, changed: result.changed || idbChanged };
+  }
+
   // --- Players / Athletes ---
   getPlayers(): PlayerProfileData[] {
+    purgeLegacyAcademyDemoStorage();
     const raw = getLocalData<PlayerProfileData[]>(PLAYERS_KEY);
-    // Only seed initial players if storage key has NEVER been set (null)
-    if (raw === null) {
-      setLocalData(PLAYERS_KEY, SEED_PLAYERS);
-      return SEED_PLAYERS;
-    }
-    return raw;
+    return Array.isArray(raw) ? raw : [];
   }
 
   getPlayerById(id: string): PlayerProfileData | null {
@@ -1475,33 +1222,33 @@ class AcademyService {
   }
 
   /**
-   * Clears only pre-seeded dummy/demo students (Aarav Sharma, Diya Patel, etc.)
+   * Clears any legacy pre-seeded demo/sample academy records from local storage, IndexedDB, and cloud.
    */
   clearDummyPlayers(): number {
-    const dummyIds = new Set(SEED_PLAYERS.map(p => p.id));
-    const existing = this.getPlayers();
-    const removedIds = new Set<string>();
-    const remaining = existing.filter(p => {
-      const isDummy =
-        dummyIds.has(p.id) ||
-        p.id.startsWith('player-fb-') ||
-        p.id.startsWith('player-bb-') ||
-        p.id.startsWith('player-cr-') ||
-        p.id.startsWith('player-ch-') ||
-        p.id.startsWith('player-bd-');
-      if (isDummy) removedIds.add(p.id);
-      return !isDummy;
-    });
-    const deletedCount = existing.length - remaining.length;
-    setLocalData(PLAYERS_KEY, remaining);
-    removeAssessmentsAndBatchMembers(removedIds);
+    const result = purgeLegacyAcademyDemoStorage({ forceNamePurge: true });
+    const removedSet = new Set(result.removedPlayerIds);
+    this.purgeDemoIndexedDbRecords(removedSet, true).catch(() => {});
 
     const activeProgram = academicCoachingCloudService.getLocalProgram();
-    if (activeProgram?.id && removedIds.size > 0) {
-      academicCoachingCloudService.deleteCloudAthletesBatch(Array.from(removedIds)).catch(err => console.warn('Cloud batch athlete deletion error:', err));
+    if (activeProgram?.id) {
+      if (result.removedPlayerIds.length > 0) {
+        academicCoachingCloudService
+          .deleteCloudAthletesBatch(result.removedPlayerIds)
+          .catch((err) => console.warn('Cloud batch athlete deletion error:', err));
+      }
+      if (result.removedAssessmentIds.length > 0) {
+        Promise.all(
+          result.removedAssessmentIds.map((id) =>
+            academicCoachingCloudService.deleteCloudAssessment(id).catch(() => {})
+          )
+        ).catch(() => {});
+      }
     }
-    notifyAcademyUpdated();
-    return deletedCount;
+
+    if (result.changed) {
+      notifyAcademyUpdated();
+    }
+    return result.removedPlayerIds.length;
   }
 
   /**
@@ -1716,12 +1463,9 @@ class AcademyService {
 
   // --- Assessments ---
   getAssessments(): PlayerAssessmentRecord[] {
+    purgeLegacyAcademyDemoStorage();
     const raw = getLocalData<PlayerAssessmentRecord[]>(ASSESSMENTS_KEY);
-    if (raw === null) {
-      setLocalData(ASSESSMENTS_KEY, SEED_ASSESSMENTS);
-      return SEED_ASSESSMENTS;
-    }
-    return raw;
+    return Array.isArray(raw) ? raw : [];
   }
 
   getAssessmentById(id: string): PlayerAssessmentRecord | undefined {
@@ -1839,12 +1583,9 @@ class AcademyService {
 
   // --- Batches / Squads ---
   getBatches(): BatchTeamGroup[] {
+    purgeLegacyAcademyDemoStorage();
     const raw = getLocalData<BatchTeamGroup[]>(BATCHES_KEY);
-    if (raw === null) {
-      setLocalData(BATCHES_KEY, SEED_BATCHES);
-      return SEED_BATCHES;
-    }
-    return raw;
+    return Array.isArray(raw) ? raw : [];
   }
 
   saveBatch(batch: BatchTeamGroup): void {
@@ -1969,6 +1710,8 @@ class AcademyService {
    */
   async syncFromCloud(programId?: string): Promise<{ players: PlayerProfileData[]; assessments: PlayerAssessmentRecord[] }> {
     try {
+      purgeLegacyAcademyDemoStorage();
+
       let progId = programId;
       if (!progId) {
         const prog = await academicCoachingCloudService.getOrFetchProgramForCurrentUser();
@@ -1984,112 +1727,133 @@ class AcademyService {
         academicCoachingCloudService.fetchCloudAssessments(progId)
       ]);
 
-      if (cloudAthletes && cloudAthletes.length > 0) {
-        const nowIso = new Date().toISOString();
-        const convertedPlayers: PlayerProfileData[] = cloudAthletes.map(a => ({
+      const demoPlayerIds = new Set<string>();
+      const validCloudAthletes = (cloudAthletes || []).filter(a => {
+        if (isLegacyDemoPlayer(a, false)) {
+          if (a.id) demoPlayerIds.add(a.id);
+          return false;
+        }
+        return true;
+      });
+
+      const demoAssessmentIds: string[] = [];
+      const validCloudAssessments = (cloudAssessments || []).filter((a: any) => {
+        if (isLegacyDemoAssessment(a, demoPlayerIds, false)) {
+          if (a.id) demoAssessmentIds.push(a.id);
+          return false;
+        }
+        return true;
+      });
+
+      if (demoPlayerIds.size > 0) {
+        academicCoachingCloudService
+          .deleteCloudAthletesBatch(Array.from(demoPlayerIds))
+          .catch(err => console.warn('Cloud demo player delete warning:', err));
+      }
+      if (demoAssessmentIds.length > 0) {
+        Promise.all(
+          demoAssessmentIds.map(id =>
+            academicCoachingCloudService
+              .deleteCloudAssessment(id)
+              .catch(err => console.warn('Cloud demo assessment delete warning:', err))
+          )
+        ).catch(() => {});
+      }
+
+      const nowIso = new Date().toISOString();
+      const convertedPlayers: PlayerProfileData[] = validCloudAthletes.map(a => ({
+        id: a.id,
+        name: a.name,
+        dob: a.joiningDate || '',
+        age: a.age || 0,
+        gender: (a.gender as 'Male' | 'Female' | 'Other') || 'Male',
+        sport: (a.sport as CoachingSportId) || 'football',
+        position: a.squadOrBatch || 'All-Rounder',
+        batchOrTeam: a.squadOrBatch || '',
+        coachName: '',
+        joiningDate: a.joiningDate || nowIso.split('T')[0],
+        parentName: a.guardianName || '',
+        parentContact: a.guardianContact || '',
+        dominantSide: 'Right',
+        previousExperience: '',
+        playerGoals: '',
+        medicalNotes: a.notes || '',
+        createdAt: a.joiningDate || nowIso,
+        active: true
+      }));
+
+      const localPlayers = this.getPlayers().filter(p => !isLegacyDemoPlayer(p, false));
+      const playerMap = new Map<string, PlayerProfileData>();
+      convertedPlayers.forEach(p => playerMap.set(p.id, p));
+      localPlayers.forEach(p => {
+        if (!playerMap.has(p.id)) playerMap.set(p.id, p);
+      });
+      setLocalData(PLAYERS_KEY, Array.from(playerMap.values()));
+
+      const convertedAssessments: PlayerAssessmentRecord[] = validCloudAssessments.map((a: any) => {
+        const overall = typeof a.overallScore === 'number' ? a.overallScore : 0;
+        let level: DevelopmentLevel = a.developmentLevel || 'Beginning';
+        if (!a.developmentLevel) {
+          if (overall < 40) level = 'Beginning';
+          else if (overall < 60) level = 'Developing';
+          else if (overall < 75) level = 'Progressing';
+          else if (overall < 90) level = 'Proficient';
+          else level = 'Advanced';
+        }
+
+        const assessmentDate = a.assessmentDate || a.testDate || new Date().toISOString().split('T')[0];
+        const domainScores = a.domainScores || {
+          technical: a.pillarAverages?.technical || overall,
+          tactical: a.pillarAverages?.tactical || overall,
+          physical: a.pillarAverages?.physical || overall,
+          gameBehaviour: a.pillarAverages?.gameBehaviour || a.pillarAverages?.mental || overall
+        };
+
+        return {
           id: a.id,
-          name: a.name,
-          dob: a.joiningDate || nowIso.split('T')[0],
-          age: a.age || 12,
-          gender: (a.gender as 'Male' | 'Female' | 'Other') || 'Male',
-          sport: (a.sport as CoachingSportId) || 'football',
-          position: a.squadOrBatch || 'All-Rounder',
-          batchOrTeam: a.squadOrBatch || 'Academy Squad',
-          coachName: 'Lead Coach',
-          joiningDate: a.joiningDate || nowIso.split('T')[0],
-          parentName: a.guardianName || '',
-          parentContact: a.guardianContact || '',
-          dominantSide: 'Right',
-          previousExperience: 'Grassroots',
-          playerGoals: 'Skill Mastery',
-          medicalNotes: a.notes || '',
-          feeStatus: 'Paid',
-          createdAt: a.joiningDate || nowIso,
-          active: true
-        }));
+          playerId: a.athleteId || a.playerId || 'athlete',
+          playerName: a.athleteName || a.playerName || 'Athlete',
+          sport: (a.sport || a.sportId || 'football') as CoachingSportId,
+          position: a.position || 'General',
+          ageCategory: a.ageCategory,
+          gradeOrClass: a.gradeOrClass,
+          ageAtAssessment: a.ageAtAssessment,
+          assessmentType: a.assessmentType || 'Monthly Review',
+          assessmentDate,
+          coachName: a.coachName || a.evaluatorCoach || '',
+          skillRatings: a.skillRatings || a.skillBreakdown || a.scores || {},
+          skillObservations: a.skillObservations || {},
+          skillTargets: a.skillTargets || {},
+          includedPositionSkills: a.includedPositionSkills || [],
+          assessedSkillIds: a.assessedSkillIds,
+          domainScores,
+          overallScore: overall,
+          developmentLevel: level,
+          strengths: a.strengths || [],
+          developmentPriorities: a.developmentPriorities || a.growthAreas || [],
+          coachObservation: a.coachObservation || a.coachFeedback || a.coachNotes || '',
+          coachRecommendation: a.coachRecommendation || '',
+          nextGoals: Array.isArray(a.nextGoals) ? a.nextGoals : [],
+          nextAssessmentDate: a.nextAssessmentDate || '',
+          standardizedSkillTest: a.standardizedSkillTest,
+          sportsScientistEvaluation: a.sportsScientistEvaluation,
+          createdAt: a.updatedAt || assessmentDate
+        };
+      });
 
-        // Filter out dummy/mock seed players
-        const localPlayers = this.getPlayers().filter(p => 
-          !SEED_PLAYERS.some(sp => sp.id === p.id) &&
-          !p.id.startsWith('player-fb-') && 
-          !p.id.startsWith('player-bb-') && 
-          !p.id.startsWith('player-cr-') && 
-          !p.id.startsWith('player-ch-') && 
-          !p.id.startsWith('player-bd-')
-        );
+      const localAssessments = this.getAssessments().filter(a => !isLegacyDemoAssessment(a, demoPlayerIds, false));
+      const assessMap = new Map<string, PlayerAssessmentRecord>();
+      convertedAssessments.forEach(a => assessMap.set(a.id, a));
+      localAssessments.forEach(a => {
+        if (!assessMap.has(a.id)) assessMap.set(a.id, a);
+      });
+      setLocalData(ASSESSMENTS_KEY, Array.from(assessMap.values()));
 
-        const map = new Map<string, PlayerProfileData>();
-        convertedPlayers.forEach(p => map.set(p.id, p));
-        localPlayers.forEach(p => {
-          if (!map.has(p.id)) map.set(p.id, p);
-        });
-
-        const merged = Array.from(map.values());
-        setLocalData(PLAYERS_KEY, merged);
+      if (demoPlayerIds.size > 0) {
+        removeAssessmentsAndBatchMembers(demoPlayerIds);
+        this.purgeDemoIndexedDbRecords(demoPlayerIds, false).catch(() => {});
       }
 
-      if (cloudAssessments && cloudAssessments.length > 0) {
-        const convertedAssessments: PlayerAssessmentRecord[] = cloudAssessments.map((a: any) => {
-          const overall = typeof a.overallScore === 'number' ? a.overallScore : 75;
-          let level: DevelopmentLevel = a.developmentLevel || 'Proficient';
-          if (!a.developmentLevel) {
-            if (overall < 40) level = 'Beginning';
-            else if (overall < 60) level = 'Developing';
-            else if (overall < 75) level = 'Progressing';
-            else if (overall < 90) level = 'Proficient';
-            else level = 'Advanced';
-          }
-
-          const assessmentDate = a.assessmentDate || a.testDate || new Date().toISOString().split('T')[0];
-          const domainScores = a.domainScores || {
-            technical: a.pillarAverages?.technical || overall,
-            tactical: a.pillarAverages?.tactical || overall,
-            physical: a.pillarAverages?.physical || overall,
-            gameBehaviour: a.pillarAverages?.gameBehaviour || a.pillarAverages?.mental || overall
-          };
-
-          return {
-            id: a.id,
-            playerId: a.athleteId || a.playerId || 'athlete',
-            playerName: a.athleteName || a.playerName || 'Athlete',
-            sport: (a.sport || a.sportId || 'football') as CoachingSportId,
-            position: a.position || 'General',
-            ageCategory: a.ageCategory,
-            gradeOrClass: a.gradeOrClass,
-            ageAtAssessment: a.ageAtAssessment,
-            assessmentType: a.assessmentType || 'Monthly Review',
-            assessmentDate,
-            coachName: a.coachName || a.evaluatorCoach || 'Coach',
-            skillRatings: a.skillRatings || a.skillBreakdown || a.scores || {},
-            skillObservations: a.skillObservations || {},
-            skillTargets: a.skillTargets || {},
-            includedPositionSkills: a.includedPositionSkills || [],
-            assessedSkillIds: a.assessedSkillIds,
-            domainScores,
-            overallScore: overall,
-            developmentLevel: level,
-            strengths: a.strengths || [],
-            developmentPriorities: a.developmentPriorities || a.growthAreas || [],
-            coachObservation: a.coachObservation || a.coachFeedback || a.coachNotes || '',
-            coachRecommendation: a.coachRecommendation || '',
-            nextGoals: Array.isArray(a.nextGoals) ? a.nextGoals : [],
-            nextAssessmentDate: a.nextAssessmentDate || '',
-            standardizedSkillTest: a.standardizedSkillTest,
-            sportsScientistEvaluation: a.sportsScientistEvaluation,
-            createdAt: a.updatedAt || assessmentDate
-          };
-        });
-
-        const localAssessments = this.getAssessments();
-        const map = new Map<string, PlayerAssessmentRecord>();
-        convertedAssessments.forEach(a => map.set(a.id, a));
-        localAssessments.forEach(a => {
-          if (!map.has(a.id)) map.set(a.id, a);
-        });
-
-        const merged = Array.from(map.values());
-        setLocalData(ASSESSMENTS_KEY, merged);
-      }
       notifyAcademyUpdated();
     } catch (err) {
       console.warn('Error syncing academy data from cloud:', err);

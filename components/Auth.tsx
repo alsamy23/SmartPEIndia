@@ -585,12 +585,12 @@ const Auth: React.FC<AuthProps> = ({ onBack }) => {
       <motion.div 
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
-        className="max-w-md w-full bg-white rounded-[2rem] sm:rounded-[2.5rem] border-2 sm:border-4 border-slate-900 p-6 md:p-10 shadow-2xl relative my-auto"
+        className="max-w-md w-full bg-white rounded-[2rem] sm:rounded-[2.5rem] border-2 sm:border-4 border-[#0D2B52] p-6 md:p-10 shadow-2xl relative my-auto"
       >
         {onBack && (
           <button 
             onClick={onBack}
-            className="absolute left-4 top-4 sm:left-6 sm:top-6 p-2 bg-slate-50 border border-slate-100 hover:bg-slate-100 rounded-xl text-slate-500 hover:text-slate-950 transition-all flex items-center justify-center"
+            className="absolute left-4 top-4 sm:left-6 sm:top-6 p-2 bg-[#F5F7FA] border border-slate-200 hover:bg-slate-100 rounded-xl text-[#333333]/70 hover:text-[#0D2B52] transition-all flex items-center justify-center"
             style={{ width: '40px', height: '40px' }}
             aria-label="Back"
           >
@@ -599,8 +599,8 @@ const Auth: React.FC<AuthProps> = ({ onBack }) => {
         )}
 
         <div className="flex flex-col items-center mb-6">
-          <Logo showText={false} className="mb-3" />
-          <h1 className="text-2xl sm:text-3xl font-black text-slate-900 uppercase tracking-tighter text-center">
+          <Logo layout="stacked" size="md" showText={false} className="mb-2" />
+          <h1 className="text-2xl sm:text-3xl font-black text-[#0D2B52] uppercase tracking-tighter text-center">
             {isForgotPassword 
               ? 'Reset Password' 
               : isLogin 

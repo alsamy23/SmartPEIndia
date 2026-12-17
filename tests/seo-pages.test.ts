@@ -1,0 +1,279 @@
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import {
+  SEO_CANONICAL_ORIGIN,
+  SEO_SHARE_IMAGE_URL,
+  SEO_TOOL_PAGES,
+  SEO_TOOL_PAGES_BY_SLUG,
+  STRICT_PORTAL_DISCLAIMER,
+  countWords
+} from '../components/seo/seoToolPagesData.ts';
+import { renderSsrPageHtml, getSsrRouteMetadata } from '../api/ssrPages.ts';
+
+const ROOT = process.cwd();
+const EXPECTED_PATHS = [
+  '/cbse-class-12-pe-practical',
+  '/khelo-india-fitness-test-calculator',
+  '/cbse-pe-lesson-planner',
+  '/cbse-pe-record-file',
+  '/school-tournament-fixture-generator',
+  '/coaching-academy'
+];
+const DEMO_NAMES = [
+  'Aarav Sharma',
+  'Diya Patel',
+  'Rohan Deshmukh',
+  'Karan Mehra',
+  'Ananya Iyer',
+  'Sameer Verma'
+];
+
+function stripScriptsAndStyles(html: string): string {
+  return html
+    .replace(/<script\b[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<style\b[\s\S]*?<\/style>/gi, ' ');
+}
+
+function stripTags(html: string): string {
+  return html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+function extractRootHtml(html: string): string {
+  const match = html.match(/<div\s+id="root"\s*>([\s\S]*?)<\/div>\s*(?:<script|<\/body)/i);
+  return match ? match[1] : html;
+}
+
+describe('SEO tool pages catalog and constraints', () => {
+  it('defines the exact 6 requested public URLs with unique titles, descriptions, and H1s', () => {
+    assert.equal(SEO_TOOL_PAGES.length, 6);
+    assert.deepEqual(
+      SEO_TOOL_PAGES.map((p) => p.path),
+      EXPECTED_PATHS
+    );
+
+    const titles = new Set(SEO_TOOL_PAGES.map((p) => p.title));
+    const descriptions = new Set(SEO_TOOL_PAGES.map((p) => p.description));
+    const h1s = new Set(SEO_TOOL_PAGES.map((p) => p.h1));
+
+    assert.equal(titles.size, 6, 'All 6 page titles must be unique');
+    assert.equal(descriptions.size, 6, 'All 6 meta descriptions must be unique');
+    assert.equal(h1s.size, 6, 'All 6 H1 headings must be unique');
+
+    assert.equal(
+      SEO_TOOL_PAGES_BY_SLUG['cbse-class-12-pe-practical'].title,
+      'CBSE Class 12 PE Practical 30 Marks: Record File and Viva | SmartPE India'
+    );
+    assert.equal(
+      SEO_TOOL_PAGES_BY_SLUG['cbse-pe-record-file'].title,
+      'CBSE Class 12 PE Record File Format and Checklist | SmartPE India'
+    );
+    assert.equal(
+      SEO_TOOL_PAGES_BY_SLUG['coaching-academy'].title,
+      'Sports Academy Player Assessment and Report | SmartPE India'
+    );
+
+    for (const page of SEO_TOOL_PAGES) {
+      assert.ok(
+        page.title.length >= 30 && page.title.length <= 80,
+        `Title length out of range (${page.title.length}) for ${page.path}: ${page.title}`
+      );
+      assert.ok(
+        page.description.length >= 110 && page.description.length <= 165,
+        `Description length out of range (${page.description.length}) for ${page.path}`
+      );
+      assert.equal(page.shareImage, SEO_SHARE_IMAGE_URL);
+    }
+  });
+
+  it('keeps intro text strictly between 150 and 300 words, includes table/checklist, and has 5 FAQs', () => {
+    for (const page of SEO_TOOL_PAGES) {
+      const introText = page.introParagraphs.join(' ');
+      const words = countWords(introText);
+      assert.ok(
+        words >= 150 && words <= 300,
+        `${page.path} intro word count must be 150–300, got ${words}`
+      );
+
+      if (page.structuredKind === 'table') {
+        assert.ok(page.tableHeaders && page.tableHeaders.length === 3, `${page.path} missing 3 table headers`);
+        assert.ok(page.tableRows && page.tableRows.length >= 3, `${page.path} missing table rows`);
+      } else {
+        assert.ok(page.checklistItems && page.checklistItems.length >= 4, `${page.path} missing checklist items`);
+      }
+
+      assert.equal(page.faqs.length, 5, `${page.path} must have exactly 5 FAQs`);
+      for (const faq of page.faqs) {
+        assert.ok(faq.question.trim().length > 10, `${page.path} FAQ question too short`);
+        assert.ok(faq.answer.trim().length > 20, `${page.path} FAQ answer too short`);
+      }
+    }
+  });
+
+  it('uses the exact required disclaimer on calculator and practical pages', () => {
+    const exact =
+      'Independent platform. Not endorsed by CBSE, SAI, or Khelo India. Metrics and reports only. School must register and upload on government portal itself.';
+    assert.equal(STRICT_PORTAL_DISCLAIMER, exact);
+    assert.equal(SEO_TOOL_PAGES_BY_SLUG['khelo-india-fitness-test-calculator'].disclaimer, exact);
+    assert.equal(SEO_TOOL_PAGES_BY_SLUG['cbse-class-12-pe-practical'].disclaimer, exact);
+  });
+
+  it('contains zero "official" wording, fake ratings/reviews, or demo player names', () => {
+    const rawCatalog = fs.readFileSync(path.join(ROOT, 'components/seo/seoToolPagesData.ts'), 'utf-8');
+    assert.equal(/\bofficial\w*/i.test(rawCatalog), false, 'seoToolPagesData.ts must not contain "official"');
+    assert.equal(/aggregateRating|"@type"\s*:\s*"Review"|4\.9\s*\/\s*5|5\.0\s*\/\s*5/i.test(rawCatalog), false);
+    for (const demoName of DEMO_NAMES) {
+      assert.equal(rawCatalog.includes(demoName), false, `Found demo player name "${demoName}" in seoToolPagesData.ts`);
+    }
+  });
+});
+
+describe('SSR rendering and idempotency', () => {
+  const indexHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf-8');
+
+  it('renders complete, indexable HTML for all 6 pages both from raw index.html and prerendered home HTML', () => {
+    const homeRendered = renderSsrPageHtml(indexHtml, '/');
+    assert.ok(homeRendered.includes('<!--smartpe-ssr-start-->'));
+    assert.ok(homeRendered.includes('<!--smartpe-ssr-end-->'));
+
+    for (const page of SEO_TOOL_PAGES) {
+      const meta = getSsrRouteMetadata(page.path);
+      assert.ok(meta, `Missing SSR metadata for ${page.path}`);
+      const canonical = `${SEO_CANONICAL_ORIGIN}${page.path}`;
+
+      for (const [label, rendered] of [
+        ['raw', renderSsrPageHtml(indexHtml, page.path)],
+        ['from-home', renderSsrPageHtml(homeRendered, page.path)]
+      ] as const) {
+        const expectedTitle = page.title.replace(/&/g, '&amp;');
+        assert.ok(
+          rendered.includes(`<title>${expectedTitle}</title>`),
+          `[${label}] ${page.path} missing expected <title>`
+        );
+        assert.ok(
+          rendered.includes(`<link rel="canonical" href="${canonical}" />`),
+          `[${label}] ${page.path} missing canonical ${canonical}`
+        );
+        assert.ok(
+          rendered.includes(`<meta property="og:image" content="${SEO_SHARE_IMAGE_URL}">`),
+          `[${label}] ${page.path} missing og:image`
+        );
+        assert.ok(
+          rendered.includes(`<meta name="twitter:image" content="${SEO_SHARE_IMAGE_URL}">`),
+          `[${label}] ${page.path} missing twitter:image`
+        );
+        assert.ok(rendered.includes('SmartPE India'), `[${label}] ${page.path} missing brand`);
+        assert.ok(rendered.includes('PLAN SMARTER. TEACH BETTER.'), `[${label}] ${page.path} missing tagline`);
+        assert.ok(rendered.includes('Your Digital PE Department'), `[${label}] ${page.path} missing descriptor`);
+        assert.ok(rendered.includes(`<h1>${page.h1.replace(/&/g, '&amp;')}</h1>`), `[${label}] ${page.path} missing H1`);
+        assert.ok(rendered.includes('WhatsApp Us'), `[${label}] ${page.path} missing WhatsApp Us CTA`);
+        assert.ok(rendered.includes(page.freeToolButtonLabel.replace(/&/g, '&amp;')), `[${label}] ${page.path} missing free tool CTA`);
+        assert.ok(rendered.includes('id="interactive-tool"'), `[${label}] ${page.path} missing interactive-tool anchor`);
+        assert.ok(rendered.includes('id="smartpe-ssr-page-schema"'), `[${label}] ${page.path} missing page JSON-LD`);
+        assert.ok(rendered.includes('"@type":"WebApplication"'), `[${label}] ${page.path} missing WebApplication JSON-LD`);
+        assert.ok(rendered.includes('"@type":"FAQPage"'), `[${label}] ${page.path} missing FAQPage JSON-LD`);
+        assert.equal(/aggregateRating|"@type":"Review"/i.test(rendered), false, `[${label}] ${page.path} has fake rating schema`);
+
+        // Intro appears before #interactive-tool
+        const introSnippet = page.introParagraphs[0].slice(0, 40).replace(/&/g, '&amp;');
+        const introIdx = rendered.indexOf(introSnippet);
+        const toolIdx = rendered.indexOf('id="interactive-tool"');
+        assert.ok(introIdx !== -1 && introIdx < toolIdx, `[${label}] ${page.path} intro must appear before tool`);
+
+        // Table or checklist appears before #interactive-tool
+        const structuredTag = page.structuredKind === 'table' ? '<table ' : '<ul class="ssr-checklist"';
+        const structuredIdx = rendered.indexOf(structuredTag);
+        assert.ok(structuredIdx !== -1 && structuredIdx < toolIdx, `[${label}] ${page.path} structured block must appear before tool`);
+
+        // All 5 FAQ questions & answers are visible
+        for (const faq of page.faqs) {
+          assert.ok(rendered.includes(faq.question.replace(/&/g, '&amp;')), `[${label}] ${page.path} missing FAQ Q`);
+          assert.ok(rendered.includes(faq.answer.slice(0, 40).replace(/&/g, '&amp;')), `[${label}] ${page.path} missing FAQ A`);
+        }
+
+        // Internal links to / and all other 5 pages
+        assert.ok(rendered.includes('href="/"'), `[${label}] ${page.path} missing link to /`);
+        for (const other of SEO_TOOL_PAGES) {
+          assert.ok(
+            rendered.includes(`href="${other.path}"`),
+            `[${label}] ${page.path} missing link to ${other.path}`
+          );
+        }
+
+        // Exact disclaimer present
+        assert.ok(rendered.includes(page.disclaimer), `[${label}] ${page.path} missing disclaimer`);
+
+        // Zero "official" in visible HTML or meta/title tags
+        const headWithoutScripts = stripScriptsAndStyles(rendered.split('</head>')[0] || '');
+        const visibleBody = stripTags(stripScriptsAndStyles(extractRootHtml(rendered)));
+        assert.equal(
+          /\bofficial\w*/i.test(headWithoutScripts),
+          false,
+          `[${label}] ${page.path} head contains "official"`
+        );
+        assert.equal(
+          /\bofficial\w*/i.test(visibleBody),
+          false,
+          `[${label}] ${page.path} visible body contains "official"`
+        );
+
+        // Exactly one SSR start/end marker pair
+        assert.equal((rendered.match(/<!--smartpe-ssr-start-->/g) || []).length, 1);
+        assert.equal((rendered.match(/<!--smartpe-ssr-end-->/g) || []).length, 1);
+      }
+    }
+  });
+});
+
+describe('Homepage Quick Tools, footer, sitemap, robots, and prerendered dist', () => {
+  it('preserves homepage hero text and links Quick Tools to all 6 SEO URLs', () => {
+    const dashboard = fs.readFileSync(path.join(ROOT, 'components/Dashboard.tsx'), 'utf-8');
+    assert.ok(dashboard.includes('FOR CBSE SCHOOLS IN INDIA'));
+    assert.ok(dashboard.includes('PLAN SMARTER. TEACH BETTER.'));
+    assert.ok(dashboard.includes('Your Digital PE Department'));
+    assert.ok(dashboard.includes('WhatsApp Us'));
+    assert.ok(dashboard.includes('Explore Tools'));
+    for (const p of EXPECTED_PATHS) {
+      assert.ok(dashboard.includes(`href: '${p}'`), `Dashboard.tsx Quick Tools missing ${p}`);
+    }
+  });
+
+  it('links footer to all 6 SEO URLs without "official" wording in disclaimer', () => {
+    const nav = fs.readFileSync(path.join(ROOT, 'components/SiteNavigation.tsx'), 'utf-8');
+    for (const p of EXPECTED_PATHS) {
+      assert.ok(nav.includes(`href: '${p}'`), `SiteNavigation.tsx footer missing ${p}`);
+    }
+    assert.equal(/officially\s+approved/i.test(nav), false, 'Footer disclaimer still contains "officially approved"');
+  });
+
+  it('publishes sitemap.xml with homepage + 6 URLs and robots.txt allowing indexing', () => {
+    const sitemap = fs.readFileSync(path.join(ROOT, 'public/sitemap.xml'), 'utf-8');
+    const robots = fs.readFileSync(path.join(ROOT, 'public/robots.txt'), 'utf-8');
+
+    const locs = Array.from(sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)).map((m) => m[1]);
+    assert.deepEqual(locs, [
+      `${SEO_CANONICAL_ORIGIN}/`,
+      ...EXPECTED_PATHS.map((p) => `${SEO_CANONICAL_ORIGIN}${p}`)
+    ]);
+    assert.equal(/\bofficial\w*/i.test(sitemap), false, 'sitemap.xml contains "official"');
+
+    assert.ok(robots.includes('Allow: /'));
+    assert.ok(robots.includes(`Sitemap: ${SEO_CANONICAL_ORIGIN}/sitemap.xml`));
+    assert.equal(/\bofficial\w*/i.test(robots), false, 'robots.txt contains "official"');
+  });
+
+  it('generates prerendered dist/<slug>/index.html files when dist/ exists', () => {
+    const distDir = path.join(ROOT, 'dist');
+    if (!fs.existsSync(distDir)) return;
+
+    for (const page of SEO_TOOL_PAGES) {
+      const filePath = path.join(distDir, page.slug, 'index.html');
+      assert.ok(fs.existsSync(filePath), `Missing prerendered file: ${filePath}`);
+      const html = fs.readFileSync(filePath, 'utf-8');
+      assert.ok(html.includes(`<link rel="canonical" href="${SEO_CANONICAL_ORIGIN}${page.path}" />`));
+      assert.ok(html.includes(`<h1>${page.h1.replace(/&/g, '&amp;')}</h1>`));
+      assert.equal((html.match(/class="ssr-faq-item"/g) || []).length, 5);
+    }
+  });
+});

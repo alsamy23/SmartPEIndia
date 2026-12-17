@@ -1,4 +1,11 @@
 import { PAGE_EDITORIAL_GUIDES, PageEditorialGuideData } from "../components/seo/pageGuidesData.js";
+import {
+  SEO_TOOL_PAGES,
+  SEO_TOOL_PAGES_BY_SLUG,
+  SEO_SHARE_IMAGE_URL,
+  SeoToolPageData,
+  getRelatedSeoToolLinks
+} from "../components/seo/seoToolPagesData.js";
 
 const CANONICAL_ORIGIN = "https://www.smartpeindia.app";
 
@@ -9,57 +16,28 @@ export interface SsrRouteMetadata {
   keywords: string;
   guideKey?: string;
   isHome?: boolean;
+  seoToolPage?: SeoToolPageData;
+  shareImage?: string;
+  shareImageAlt?: string;
 }
 
 const TOP_MENU_LINKS = [
   { href: "/", label: "Home" },
-  { href: "/lesson-planner", label: "Lesson Planner" },
-  { href: "/khelo-india", label: "Khelo India Calculator" },
-  { href: "/cbse-practical", label: "Class 11-12 Practical" },
+  { href: "/cbse-pe-lesson-planner", label: "Lesson Planner" },
+  { href: "/khelo-india-fitness-test-calculator", label: "Khelo India Calculator" },
+  { href: "/cbse-class-12-pe-practical", label: "Class 12 Practical" },
   { href: "/compliance", label: "HPE + SEWA" },
   { href: "/principal-dashboard", label: "Principal Dashboard" },
   { href: "/pricing", label: "Pricing / Pilot" },
   { href: "/contact", label: "Contact" }
 ];
 
-const HOME_CARDS = [
-  {
-    href: "/lesson-planner",
-    title: "CBSE PE Lesson Planner",
-    line: "Make plan in 60 seconds",
-    buttonText: "Open Planner"
-  },
-  {
-    href: "/khelo-india",
-    title: "Khelo India Calculator",
-    line: "Check BMI, 50m, 600m in 1 click",
-    buttonText: "Open Calculator"
-  },
-  {
-    href: "/cbse-practical",
-    title: "Class 11-12 Practical 30 Marks",
-    line: "Full format + Free Award Sheet",
-    buttonText: "Open Guide"
-  },
-  {
-    href: "/compliance",
-    title: "HPE + SEWA",
-    line: "Strands 1 to 4, Health Card",
-    buttonText: "Open Guide"
-  },
-  {
-    href: "/principal-dashboard",
-    title: "Principal Dashboard",
-    line: "Inspection Ready Report in 1 click",
-    buttonText: "See Dashboard"
-  },
-  {
-    href: "/pricing",
-    title: "Pricing + Free Pilot",
-    line: "Free 1 Term Pilot for Schools",
-    buttonText: "See Pricing"
-  }
-];
+const HOME_CARDS = SEO_TOOL_PAGES.map((page) => ({
+  href: page.path,
+  title: page.cardTitle,
+  line: page.cardSubtitle,
+  buttonText: page.cardButtonText
+}));
 
 const CANONICAL_REDIRECTS: Record<string, string> = {
   "/home": "/",
@@ -67,8 +45,24 @@ const CANONICAL_REDIRECTS: Record<string, string> = {
   "/index.html": "/",
   "/dashboard": "/",
   "/hpe-sewa": "/compliance",
-  "/cbse-practical-alt": "/cbse-practical"
+  "/cbse-practical-alt": "/cbse-class-12-pe-practical"
 };
+
+const SEO_TOOL_SSR_ROUTES: Record<string, SsrRouteMetadata> = SEO_TOOL_PAGES.reduce(
+  (acc, page) => {
+    acc[page.path] = {
+      canonicalPath: page.path,
+      title: page.title,
+      description: page.description,
+      keywords: page.keywords,
+      seoToolPage: page,
+      shareImage: page.shareImage,
+      shareImageAlt: page.shareImageAlt
+    };
+    return acc;
+  },
+  {} as Record<string, SsrRouteMetadata>
+);
 
 const SSR_ROUTE_MAP: Record<string, SsrRouteMetadata> = {
   "/": {
@@ -80,29 +74,45 @@ const SSR_ROUTE_MAP: Record<string, SsrRouteMetadata> = {
     keywords:
       "SmartPE India, Digital PE Department, CBSE PE lesson planner, Khelo India calculator, Class 11-12 PE practical 30 marks, CBSE HPE Strands 1-4, SEWA guide, Principal Dashboard"
   },
+  ...SEO_TOOL_SSR_ROUTES,
   "/lesson-planner": {
-    canonicalPath: "/lesson-planner",
+    canonicalPath: "/cbse-pe-lesson-planner",
     guideKey: "planner",
-    title: "CBSE PE Lesson Planner - Make Plan in 60 Seconds | SmartPE India",
-    description:
-      "Generate a CBSE PE lesson planner output in 60 seconds with SmartPE India. Get free warm-ups, drills, safety notes, Strands 1-4 mapping, and printable PDFs.",
-    keywords: "CBSE PE lesson planner, PE lesson plan in 60 seconds, SmartPE India"
+    title: SEO_TOOL_PAGES_BY_SLUG["cbse-pe-lesson-planner"].title,
+    description: SEO_TOOL_PAGES_BY_SLUG["cbse-pe-lesson-planner"].description,
+    keywords: SEO_TOOL_PAGES_BY_SLUG["cbse-pe-lesson-planner"].keywords,
+    seoToolPage: SEO_TOOL_PAGES_BY_SLUG["cbse-pe-lesson-planner"],
+    shareImage: SEO_TOOL_PAGES_BY_SLUG["cbse-pe-lesson-planner"].shareImage,
+    shareImageAlt: SEO_TOOL_PAGES_BY_SLUG["cbse-pe-lesson-planner"].shareImageAlt
   },
   "/khelo-india": {
-    canonicalPath: "/khelo-india",
+    canonicalPath: "/khelo-india-fitness-test-calculator",
     guideKey: "khelo",
-    title: "Khelo India Fitness Calculator - BMI, 50m, 600m | SmartPE India",
-    description:
-      "Free Khelo India fitness calculator for CBSE schools by SmartPE India. Check BMI, 50m dash, 600m run, sit & reach, and print SAI percentiles in one click.",
-    keywords: "Khelo India fitness calculator, BMI 50m 600m calculator, SAI fitness norms, SmartPE India"
+    title: SEO_TOOL_PAGES_BY_SLUG["khelo-india-fitness-test-calculator"].title,
+    description: SEO_TOOL_PAGES_BY_SLUG["khelo-india-fitness-test-calculator"].description,
+    keywords: SEO_TOOL_PAGES_BY_SLUG["khelo-india-fitness-test-calculator"].keywords,
+    seoToolPage: SEO_TOOL_PAGES_BY_SLUG["khelo-india-fitness-test-calculator"],
+    shareImage: SEO_TOOL_PAGES_BY_SLUG["khelo-india-fitness-test-calculator"].shareImage,
+    shareImageAlt: SEO_TOOL_PAGES_BY_SLUG["khelo-india-fitness-test-calculator"].shareImageAlt
   },
   "/cbse-practical": {
-    canonicalPath: "/cbse-practical",
+    canonicalPath: "/cbse-class-12-pe-practical",
     guideKey: "cbse-practical",
-    title: "Class 11-12 PE Practical 30 Marks - Full Format + Award Sheet | SmartPE India",
-    description:
-      "Complete Class 11-12 PE practical 30 marks guide by SmartPE India. Download a free CBSE Board award sheet, SAI fitness rubric, yoga marks & viva questions now.",
-    keywords: "Class 11-12 PE practical 30 marks, CBSE subject code 048 award sheet, SmartPE India"
+    title: SEO_TOOL_PAGES_BY_SLUG["cbse-class-12-pe-practical"].title,
+    description: SEO_TOOL_PAGES_BY_SLUG["cbse-class-12-pe-practical"].description,
+    keywords: SEO_TOOL_PAGES_BY_SLUG["cbse-class-12-pe-practical"].keywords,
+    seoToolPage: SEO_TOOL_PAGES_BY_SLUG["cbse-class-12-pe-practical"],
+    shareImage: SEO_TOOL_PAGES_BY_SLUG["cbse-class-12-pe-practical"].shareImage,
+    shareImageAlt: SEO_TOOL_PAGES_BY_SLUG["cbse-class-12-pe-practical"].shareImageAlt
+  },
+  "/tournament-fixtures": {
+    canonicalPath: "/school-tournament-fixture-generator",
+    title: SEO_TOOL_PAGES_BY_SLUG["school-tournament-fixture-generator"].title,
+    description: SEO_TOOL_PAGES_BY_SLUG["school-tournament-fixture-generator"].description,
+    keywords: SEO_TOOL_PAGES_BY_SLUG["school-tournament-fixture-generator"].keywords,
+    seoToolPage: SEO_TOOL_PAGES_BY_SLUG["school-tournament-fixture-generator"],
+    shareImage: SEO_TOOL_PAGES_BY_SLUG["school-tournament-fixture-generator"].shareImage,
+    shareImageAlt: SEO_TOOL_PAGES_BY_SLUG["school-tournament-fixture-generator"].shareImageAlt
   },
   "/compliance": {
     canonicalPath: "/compliance",
@@ -252,7 +262,13 @@ function renderTopNavHtml(currentPath: string): string {
 }
 
 function renderFooterHtml(): string {
-  const quickLinks = TOP_MENU_LINKS.filter((l) => l.href !== "/" && l.href !== "/contact")
+  const footerLinks = [
+    ...SEO_TOOL_PAGES.map((p) => ({ href: p.path, label: p.navLabel })),
+    { href: "/compliance", label: "HPE + SEWA" },
+    { href: "/principal-dashboard", label: "Principal Dashboard" },
+    { href: "/pricing", label: "Pricing" }
+  ];
+  const quickLinks = footerLinks
     .map((l) => `<a href="${escapeHtml(l.href)}">${escapeHtml(l.label)}</a>`)
     .join(' <span aria-hidden="true">|</span> ');
 
@@ -267,7 +283,7 @@ function renderFooterHtml(): string {
         <div class="ssr-footer-meta">
           <p><strong>SmartPE India is a Physical Education platform for schools. Not a payment, recharge or wallet app.</strong></p>
           <p>Founder: L Samy, PE Teacher, 15+ years, Founder and Physical Education Lead</p>
-          <p>SmartPE India is an independent platform built by a PE teacher. It is aligned with CBSE and Khelo India guidelines. It is not owned, endorsed, or officially approved by CBSE, SAI, or Khelo India.</p>
+          <p>SmartPE India is an independent platform built by a PE teacher. It is aligned with CBSE and Khelo India guidelines. It is not owned, endorsed, or approved by CBSE, SAI, or Khelo India.</p>
         </div>
       </div>
     </footer>`;
@@ -296,14 +312,14 @@ function renderHomeBodyHtml(): string {
             Plan PE lessons in 60 seconds, assess fitness, and generate inspection-ready reports for CBSE schools.
           </p>
           <div class="ssr-cta-row">
-            <a href="/lesson-planner" class="ssr-btn-gold">Try 1 Free Lesson Plan</a>
-            <a href="/contact" class="ssr-btn-white">WhatsApp Us</a>
+            <a href="/contact" class="ssr-btn-gold">WhatsApp Us</a>
+            <a href="#quick-tools" class="ssr-btn-white">Explore Tools</a>
           </div>
         </section>
 
-        <section class="ssr-section" aria-label="Core SmartPE India Modules">
-          <h2>Everything Your School PE Department Needs</h2>
-          <p class="ssr-muted">Open any module directly &mdash; built for fast mobile and desktop use on the ground.</p>
+        <section id="quick-tools" class="ssr-section" aria-label="Quick Tools">
+          <h2>Quick Tools</h2>
+          <p class="ssr-muted">Open core CBSE PE tools directly &mdash; built for fast mobile and field use.</p>
           <div class="ssr-grid-3">${cardsHtml}</div>
         </section>
 
@@ -432,46 +448,236 @@ function renderGuideBodyHtml(meta: SsrRouteMetadata, guide: PageEditorialGuideDa
     </div>`;
 }
 
+function renderSeoToolPageBodyHtml(page: SeoToolPageData): string {
+  const introHtml = page.introParagraphs.map((p) => `<p>${escapeHtml(p)}</p>`).join("");
+
+  let structuredHtml = "";
+  if (page.structuredKind === "table" && page.tableHeaders && page.tableRows) {
+    const headerCells = page.tableHeaders.map((h) => `<th scope="col">${escapeHtml(h)}</th>`).join("");
+    const bodyRows = page.tableRows
+      .map(
+        (row) => `
+          <tr>
+            <th scope="row">${escapeHtml(row.col1)}</th>
+            <td>${escapeHtml(row.col2)}</td>
+            ${row.col3 !== undefined ? `<td>${escapeHtml(row.col3)}</td>` : ""}
+          </tr>`
+      )
+      .join("");
+    structuredHtml = `
+      <table class="ssr-table ssr-table-3">
+        <thead><tr>${headerCells}</tr></thead>
+        <tbody>${bodyRows}</tbody>
+      </table>`;
+  } else if (page.checklistItems) {
+    const itemsHtml = page.checklistItems
+      .map(
+        (item) => `
+          <li class="ssr-checklist-item">
+            <strong>${escapeHtml(item.title)}</strong>
+            <p>${escapeHtml(item.detail)}</p>
+          </li>`
+      )
+      .join("");
+    structuredHtml = `<ul class="ssr-checklist">${itemsHtml}</ul>`;
+  }
+
+  const faqsHtml = page.faqs
+    .map(
+      (faq) => `
+        <article class="ssr-faq-item">
+          <h3>${escapeHtml(faq.question)}</h3>
+          <p>${escapeHtml(faq.answer)}</p>
+        </article>`
+    )
+    .join("");
+
+  const relatedLinksHtml = getRelatedSeoToolLinks(page.slug)
+    .map(
+      (link) => `
+        <a href="${escapeHtml(link.href)}" class="ssr-link-card">
+          <h3>${escapeHtml(link.label)} &rarr;</h3>
+          <p>${escapeHtml(link.summary)}</p>
+        </a>`
+    )
+    .join("");
+
+  return `
+    <div class="smartpe-ssr-shell">
+      ${renderTopNavHtml(page.path)}
+      <main class="ssr-wrap ssr-main">
+        <nav aria-label="Breadcrumb" class="ssr-breadcrumb">
+          <a href="/">Home</a> <span aria-hidden="true">/</span> <span>${escapeHtml(page.navLabel)}</span>
+        </nav>
+
+        <header class="ssr-hero">
+          <p class="ssr-hero-brand">SmartPE India</p>
+          <p class="ssr-hero-tagline">PLAN SMARTER. TEACH BETTER.</p>
+          <p class="ssr-hero-descriptor">Your Digital PE Department</p>
+          <h1>${escapeHtml(page.h1)}</h1>
+          <p class="ssr-hero-copy">${escapeHtml(page.subtitle)}</p>
+          <div class="ssr-cta-row">
+            <a href="#interactive-tool" class="ssr-btn-gold">${escapeHtml(page.freeToolButtonLabel)}</a>
+            <a href="/contact" class="ssr-btn-white">WhatsApp Us</a>
+          </div>
+        </header>
+
+        <article class="ssr-box">
+          ${introHtml}
+          <div class="ssr-disclaimer" role="note" aria-label="Independent Platform Disclaimer">
+            <p>${escapeHtml(page.disclaimer)}</p>
+          </div>
+        </article>
+
+        <section class="ssr-box">
+          <h2>${escapeHtml(page.structuredHeading)}</h2>
+          <p class="ssr-muted">${escapeHtml(page.structuredCaption)}</p>
+          ${structuredHtml}
+        </section>
+
+        <section id="interactive-tool" class="ssr-box" aria-label="${escapeHtml(page.toolSectionHeading)}">
+          <h2>${escapeHtml(page.toolSectionHeading)}</h2>
+          <p>${escapeHtml(page.toolSectionHint)}</p>
+          <p class="ssr-muted">The interactive tool loads directly in your browser with no login required to preview.</p>
+        </section>
+
+        <section class="ssr-box">
+          <h2>Frequently Asked Questions</h2>
+          <div class="ssr-faq-list">${faqsHtml}</div>
+        </section>
+
+        <section class="ssr-box">
+          <div class="ssr-related-head">
+            <h2>More SmartPE India Tools for Schools &amp; Coaches</h2>
+            <a href="/" class="ssr-back-home">Back to SmartPE India Home &rarr;</a>
+          </div>
+          <div class="ssr-grid-3">${relatedLinksHtml}</div>
+          <div class="ssr-disclaimer ssr-disclaimer-row" role="note">
+            <p>${escapeHtml(page.disclaimer)}</p>
+            <a href="/contact" class="ssr-btn-navy">WhatsApp Us</a>
+          </div>
+        </section>
+      </main>
+      ${renderFooterHtml()}
+    </div>`;
+}
+
+function buildSeoToolPageJsonLd(page: SeoToolPageData, canonicalUrl: string): string {
+  const payload = {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebApplication",
+        name: page.navLabel,
+        url: canonicalUrl,
+        description: page.description,
+        applicationCategory: page.applicationCategory,
+        operatingSystem: "All",
+        image: page.shareImage || SEO_SHARE_IMAGE_URL,
+        isAccessibleForFree: true,
+        offers: {
+          "@type": "Offer",
+          price: "0",
+          priceCurrency: "INR"
+        },
+        publisher: {
+          "@type": "Organization",
+          name: "SmartPE India",
+          url: `${CANONICAL_ORIGIN}/`
+        }
+      },
+      {
+        "@type": "FAQPage",
+        mainEntity: page.faqs.map((faq) => ({
+          "@type": "Question",
+          name: faq.question,
+          acceptedAnswer: {
+            "@type": "Answer",
+            text: faq.answer
+          }
+        }))
+      },
+      {
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          {
+            "@type": "ListItem",
+            position: 1,
+            name: "Home",
+            item: `${CANONICAL_ORIGIN}/`
+          },
+          {
+            "@type": "ListItem",
+            position: 2,
+            name: page.navLabel,
+            item: canonicalUrl
+          }
+        ]
+      }
+    ]
+  };
+  return JSON.stringify(payload).replace(/<\/script/gi, "<\\/script");
+}
+
 const SSR_INLINE_STYLES = `<style id="smartpe-ssr-style">
-  .smartpe-ssr-shell { font-family: 'Poppins', Arial, sans-serif; color: #0A1931; background: #FFFFFF; }
+  .smartpe-ssr-shell { font-family: 'Poppins', Arial, sans-serif; color: #333333; background: #F5F7FA; }
   .ssr-wrap { max-width: 1200px; margin: 0 auto; padding: 0 20px; }
-  .ssr-nav { background: #0A1931; border-bottom: 2px solid #D4AF37; padding: 10px 0; }
+  .ssr-nav { background: #0D2B52; border-bottom: 2px solid #D4A017; padding: 10px 0; }
   .ssr-nav-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
   .ssr-nav-link { color: #FFFFFF; text-decoration: none; font-size: 13px; font-weight: 700; padding: 8px 12px; border-radius: 8px; }
-  .ssr-nav-link.is-active { background: #FFFFFF; color: #0A1931; }
+  .ssr-nav-link.is-active { background: #FFFFFF; color: #0D2B52; }
   .ssr-main { padding-top: 24px; padding-bottom: 32px; display: flex; flex-direction: column; gap: 24px; }
-  .ssr-hero { background: #0A1931; color: #FFFFFF; border: 2px solid #D4AF37; border-radius: 16px; padding: 32px; }
+  .ssr-hero { background: #0D2B52; color: #FFFFFF; border: 2px solid #D4A017; border-radius: 16px; padding: 32px; }
   .ssr-hero h1, .ssr-hero-brand { font-size: 36px; font-weight: 900; margin: 4px 0; color: #FFFFFF; line-height: 1.15; }
-  .ssr-hero-tagline { color: #D4AF37; font-size: 15px; font-weight: 800; letter-spacing: 0.08em; margin: 6px 0 4px; text-transform: uppercase; }
+  .ssr-hero-tagline { color: #D4A017; font-size: 15px; font-weight: 800; letter-spacing: 0.08em; margin: 6px 0 4px; text-transform: uppercase; }
   .ssr-hero-descriptor { color: #FFFFFF; font-size: 18px; font-weight: 700; margin: 0 0 12px; }
-  .ssr-brand-overline { color: #D4AF37; font-size: 12px; font-weight: 800; text-transform: uppercase; margin: 0 0 8px; }
+  .ssr-brand-overline { color: #D4A017; font-size: 12px; font-weight: 800; text-transform: uppercase; margin: 0 0 8px; }
   .ssr-hero-copy { color: #E2E8F0; font-size: 16px; line-height: 1.6; max-width: 720px; margin: 0 0 18px; }
   .ssr-cta-row { display: flex; flex-wrap: wrap; gap: 12px; }
-  .ssr-btn-gold { background: #D4AF37; color: #0A1931; padding: 12px 20px; border-radius: 10px; font-weight: 800; text-decoration: none; font-size: 14px; }
-  .ssr-btn-white { background: #FFFFFF; color: #0A1931; padding: 12px 20px; border-radius: 10px; font-weight: 800; text-decoration: none; font-size: 14px; }
-  .ssr-btn-navy { background: #0A1931; color: #FFFFFF; padding: 10px 16px; border-radius: 10px; font-weight: 800; text-decoration: none; font-size: 14px; display: inline-block; margin-top: 10px; }
+  .ssr-btn-gold { background: #D4A017; color: #0D2B52; padding: 12px 20px; border-radius: 10px; font-weight: 800; text-decoration: none; font-size: 14px; }
+  .ssr-btn-white { background: #FFFFFF; color: #0D2B52; padding: 12px 20px; border-radius: 10px; font-weight: 800; text-decoration: none; font-size: 14px; }
+  .ssr-btn-navy { background: #0D2B52; color: #FFFFFF; padding: 10px 16px; border-radius: 10px; font-weight: 800; text-decoration: none; font-size: 14px; display: inline-block; margin-top: 10px; }
   .ssr-grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 18px; margin-top: 14px; }
   .ssr-grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; }
-  .ssr-card, .ssr-box, .ssr-trust { background: #FFFFFF; border: 2px solid #0A1931; border-radius: 16px; padding: 22px; }
-  .ssr-card h3, .ssr-box h2, .ssr-trust h2 { margin-top: 0; color: #0A1931; }
-  .ssr-step { background: #F8FAFC; border: 1px solid #CBD5E1; border-radius: 12px; padding: 16px; }
-  .ssr-step-num { color: #0A1931; font-weight: 900; font-size: 12px; text-transform: uppercase; margin: 0 0 6px; }
-  .ssr-kicker { color: #0A1931; font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; margin: 0 0 6px; }
-  .ssr-sample-badge { display: inline-block; background: #FEF3C7; color: #0A1931; border: 1px solid #F59E0B; border-radius: 6px; padding: 2px 8px; font-size: 11px; font-weight: 900; margin-right: 8px; }
+  .ssr-card, .ssr-box, .ssr-trust { background: #FFFFFF; border: 2px solid #0D2B52; border-radius: 16px; padding: 22px; }
+  .ssr-card h3, .ssr-box h2, .ssr-trust h2 { margin-top: 0; color: #0D2B52; }
+  .ssr-step { background: #F5F7FA; border: 1px solid #CBD5E1; border-radius: 12px; padding: 16px; }
+  .ssr-step-num { color: #0D2B52; font-weight: 900; font-size: 12px; text-transform: uppercase; margin: 0 0 6px; }
+  .ssr-kicker { color: #0D2B52; font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; margin: 0 0 6px; }
+  .ssr-sample-badge { display: inline-block; background: #FEF3C7; color: #0D2B52; border: 1px solid #F59E0B; border-radius: 6px; padding: 2px 8px; font-size: 11px; font-weight: 900; margin-right: 8px; }
   .ssr-table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 13px; }
   .ssr-table th, .ssr-table td { border: 1px solid #CBD5E1; padding: 8px 10px; text-align: left; }
-  .ssr-table th { background: #F8FAFC; width: 34%; color: #0A1931; }
+  .ssr-table th { background: #F5F7FA; width: 34%; color: #0D2B52; }
   .ssr-list { padding-left: 18px; line-height: 1.6; }
   .ssr-faq-item { border-bottom: 1px solid #E2E8F0; padding: 12px 0; }
-  .ssr-link-card { display: block; border: 1px solid #CBD5E1; border-radius: 12px; padding: 16px; text-decoration: none; color: #0A1931; }
-  .ssr-footer { background: #0A1931; color: #FFFFFF; border-top: 4px solid #D4AF37; padding: 28px 0; margin-top: 24px; }
+  .ssr-link-card { display: block; border: 1px solid #CBD5E1; border-radius: 12px; padding: 16px; text-decoration: none; color: #0D2B52; }
+  .ssr-footer { background: #0D2B52; color: #FFFFFF; border-top: 4px solid #D4A017; padding: 28px 0; margin-top: 24px; }
   .ssr-footer-title { font-size: 18px; font-weight: 900; margin: 0; }
-  .ssr-footer-sub { color: #D4AF37; font-size: 14px; font-weight: 700; margin: 4px 0 12px; }
+  .ssr-footer-sub { color: #D4A017; font-size: 14px; font-weight: 700; margin: 4px 0 12px; }
   .ssr-footer-links { font-size: 13px; margin-bottom: 12px; }
   .ssr-footer-links a { color: #FFFFFF; text-decoration: underline; }
   .ssr-footer-meta { font-size: 12px; color: #CBD5E1; border-top: 1px solid rgba(255,255,255,0.2); padding-top: 12px; }
   .ssr-muted { color: #475569; font-size: 13px; }
+  .ssr-breadcrumb { font-size: 12px; font-weight: 700; color: #475569; }
+  .ssr-breadcrumb a { color: #0D2B52; text-decoration: none; }
+  .ssr-breadcrumb a:hover { text-decoration: underline; }
+  .ssr-disclaimer { background: #F8FAFC; border: 1px solid #CBD5E1; border-radius: 10px; padding: 12px 14px; margin-top: 14px; font-size: 13px; color: #334155; }
+  .ssr-disclaimer p { margin: 0; }
+  .ssr-disclaimer-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+  .ssr-checklist { list-style: none; padding: 0; margin: 14px 0 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+  .ssr-checklist-item { background: #F8FAFC; border: 1px solid #CBD5E1; border-radius: 10px; padding: 12px 14px; }
+  .ssr-checklist-item p { margin: 4px 0 0; font-size: 13px; color: #334155; }
+  .ssr-table-3 thead th { background: #0D2B52; color: #FFFFFF; width: auto; }
+  .ssr-related-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+  .ssr-back-home { font-size: 13px; font-weight: 800; color: #0D2B52; text-decoration: none; }
 </style>`;
+
+const SSR_START_MARKER = "<!--smartpe-ssr-start-->";
+const SSR_END_MARKER = "<!--smartpe-ssr-end-->";
+
+function replaceTag(html: string, pattern: RegExp, replacement: string): string {
+  return html.replace(pattern, () => replacement);
+}
 
 export function renderSsrPageHtml(templateHtml: string, rawPath: string): string {
   const meta = getSsrRouteMetadata(rawPath);
@@ -479,55 +685,115 @@ export function renderSsrPageHtml(templateHtml: string, rawPath: string): string
 
   const guide = meta.guideKey ? PAGE_EDITORIAL_GUIDES[meta.guideKey] : undefined;
   const canonicalUrl = `${CANONICAL_ORIGIN}${meta.canonicalPath === "/" ? "/" : meta.canonicalPath}`;
+  const shareImageUrl = meta.shareImage || SEO_SHARE_IMAGE_URL;
+  const shareImageAlt = meta.shareImageAlt || "SmartPE India Logo - Plan Smarter Teach Better";
+
   const safeTitle = escapeHtml(meta.title);
   const safeDesc = escapeHtml(meta.description);
   const safeKeywords = escapeHtml(meta.keywords);
   const safeCanonical = escapeHtml(canonicalUrl);
+  const safeImage = escapeHtml(shareImageUrl);
+  const safeImageAlt = escapeHtml(shareImageAlt);
 
-  const bodyContent = meta.isHome || !guide
-    ? renderHomeBodyHtml()
-    : renderGuideBodyHtml(meta, guide);
+  const bodyContent = meta.seoToolPage
+    ? renderSeoToolPageBodyHtml(meta.seoToolPage)
+    : meta.isHome || !guide
+      ? renderHomeBodyHtml()
+      : renderGuideBodyHtml(meta, guide);
 
   let html = templateHtml;
 
-  html = html.replace(/<title>[\s\S]*?<\/title>/i, `<title>${safeTitle}</title>`);
-  html = html.replace(
+  html = replaceTag(html, /<title>[\s\S]*?<\/title>/i, `<title>${safeTitle}</title>`);
+  html = replaceTag(
+    html,
     /<meta\s+name="description"\s+content="[^"]*"\s*\/?>/i,
     `<meta name="description" content="${safeDesc}">`
   );
-  html = html.replace(
+  html = replaceTag(
+    html,
     /<meta\s+name="keywords"\s+content="[^"]*"\s*\/?>/i,
     `<meta name="keywords" content="${safeKeywords}">`
   );
-  html = html.replace(
+  html = replaceTag(
+    html,
     /<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>/i,
     `<link rel="canonical" href="${safeCanonical}" />`
   );
-  html = html.replace(
+  html = replaceTag(
+    html,
     /<meta\s+property="og:title"\s+content="[^"]*"\s*\/?>/i,
     `<meta property="og:title" content="${safeTitle}">`
   );
-  html = html.replace(
+  html = replaceTag(
+    html,
     /<meta\s+property="og:description"\s+content="[^"]*"\s*\/?>/i,
     `<meta property="og:description" content="${safeDesc}">`
   );
-  html = html.replace(
+  html = replaceTag(
+    html,
     /<meta\s+property="og:url"\s+content="[^"]*"\s*\/?>/i,
     `<meta property="og:url" content="${safeCanonical}">`
   );
-  html = html.replace(
+  html = replaceTag(
+    html,
+    /<meta\s+property="og:image"\s+content="[^"]*"\s*\/?>/i,
+    `<meta property="og:image" content="${safeImage}">`
+  );
+  html = replaceTag(
+    html,
+    /<meta\s+property="og:image:secure_url"\s+content="[^"]*"\s*\/?>/i,
+    `<meta property="og:image:secure_url" content="${safeImage}">`
+  );
+  html = replaceTag(
+    html,
+    /<meta\s+property="og:image:alt"\s+content="[^"]*"\s*\/?>/i,
+    `<meta property="og:image:alt" content="${safeImageAlt}">`
+  );
+  html = replaceTag(
+    html,
     /<meta\s+name="twitter:title"\s+content="[^"]*"\s*\/?>/i,
     `<meta name="twitter:title" content="${safeTitle}">`
   );
-  html = html.replace(
+  html = replaceTag(
+    html,
     /<meta\s+name="twitter:description"\s+content="[^"]*"\s*\/?>/i,
     `<meta name="twitter:description" content="${safeDesc}">`
   );
+  html = replaceTag(
+    html,
+    /<meta\s+name="twitter:image"\s+content="[^"]*"\s*\/?>/i,
+    `<meta name="twitter:image" content="${safeImage}">`
+  );
+  html = replaceTag(
+    html,
+    /<meta\s+name="twitter:image:alt"\s+content="[^"]*"\s*\/?>/i,
+    `<meta name="twitter:image:alt" content="${safeImageAlt}">`
+  );
 
-  if (!html.includes('id="smartpe-ssr-style"')) {
-    html = html.replace("</head>", `${SSR_INLINE_STYLES}\n</head>`);
+  // Strip any previously injected page-specific schema for idempotency
+  html = html.replace(
+    /<script\s+type="application\/ld\+json"\s+id="smartpe-ssr-page-schema">[\s\S]*?<\/script>\s*/i,
+    ""
+  );
+
+  if (meta.seoToolPage) {
+    const jsonLd = buildSeoToolPageJsonLd(meta.seoToolPage, canonicalUrl);
+    const schemaTag = `<script type="application/ld+json" id="smartpe-ssr-page-schema">${jsonLd}</script>`;
+    const homeFaqPattern = /<!--\s*Schema\.org FAQPage\s*-->\s*<script\s+type="application\/ld\+json">[\s\S]*?<\/script>/i;
+    if (homeFaqPattern.test(html)) {
+      html = replaceTag(html, homeFaqPattern, schemaTag);
+    } else {
+      html = html.replace("</head>", () => `${schemaTag}\n</head>`);
+    }
   }
 
-  html = html.replace(/<div\s+id="root"\s*><\/div>/i, `<div id="root">${bodyContent}</div>`);
+  if (!html.includes('id="smartpe-ssr-style"')) {
+    html = html.replace("</head>", () => `${SSR_INLINE_STYLES}\n</head>`);
+  }
+
+  html = html.replace(
+    /<div\s+id="root"\s*>(?:<!--smartpe-ssr-start-->[\s\S]*?<!--smartpe-ssr-end-->)?<\/div>/i,
+    () => `<div id="root">${SSR_START_MARKER}${bodyContent}${SSR_END_MARKER}</div>`
+  );
   return html;
 }

@@ -2,6 +2,12 @@ import React, { useState, useEffect } from 'react';
 import { Helmet } from 'react-helmet-async';
 import { SEOConfig, DEFAULT_SEO_CONFIG, loadSEOConfig, CANONICAL_ORIGIN } from '../services/seoService.ts';
 import { PAGE_EDITORIAL_GUIDES } from './seo/pageGuidesData.ts';
+import {
+  SEO_TOOL_PAGES_BY_SLUG,
+  SEO_SHARE_IMAGE_WIDTH,
+  SEO_SHARE_IMAGE_HEIGHT,
+  SeoToolPageSlug
+} from './seo/seoToolPagesData.ts';
 
 interface SEOHeadProps {
   activeTab?: string;
@@ -42,6 +48,7 @@ export const SEOHead: React.FC<SEOHeadProps> = ({
     };
   }, [schoolId]);
 
+  const seoToolPage = SEO_TOOL_PAGES_BY_SLUG[activeTab as SeoToolPageSlug];
   const routeOverride = config.routeOverrides?.[activeTab] || DEFAULT_SEO_CONFIG.routeOverrides[activeTab] || {};
   const currentPathname = typeof window !== 'undefined' ? window.location.pathname.toLowerCase() : '/';
   const isDuplicateHome = DUPLICATE_HOME_PATHS.has(currentPathname);
@@ -49,12 +56,12 @@ export const SEOHead: React.FC<SEOHeadProps> = ({
   const subPath = isDuplicateHome
     ? '/'
     : activeTab === 'live-tournament'
-      ? '/tournament-fixtures'
-      : routeOverride.canonicalPath || (activeTab === 'dashboard' ? '/' : `/${activeTab}`);
+      ? '/school-tournament-fixture-generator'
+      : seoToolPage?.path || routeOverride.canonicalPath || (activeTab === 'dashboard' ? '/' : `/${activeTab}`);
   const normalizedSubPath = subPath === '/' ? '/' : subPath.startsWith('/') ? subPath : `/${subPath}`;
   const canonicalFullUrl = `${CANONICAL_ORIGIN}${normalizedSubPath}`;
 
-  const pageTitlePart = customTitle || routeOverride.title;
+  const pageTitlePart = customTitle || seoToolPage?.title || routeOverride.title;
   let fullTitle: string;
   if (!pageTitlePart) {
     fullTitle = 'SmartPE India - Your Digital PE Department | PLAN SMARTER. TEACH BETTER.';
@@ -64,11 +71,16 @@ export const SEOHead: React.FC<SEOHeadProps> = ({
     fullTitle = `${pageTitlePart} | SmartPE India`;
   }
 
-  const metaDescription = customDescription || routeOverride.description || config.metaDescription;
-  const keywords = routeOverride.keywords ? `${routeOverride.keywords}, ${config.keywords}` : config.keywords;
-  const ogTitle = routeOverride.ogTitle || fullTitle;
-  const ogDescription = routeOverride.ogDescription || metaDescription;
-  const ogImage = routeOverride.ogImage || `${CANONICAL_ORIGIN}/logo.png`;
+  const metaDescription = customDescription || seoToolPage?.description || routeOverride.description || config.metaDescription;
+  const keywords = seoToolPage?.keywords
+    ? `${seoToolPage.keywords}, ${config.keywords}`
+    : routeOverride.keywords
+      ? `${routeOverride.keywords}, ${config.keywords}`
+      : config.keywords;
+  const ogTitle = seoToolPage?.title || routeOverride.ogTitle || fullTitle;
+  const ogDescription = seoToolPage?.description || routeOverride.ogDescription || metaDescription;
+  const ogImage = seoToolPage?.shareImage || routeOverride.ogImage || `${CANONICAL_ORIGIN}/logo.png`;
+  const ogImageAlt = seoToolPage?.shareImageAlt || 'SmartPE India Logo - Plan Smarter Teach Better';
 
   const isPrivateTab = [
     'school-students',
@@ -139,7 +151,7 @@ export const SEOHead: React.FC<SEOHeadProps> = ({
     }
   ];
 
-  const faqEntities = (guideForPage?.faqs || defaultHomeFaqs).map((item) => ({
+  const faqEntities = (seoToolPage?.faqs || guideForPage?.faqs || defaultHomeFaqs).map((item) => ({
     '@type': 'Question',
     name: item.question,
     acceptedAnswer: {
@@ -180,6 +192,28 @@ export const SEOHead: React.FC<SEOHeadProps> = ({
           '@id': `${CANONICAL_ORIGIN}/#organization`
         }
       },
+      ...(seoToolPage
+        ? [
+            {
+              '@type': 'WebApplication',
+              name: seoToolPage.navLabel,
+              url: canonicalFullUrl,
+              description: seoToolPage.description,
+              applicationCategory: seoToolPage.applicationCategory,
+              operatingSystem: 'All',
+              image: ogImage,
+              isAccessibleForFree: true,
+              offers: {
+                '@type': 'Offer',
+                price: '0',
+                priceCurrency: 'INR'
+              },
+              publisher: {
+                '@id': `${CANONICAL_ORIGIN}/#organization`
+              }
+            }
+          ]
+        : []),
       {
         '@type': 'FAQPage',
         mainEntity: faqEntities
@@ -198,7 +232,7 @@ export const SEOHead: React.FC<SEOHeadProps> = ({
                 {
                   '@type': 'ListItem',
                   position: 2,
-                  name: fullTitle,
+                  name: seoToolPage?.navLabel || fullTitle,
                   item: canonicalFullUrl
                 }
               ]
@@ -217,13 +251,17 @@ export const SEOHead: React.FC<SEOHeadProps> = ({
       <meta name="robots" content={robotsSetting} />
       <meta name="googlebot" content={robotsSetting} />
 
-      <meta name="theme-color" content="#0A1931" />
+      <meta name="theme-color" content="#0D2B52" />
       <meta property="og:site_name" content="SmartPE India" />
       <meta property="og:type" content="website" />
       <meta property="og:title" content={ogTitle} />
       <meta property="og:description" content={ogDescription} />
       <meta property="og:image" content={ogImage} />
-      <meta property="og:image:alt" content="SmartPE India Logo - Plan Smarter Teach Better" />
+      <meta property="og:image:secure_url" content={ogImage} />
+      <meta property="og:image:type" content="image/png" />
+      <meta property="og:image:width" content={String(SEO_SHARE_IMAGE_WIDTH)} />
+      <meta property="og:image:height" content={String(SEO_SHARE_IMAGE_HEIGHT)} />
+      <meta property="og:image:alt" content={ogImageAlt} />
       <meta property="og:url" content={canonicalFullUrl} />
 
       <meta name="twitter:card" content="summary_large_image" />
@@ -231,6 +269,7 @@ export const SEOHead: React.FC<SEOHeadProps> = ({
       <meta name="twitter:title" content={ogTitle} />
       <meta name="twitter:description" content={ogDescription} />
       <meta name="twitter:image" content={ogImage} />
+      <meta name="twitter:image:alt" content={ogImageAlt} />
 
       <script type="application/ld+json">{JSON.stringify(structuredData)}</script>
     </Helmet>

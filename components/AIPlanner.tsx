@@ -18,9 +18,10 @@ declare var html2pdf: any;
 interface AIPlannerProps {
   onNavigate?: (tab: any) => void;
   onOpenAuth?: () => void;
+  hideEditorialGuide?: boolean;
 }
 
-const AIPlanner: React.FC<AIPlannerProps> = ({ onNavigate, onOpenAuth }) => {
+const AIPlanner: React.FC<AIPlannerProps> = ({ onNavigate, onOpenAuth, hideEditorialGuide = false }) => {
   const [loading, setLoading] = useState(false);
   const [loadingStep, setLoadingStep] = useState('');
   const [error, setError] = useState<{ message: string; type: 'auth' | 'network' | 'quota' | 'key' | 'blocked' | 'generic' } | null>(null);
@@ -258,8 +259,8 @@ https://www.smartpeindia.app/lesson-planner`;
   return (
     <div className="space-y-8 pb-12">
       {/* Top Navy & Gold SEO Hero Header */}
-      <header className="bg-[#0A1931] text-white rounded-2xl p-6 sm:p-8 lg:p-10 border-2 border-[#D4AF37] space-y-4 print:hidden">
-        <p className="text-xs font-extrabold uppercase tracking-wider text-[#D4AF37]">
+      <header className="bg-[#0D2B52] text-white rounded-2xl p-6 sm:p-8 lg:p-10 border-2 border-[#D4A017] space-y-4 print:hidden">
+        <p className="text-xs font-extrabold uppercase tracking-wider text-[#D4A017]">
           SmartPE India · PLAN SMARTER. TEACH BETTER. · Your Digital PE Department
         </p>
         <h1 className="text-2xl sm:text-3xl lg:text-4xl font-black font-display tracking-tight text-white">
@@ -414,7 +415,7 @@ https://www.smartpeindia.app/lesson-planner`;
                 initial={{ opacity: 0, y: -10 }}
                 animate={{ opacity: 1, y: 0 }}
                 className={`p-4 rounded-xl border-2 flex flex-col space-y-3 ${
-                  error.type === 'auth' ? 'bg-[#0A1931] border-[#D4AF37] text-white' :
+                  error.type === 'auth' ? 'bg-[#0D2B52] border-[#D4A017] text-white' :
                   error.type === 'quota' ? 'bg-amber-50 border-amber-200 text-amber-900' :
                   error.type === 'key' ? 'bg-indigo-50 border-indigo-200 text-indigo-900' :
                   'bg-red-50 border-red-200 text-red-900'
@@ -422,14 +423,14 @@ https://www.smartpeindia.app/lesson-planner`;
               >
                 <div className="flex items-start space-x-3">
                   <div className="mt-0.5">
-                    {error.type === 'auth' && <KeyRound size={18} className="text-[#D4AF37]" />}
+                    {error.type === 'auth' && <KeyRound size={18} className="text-[#D4A017]" />}
                     {error.type === 'network' && <WifiOff size={18} />}
                     {error.type === 'quota' && <ZapOff size={18} />}
                     {error.type === 'key' && <KeyRound size={18} />}
                     {(error.type === 'blocked' || error.type === 'generic') && <AlertCircle size={18} />}
                   </div>
                   <div>
-                    <h5 className={`font-black text-[10px] uppercase tracking-widest mb-1 ${error.type === 'auth' ? 'text-[#D4AF37]' : ''}`}>
+                    <h5 className={`font-black text-[10px] uppercase tracking-widest mb-1 ${error.type === 'auth' ? 'text-[#D4A017]' : ''}`}>
                       {error.type === 'auth' ? 'Sign In Required for Live AI' :
                        error.type === 'network' ? 'Connection Error' :
                        error.type === 'quota' ? 'System Busy / Quota' :
@@ -448,7 +449,7 @@ https://www.smartpeindia.app/lesson-planner`;
                   {error.type === 'auth' && onOpenAuth ? (
                     <button 
                       onClick={onOpenAuth}
-                      className="w-full py-2.5 rounded-lg font-black text-xs uppercase tracking-widest transition-all bg-[#D4AF37] text-[#0A1931] hover:bg-amber-400 cursor-pointer"
+                      className="w-full py-2.5 rounded-lg font-black text-xs uppercase tracking-widest transition-all bg-[#D4A017] text-[#0D2B52] hover:bg-amber-400 cursor-pointer"
                     >
                       Sign In Free to Generate
                     </button>
@@ -517,9 +518,9 @@ https://www.smartpeindia.app/lesson-planner`;
            ) : (
              <div className="bg-white rounded-[2.5rem] p-6 sm:p-10 lg:p-12 shadow-sm border border-slate-100 animate-in fade-in slide-in-from-bottom-8 duration-700">
                {plan.isFallbackPreview && (
-                 <div className="mb-6 p-4 rounded-2xl bg-[#0A1931] text-white border-2 border-[#D4AF37] flex flex-col sm:flex-row sm:items-center justify-between gap-3 print:hidden">
+                 <div className="mb-6 p-4 rounded-2xl bg-[#0D2B52] text-white border-2 border-[#D4A017] flex flex-col sm:flex-row sm:items-center justify-between gap-3 print:hidden">
                    <div>
-                     <p className="text-[11px] font-black uppercase tracking-wider text-[#D4AF37]">
+                     <p className="text-[11px] font-black uppercase tracking-wider text-[#D4A017]">
                        Instant Free CBSE Lesson Plan Ready
                      </p>
                      <p className="text-xs text-slate-200 mt-0.5">
@@ -529,7 +530,7 @@ https://www.smartpeindia.app/lesson-planner`;
                    {onOpenAuth && (
                      <button
                        onClick={onOpenAuth}
-                       className="shrink-0 px-4 py-2 rounded-xl bg-[#D4AF37] text-[#0A1931] font-black text-xs uppercase tracking-wider hover:bg-amber-400 transition-colors cursor-pointer"
+                       className="shrink-0 px-4 py-2 rounded-xl bg-[#D4A017] text-[#0D2B52] font-black text-xs uppercase tracking-wider hover:bg-amber-400 transition-colors cursor-pointer"
                      >
                        Sign In Free
                      </button>
@@ -832,13 +833,15 @@ https://www.smartpeindia.app/lesson-planner`;
         </AnimatePresence>
       </div>
 
-      <div className="print:hidden">
-        <PageEditorialGuide
-          guide={PAGE_EDITORIAL_GUIDES.planner}
-          onNavigate={navigateSafe}
-          showHeroHeader={false}
-        />
-      </div>
+      {!hideEditorialGuide && (
+        <div className="print:hidden">
+          <PageEditorialGuide
+            guide={PAGE_EDITORIAL_GUIDES.planner}
+            onNavigate={navigateSafe}
+            showHeroHeader={false}
+          />
+        </div>
+      )}
     </div>
     );
   };

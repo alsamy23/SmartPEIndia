@@ -143,8 +143,8 @@ export const PricingAndPlans: React.FC<PricingAndPlansProps> = ({
   return (
     <div className="max-w-6xl mx-auto space-y-10 p-4 md:p-8 overflow-x-hidden">
       {/* Header */}
-      <header className="bg-[#0A1931] text-white rounded-2xl p-6 sm:p-8 lg:p-10 border-2 border-[#D4AF37] text-center space-y-4">
-        <p className="text-xs font-extrabold uppercase tracking-wider text-[#D4AF37]">
+      <header className="bg-[#0D2B52] text-white rounded-2xl p-6 sm:p-8 lg:p-10 border-2 border-[#D4A017] text-center space-y-4">
+        <p className="text-xs font-extrabold uppercase tracking-wider text-[#D4A017]">
           SmartPE India · PLAN SMARTER. TEACH BETTER. · Affordable PE School Plans
         </p>
         <h1 className="text-2xl sm:text-3xl lg:text-4xl font-black text-white tracking-tight font-display">
@@ -157,22 +157,22 @@ export const PricingAndPlans: React.FC<PricingAndPlansProps> = ({
 
         {/* Billing Toggle */}
         <div className="pt-4 flex items-center justify-center space-x-4">
-          <span className={`text-xs font-black uppercase tracking-wider ${billingCycle === 'annual' ? 'text-[#D4AF37]' : 'text-slate-300'}`}>
+          <span className={`text-xs font-black uppercase tracking-wider ${billingCycle === 'annual' ? 'text-[#D4A017]' : 'text-slate-300'}`}>
             Annual Billing (Save 60%)
           </span>
           <button
             type="button"
             onClick={() => setBillingCycle(billingCycle === 'annual' ? 'monthly' : 'annual')}
             aria-label="Toggle annual or monthly billing"
-            className="relative w-14 h-8 bg-white/15 border border-[#D4AF37] rounded-full p-1 transition-colors cursor-pointer"
+            className="relative w-14 h-8 bg-white/15 border border-[#D4A017] rounded-full p-1 transition-colors cursor-pointer"
           >
             <div
-              className={`w-6 h-6 bg-[#D4AF37] rounded-full transition-transform ${
+              className={`w-6 h-6 bg-[#D4A017] rounded-full transition-transform ${
                 billingCycle === 'monthly' ? 'translate-x-6' : 'translate-x-0'
               }`}
             ></div>
           </button>
-          <span className={`text-xs font-black uppercase tracking-wider ${billingCycle === 'monthly' ? 'text-[#D4AF37]' : 'text-slate-300'}`}>
+          <span className={`text-xs font-black uppercase tracking-wider ${billingCycle === 'monthly' ? 'text-[#D4A017]' : 'text-slate-300'}`}>
             Monthly Billing
           </span>
         </div>
@@ -276,7 +276,7 @@ export const PricingAndPlans: React.FC<PricingAndPlansProps> = ({
           <div className="bg-white max-w-md w-full rounded-[2.5rem] border-4 border-slate-900 p-8 shadow-2xl relative space-y-6">
             <div className="flex justify-between items-center">
               <div>
-                <p className="text-[10px] font-black uppercase tracking-widest text-[#0A1931]">SmartPE India Subscription</p>
+                <p className="text-[10px] font-black uppercase tracking-widest text-[#0D2B52]">SmartPE India Subscription</p>
                 <h3 className="text-2xl font-black text-slate-900 uppercase font-display">{selectedPlanModal}</h3>
               </div>
               <button

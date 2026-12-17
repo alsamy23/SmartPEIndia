@@ -53,11 +53,15 @@ import { showToast } from '../../services/toast';
 interface PlayerDirectoryProps {
   onNewAssessment: (playerId: string) => void;
   onViewReport: (player: PlayerProfileData, assessment: PlayerAssessmentRecord) => void;
+  autoOpenAdd?: boolean;
+  onAutoOpenAddHandled?: () => void;
 }
 
 export const PlayerDirectory: React.FC<PlayerDirectoryProps> = ({
   onNewAssessment,
-  onViewReport
+  onViewReport,
+  autoOpenAdd,
+  onAutoOpenAddHandled
 }) => {
   const [players, setPlayers] = useState<PlayerProfileData[]>(() => academyService.getPlayers());
   const [searchQuery, setSearchQuery] = useState('');
@@ -68,7 +72,7 @@ export const PlayerDirectory: React.FC<PlayerDirectoryProps> = ({
   // In-App Deletion Confirmation Modal State
   const [deleteConfirm, setDeleteConfirm] = useState<{
     isOpen: boolean;
-    type: 'single' | 'bulk' | 'dummy' | 'sport';
+    type: 'single' | 'bulk' | 'sport';
     playerId?: string;
     playerName?: string;
     count?: number;
@@ -104,7 +108,7 @@ export const PlayerDirectory: React.FC<PlayerDirectoryProps> = ({
     sport: 'football',
     position: 'Midfielder',
     batchOrTeam: '',
-    coachName: 'Coach Vikram Roy',
+    coachName: '',
     joiningDate: new Date().toISOString().split('T')[0],
     parentName: '',
     parentContact: '',
@@ -135,19 +139,17 @@ export const PlayerDirectory: React.FC<PlayerDirectoryProps> = ({
     return Array.from(set);
   }, [players]);
 
-  // Active Sports with player counts for game-wise filtering
+  // All supported sports with player counts (so Football, Basketball, Cricket, Tennis show 0 when empty)
   const activeSportsWithCounts = useMemo(() => {
     const counts: Record<string, number> = {};
     players.forEach(p => {
       counts[p.sport] = (counts[p.sport] || 0) + 1;
     });
-    return Object.entries(counts)
-      .map(([sportKey, count]) => ({
-        sport: sportKey,
-        count,
-        name: SPORT_TEMPLATES[sportKey as CoachingSportId]?.name || sportKey
-      }))
-      .sort((a, b) => b.count - a.count);
+    return Object.values(SPORT_TEMPLATES).map(tmpl => ({
+      sport: tmpl.id,
+      count: counts[tmpl.id] || 0,
+      name: tmpl.name
+    }));
   }, [players]);
 
   // Filtered Players
@@ -164,7 +166,7 @@ export const PlayerDirectory: React.FC<PlayerDirectoryProps> = ({
     });
   }, [players, searchQuery, sportFilter, batchFilter]);
 
-  const handleOpenAdd = () => {
+  const handleOpenAdd = useCallback(() => {
     setEditingPlayer(null);
     const defaultSport: CoachingSportId = 'football';
     const tmpl = SPORT_TEMPLATES[defaultSport];
@@ -172,13 +174,13 @@ export const PlayerDirectory: React.FC<PlayerDirectoryProps> = ({
 
     setFormData({
       name: '',
-      dob: '2012-01-01',
-      age: 12,
+      dob: '',
+      age: 0,
       gender: 'Male',
       sport: defaultSport,
       position: 'Midfielder',
-      batchOrTeam: 'Morning Batch A',
-      coachName: 'Coach Vikram Roy',
+      batchOrTeam: '',
+      coachName: '',
       joiningDate: new Date().toISOString().split('T')[0],
       parentName: '',
       parentContact: '',
@@ -191,7 +193,14 @@ export const PlayerDirectory: React.FC<PlayerDirectoryProps> = ({
       active: true
     });
     setIsAddEditOpen(true);
-  };
+  }, []);
+
+  useEffect(() => {
+    if (autoOpenAdd) {
+      handleOpenAdd();
+      onAutoOpenAddHandled?.();
+    }
+  }, [autoOpenAdd, handleOpenAdd, onAutoOpenAddHandled]);
 
   const handleOpenEdit = (player: PlayerProfileData) => {
     setEditingPlayer(player);
@@ -255,8 +264,8 @@ export const PlayerDirectory: React.FC<PlayerDirectoryProps> = ({
     const newRecord: PlayerProfileData = {
       id: editingPlayer ? editingPlayer.id : `athlete-${Date.now()}`,
       name: formData.name || 'Unnamed Player',
-      dob: formData.dob || '2012-01-01',
-      age: Number(formData.age) || 12,
+      dob: formData.dob || '',
+      age: Number(formData.age) || 0,
       gender: (formData.gender as any) || 'Male',
       sport: s,
       position: formData.position || 'All-Rounder',
@@ -281,17 +290,6 @@ export const PlayerDirectory: React.FC<PlayerDirectoryProps> = ({
     setIsAddEditOpen(false);
     showToast(`Player profile for ${newRecord.name} saved successfully! (${finalSkills.length} skills set)`, 'success');
   };
-
-  const hasDummyStudents = useMemo(() => {
-    return players.some(p => 
-      p.id.startsWith('player-fb-') || 
-      p.id.startsWith('player-bb-') || 
-      p.id.startsWith('player-cr-') || 
-      p.id.startsWith('player-ch-') || 
-      p.id.startsWith('player-bd-') ||
-      ['Aarav Sharma', 'Diya Patel', 'Rohan Deshmukh', 'Sameer Verma', 'Ananya Iyer', 'Karan Mehra'].includes(p.name)
-    );
-  }, [players]);
 
   const handleDeletePlayer = (id: string, name: string) => {
     setDeleteConfirm({
@@ -340,23 +338,6 @@ export const PlayerDirectory: React.FC<PlayerDirectoryProps> = ({
     });
   };
 
-  const handlePromptClearDummy = () => {
-    const dummyCount = players.filter(p => 
-      p.id.startsWith('player-fb-') || 
-      p.id.startsWith('player-bb-') || 
-      p.id.startsWith('player-cr-') || 
-      p.id.startsWith('player-ch-') || 
-      p.id.startsWith('player-bd-') ||
-      ['Aarav Sharma', 'Diya Patel', 'Rohan Deshmukh', 'Sameer Verma', 'Ananya Iyer', 'Karan Mehra'].includes(p.name)
-    ).length;
-
-    setDeleteConfirm({
-      isOpen: true,
-      type: 'dummy',
-      count: dummyCount || 6
-    });
-  };
-
   const handleExecuteDelete = () => {
     if (deleteConfirm.type === 'single' && deleteConfirm.playerId) {
       academyService.deletePlayer(deleteConfirm.playerId);
@@ -375,11 +356,6 @@ export const PlayerDirectory: React.FC<PlayerDirectoryProps> = ({
       setSelectedPlayerIds(new Set());
       refreshPlayers();
       showToast(`Deleted ${deletedCount} student profile(s)!`, 'success');
-    } else if (deleteConfirm.type === 'dummy') {
-      const deletedCount = academyService.clearDummyPlayers();
-      setSelectedPlayerIds(new Set());
-      refreshPlayers();
-      showToast(`Cleared ${deletedCount} demo student(s)! Roster is ready for your real students.`, 'success');
     } else if (deleteConfirm.type === 'sport' && deleteConfirm.sportId) {
       const count = academyService.deletePlayersBySport(deleteConfirm.sportId);
       setSelectedPlayerIds(new Set());
@@ -410,12 +386,12 @@ export const PlayerDirectory: React.FC<PlayerDirectoryProps> = ({
     <div className="space-y-6">
       
       {/* Header & Controls */}
-      <div className="bg-white border-2 border-[#0A1931] rounded-2xl p-6 sm:p-8 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="bg-white border-2 border-[#0D2B52] rounded-2xl p-6 sm:p-8 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <p className="text-[11px] font-black uppercase tracking-[0.16em] text-[#D4AF37] mb-1 tabular-nums">
+          <p className="text-[11px] font-black uppercase tracking-[0.16em] text-[#D4A017] mb-1 tabular-nums">
             Students &amp; Batches &middot; {players.length} Registered Students
           </p>
-          <h1 className="text-2xl sm:text-3xl font-black text-[#0A1931] tracking-tight font-display">
+          <h1 className="text-2xl sm:text-3xl font-black text-[#0D2B52] tracking-tight font-display">
             Student &amp; Player Directory
           </h1>
           <p className="text-xs text-slate-600 font-medium mt-1">
@@ -427,7 +403,7 @@ export const PlayerDirectory: React.FC<PlayerDirectoryProps> = ({
           <button
             type="button"
             onClick={() => setIsExcelModalOpen(true)}
-            className="px-4 min-h-[44px] bg-white hover:bg-slate-50 text-[#0A1931] border-2 border-[#0A1931] font-black rounded-xl text-xs uppercase tracking-wider transition flex items-center justify-center space-x-2"
+            className="px-4 min-h-[44px] bg-white hover:bg-slate-50 text-[#0D2B52] border-2 border-[#0D2B52] font-black rounded-xl text-xs uppercase tracking-wider transition flex items-center justify-center space-x-2"
             title="Export complete school management Excel workbook for all enrolled students"
           >
             <FileSpreadsheet size={16} className="text-emerald-700" />
@@ -437,19 +413,18 @@ export const PlayerDirectory: React.FC<PlayerDirectoryProps> = ({
           <button
             type="button"
             onClick={() => setIsImportModalOpen(true)}
-            className="px-4 min-h-[44px] bg-[#0A1931] hover:bg-[#13294B] text-white font-black rounded-xl text-xs uppercase tracking-wider transition shadow-sm flex items-center justify-center space-x-2"
+            className="px-4 min-h-[44px] bg-[#0D2B52] hover:bg-[#13294B] text-white font-black rounded-xl text-xs uppercase tracking-wider transition shadow-sm flex items-center justify-center space-x-2"
           >
-            <Upload size={16} className="text-[#D4AF37]" />
+            <Upload size={16} className="text-[#D4A017]" />
             <span>Upload CSV / Excel</span>
           </button>
 
           <button
             type="button"
             onClick={handleOpenAdd}
-            className="px-5 min-h-[44px] bg-[#D4AF37] hover:bg-amber-400 text-[#0A1931] font-black rounded-xl text-xs uppercase tracking-wider transition shadow-sm flex items-center justify-center space-x-2"
+            className="px-5 min-h-[44px] bg-[#D4A017] hover:bg-amber-400 text-[#0D2B52] font-black rounded-xl text-xs uppercase tracking-wider transition shadow-sm flex items-center justify-center"
           >
-            <Plus size={16} />
-            <span>Add New Player</span>
+            <span>+ ADD ATHLETE</span>
           </button>
         </div>
       </div>
@@ -463,7 +438,7 @@ export const PlayerDirectory: React.FC<PlayerDirectoryProps> = ({
             value={searchQuery}
             onChange={e => setSearchQuery(e.target.value)}
             placeholder="Search by student, parent, position..."
-            className="w-full bg-white border-2 border-[#0A1931] rounded-xl pl-10 pr-4 min-h-[44px] text-xs font-bold text-[#0A1931] placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#D4AF37]"
+            className="w-full bg-white border-2 border-[#0D2B52] rounded-xl pl-10 pr-4 min-h-[44px] text-xs font-bold text-[#0D2B52] placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#D4A017]"
           />
         </div>
 
@@ -472,7 +447,7 @@ export const PlayerDirectory: React.FC<PlayerDirectoryProps> = ({
             value={sportFilter}
             onChange={e => setSportFilter(e.target.value)}
             aria-label="Filter players by sport"
-            className="w-full bg-white border-2 border-[#0A1931] rounded-xl px-4 min-h-[44px] text-xs font-bold text-[#0A1931] focus:outline-none"
+            className="w-full bg-white border-2 border-[#0D2B52] rounded-xl px-4 min-h-[44px] text-xs font-bold text-[#0D2B52] focus:outline-none"
           >
             <option value="all">All Sports ({Object.keys(SPORT_TEMPLATES).length} Games)</option>
             {Object.values(SPORT_TEMPLATES).map(tmpl => (
@@ -488,7 +463,7 @@ export const PlayerDirectory: React.FC<PlayerDirectoryProps> = ({
             value={batchFilter}
             onChange={e => setBatchFilter(e.target.value)}
             aria-label="Filter players by batch"
-            className="w-full bg-white border-2 border-[#0A1931] rounded-xl px-4 min-h-[44px] text-xs font-bold text-[#0A1931] focus:outline-none"
+            className="w-full bg-white border-2 border-[#0D2B52] rounded-xl px-4 min-h-[44px] text-xs font-bold text-[#0D2B52] focus:outline-none"
           >
             <option value="all">All Batches &amp; Groups</option>
             {batches.map(b => (
@@ -509,8 +484,8 @@ export const PlayerDirectory: React.FC<PlayerDirectoryProps> = ({
           onClick={() => setSportFilter('all')}
           className={`px-3 min-h-[38px] rounded-xl text-xs font-black uppercase tracking-wider whitespace-nowrap transition flex items-center space-x-1.5 shrink-0 border-2 ${
             sportFilter === 'all'
-              ? 'bg-[#0A1931] text-white border-[#0A1931]'
-              : 'bg-white border-slate-200 text-[#0A1931] hover:border-[#0A1931]'
+              ? 'bg-[#0D2B52] text-white border-[#0D2B52]'
+              : 'bg-white border-slate-200 text-[#0D2B52] hover:border-[#0D2B52]'
           }`}
         >
           <span>All Games ({players.length})</span>
@@ -523,8 +498,8 @@ export const PlayerDirectory: React.FC<PlayerDirectoryProps> = ({
             onClick={() => setSportFilter(sport)}
             className={`px-3 min-h-[38px] rounded-xl text-xs font-black uppercase tracking-wider whitespace-nowrap transition flex items-center space-x-1.5 shrink-0 border-2 ${
               sportFilter === sport
-                ? 'bg-[#D4AF37] text-[#0A1931] border-[#0A1931]'
-                : 'bg-white border-slate-200 text-[#0A1931] hover:border-[#0A1931]'
+                ? 'bg-[#D4A017] text-[#0D2B52] border-[#0D2B52]'
+                : 'bg-white border-slate-200 text-[#0D2B52] hover:border-[#0D2B52]'
             }`}
           >
             <span>{name} ({count})</span>
@@ -538,10 +513,10 @@ export const PlayerDirectory: React.FC<PlayerDirectoryProps> = ({
           <button
             type="button"
             onClick={handleSelectAllFiltered}
-            className="flex items-center space-x-1.5 font-black text-[#0A1931] min-h-[36px] px-2"
+            className="flex items-center space-x-1.5 font-black text-[#0D2B52] min-h-[36px] px-2"
           >
             {selectedPlayerIds.size > 0 && selectedPlayerIds.size === filteredPlayers.length ? (
-              <CheckSquare size={16} className="text-[#D4AF37]" />
+              <CheckSquare size={16} className="text-[#D4A017]" />
             ) : (
               <Square size={16} className="text-slate-400" />
             )}
@@ -553,22 +528,11 @@ export const PlayerDirectory: React.FC<PlayerDirectoryProps> = ({
           </button>
           <span className="text-slate-300 font-bold">|</span>
           <span className="text-slate-600 font-medium">
-            Showing <strong className="text-[#0A1931]">{filteredPlayers.length}</strong> of {players.length} registered students
+            Showing <strong className="text-[#0D2B52]">{filteredPlayers.length}</strong> of {players.length} registered students
           </span>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {hasDummyStudents && (
-            <button
-              type="button"
-              onClick={handlePromptClearDummy}
-              className="px-3.5 min-h-[36px] bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-300 rounded-xl text-[11px] font-black uppercase tracking-wider transition flex items-center space-x-1.5"
-              title="Delete all pre-seeded dummy students"
-            >
-              <Trash2 size={13} />
-              <span>Delete Demo Students</span>
-            </button>
-          )}
 
           {sportFilter !== 'all' && (
             <button
@@ -593,9 +557,9 @@ export const PlayerDirectory: React.FC<PlayerDirectoryProps> = ({
                   });
                   showToast(`Exported ${selected.length} selected students to Excel!`, 'success');
                 }}
-                className="px-3.5 min-h-[36px] bg-[#0A1931] hover:bg-[#13294B] text-white rounded-xl text-[11px] font-black uppercase tracking-wider transition flex items-center space-x-1.5"
+                className="px-3.5 min-h-[36px] bg-[#0D2B52] hover:bg-[#13294B] text-white rounded-xl text-[11px] font-black uppercase tracking-wider transition flex items-center space-x-1.5"
               >
-                <FileSpreadsheet size={14} className="text-[#D4AF37]" />
+                <FileSpreadsheet size={14} className="text-[#D4A017]" />
                 <span>Export Selected ({selectedPlayerIds.size})</span>
               </button>
 
@@ -612,7 +576,38 @@ export const PlayerDirectory: React.FC<PlayerDirectoryProps> = ({
         </div>
       </div>
 
-      {/* Players Card Grid */}
+      {/* Players Card Grid / Empty State */}
+      {players.length === 0 ? (
+        <div className="bg-white border-2 border-[#0D2B52] rounded-2xl p-10 text-center space-y-3">
+          <Users size={36} className="mx-auto text-slate-300" />
+          <p className="text-sm sm:text-base font-black text-[#0D2B52]">
+            No players yet. Tap + ADD ATHLETE to add your first player.
+          </p>
+          <p className="text-xs sm:text-sm font-semibold text-slate-600">
+            Start in 3 steps: 1. Add Athlete 2. Assess 3. Preview Report
+          </p>
+          <button
+            type="button"
+            onClick={handleOpenAdd}
+            className="px-5 min-h-[44px] bg-[#0D2B52] hover:bg-[#13294B] text-white font-black rounded-xl text-xs uppercase tracking-wider inline-flex items-center justify-center transition cursor-pointer"
+          >
+            + ADD ATHLETE
+          </button>
+        </div>
+      ) : filteredPlayers.length === 0 ? (
+        <div className="bg-white border-2 border-[#0D2B52] rounded-2xl p-10 text-center space-y-3">
+          <Users size={36} className="mx-auto text-slate-300" />
+          <p className="text-sm font-black text-[#0D2B52]">No athletes found matching these filters.</p>
+          <p className="text-xs text-slate-500">Adjust your search, sport, or batch filter, or add a new athlete.</p>
+          <button
+            type="button"
+            onClick={handleOpenAdd}
+            className="px-5 min-h-[44px] bg-[#0D2B52] hover:bg-[#13294B] text-white font-black rounded-xl text-xs uppercase tracking-wider inline-flex items-center justify-center transition cursor-pointer"
+          >
+            + ADD ATHLETE
+          </button>
+        </div>
+      ) : (
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         {filteredPlayers.map(player => {
           const sportTemplate = SPORT_TEMPLATES[player.sport] || SPORT_TEMPLATES.football;
@@ -625,7 +620,7 @@ export const PlayerDirectory: React.FC<PlayerDirectoryProps> = ({
             <div
               key={player.id}
               className={`bg-white border-2 rounded-2xl p-5 shadow-sm transition flex flex-col justify-between space-y-4 relative ${
-                isSelected ? 'border-[#D4AF37] bg-[#FFF9E6]/30 ring-2 ring-[#D4AF37]' : 'border-[#0A1931]'
+                isSelected ? 'border-[#D4A017] bg-[#FFF9E6]/30 ring-2 ring-[#D4A017]' : 'border-[#0D2B52]'
               }`}
             >
               <div>
@@ -636,7 +631,7 @@ export const PlayerDirectory: React.FC<PlayerDirectoryProps> = ({
                       type="checkbox"
                       checked={isSelected}
                       onChange={() => handleToggleSelect(player.id)}
-                      className="w-4 h-4 rounded text-[#D4AF37] border-2 border-[#0A1931] focus:ring-0 cursor-pointer accent-[#D4AF37]"
+                      className="w-4 h-4 rounded text-[#D4A017] border-2 border-[#0D2B52] focus:ring-0 cursor-pointer accent-[#D4A017]"
                     />
                     <span className="text-[11px] font-black uppercase tracking-wider text-slate-600">
                       {sportTemplate.name}
@@ -644,7 +639,7 @@ export const PlayerDirectory: React.FC<PlayerDirectoryProps> = ({
                   </label>
 
                   {latest ? (
-                    <span className="text-[11px] font-black text-[#0A1931] tabular-nums">
+                    <span className="text-[11px] font-black text-[#0D2B52] tabular-nums">
                       {latest.developmentLevel} &middot; {latest.overallScore}/100
                     </span>
                   ) : (
@@ -656,18 +651,18 @@ export const PlayerDirectory: React.FC<PlayerDirectoryProps> = ({
 
                 {/* Player Name & Role */}
                 <div className="flex items-start space-x-3">
-                  <div className="w-12 h-12 rounded-xl bg-[#0A1931] text-[#D4AF37] font-black flex items-center justify-center text-base flex-shrink-0">
+                  <div className="w-12 h-12 rounded-xl bg-[#0D2B52] text-[#D4A017] font-black flex items-center justify-center text-base flex-shrink-0">
                     {player.name.charAt(0)}
                   </div>
                   <div className="min-w-0">
-                    <h3 className="text-base font-black text-[#0A1931] leading-tight truncate">
+                    <h3 className="text-base font-black text-[#0D2B52] leading-tight truncate">
                       {player.name}
                     </h3>
                     <p className="text-xs text-slate-600 font-semibold mt-0.5 tabular-nums">
-                      {player.position} &middot; {player.age} yrs &middot; {player.gender}
+                      {player.position}{player.age > 0 ? ` · ${player.age} yrs` : ''} &middot; {player.gender}
                     </p>
                     <p className="text-[11px] text-slate-500 font-medium mt-0.5 truncate">
-                      Batch: <span className="text-[#0A1931] font-bold">{player.batchOrTeam || 'Individual'}</span>
+                      Batch: <span className="text-[#0D2B52] font-bold">{player.batchOrTeam || 'Individual'}</span>
                     </p>
                   </div>
                 </div>
@@ -675,7 +670,7 @@ export const PlayerDirectory: React.FC<PlayerDirectoryProps> = ({
                 {/* Skill Plan Summary */}
                 <div className="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between text-[11px] tabular-nums">
                   <span className="text-slate-500 font-semibold">Skill Syllabus:</span>
-                  <span className="font-black text-[#0A1931]">
+                  <span className="font-black text-[#0D2B52]">
                     {configuredSkillsCount} Skills ({player.skillPlanPreset === 'master40' ? 'All 40' : player.skillPlanPreset === 'development' ? '20 Standard' : player.skillPlanPreset === 'core' ? '12 Basic' : 'Custom'})
                   </span>
                 </div>
@@ -689,7 +684,7 @@ export const PlayerDirectory: React.FC<PlayerDirectoryProps> = ({
                     setProfilePlayer(player);
                     setActiveProfileTab('overview');
                   }}
-                  className="flex-1 min-h-[44px] bg-slate-100 hover:bg-[#0A1931] hover:text-white text-[#0A1931] rounded-xl text-xs font-black uppercase tracking-wider transition text-center min-w-[90px]"
+                  className="flex-1 min-h-[44px] bg-slate-100 hover:bg-[#0D2B52] hover:text-white text-[#0D2B52] rounded-xl text-xs font-black uppercase tracking-wider transition text-center min-w-[90px]"
                 >
                   Profile
                 </button>
@@ -701,7 +696,7 @@ export const PlayerDirectory: React.FC<PlayerDirectoryProps> = ({
                     setModalMode('profile');
                     setIsSkillConfigOpen(true);
                   }}
-                  className="px-3 min-h-[44px] bg-white hover:bg-slate-50 text-[#0A1931] border border-slate-300 rounded-xl text-xs font-black transition flex items-center space-x-1 tabular-nums"
+                  className="px-3 min-h-[44px] bg-white hover:bg-slate-50 text-[#0D2B52] border border-slate-300 rounded-xl text-xs font-black transition flex items-center space-x-1 tabular-nums"
                   title="Configure skills for this student"
                 >
                   <Sliders size={13} />
@@ -711,7 +706,7 @@ export const PlayerDirectory: React.FC<PlayerDirectoryProps> = ({
                 <button
                   type="button"
                   onClick={() => onNewAssessment(player.id)}
-                  className="px-3.5 min-h-[44px] bg-[#D4AF37] hover:bg-amber-400 text-[#0A1931] rounded-xl text-xs font-black uppercase tracking-wider transition"
+                  className="px-3.5 min-h-[44px] bg-[#D4A017] hover:bg-amber-400 text-[#0D2B52] rounded-xl text-xs font-black uppercase tracking-wider transition"
                   title="Conduct Assessment"
                 >
                   Assess
@@ -721,7 +716,7 @@ export const PlayerDirectory: React.FC<PlayerDirectoryProps> = ({
                   type="button"
                   onClick={() => handleOpenEdit(player)}
                   aria-label={`Edit ${player.name}`}
-                  className="min-w-[44px] min-h-[44px] flex items-center justify-center text-slate-500 hover:text-[#0A1931] hover:bg-slate-100 rounded-xl transition border border-slate-200"
+                  className="min-w-[44px] min-h-[44px] flex items-center justify-center text-slate-500 hover:text-[#0D2B52] hover:bg-slate-100 rounded-xl transition border border-slate-200"
                   title="Edit details"
                 >
                   <Edit3 size={15} />
@@ -741,6 +736,7 @@ export const PlayerDirectory: React.FC<PlayerDirectoryProps> = ({
           );
         })}
       </div>
+      )}
 
       {/* Add / Edit Player Modal */}
       {isAddEditOpen && (
@@ -772,7 +768,7 @@ export const PlayerDirectory: React.FC<PlayerDirectoryProps> = ({
                     required
                     value={formData.name || ''}
                     onChange={e => setFormData({ ...formData, name: e.target.value })}
-                    placeholder="e.g. Aarav Sharma"
+                    placeholder="Enter athlete full name"
                     className="w-full bg-slate-50 border-2 border-slate-900 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500"
                   />
                 </div>
@@ -798,8 +794,9 @@ export const PlayerDirectory: React.FC<PlayerDirectoryProps> = ({
                   <div className="grid grid-cols-2 gap-2">
                     <input
                       type="number"
-                      value={formData.age || 12}
-                      onChange={e => setFormData({ ...formData, age: Number(e.target.value) })}
+                      min={0}
+                      value={formData.age ? formData.age : ''}
+                      onChange={e => setFormData({ ...formData, age: Number(e.target.value) || 0 })}
                       placeholder="Age"
                       className="w-full bg-slate-50 border-2 border-slate-900 rounded-xl px-3 py-2 text-xs font-bold text-slate-900"
                     />
@@ -906,9 +903,9 @@ export const PlayerDirectory: React.FC<PlayerDirectoryProps> = ({
               </div>
 
               {/* SKILL LEVEL SELECTOR (Direct on the Form) */}
-              <div className="bg-[#0A1931] text-white p-4 rounded-2xl border-2 border-[#D4AF37] space-y-2.5">
+              <div className="bg-[#0D2B52] text-white p-4 rounded-2xl border-2 border-[#D4A017] space-y-2.5">
                 <div className="flex items-center justify-between flex-wrap gap-2">
-                  <span className="text-xs font-black uppercase tracking-wider text-[#D4AF37]">
+                  <span className="text-xs font-black uppercase tracking-wider text-[#D4A017]">
                     Skill Syllabus for {formData.name || 'this Student'}
                   </span>
                   <span className="text-xs font-black text-white tabular-nums">
@@ -931,12 +928,12 @@ export const PlayerDirectory: React.FC<PlayerDirectoryProps> = ({
                         onClick={() => handlePresetChangeInForm(p.id as SkillPresetType)}
                         className={`p-2.5 rounded-xl text-left transition border ${
                           isSelected
-                            ? 'bg-[#D4AF37] text-[#0A1931] border-[#D4AF37] font-black'
+                            ? 'bg-[#D4A017] text-[#0D2B52] border-[#D4A017] font-black'
                             : 'bg-white/10 text-slate-200 border-white/15 hover:bg-white/20'
                         }`}
                       >
                         <p className="text-[11px] font-black">{p.label}</p>
-                        <p className={`text-[9px] ${isSelected ? 'text-[#0A1931] font-bold' : 'text-slate-300'}`}>{p.desc}</p>
+                        <p className={`text-[9px] ${isSelected ? 'text-[#0D2B52] font-bold' : 'text-slate-300'}`}>{p.desc}</p>
                       </button>
                     );
                   })}
@@ -949,7 +946,7 @@ export const PlayerDirectory: React.FC<PlayerDirectoryProps> = ({
                   <button
                     type="button"
                     onClick={handleOpenCustomSkillsFromForm}
-                    className="px-3 min-h-[36px] bg-white/10 hover:bg-white/20 text-[#D4AF37] border border-[#D4AF37]/50 rounded-lg text-xs font-bold transition flex items-center space-x-1"
+                    className="px-3 min-h-[36px] bg-white/10 hover:bg-white/20 text-[#D4A017] border border-[#D4A017]/50 rounded-lg text-xs font-bold transition flex items-center space-x-1"
                   >
                     <Sliders size={12} />
                     <span>Customize Skill List</span>
@@ -958,24 +955,24 @@ export const PlayerDirectory: React.FC<PlayerDirectoryProps> = ({
               </div>
 
               <div>
-                <label className="block text-[#0A1931] uppercase tracking-wider mb-1">Student&apos;s Goals (Optional)</label>
+                <label className="block text-[#0D2B52] uppercase tracking-wider mb-1">Student&apos;s Goals (Optional)</label>
                 <textarea
                   rows={2}
                   value={formData.playerGoals || ''}
                   onChange={e => setFormData({ ...formData, playerGoals: e.target.value })}
                   placeholder="e.g. Master weak-foot passing and improve match stamina..."
-                  className="w-full bg-slate-50 border-2 border-[#0A1931] rounded-xl p-2.5 text-xs font-medium text-[#0A1931]"
+                  className="w-full bg-slate-50 border-2 border-[#0D2B52] rounded-xl p-2.5 text-xs font-medium text-[#0D2B52]"
                 />
               </div>
 
               <div>
-                <label className="block text-[#0A1931] uppercase tracking-wider mb-1">Health &amp; Injury Notes (Optional)</label>
+                <label className="block text-[#0D2B52] uppercase tracking-wider mb-1">Health &amp; Injury Notes (Optional)</label>
                 <input
                   type="text"
                   value={formData.medicalNotes || ''}
                   onChange={e => setFormData({ ...formData, medicalNotes: e.target.value })}
                   placeholder="e.g. Cleared for all activities"
-                  className="w-full bg-slate-50 border-2 border-[#0A1931] rounded-xl px-3 min-h-[44px] text-xs font-medium text-[#0A1931]"
+                  className="w-full bg-slate-50 border-2 border-[#0D2B52] rounded-xl px-3 min-h-[44px] text-xs font-medium text-[#0D2B52]"
                 />
               </div>
 
@@ -983,13 +980,13 @@ export const PlayerDirectory: React.FC<PlayerDirectoryProps> = ({
                 <button
                   type="button"
                   onClick={() => setIsAddEditOpen(false)}
-                  className="px-5 min-h-[44px] bg-slate-100 hover:bg-slate-200 text-[#0A1931] rounded-xl uppercase tracking-wider font-black text-xs"
+                  className="px-5 min-h-[44px] bg-slate-100 hover:bg-slate-200 text-[#0D2B52] rounded-xl uppercase tracking-wider font-black text-xs"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-6 min-h-[44px] bg-[#0A1931] hover:bg-[#13294B] text-white rounded-xl uppercase tracking-wider font-black text-xs shadow-sm"
+                  className="px-6 min-h-[44px] bg-[#0D2B52] hover:bg-[#13294B] text-white rounded-xl uppercase tracking-wider font-black text-xs shadow-sm"
                 >
                   Save Student Profile
                 </button>
@@ -1001,16 +998,16 @@ export const PlayerDirectory: React.FC<PlayerDirectoryProps> = ({
 
       {/* Student Profile Modal with 6 Tabs */}
       {profilePlayer && (
-        <div className="fixed inset-0 z-[310] bg-[#0A1931]/75 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
-          <div className="bg-white border-2 border-[#0A1931] rounded-2xl max-w-4xl w-full max-h-[92vh] flex flex-col overflow-hidden shadow-2xl">
+        <div className="fixed inset-0 z-[310] bg-[#0D2B52]/75 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
+          <div className="bg-white border-2 border-[#0D2B52] rounded-2xl max-w-4xl w-full max-h-[92vh] flex flex-col overflow-hidden shadow-2xl">
             {/* Profile Modal Top Header */}
-            <div className="bg-[#0A1931] text-white p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 flex-shrink-0 border-b-2 border-[#D4AF37]">
+            <div className="bg-[#0D2B52] text-white p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 flex-shrink-0 border-b-2 border-[#D4A017]">
               <div className="flex items-center space-x-4">
-                <div className="w-14 h-14 rounded-xl bg-[#D4AF37] text-[#0A1931] font-black text-2xl flex items-center justify-center">
+                <div className="w-14 h-14 rounded-xl bg-[#D4A017] text-[#0D2B52] font-black text-2xl flex items-center justify-center">
                   {profilePlayer.name.charAt(0)}
                 </div>
                 <div>
-                  <p className="text-[11px] font-black uppercase tracking-wider text-[#D4AF37]">
+                  <p className="text-[11px] font-black uppercase tracking-wider text-[#D4A017]">
                     {profilePlayer.sport}
                   </p>
                   <h2 className="text-xl font-black text-white">{profilePlayer.name}</h2>
@@ -1333,9 +1330,9 @@ export const PlayerDirectory: React.FC<PlayerDirectoryProps> = ({
                     Parent Report
                   </h4>
                   {latestAssessment ? (
-                    <div className="p-5 bg-[#FFF9E6] border-2 border-[#D4AF37] rounded-2xl flex flex-wrap items-center justify-between gap-3">
+                    <div className="p-5 bg-[#FFF9E6] border-2 border-[#D4A017] rounded-2xl flex flex-wrap items-center justify-between gap-3">
                       <div>
-                        <p className="text-sm font-black text-[#0A1931]">Merit Assessment Report Ready</p>
+                        <p className="text-sm font-black text-[#0D2B52]">Merit Assessment Report Ready</p>
                         <p className="text-xs text-slate-600 font-medium tabular-nums">
                           Latest: {latestAssessment.assessmentType} ({latestAssessment.assessmentDate})
                         </p>
@@ -1343,7 +1340,7 @@ export const PlayerDirectory: React.FC<PlayerDirectoryProps> = ({
                       <button
                         type="button"
                         onClick={() => onViewReport(profilePlayer, latestAssessment)}
-                        className="px-5 min-h-[44px] bg-[#0A1931] hover:bg-[#13294B] text-[#D4AF37] font-black rounded-xl text-xs uppercase tracking-wider transition"
+                        className="px-5 min-h-[44px] bg-[#0D2B52] hover:bg-[#13294B] text-[#D4A017] font-black rounded-xl text-xs uppercase tracking-wider transition"
                       >
                         Open Parent Report
                       </button>
@@ -1416,8 +1413,7 @@ export const PlayerDirectory: React.FC<PlayerDirectoryProps> = ({
               </div>
               <div className="flex-1">
                 <h3 className="text-base font-black uppercase tracking-tight text-slate-900">
-                  {deleteConfirm.type === 'dummy' ? 'Delete All Dummy Students?' :
-                   deleteConfirm.type === 'bulk' ? `Delete ${deleteConfirm.count || selectedPlayerIds.size} Selected Students?` :
+                  {deleteConfirm.type === 'bulk' ? `Delete ${deleteConfirm.count || selectedPlayerIds.size} Selected Students?` :
                    deleteConfirm.type === 'sport' ? `Delete ${deleteConfirm.sportName} Batch?` :
                    `Delete ${deleteConfirm.playerName || 'Student'}?`}
                 </h3>
@@ -1426,9 +1422,7 @@ export const PlayerDirectory: React.FC<PlayerDirectoryProps> = ({
             </div>
 
             <p className="text-xs text-slate-600 leading-relaxed font-medium">
-              {deleteConfirm.type === 'dummy'
-                ? `Are you sure you want to delete all demo dummy students (${deleteConfirm.count || 6} students: Aarav Sharma, Diya Patel, Rohan Deshmukh, Sameer Verma, Ananya Iyer, and Karan Mehra)? This will clean your coaching roster so you can add your own real school students.`
-                : deleteConfirm.type === 'bulk'
+              {deleteConfirm.type === 'bulk'
                 ? `Are you sure you want to permanently delete ${deleteConfirm.count || selectedPlayerIds.size} selected student profiles?`
                 : deleteConfirm.type === 'sport'
                 ? `Are you sure you want to delete all ${deleteConfirm.count} student(s) enrolled in ${deleteConfirm.sportName}?`

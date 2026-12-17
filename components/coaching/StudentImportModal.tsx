@@ -107,19 +107,8 @@ export const StudentImportModal: React.FC<StudentImportModalProps> = ({
           setSchoolStudents(list);
           setSelectedStudentIds(new Set(list.slice(0, 15).map(s => s.id)));
         } else {
-          // Fallback sample data
-          const fallbackStudents: Student[] = [
-            { id: 'fb-1', name: 'Aarav Sharma', grade: '8', section: 'A', gender: 'Male', rollNumber: '01', age: 14, schoolId: 'master', teacherId: 'teacher-pe-1' },
-            { id: 'fb-2', name: 'Diya Patel', grade: '7', section: 'B', gender: 'Female', rollNumber: '02', age: 13, schoolId: 'master', teacherId: 'teacher-pe-1' },
-            { id: 'fb-3', name: 'Karan Mehra', grade: '9', section: 'A', gender: 'Male', rollNumber: '03', age: 15, schoolId: 'master', teacherId: 'teacher-pe-1' },
-            { id: 'fb-4', name: 'Sneha Reddy', grade: '8', section: 'B', gender: 'Female', rollNumber: '04', age: 14, schoolId: 'master', teacherId: 'teacher-pe-1' },
-            { id: 'fb-5', name: 'Rohan Deshmukh', grade: '10', section: 'A', gender: 'Male', rollNumber: '05', age: 16, schoolId: 'master', teacherId: 'teacher-pe-1' },
-            { id: 'fb-6', name: 'Ananya Iyer', grade: '6', section: 'C', gender: 'Female', rollNumber: '06', age: 12, schoolId: 'master', teacherId: 'teacher-pe-1' },
-            { id: 'fb-7', name: 'Kabir Singh', grade: '7', section: 'C', gender: 'Male', rollNumber: '07', age: 13, schoolId: 'master', teacherId: 'teacher-pe-1' },
-            { id: 'fb-8', name: 'Ishita Roy', grade: '8', section: 'A', gender: 'Female', rollNumber: '08', age: 14, schoolId: 'master', teacherId: 'teacher-pe-1' }
-          ];
-          setSchoolStudents(fallbackStudents);
-          setSelectedStudentIds(new Set(fallbackStudents.map(s => s.id)));
+          setSchoolStudents([]);
+          setSelectedStudentIds(new Set());
         }
       } catch (err) {
         console.error('Error loading students:', err);
@@ -323,29 +312,13 @@ export const StudentImportModal: React.FC<StudentImportModalProps> = ({
     reader.readAsText(file);
   };
 
-  const SAMPLE_CSV_CONTENT = 
-`Name,Class,Date of Birth,Game/Sport,Gender,Parent Contact,Medical Notes
-Aarav Sharma,Class 8,2012-05-15,Football,Male,9876543210,None
-Diya Patel,Class 7,2013-08-20,Badminton,Female,9876543211,Asthma inhaler as needed
-Karan Mehra,Class 9,2011-03-12,Cricket,Male,9876543212,None
-Sneha Reddy,Class 8,2012-11-04,Athletics,Female,9876543213,Allergic to dust
-Rohan Deshmukh,Class 10,2010-06-25,Basketball,Male,9876543214,None
-Ananya Iyer,Class 6,2014-04-18,Tennis,Female,9876543215,None
-Arjun Nair,Class 8,2012-02-28,Football,Male,9876543216,None
-Priya Sen,Class 5,2015-09-30,Swimming,Female,9876543217,None
-Kabir Verma,Class 7,2013-02-09,Table Tennis,Male,9876543218,None
-Tanvi Joshi,Class 8,2012-07-14,Yoga & Fitness,Female,9876543219,None
-Vikram Chauhan,Class 11,2009-12-01,Kabaddi,Male,9876543220,None`;
+  const SAMPLE_CSV_CONTENT =
+    'Name,Class,Date of Birth,Game/Sport,Gender,Parent Contact,Medical Notes\n';
 
   const handleDownloadTemplate = () => {
     const blob = new Blob(['\uFEFF' + SAMPLE_CSV_CONTENT], { type: 'text/csv;charset=utf-8;' });
     downloadBlobFile(blob, 'smartpe_age_category_students_template.csv');
     showToast('Downloaded Academy Students CSV template with Name, Class & Date of Birth!', 'info');
-  };
-
-  const handleLoadSampleTemplate = () => {
-    setCsvFileName('sample_age_category_roster.csv');
-    parseCsvText(SAMPLE_CSV_CONTENT);
   };
 
   const handleImportParsedCsv = () => {
@@ -389,7 +362,7 @@ Vikram Chauhan,Class 11,2009-12-01,Kabaddi,Male,9876543220,None`;
     }
 
     const payload = lines.map((name) => {
-      // If coach pasted "Aarav Sharma, Cricket" or "Aarav Sharma - 14"
+      // If coach pasted "Athlete Name, Cricket" or "Athlete Name - 14"
       const parts = name.split(/,|\t|-/).map(p => p.trim());
       const cleanName = parts[0].replace(/^(\d+[\.\-\)]|\*|\-)\s*/, '').trim();
       const possibleSport = parts[1] ? normalizeSport(parts[1], pasteSport) : pasteSport;
@@ -569,16 +542,7 @@ Vikram Chauhan,Class 11,2009-12-01,Kabaddi,Male,9876543220,None`;
                     className="px-3.5 py-2 bg-white hover:bg-amber-100 text-slate-900 border-2 border-slate-900 rounded-xl text-xs font-black uppercase tracking-wider transition flex items-center space-x-1.5 shadow-xs active:scale-95"
                   >
                     <Download size={13} className="text-amber-600" />
-                    <span>Download Sample CSV</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={handleLoadSampleTemplate}
-                    className="px-3.5 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 border-2 border-slate-900 rounded-xl text-xs font-black uppercase tracking-wider transition flex items-center space-x-1.5 shadow-xs active:scale-95"
-                  >
-                    <Users size={13} />
-                    <span>Load 11 Athletes Sample</span>
+                    <span>Download CSV Template</span>
                   </button>
                 </div>
               </div>
@@ -850,7 +814,7 @@ Vikram Chauhan,Class 11,2009-12-01,Kabaddi,Male,9876543220,None`;
                 rows={6}
                 value={pastedNames}
                 onChange={e => setPastedNames(e.target.value)}
-                placeholder={`Aarav Sharma\nDiya Patel\nKaran Mehra\nSneha Reddy\nRohan Deshmukh\nAnanya Iyer\nKabir Singh\nIshita Roy`}
+                placeholder={`Athlete Name 1\nAthlete Name 2\nAthlete Name 3`}
                 className="w-full bg-slate-50 border-2 border-slate-900 rounded-2xl p-4 text-xs font-mono font-medium text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-500"
               />
               <p className="text-[11px] text-slate-500 font-medium mt-1">

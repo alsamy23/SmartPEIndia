@@ -1,5 +1,6 @@
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { db } from './firebase.ts';
+import { SEO_TOOL_PAGES } from '../components/seo/seoToolPagesData.ts';
 
 export interface RouteSEOOverride {
   title?: string;
@@ -56,29 +57,39 @@ export const DEFAULT_SEO_CONFIG: SEOConfig = {
         'SmartPE India, Digital PE Department, CBSE PE lesson planner, Khelo India calculator, PE teacher tools India',
       canonicalPath: '/'
     },
+    ...SEO_TOOL_PAGES.reduce((acc, page) => {
+      acc[page.slug] = {
+        title: page.title,
+        description: page.description,
+        keywords: page.keywords,
+        canonicalPath: page.path,
+        ogImage: page.shareImage
+      };
+      return acc;
+    }, {} as Record<string, RouteSEOOverride>),
     planner: {
-      title: 'CBSE PE Lesson Planner - Make Plan in 60 Seconds | SmartPE India',
+      title: 'CBSE PE Lesson Planner in 60 Seconds | SmartPE India',
       description:
-        'Generate a CBSE PE lesson planner output in 60 seconds with SmartPE India. Get free warm-ups, drills, safety notes, Strands 1-4 mapping, and printable PDFs.',
+        'Create structured CBSE PE lesson plans in 60 seconds for Classes 1 to 12. Includes warm-ups, skill drills, safety notes, HPE strand mapping, and PDF.',
       keywords:
         'CBSE PE lesson planner, PE lesson plan in 60 seconds, physical education lesson plan India, SmartPE India',
-      canonicalPath: '/lesson-planner'
+      canonicalPath: '/cbse-pe-lesson-planner'
     },
     khelo: {
-      title: 'Khelo India Fitness Calculator - BMI, 50m, 600m | SmartPE India',
+      title: 'Khelo India Fitness Test Calculator Free | SmartPE India',
       description:
-        'Free Khelo India fitness calculator for CBSE schools by SmartPE India. Check BMI, 50m dash, 600m run, sit & reach, and print SAI percentiles in one click.',
+        'Free Khelo India fitness test calculator for ages 5 to 18. Check BMI, 50m dash, 600m run, sit and reach, and push-up norms with instant score cards.',
       keywords:
         'Khelo India fitness calculator, BMI 50m 600m calculator, SAI fitness battery percentiles, SmartPE India',
-      canonicalPath: '/khelo-india'
+      canonicalPath: '/khelo-india-fitness-test-calculator'
     },
     'cbse-practical': {
-      title: 'Class 11-12 PE Practical 30 Marks - Full Format + Award Sheet | SmartPE India',
+      title: 'CBSE Class 12 PE Practical 30 Marks: Record File and Viva | SmartPE India',
       description:
-        'Complete Class 11-12 PE practical 30 marks guide by SmartPE India. Download a free CBSE Board award sheet, SAI fitness rubric, yoga marks & viva questions now.',
+        'Free CBSE Class 12 PE practical 30-mark breakup, SAI fitness norms, yoga rubric, viva topics, and printable award sheet tools for Indian PE teachers.',
       keywords:
         'Class 11-12 PE practical 30 marks, CBSE subject code 048 award sheet, PE viva questions, SmartPE India',
-      canonicalPath: '/cbse-practical'
+      canonicalPath: '/cbse-class-12-pe-practical'
     },
     compliance: {
       title: 'CBSE HPE Strands 1-4 + SEWA Guide for Schools | SmartPE India',
@@ -194,16 +205,16 @@ export const DEFAULT_SEO_CONFIG: SEOConfig = {
       canonicalPath: '/fitness-tests'
     },
     'cbse-practical-alt': {
-      title: 'CBSE Class 11-12 Physical Education Practical Guide | SmartPE India',
+      title: 'CBSE Class 12 PE Practical 30 Marks: Record File and Viva | SmartPE India',
       description:
-        'Complete Class 11-12 PE practical 30 marks guide by SmartPE India. Download a free CBSE Board award sheet, SAI fitness rubric, yoga marks & viva questions now.',
-      canonicalPath: '/cbse-practical'
+        'Free CBSE Class 12 PE practical 30-mark breakup, SAI fitness norms, yoga rubric, viva topics, and printable award sheet tools for Indian PE teachers.',
+      canonicalPath: '/cbse-class-12-pe-practical'
     },
     'coaching-academy': {
-      title: 'Youth Sports Coaching & Academy Assessment Hub | SmartPE India',
+      title: 'Sports Academy Player Assessment and Report | SmartPE India',
       description:
-        'Evaluate youth athletes across football, basketball, cricket, badminton, and athletics with free skill rubrics and parent reports on SmartPE India.',
-      keywords: 'youth sports academy assessment, multi-sport coaching hub, SmartPE India',
+        'Free sports coaching and academy workspace for Indian coaches. Manage player rosters, training batches, multi-sport skill ratings, and parent reports.',
+      keywords: 'sports coaching academy software India, athlete assessment hub, SmartPE India',
       canonicalPath: '/coaching-academy'
     },
     'ai-camera-fitness': {
@@ -214,11 +225,11 @@ export const DEFAULT_SEO_CONFIG: SEOConfig = {
       canonicalPath: '/ai-camera-fitness'
     },
     'tournament-fixtures': {
-      title: 'School Tournament Fixtures & Live Score Brackets | SmartPE India',
+      title: 'School Tournament Fixture Generator Free | SmartPE India',
       description:
-        'Create free school Knockout, Round Robin League, and Combination tournament fixtures with printable PDF brackets and live match sharing on SmartPE India.',
+        'Build free school knockout, round-robin league, and league-cum-knockout fixtures. Generate printable A4 brackets, pool schedules, and live match cards.',
       keywords: 'tournament fixture generator, knockout bracket maker, SmartPE India',
-      canonicalPath: '/tournament-fixtures'
+      canonicalPath: '/school-tournament-fixture-generator'
     },
     testpaper: {
       title: 'CBSE PE Question Paper & MCQ Generator | SmartPE India',

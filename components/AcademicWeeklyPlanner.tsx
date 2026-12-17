@@ -474,7 +474,7 @@ const AcademicWeeklyPlanner: React.FC = () => {
             type="button"
             onClick={handleAIGenerate}
             disabled={loading}
-            className="px-6 py-3 bg-slate-900 hover:bg-[#005BFF] text-white rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-2 transition-all active:scale-95 disabled:opacity-50 shadow-md"
+            className="px-6 py-3 bg-slate-900 hover:bg-[#0D2B52] text-white rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-2 transition-all active:scale-95 disabled:opacity-50 shadow-md"
           >
             {loading ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />}
             <span>{loading ? "Generating Planner..." : "1-Click AI Generate"}</span>

@@ -153,7 +153,7 @@ export const UserSupportModal: React.FC = () => {
             className="bg-white rounded-3xl max-w-md w-full shadow-2xl overflow-hidden border border-slate-200 flex flex-col max-h-[90vh]"
           >
             {/* Header */}
-            <div className="bg-[#0A1931] text-white p-5 relative">
+            <div className="bg-[#0D2B52] text-white p-5 relative">
               <button
                 type="button"
                 onClick={() => setIsOpen(false)}

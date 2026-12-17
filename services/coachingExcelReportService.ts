@@ -15,6 +15,7 @@ import {
   SPORTS_REGISTRY 
 } from './sportsCoachingService';
 import { trackEvent } from './analytics';
+import { isLegacyDemoAssessment, isLegacyDemoPlayer } from '../utils/academyDemoPurge';
 
 export interface ManagementReportOptions {
   programName?: string;
@@ -196,13 +197,18 @@ export const coachingExcelReportService = {
     assessments?: PlayerAssessmentRecord[],
     sportFilter: string = 'all'
   ): { items: StudentProgressItem[]; summary: CohortProgressSummary } {
-    const allPlayers: PlayerProfileData[] = players && players.length > 0 
-      ? players 
+    const rawPlayers: PlayerProfileData[] = players !== undefined
+      ? players
       : academyService.getPlayers();
+    const allPlayers = rawPlayers.filter(p => !isLegacyDemoPlayer(p, false));
 
-    const allAssessments: PlayerAssessmentRecord[] = assessments && assessments.length > 0
+    const removedDemoPlayerIds = new Set(
+      rawPlayers.filter(p => isLegacyDemoPlayer(p, false)).map(p => p.id)
+    );
+    const rawAssessments: PlayerAssessmentRecord[] = assessments !== undefined
       ? assessments
       : academyService.getAssessments();
+    const allAssessments = rawAssessments.filter(a => !isLegacyDemoAssessment(a, removedDemoPlayerIds, false));
 
     const targetPlayers = sportFilter && sportFilter !== 'all'
       ? allPlayers.filter(p => p.sport === sportFilter)
@@ -514,14 +520,17 @@ export const coachingExcelReportService = {
     options: ManagementReportOptions = {}
   ): boolean {
     try {
-      // 1. Resolve Data Sources
-      const allPlayers: PlayerProfileData[] = customPlayers && customPlayers.length > 0 
-        ? customPlayers 
+      // 1. Resolve Data Sources (explicit empty arrays are honored; demo records are excluded)
+      const rawPlayers: PlayerProfileData[] = customPlayers !== undefined
+        ? customPlayers
         : academyService.getPlayers();
+      const allPlayers = rawPlayers.filter(p => !isLegacyDemoPlayer(p, false));
 
-      const allAssessments: PlayerAssessmentRecord[] = customAssessments && customAssessments.length > 0
+      const removedDemoIds = new Set(rawPlayers.filter(p => isLegacyDemoPlayer(p, false)).map(p => p.id));
+      const rawAssessments: PlayerAssessmentRecord[] = customAssessments !== undefined
         ? customAssessments
         : academyService.getAssessments();
+      const allAssessments = rawAssessments.filter(a => !isLegacyDemoAssessment(a, removedDemoIds, false));
 
       // Retrieve cloud/local program metadata
       const prog = academicCoachingCloudService.getLocalProgram();
@@ -564,7 +573,7 @@ export const coachingExcelReportService = {
           'In Progress (Improving)', progressSummary.improvingCount,
           'Stable / On Track', progressSummary.stableCount,
           'Not Progressing (Needs Attention)', progressSummary.needsAttentionCount,
-          'Cohort Standing', progressSummary.needsAttentionCount > 0 ? 'Targeted Interventions Required' : 'Cohort Progress On Track'
+          'Cohort Standing', progressSummary.totalStudents === 0 ? 'No Students Enrolled' : progressSummary.needsAttentionCount > 0 ? 'Targeted Interventions Required' : 'Cohort Progress On Track'
         ],
         [''],
         // 30 Standard Columns (One row per student)
@@ -846,12 +855,16 @@ export const coachingExcelReportService = {
    * (athletes & assessments from sportsCoachingService)
    */
   exportUniversalCoachingExcelReport(
-    athletes: AthleteProfile[],
-    assessments: AssessmentRecord[],
+    rawAthletes: AthleteProfile[],
+    rawAssessments: AssessmentRecord[],
     programName: string,
     coachName: string
   ): boolean {
     try {
+      const athletes = (rawAthletes || []).filter(a => !isLegacyDemoPlayer(a, false));
+      const removedIds = new Set((rawAthletes || []).filter(a => isLegacyDemoPlayer(a, false)).map(a => a.id));
+      const assessments = (rawAssessments || []).filter(a => !isLegacyDemoAssessment(a, removedIds, false));
+
       const reportDate = new Date().toISOString().split('T')[0];
       const wb = XLSX.utils.book_new();
 
@@ -922,7 +935,7 @@ export const coachingExcelReportService = {
           'In Progress (Improving)', improvingCount,
           'Stable / On Track', stableCount,
           'Not Progressing (Needs Attention)', needsAttentionCount,
-          'Cohort Standing', needsAttentionCount > 0 ? 'Targeted Interventions Required' : 'Cohort Progress On Track'
+          'Cohort Standing', totalAthletes === 0 ? 'No Students Enrolled' : needsAttentionCount > 0 ? 'Targeted Interventions Required' : 'Cohort Progress On Track'
         ],
         [''],
         [

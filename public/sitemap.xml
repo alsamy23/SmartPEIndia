@@ -1,150 +1,81 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
-        xmlns:xhtml="http://www.w3.org/1999/xhtml"
         xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
-
-  <!-- Main Homepage / Portal -->
   <url>
     <loc>https://www.smartpeindia.app/</loc>
-    <lastmod>2026-12-08</lastmod>
-    <changefreq>daily</changefreq>
+    <lastmod>2026-12-17</lastmod>
+    <changefreq>weekly</changefreq>
     <priority>1.0</priority>
     <image:image>
       <image:loc>https://www.smartpeindia.app/logo.png</image:loc>
-      <image:title>SmartPE India Logo - Plan Smarter Teach Better</image:title>
-      <image:caption>SmartPE India - Your Digital PE Department for CBSE Schools in India</image:caption>
+      <image:title>SmartPE India - Your Digital PE Department</image:title>
+      <image:caption>SmartPE India: PLAN SMARTER. TEACH BETTER. Digital Physical Education platform for CBSE schools.</image:caption>
     </image:image>
-    <xhtml:link rel="alternate" hreflang="en-IN" href="https://www.smartpeindia.app/"/>
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.smartpeindia.app/"/>
   </url>
-
-  <!-- Primary Navigation & Peak CBSE Pages -->
   <url>
-    <loc>https://www.smartpeindia.app/lesson-planner</loc>
-    <lastmod>2026-12-08</lastmod>
+    <loc>https://www.smartpeindia.app/cbse-class-12-pe-practical</loc>
+    <lastmod>2026-12-17</lastmod>
     <changefreq>weekly</changefreq>
-    <priority>0.95</priority>
+    <priority>0.9</priority>
+    <image:image>
+      <image:loc>https://www.smartpeindia.app/logo.png</image:loc>
+      <image:title>CBSE Class 12 PE Practical 30 Marks: Record File and Viva | SmartPE India</image:title>
+      <image:caption>CBSE Class 12 Physical Education 30-mark practical breakup, rubrics, and printable award sheet tool.</image:caption>
+    </image:image>
   </url>
-
   <url>
-    <loc>https://www.smartpeindia.app/khelo-india</loc>
-    <lastmod>2026-12-08</lastmod>
+    <loc>https://www.smartpeindia.app/khelo-india-fitness-test-calculator</loc>
+    <lastmod>2026-12-17</lastmod>
     <changefreq>weekly</changefreq>
-    <priority>0.95</priority>
+    <priority>0.9</priority>
+    <image:image>
+      <image:loc>https://www.smartpeindia.app/logo.png</image:loc>
+      <image:title>Khelo India Fitness Test Calculator Free | SmartPE India</image:title>
+      <image:caption>Free Khelo India fitness test calculator for ages 5 to 18 covering BMI, 50m dash, 600m run, sit and reach, and push-ups.</image:caption>
+    </image:image>
   </url>
-
   <url>
-    <loc>https://www.smartpeindia.app/cbse-practical</loc>
-    <lastmod>2026-12-08</lastmod>
+    <loc>https://www.smartpeindia.app/cbse-pe-lesson-planner</loc>
+    <lastmod>2026-12-17</lastmod>
     <changefreq>weekly</changefreq>
-    <priority>0.95</priority>
+    <priority>0.9</priority>
+    <image:image>
+      <image:loc>https://www.smartpeindia.app/logo.png</image:loc>
+      <image:title>CBSE PE Lesson Planner in 60 Seconds | SmartPE India</image:title>
+      <image:caption>Create structured CBSE PE lesson plans in 60 seconds with warm-ups, drills, safety notes, and HPE strand links.</image:caption>
+    </image:image>
   </url>
-
   <url>
-    <loc>https://www.smartpeindia.app/compliance</loc>
-    <lastmod>2026-12-08</lastmod>
+    <loc>https://www.smartpeindia.app/cbse-pe-record-file</loc>
+    <lastmod>2026-12-17</lastmod>
     <changefreq>weekly</changefreq>
-    <priority>0.95</priority>
+    <priority>0.9</priority>
+    <image:image>
+      <image:loc>https://www.smartpeindia.app/logo.png</image:loc>
+      <image:title>CBSE Class 12 PE Record File Format and Checklist | SmartPE India</image:title>
+      <image:caption>Complete CBSE Class 11 and 12 Physical Education record file format, index, and 8-point submission checklist.</image:caption>
+    </image:image>
   </url>
-
   <url>
-    <loc>https://www.smartpeindia.app/principal-dashboard</loc>
-    <lastmod>2026-12-08</lastmod>
+    <loc>https://www.smartpeindia.app/school-tournament-fixture-generator</loc>
+    <lastmod>2026-12-17</lastmod>
     <changefreq>weekly</changefreq>
-    <priority>0.95</priority>
+    <priority>0.9</priority>
+    <image:image>
+      <image:loc>https://www.smartpeindia.app/logo.png</image:loc>
+      <image:title>School Tournament Fixture Generator Free | SmartPE India</image:title>
+      <image:caption>Free knockout, round-robin league, and league-cum-knockout tournament fixture generator with printable A4 brackets.</image:caption>
+    </image:image>
   </url>
-
   <url>
-    <loc>https://www.smartpeindia.app/pricing</loc>
-    <lastmod>2026-12-08</lastmod>
+    <loc>https://www.smartpeindia.app/coaching-academy</loc>
+    <lastmod>2026-12-17</lastmod>
     <changefreq>weekly</changefreq>
-    <priority>0.92</priority>
+    <priority>0.9</priority>
+    <image:image>
+      <image:loc>https://www.smartpeindia.app/logo.png</image:loc>
+      <image:title>Sports Academy Player Assessment and Report | SmartPE India</image:title>
+      <image:caption>Free sports coaching and academy workspace for player rosters, training batches, skill evaluations, and parent reports.</image:caption>
+    </image:image>
   </url>
-
-  <url>
-    <loc>https://www.smartpeindia.app/contact</loc>
-    <lastmod>2026-12-08</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.85</priority>
-  </url>
-
-  <!-- Dedicated SEO Guides -->
-  <url>
-    <loc>https://www.smartpeindia.app/cbse-physical-education</loc>
-    <lastmod>2026-12-08</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.90</priority>
-  </url>
-
-  <url>
-    <loc>https://www.smartpeindia.app/khelo-india-fitness-assessment</loc>
-    <lastmod>2026-12-08</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.90</priority>
-  </url>
-
-  <url>
-    <loc>https://www.smartpeindia.app/ai-pe-lesson-planner</loc>
-    <lastmod>2026-12-08</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.90</priority>
-  </url>
-
-  <url>
-    <loc>https://www.smartpeindia.app/physical-education-assessment</loc>
-    <lastmod>2026-12-08</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.90</priority>
-  </url>
-
-  <!-- Core School PE Utilities -->
-  <url>
-    <loc>https://www.smartpeindia.app/yearly-planner</loc>
-    <lastmod>2026-12-08</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.85</priority>
-  </url>
-
-  <url>
-    <loc>https://www.smartpeindia.app/weekly-planner</loc>
-    <lastmod>2026-12-08</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.85</priority>
-  </url>
-
-  <url>
-    <loc>https://www.smartpeindia.app/tournament-fixtures</loc>
-    <lastmod>2026-12-08</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.88</priority>
-  </url>
-
-  <url>
-    <loc>https://www.smartpeindia.app/testpaper</loc>
-    <lastmod>2026-12-08</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.88</priority>
-  </url>
-
-  <url>
-    <loc>https://www.smartpeindia.app/theory</loc>
-    <lastmod>2026-12-08</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.85</priority>
-  </url>
-
-  <url>
-    <loc>https://www.smartpeindia.app/fitness-tests</loc>
-    <lastmod>2026-12-08</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.85</priority>
-  </url>
-
-  <url>
-    <loc>https://www.smartpeindia.app/about</loc>
-    <lastmod>2026-12-08</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.80</priority>
-  </url>
-
 </urlset>

@@ -12,9 +12,10 @@ import { DualActionButtons } from './SiteNavigation.tsx';
 
 interface KheloIndiaProps {
   onNavigate?: (tab: any) => void;
+  hideEditorialGuide?: boolean;
 }
 
-const KheloIndia: React.FC<KheloIndiaProps> = ({ onNavigate }) => {
+const KheloIndia: React.FC<KheloIndiaProps> = ({ onNavigate, hideEditorialGuide = false }) => {
   const [age, setAge] = useState('12');
   const [gender, setGender] = useState('Male');
   const [loading, setLoading] = useState(false);
@@ -107,10 +108,10 @@ const KheloIndia: React.FC<KheloIndiaProps> = ({ onNavigate }) => {
 
   return (
     <div className="space-y-8 animate-in fade-in pb-12">
-      <header className="bg-[#0A1931] rounded-2xl p-6 sm:p-8 lg:p-10 text-white border-2 border-[#D4AF37] relative overflow-hidden">
+      <header className="bg-[#0D2B52] rounded-2xl p-6 sm:p-8 lg:p-10 text-white border-2 border-[#D4A017] relative overflow-hidden">
         <div className="relative z-10 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
           <div className="space-y-3 max-w-3xl">
-            <p className="text-xs font-extrabold uppercase tracking-wider text-[#D4AF37]">
+            <p className="text-xs font-extrabold uppercase tracking-wider text-[#D4A017]">
               SmartPE India · PLAN SMARTER. TEACH BETTER. · Your Digital PE Department
             </p>
             <h1 className="text-2xl sm:text-3xl lg:text-4xl font-black font-display tracking-tight text-white">
@@ -124,7 +125,7 @@ const KheloIndia: React.FC<KheloIndiaProps> = ({ onNavigate }) => {
           <button
             type="button"
             onClick={handleShareWhatsApp}
-            className="self-start lg:self-center min-h-[44px] px-4 py-2.5 bg-[#D4AF37] hover:bg-[#c5a02e] text-[#0A1931] rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-2 transition-all shrink-0 cursor-pointer"
+            className="self-start lg:self-center min-h-[44px] px-4 py-2.5 bg-[#D4A017] hover:bg-[#BE8E14] text-[#0D2B52] rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-2 transition-all shrink-0 cursor-pointer"
           >
             <Share2 size={15} />
             <span>Share on WhatsApp</span>
@@ -310,11 +311,13 @@ const KheloIndia: React.FC<KheloIndiaProps> = ({ onNavigate }) => {
         </div>
       </div>
 
-      <PageEditorialGuide
-        guide={PAGE_EDITORIAL_GUIDES.khelo}
-        onNavigate={navigateSafe}
-        showHeroHeader={false}
-      />
+      {!hideEditorialGuide && (
+        <PageEditorialGuide
+          guide={PAGE_EDITORIAL_GUIDES.khelo}
+          onNavigate={navigateSafe}
+          showHeroHeader={false}
+        />
+      )}
     </div>
   );
 };

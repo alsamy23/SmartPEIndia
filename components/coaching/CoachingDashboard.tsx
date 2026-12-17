@@ -93,18 +93,35 @@ export const CoachingDashboard: React.FC<CoachingDashboardProps> = ({
     }).sort((a, b) => new Date(a.nextDate).getTime() - new Date(b.nextDate).getTime());
   }, [playersList, latestByPlayerId]);
 
-  // Improving players
-  const improvingCount = useMemo(() => {
-    let count = 0;
+  // Progression metrics across multi-cycle players
+  const { improvingCount, multiCycleCount } = useMemo(() => {
+    let improving = 0;
+    let multiCycle = 0;
     playersList.forEach(p => {
       const history = assessmentsList
         .filter(a => a.playerId === p.id)
         .sort((a, b) => new Date(a.assessmentDate).getTime() - new Date(b.assessmentDate).getTime());
-      if (history.length >= 2 && history[history.length - 1].overallScore > history[0].overallScore) {
-        count++;
+      if (history.length >= 2) {
+        multiCycle++;
+        if (history[history.length - 1].overallScore > history[0].overallScore) {
+          improving++;
+        }
       }
     });
-    return count;
+    return { improvingCount: improving, multiCycleCount: multiCycle };
+  }, [playersList, assessmentsList]);
+
+  // Latest real assessment paired with an existing enrolled player for Preview Report
+  const latestPreviewable = useMemo(() => {
+    const playerMap = new Map(playersList.map(p => [p.id, p]));
+    const sorted = [...assessmentsList].sort(
+      (a, b) => new Date(b.assessmentDate).getTime() - new Date(a.assessmentDate).getTime()
+    );
+    for (const assess of sorted) {
+      const player = playerMap.get(assess.playerId);
+      if (player) return { player, assessment: assess };
+    }
+    return null;
   }, [playersList, assessmentsList]);
 
   // Recent assessments list
@@ -259,9 +276,9 @@ export const CoachingDashboard: React.FC<CoachingDashboardProps> = ({
   return (
     <div className="space-y-8 sm:space-y-10 pb-4">
       {/* Unified Navy & Gold Hero matching School PE Dashboard */}
-      <section className="bg-[#0B192C] text-white rounded-2xl p-6 sm:p-10 lg:p-12 border-2 border-[#D4AF37] space-y-6">
+      <section className="bg-[#0D2B52] text-white rounded-2xl p-6 sm:p-10 lg:p-12 border-2 border-[#D4A017] space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-white/15 pb-4">
-          <p className="text-xs font-extrabold uppercase tracking-wider text-[#D4AF37]">
+          <p className="text-xs font-extrabold uppercase tracking-wider text-[#D4A017]">
             FOR SPORTS ACADEMIES &amp; CLUBS IN INDIA
           </p>
           <p className="text-xs text-slate-200">
@@ -274,8 +291,8 @@ export const CoachingDashboard: React.FC<CoachingDashboardProps> = ({
             Coaching &amp; Academy Hub
           </h1>
 
-          <p className="text-sm sm:text-base font-extrabold uppercase tracking-widest text-[#D4AF37]">
-            PLAN SMARTER. COACH BETTER.
+          <p className="text-sm sm:text-base font-extrabold tracking-widest text-[#D4A017]">
+            Plan Smarter. Teach Better.
           </p>
 
           <p className="text-lg sm:text-xl font-bold text-white leading-snug">
@@ -290,7 +307,7 @@ export const CoachingDashboard: React.FC<CoachingDashboardProps> = ({
             <button
               type="button"
               onClick={() => onNewAssessment()}
-              className="min-h-[48px] px-6 py-3.5 bg-[#D4AF37] hover:bg-[#c5a02e] text-[#0B192C] font-extrabold text-sm rounded-xl border border-[#D4AF37] inline-flex items-center justify-center gap-2 transition-colors shadow-sm cursor-pointer"
+              className="min-h-[48px] px-6 py-3.5 bg-[#D4A017] hover:bg-[#BE8E14] text-[#0D2B52] font-extrabold text-sm rounded-xl border border-[#D4A017] inline-flex items-center justify-center gap-2 transition-colors shadow-sm cursor-pointer"
             >
               <ClipboardCheck size={17} className="shrink-0" />
               <span>Start New Assessment</span>
@@ -299,9 +316,9 @@ export const CoachingDashboard: React.FC<CoachingDashboardProps> = ({
             <button
               type="button"
               onClick={() => onNewAssessment(undefined, true)}
-              className="min-h-[48px] px-6 py-3.5 bg-white hover:bg-slate-50 text-[#0B192C] font-extrabold text-sm rounded-xl border border-slate-200 hover:border-slate-300 inline-flex items-center justify-center gap-2 transition-colors shadow-sm cursor-pointer"
+              className="min-h-[48px] px-6 py-3.5 bg-white hover:bg-slate-50 text-[#0D2B52] font-extrabold text-sm rounded-xl border border-slate-200 hover:border-slate-300 inline-flex items-center justify-center gap-2 transition-colors shadow-sm cursor-pointer"
             >
-              <Video size={17} className="shrink-0 text-[#0B192C]" />
+              <Video size={17} className="shrink-0 text-[#0D2B52]" />
               <span>AI Video Skill Test</span>
             </button>
 
@@ -310,24 +327,21 @@ export const CoachingDashboard: React.FC<CoachingDashboardProps> = ({
               onClick={onNewPlayer}
               className="min-h-[48px] px-5 py-3.5 bg-white/10 hover:bg-white/20 text-white font-bold text-sm rounded-xl border border-white/25 inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
             >
-              <Plus size={17} className="shrink-0 text-[#D4AF37]" />
-              <span>Enroll Athlete</span>
+              <span>+ ADD ATHLETE</span>
             </button>
 
             <button
               type="button"
+              disabled={!latestPreviewable}
+              title={latestPreviewable ? 'Preview latest athlete progress report' : 'Complete your first assessment to preview a report'}
               onClick={() => {
-                const samplePlayer = playersList[0];
-                const sampleAssess = assessmentsList.find(a => a.playerId === samplePlayer?.id) || assessmentsList[0];
-                if (samplePlayer && sampleAssess) {
-                  onViewReport(samplePlayer, sampleAssess);
-                } else {
-                  showToast('Add athletes and assessments first', 'info');
+                if (latestPreviewable) {
+                  onViewReport(latestPreviewable.player, latestPreviewable.assessment);
                 }
               }}
-              className="min-h-[48px] px-5 py-3.5 bg-white/10 hover:bg-white/20 text-white font-bold text-sm rounded-xl border border-white/25 inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+              className="min-h-[48px] px-5 py-3.5 bg-white/10 hover:bg-white/20 disabled:hover:bg-white/10 disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold text-sm rounded-xl border border-white/25 inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
             >
-              <FileText size={17} className="shrink-0 text-[#D4AF37]" />
+              <FileText size={17} className="shrink-0 text-[#D4A017]" />
               <span>Preview Report</span>
             </button>
           </div>
@@ -339,16 +353,16 @@ export const CoachingDashboard: React.FC<CoachingDashboardProps> = ({
         <button
           type="button"
           onClick={() => onNavigateTab('players')}
-          className="text-left bg-white border-2 border-[#0A1931] rounded-2xl p-5 shadow-sm hover:shadow-md transition-shadow cursor-pointer"
+          className="text-left bg-white border-2 border-[#0D2B52] rounded-2xl p-5 shadow-sm hover:shadow-md transition-shadow cursor-pointer"
         >
           <div className="flex items-center justify-between mb-3">
             <span className="text-xs font-extrabold uppercase tracking-wider text-slate-500">Total Players</span>
-            <div className="w-10 h-10 rounded-xl bg-[#0A1931] text-[#D4AF37] flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-[#0D2B52] text-[#D4A017] flex items-center justify-center shrink-0">
               <Users size={18} />
             </div>
           </div>
           <div className="flex items-baseline gap-2 tabular-nums">
-            <span className="text-3xl font-black text-[#0A1931]">{totalPlayers}</span>
+            <span className="text-3xl font-black text-[#0D2B52]">{totalPlayers}</span>
             <span className="text-xs font-bold text-emerald-700">{activePlayers} active</span>
           </div>
           <p className="text-xs text-slate-600 mt-1">Across squads and individual athletes</p>
@@ -357,16 +371,16 @@ export const CoachingDashboard: React.FC<CoachingDashboardProps> = ({
         <button
           type="button"
           onClick={() => onNavigateTab('reports')}
-          className="text-left bg-white border-2 border-[#0A1931] rounded-2xl p-5 shadow-sm hover:shadow-md transition-shadow cursor-pointer"
+          className="text-left bg-white border-2 border-[#0D2B52] rounded-2xl p-5 shadow-sm hover:shadow-md transition-shadow cursor-pointer"
         >
           <div className="flex items-center justify-between mb-3">
-            <span className="text-xs font-extrabold uppercase tracking-wider text-slate-500">Evaluations</span>
-            <div className="w-10 h-10 rounded-xl bg-[#0A1931] text-[#D4AF37] flex items-center justify-center shrink-0">
+            <span className="text-xs font-extrabold uppercase tracking-wider text-slate-500">Evaluations Logged</span>
+            <div className="w-10 h-10 rounded-xl bg-[#0D2B52] text-[#D4A017] flex items-center justify-center shrink-0">
               <ClipboardCheck size={18} />
             </div>
           </div>
           <div className="flex items-baseline gap-2 tabular-nums">
-            <span className="text-3xl font-black text-[#0A1931]">{totalAssessments}</span>
+            <span className="text-3xl font-black text-[#0D2B52]">{totalAssessments}</span>
             <span className="text-xs font-bold text-slate-500">cycles logged</span>
           </div>
           <p className="text-xs text-slate-600 mt-1">1-5 coaching scale assessments</p>
@@ -375,17 +389,32 @@ export const CoachingDashboard: React.FC<CoachingDashboardProps> = ({
         <button
           type="button"
           onClick={() => onNavigateTab('skill-progress')}
-          className="text-left bg-white border-2 border-[#0A1931] rounded-2xl p-5 shadow-sm hover:shadow-md transition-shadow cursor-pointer"
+          className="text-left bg-white border-2 border-[#0D2B52] rounded-2xl p-5 shadow-sm hover:shadow-md transition-shadow cursor-pointer"
         >
           <div className="flex items-center justify-between mb-3">
-            <span className="text-xs font-extrabold uppercase tracking-wider text-slate-500">Progressing</span>
-            <div className="w-10 h-10 rounded-xl bg-[#0A1931] text-[#D4AF37] flex items-center justify-center shrink-0">
+            <span className="text-xs font-extrabold uppercase tracking-wider text-slate-500">Progression Rate</span>
+            <div className="w-10 h-10 rounded-xl bg-[#0D2B52] text-[#D4A017] flex items-center justify-center shrink-0">
               <TrendingUp size={18} />
             </div>
           </div>
           <div className="flex items-baseline gap-2 tabular-nums">
-            <span className="text-3xl font-black text-[#0A1931]">{improvingCount}</span>
-            <span className="text-xs font-bold text-emerald-700">positive trend</span>
+            {totalAssessments === 0 ? (
+              <span className="text-base sm:text-lg font-black text-slate-600 leading-tight">No assessments yet</span>
+            ) : multiCycleCount === 0 ? (
+              <>
+                <span className="text-3xl font-black text-[#0D2B52]">0%</span>
+                <span className="text-xs font-bold text-slate-500">baseline cycle logged</span>
+              </>
+            ) : (
+              <>
+                <span className="text-3xl font-black text-[#0D2B52]">
+                  {Math.round((improvingCount / multiCycleCount) * 100)}%
+                </span>
+                <span className="text-xs font-bold text-emerald-700">
+                  {improvingCount} of {multiCycleCount} improving
+                </span>
+              </>
+            )}
           </div>
           <p className="text-xs text-slate-600 mt-1">Multi-cycle score growth</p>
         </button>
@@ -393,16 +422,16 @@ export const CoachingDashboard: React.FC<CoachingDashboardProps> = ({
         <button
           type="button"
           onClick={() => onNavigateTab('teams-batches')}
-          className="text-left bg-white border-2 border-[#0A1931] rounded-2xl p-5 shadow-sm hover:shadow-md transition-shadow cursor-pointer"
+          className="text-left bg-white border-2 border-[#0D2B52] rounded-2xl p-5 shadow-sm hover:shadow-md transition-shadow cursor-pointer"
         >
           <div className="flex items-center justify-between mb-3">
-            <span className="text-xs font-extrabold uppercase tracking-wider text-slate-500">Batches</span>
-            <div className="w-10 h-10 rounded-xl bg-[#0A1931] text-[#D4AF37] flex items-center justify-center shrink-0">
+            <span className="text-xs font-extrabold uppercase tracking-wider text-slate-500">Batches &amp; Squads</span>
+            <div className="w-10 h-10 rounded-xl bg-[#0D2B52] text-[#D4A017] flex items-center justify-center shrink-0">
               <Layers size={18} />
             </div>
           </div>
           <div className="flex items-baseline gap-2 tabular-nums">
-            <span className="text-3xl font-black text-[#0A1931]">{batchesList.length}</span>
+            <span className="text-3xl font-black text-[#0D2B52]">{batchesList.length}</span>
             <span className="text-xs font-bold text-slate-500">active squads</span>
           </div>
           <p className="text-xs text-slate-600 mt-1">Age-group &amp; team sessions</p>
@@ -412,7 +441,7 @@ export const CoachingDashboard: React.FC<CoachingDashboardProps> = ({
       {/* 6 Core Academy Click Cards matching School PE Homepage */}
       <section aria-label="Core Academy Modules" className="space-y-4">
         <div>
-          <h2 className="text-xl sm:text-2xl font-black text-[#0A1931] font-display">
+          <h2 className="text-xl sm:text-2xl font-black text-[#0D2B52] font-display">
             Everything Your Sports Academy Needs
           </h2>
           <p className="text-sm text-slate-600">
@@ -426,13 +455,13 @@ export const CoachingDashboard: React.FC<CoachingDashboardProps> = ({
             return (
               <article
                 key={card.id}
-                className="bg-white border-2 border-[#0A1931] rounded-2xl p-6 flex flex-col justify-between gap-5 shadow-sm hover:shadow-md transition-shadow"
+                className="bg-white border-2 border-[#0D2B52] rounded-2xl p-6 flex flex-col justify-between gap-5 shadow-sm hover:shadow-md transition-shadow"
               >
                 <div className="space-y-2.5">
-                  <div className="w-11 h-11 rounded-xl bg-[#0A1931] text-[#D4AF37] flex items-center justify-center">
+                  <div className="w-11 h-11 rounded-xl bg-[#0D2B52] text-[#D4A017] flex items-center justify-center">
                     <Icon size={22} />
                   </div>
-                  <h3 className="text-lg font-black text-[#0A1931] font-display">
+                  <h3 className="text-lg font-black text-[#0D2B52] font-display">
                     {card.title}
                   </h3>
                   <p className="text-sm font-medium text-slate-700">
@@ -443,10 +472,10 @@ export const CoachingDashboard: React.FC<CoachingDashboardProps> = ({
                 <button
                   type="button"
                   onClick={card.onClick}
-                  className="min-h-[46px] px-5 py-3 bg-[#0A1931] hover:bg-[#13294d] text-white font-extrabold text-sm rounded-xl inline-flex items-center justify-between gap-2 transition-colors cursor-pointer"
+                  className="min-h-[46px] px-5 py-3 bg-[#0D2B52] hover:bg-[#164077] text-white font-extrabold text-sm rounded-xl inline-flex items-center justify-between gap-2 transition-colors cursor-pointer"
                 >
                   <span>{card.buttonText}</span>
-                  <ArrowRight size={17} className="text-[#D4AF37] shrink-0" />
+                  <ArrowRight size={17} className="text-[#D4A017] shrink-0" />
                 </button>
               </article>
             );
@@ -455,15 +484,15 @@ export const CoachingDashboard: React.FC<CoachingDashboardProps> = ({
       </section>
 
       {/* Sport-Wise Player Roster */}
-      <section className="bg-white border-2 border-[#0A1931] rounded-2xl p-5 sm:p-8 shadow-sm space-y-6">
+      <section className="bg-white border-2 border-[#0D2B52] rounded-2xl p-5 sm:p-8 shadow-sm space-y-6">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200 pb-5">
           <div>
             <div className="flex items-center gap-2 text-xs text-slate-500 font-bold mb-1">
-              <span className="text-[#0A1931] uppercase tracking-wider font-extrabold">Live Academy Roster</span>
+              <span className="text-[#0D2B52] uppercase tracking-wider font-extrabold">Live Academy Roster</span>
               <span aria-hidden="true">&middot;</span>
               <span>Sport-Wise Selection &amp; Direct Assessment</span>
             </div>
-            <h2 className="text-xl sm:text-2xl font-black text-[#0A1931] font-display">
+            <h2 className="text-xl sm:text-2xl font-black text-[#0D2B52] font-display">
               Sport-Wise Player Roster
             </h2>
             <p className="text-xs sm:text-sm text-slate-600 mt-1">
@@ -474,7 +503,7 @@ export const CoachingDashboard: React.FC<CoachingDashboardProps> = ({
           <button
             type="button"
             onClick={() => onNavigateTab('players')}
-            className="min-h-[44px] px-4 py-2.5 bg-white hover:bg-slate-50 text-[#0A1931] border-2 border-[#0A1931] rounded-xl text-xs font-extrabold transition flex items-center gap-1.5 self-start md:self-auto cursor-pointer whitespace-nowrap"
+            className="min-h-[44px] px-4 py-2.5 bg-white hover:bg-slate-50 text-[#0D2B52] border-2 border-[#0D2B52] rounded-xl text-xs font-extrabold transition flex items-center gap-1.5 self-start md:self-auto cursor-pointer whitespace-nowrap"
           >
             <span>Full Player Directory</span>
             <ChevronRight size={15} />
@@ -488,12 +517,12 @@ export const CoachingDashboard: React.FC<CoachingDashboardProps> = ({
             onClick={() => setSelectedSport('all')}
             className={`min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-extrabold whitespace-nowrap transition flex items-center gap-2 shrink-0 cursor-pointer border ${
               selectedSport === 'all'
-                ? 'bg-[#0A1931] text-white border-[#D4AF37]'
+                ? 'bg-[#0D2B52] text-white border-[#D4A017]'
                 : 'bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200'
             }`}
           >
-            <span>All Sports</span>
-            <span className={`tabular-nums text-xs ${selectedSport === 'all' ? 'text-[#D4AF37]' : 'text-slate-500'}`}>
+            <span>All Games</span>
+            <span className={`tabular-nums text-xs ${selectedSport === 'all' ? 'text-[#D4A017]' : 'text-slate-500'}`}>
               {playersList.length}
             </span>
           </button>
@@ -505,7 +534,7 @@ export const CoachingDashboard: React.FC<CoachingDashboardProps> = ({
               onClick={() => setSelectedSport(tmpl.sport)}
               className={`min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-extrabold whitespace-nowrap transition flex items-center gap-2 shrink-0 cursor-pointer border ${
                 selectedSport === tmpl.sport
-                  ? 'bg-[#D4AF37] text-[#0A1931] border-[#0A1931]'
+                  ? 'bg-[#D4A017] text-[#0D2B52] border-[#0D2B52]'
                   : 'bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200'
               }`}
             >
@@ -526,14 +555,14 @@ export const CoachingDashboard: React.FC<CoachingDashboardProps> = ({
                 placeholder="Search athlete or squad..."
                 value={searchQuery}
                 onChange={e => setSearchQuery(e.target.value)}
-                className="w-full min-h-[40px] pl-9 pr-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-bold text-[#0A1931] focus:outline-none focus:border-[#0A1931]"
+                className="w-full min-h-[40px] pl-9 pr-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-bold text-[#0D2B52] focus:outline-none focus:border-[#0D2B52]"
               />
             </div>
 
             <select
               value={cycleFilter}
               onChange={e => setCycleFilter(e.target.value)}
-              className="min-h-[40px] bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold text-[#0A1931] focus:outline-none focus:border-[#0A1931]"
+              className="min-h-[40px] bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold text-[#0D2B52] focus:outline-none focus:border-[#0D2B52]"
             >
               <option value="all">All Assessment Cycles</option>
               <option value="Baseline Assessment">Baseline Assessment</option>
@@ -548,7 +577,7 @@ export const CoachingDashboard: React.FC<CoachingDashboardProps> = ({
             <select
               value={feeFilter}
               onChange={e => setFeeFilter(e.target.value)}
-              className="min-h-[40px] bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold text-[#0A1931] focus:outline-none focus:border-[#0A1931]"
+              className="min-h-[40px] bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold text-[#0D2B52] focus:outline-none focus:border-[#0D2B52]"
             >
               <option value="all">All Fee Statuses</option>
               <option value="paid">Smart Fee: Paid</option>
@@ -560,10 +589,10 @@ export const CoachingDashboard: React.FC<CoachingDashboardProps> = ({
             <button
               type="button"
               onClick={handleSelectAllFiltered}
-              className="min-h-[40px] px-2 flex items-center gap-1.5 font-extrabold text-[#0A1931] hover:text-slate-700 cursor-pointer"
+              className="min-h-[40px] px-2 flex items-center gap-1.5 font-extrabold text-[#0D2B52] hover:text-slate-700 cursor-pointer"
             >
               {selectedStudentIds.size > 0 && selectedStudentIds.size === filteredStudents.length ? (
-                <CheckSquare size={16} className="text-[#0A1931]" />
+                <CheckSquare size={16} className="text-[#0D2B52]" />
               ) : (
                 <Square size={16} className="text-slate-400" />
               )}
@@ -588,23 +617,39 @@ export const CoachingDashboard: React.FC<CoachingDashboardProps> = ({
         </div>
 
         {/* Students Table */}
-        {filteredStudents.length === 0 ? (
-          <div className="text-center py-12 bg-slate-50 rounded-xl border border-slate-200 space-y-3">
-            <p className="text-sm font-black text-[#0A1931]">No athletes found matching these filters.</p>
-            <p className="text-xs text-slate-600">Change the sport filter or enroll a new athlete to get started.</p>
+        {playersList.length === 0 ? (
+          <div className="text-center py-12 px-4 bg-slate-50 rounded-xl border border-slate-200 space-y-3">
+            <p className="text-sm sm:text-base font-black text-[#0D2B52]">
+              No players yet. Tap + ADD ATHLETE to add your first player.
+            </p>
+            <p className="text-xs sm:text-sm font-semibold text-slate-600">
+              Start in 3 steps: 1. Add Athlete 2. Assess 3. Preview Report
+            </p>
             <button
               type="button"
               onClick={onNewPlayer}
-              className="min-h-[44px] px-5 py-2.5 bg-[#0A1931] hover:bg-[#13294d] text-white rounded-xl text-xs font-extrabold transition cursor-pointer"
+              className="min-h-[44px] px-5 py-2.5 bg-[#0D2B52] hover:bg-[#164077] text-white rounded-xl text-xs font-extrabold transition cursor-pointer"
             >
-              + Enroll Athlete
+              + ADD ATHLETE
+            </button>
+          </div>
+        ) : filteredStudents.length === 0 ? (
+          <div className="text-center py-12 bg-slate-50 rounded-xl border border-slate-200 space-y-3">
+            <p className="text-sm font-black text-[#0D2B52]">No athletes found matching these filters.</p>
+            <p className="text-xs text-slate-600">Change the sport filter or add a new athlete to get started.</p>
+            <button
+              type="button"
+              onClick={onNewPlayer}
+              className="min-h-[44px] px-5 py-2.5 bg-[#0D2B52] hover:bg-[#164077] text-white rounded-xl text-xs font-extrabold transition cursor-pointer"
+            >
+              + ADD ATHLETE
             </button>
           </div>
         ) : (
           <div className="overflow-x-auto rounded-xl border border-slate-200">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="bg-[#0A1931] text-white text-[11px] font-extrabold uppercase tracking-wider">
+                <tr className="bg-[#0D2B52] text-white text-[11px] font-extrabold uppercase tracking-wider">
                   <th className="py-3.5 px-3 w-8"></th>
                   <th className="py-3.5 px-3">Athlete</th>
                   <th className="py-3.5 px-3">Sport &amp; Role</th>
@@ -631,27 +676,27 @@ export const CoachingDashboard: React.FC<CoachingDashboardProps> = ({
                           type="checkbox"
                           checked={isSelected}
                           onChange={() => handleToggleSelectStudent(student.id)}
-                          className="w-4 h-4 rounded border-2 border-[#0A1931] focus:ring-0 cursor-pointer accent-[#0A1931]"
+                          className="w-4 h-4 rounded border-2 border-[#0D2B52] focus:ring-0 cursor-pointer accent-[#0D2B52]"
                           aria-label={`Select ${student.name}`}
                         />
                       </td>
 
                       <td className="py-3.5 px-3">
                         <div className="flex items-center gap-3">
-                          <div className="w-10 h-10 rounded-xl bg-[#0A1931] text-[#D4AF37] font-black flex items-center justify-center text-sm shrink-0">
+                          <div className="w-10 h-10 rounded-xl bg-[#0D2B52] text-[#D4A017] font-black flex items-center justify-center text-sm shrink-0">
                             {student.name.charAt(0)}
                           </div>
                           <div className="min-w-0">
-                            <p className="font-black text-[#0A1931]">{student.name}</p>
+                            <p className="font-black text-[#0D2B52]">{student.name}</p>
                             <p className="text-[11px] text-slate-600 tabular-nums">
-                              {student.age} yrs &middot; {student.batchOrTeam || 'Squad Batch'}
+                              {student.age > 0 ? `${student.age} yrs · ` : ''}{student.batchOrTeam || 'Squad Batch'}
                             </p>
                           </div>
                         </div>
                       </td>
 
                       <td className="py-3.5 px-3">
-                        <p className="font-extrabold text-[#0A1931]">{sportTmpl.name}</p>
+                        <p className="font-extrabold text-[#0D2B52]">{sportTmpl.name}</p>
                         <p className="text-[11px] text-slate-600">{student.position}</p>
                       </td>
 
@@ -659,7 +704,7 @@ export const CoachingDashboard: React.FC<CoachingDashboardProps> = ({
                         {latestAssess ? (
                           <div className="space-y-0.5 tabular-nums">
                             <div className="flex items-center gap-2">
-                              <span className="font-black text-[#0A1931] text-sm">
+                              <span className="font-black text-[#0D2B52] text-sm">
                                 {latestAssess.overallScore}/100
                               </span>
                               <span className={`text-[11px] font-bold ${levelStyle?.text || 'text-slate-700'}`}>
@@ -698,7 +743,7 @@ export const CoachingDashboard: React.FC<CoachingDashboardProps> = ({
                           <button
                             type="button"
                             onClick={() => onNewAssessment(student.id, true)}
-                            className="min-h-[38px] px-3 py-1.5 bg-white hover:bg-slate-50 text-[#0A1931] border border-[#0A1931] font-bold rounded-lg text-xs transition inline-flex items-center gap-1 cursor-pointer"
+                            className="min-h-[38px] px-3 py-1.5 bg-white hover:bg-slate-50 text-[#0D2B52] border border-[#0D2B52] font-bold rounded-lg text-xs transition inline-flex items-center gap-1 cursor-pointer"
                             title="Launch AI Video Skill Test for student"
                           >
                             <Video size={13} />
@@ -708,7 +753,7 @@ export const CoachingDashboard: React.FC<CoachingDashboardProps> = ({
                           <button
                             type="button"
                             onClick={() => onNewAssessment(student.id)}
-                            className="min-h-[38px] px-3 py-1.5 bg-[#D4AF37] hover:bg-[#c5a02e] text-[#0A1931] font-extrabold rounded-lg text-xs transition cursor-pointer"
+                            className="min-h-[38px] px-3 py-1.5 bg-[#D4A017] hover:bg-[#BE8E14] text-[#0D2B52] font-extrabold rounded-lg text-xs transition cursor-pointer"
                             title="Conduct assessment for student"
                           >
                             Assess
@@ -718,10 +763,10 @@ export const CoachingDashboard: React.FC<CoachingDashboardProps> = ({
                             <button
                               type="button"
                               onClick={() => onViewReport(student, latestAssess)}
-                              className="min-h-[38px] px-3 py-1.5 bg-[#0A1931] hover:bg-[#13294d] text-white font-bold rounded-lg text-xs transition inline-flex items-center gap-1 cursor-pointer"
+                              className="min-h-[38px] px-3 py-1.5 bg-[#0D2B52] hover:bg-[#164077] text-white font-bold rounded-lg text-xs transition inline-flex items-center gap-1 cursor-pointer"
                               title="Open Parent Report"
                             >
-                              <FileText size={13} className="text-[#D4AF37]" />
+                              <FileText size={13} className="text-[#D4A017]" />
                               <span className="hidden sm:inline">Report</span>
                             </button>
                           )}
@@ -747,10 +792,10 @@ export const CoachingDashboard: React.FC<CoachingDashboardProps> = ({
 
       {/* Recent Player Evaluations & Upcoming Reviews / Sport Frameworks */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
-        <div className="lg:col-span-2 bg-white border-2 border-[#0A1931] rounded-2xl p-6 shadow-sm space-y-4">
+        <div className="lg:col-span-2 bg-white border-2 border-[#0D2B52] rounded-2xl p-6 shadow-sm space-y-4">
           <div className="flex items-center justify-between border-b border-slate-200 pb-4">
             <div>
-              <h2 className="text-lg font-black text-[#0A1931] font-display">
+              <h2 className="text-lg font-black text-[#0D2B52] font-display">
                 Recent Player Evaluations
               </h2>
               <p className="text-xs text-slate-600">
@@ -760,7 +805,7 @@ export const CoachingDashboard: React.FC<CoachingDashboardProps> = ({
             <button
               type="button"
               onClick={() => onNavigateTab('reports')}
-              className="text-xs font-extrabold text-[#0A1931] hover:underline flex items-center gap-1 cursor-pointer"
+              className="text-xs font-extrabold text-[#0D2B52] hover:underline flex items-center gap-1 cursor-pointer"
             >
               <span>View All</span>
               <ChevronRight size={14} />
@@ -769,11 +814,11 @@ export const CoachingDashboard: React.FC<CoachingDashboardProps> = ({
 
           {recentAssessments.length === 0 ? (
             <div className="py-8 text-center bg-slate-50 rounded-xl border border-slate-200 space-y-2">
-              <p className="text-sm font-bold text-[#0A1931]">No player evaluations recorded yet.</p>
+              <p className="text-sm font-bold text-[#0D2B52]">No player evaluations recorded yet.</p>
               <button
                 type="button"
                 onClick={() => onNewAssessment()}
-                className="min-h-[44px] px-4 py-2 bg-[#D4AF37] text-[#0A1931] rounded-xl text-xs font-extrabold cursor-pointer"
+                className="min-h-[44px] px-4 py-2 bg-[#D4A017] text-[#0D2B52] rounded-xl text-xs font-extrabold cursor-pointer"
               >
                 Create First Assessment
               </button>
@@ -787,15 +832,15 @@ export const CoachingDashboard: React.FC<CoachingDashboardProps> = ({
                 return (
                   <div
                     key={record.id}
-                    className="bg-slate-50 hover:bg-white border border-slate-200 hover:border-[#0A1931] rounded-xl p-4 transition flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                    className="bg-slate-50 hover:bg-white border border-slate-200 hover:border-[#0D2B52] rounded-xl p-4 transition flex flex-col sm:flex-row sm:items-center justify-between gap-4"
                   >
                     <div className="flex items-center gap-3.5">
-                      <div className="w-12 h-12 rounded-xl bg-[#0A1931] text-[#D4AF37] font-black flex items-center justify-center text-base shrink-0 tabular-nums">
+                      <div className="w-12 h-12 rounded-xl bg-[#0D2B52] text-[#D4A017] font-black flex items-center justify-center text-base shrink-0 tabular-nums">
                         {record.overallScore}
                       </div>
                       <div>
                         <div className="flex flex-wrap items-center gap-2">
-                          <h3 className="text-sm font-black text-[#0A1931]">{record.playerName}</h3>
+                          <h3 className="text-sm font-black text-[#0D2B52]">{record.playerName}</h3>
                           <span className="text-xs font-bold text-slate-600">
                             &middot; {record.developmentLevel}
                           </span>
@@ -810,9 +855,9 @@ export const CoachingDashboard: React.FC<CoachingDashboardProps> = ({
                       <button
                         type="button"
                         onClick={() => onViewReport(player, record)}
-                        className="min-h-[42px] px-4 py-2 bg-[#0A1931] hover:bg-[#13294d] text-white rounded-xl text-xs font-extrabold transition flex items-center gap-1.5 shrink-0 cursor-pointer"
+                        className="min-h-[42px] px-4 py-2 bg-[#0D2B52] hover:bg-[#164077] text-white rounded-xl text-xs font-extrabold transition flex items-center gap-1.5 shrink-0 cursor-pointer"
                       >
-                        <FileText size={14} className="text-[#D4AF37]" />
+                        <FileText size={14} className="text-[#D4A017]" />
                         <span>View Report</span>
                       </button>
                     )}
@@ -824,10 +869,10 @@ export const CoachingDashboard: React.FC<CoachingDashboardProps> = ({
         </div>
 
         <div className="space-y-6">
-          <div className="bg-white border-2 border-[#0A1931] rounded-2xl p-6 shadow-sm space-y-4">
+          <div className="bg-white border-2 border-[#0D2B52] rounded-2xl p-6 shadow-sm space-y-4">
             <div className="flex items-center gap-2">
-              <Calendar size={18} className="text-[#0A1931]" />
-              <h2 className="text-base font-black text-[#0A1931] font-display">
+              <Calendar size={18} className="text-[#0D2B52]" />
+              <h2 className="text-base font-black text-[#0D2B52] font-display">
                 Scheduled Reviews
               </h2>
             </div>
@@ -839,7 +884,7 @@ export const CoachingDashboard: React.FC<CoachingDashboardProps> = ({
                 {upcomingReviews.slice(0, 4).map(({ player }) => (
                   <div key={player.id} className="p-3 bg-slate-50 rounded-xl border border-slate-200 flex items-center justify-between gap-2">
                     <div className="min-w-0">
-                      <p className="text-xs font-black text-[#0A1931] truncate">{player.name}</p>
+                      <p className="text-xs font-black text-[#0D2B52] truncate">{player.name}</p>
                       <p className="text-[11px] text-slate-600 truncate">
                         {(SPORT_TEMPLATES[player.sport]?.name || player.sport)} &middot; {player.batchOrTeam || '1-on-1'}
                       </p>
@@ -847,7 +892,7 @@ export const CoachingDashboard: React.FC<CoachingDashboardProps> = ({
                     <button
                       type="button"
                       onClick={() => onNewAssessment(player.id)}
-                      className="min-h-[36px] px-3 py-1.5 bg-[#0A1931] hover:bg-[#13294d] text-white rounded-lg text-xs font-bold transition shrink-0 cursor-pointer"
+                      className="min-h-[36px] px-3 py-1.5 bg-[#0D2B52] hover:bg-[#164077] text-white rounded-lg text-xs font-bold transition shrink-0 cursor-pointer"
                     >
                       Assess
                     </button>
@@ -857,16 +902,16 @@ export const CoachingDashboard: React.FC<CoachingDashboardProps> = ({
             )}
           </div>
 
-          <div className="bg-[#0A1931] text-white border-2 border-[#D4AF37] rounded-2xl p-6 shadow-sm space-y-4">
+          <div className="bg-[#0D2B52] text-white border-2 border-[#D4A017] rounded-2xl p-6 shadow-sm space-y-4">
             <div className="flex items-center justify-between">
               <h2 className="text-base font-black text-white font-display flex items-center gap-2">
-                <Trophy size={16} className="text-[#D4AF37]" />
+                <Trophy size={16} className="text-[#D4A017]" />
                 <span>Sport Frameworks</span>
               </h2>
               <button
                 type="button"
                 onClick={() => onNavigateTab('sports')}
-                className="text-xs font-bold text-[#D4AF37] hover:underline flex items-center gap-1 cursor-pointer"
+                className="text-xs font-bold text-[#D4A017] hover:underline flex items-center gap-1 cursor-pointer"
               >
                 <BookOpen size={13} />
                 <span>Explore</span>

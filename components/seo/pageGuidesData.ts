@@ -41,8 +41,8 @@ export interface PageEditorialGuideData {
 }
 
 const SAMPLE_DOC_FOOTER = `
-  <hr style="margin-top:28px;border:none;border-top:2px solid #0A1931;" />
-  <p style="font-size:12px;color:#0A1931;font-weight:700;margin-top:12px;">
+  <hr style="margin-top:28px;border:none;border-top:2px solid #0D2B52;" />
+  <p style="font-size:12px;color:#0D2B52;font-weight:700;margin-top:12px;">
     SmartPE India - PLAN SMARTER. TEACH BETTER. | Your Digital PE Department
   </p>
   <p style="font-size:11px;color:#475569;">
@@ -115,10 +115,10 @@ export const PAGE_EDITORIAL_GUIDES: Record<string, PageEditorialGuideData> = {
     sampleDownloadFilename: 'SmartPE_India_Sample_CBSE_Lesson_Plan.html',
     sampleDownloadTitle: 'Sample CBSE PE Lesson Plan — Class 8 Football (SmartPE India)',
     sampleDownloadHtml: `
-      <h1 style="color:#0A1931;font-family:Arial,sans-serif;">CBSE PE Lesson Plan — Class 8 Football (Inside-Foot Passing)</h1>
+      <h1 style="color:#0D2B52;font-family:Arial,sans-serif;">CBSE PE Lesson Plan — Class 8 Football (Inside-Foot Passing)</h1>
       <p><strong>Board:</strong> CBSE Strand 1 | <strong>Duration:</strong> 40 Minutes | <strong>Equipment:</strong> Cones, Footballs, Bibs, Whistle</p>
       <table style="width:100%;border-collapse:collapse;margin-top:16px;" border="1" cellpadding="8">
-        <tr style="background:#0A1931;color:#FFFFFF;"><th>Phase</th><th>Time</th><th>Activity &amp; Coaching Cues</th></tr>
+        <tr style="background:#0D2B52;color:#FFFFFF;"><th>Phase</th><th>Time</th><th>Activity &amp; Coaching Cues</th></tr>
         <tr><td>Dynamic Warm-Up</td><td>0–7 min</td><td>2-lane agility jog, open/close the gate hip mobility, quick-feet ball taps.</td></tr>
         <tr><td>Skill Progression</td><td>7–22 min</td><td>Pairs at 8m cones. Plant non-kicking foot beside ball, lock ankle, strike center with inside foot.</td></tr>
         <tr><td>Lead-Up Game</td><td>22–34 min</td><td>4v4 Possession Target Zone (5 consecutive passes = 1 point). Two simultaneous pitches for 40 students.</td></tr>
@@ -239,10 +239,10 @@ export const PAGE_EDITORIAL_GUIDES: Record<string, PageEditorialGuideData> = {
     sampleDownloadFilename: 'SmartPE_India_Sample_Khelo_India_Scorecard.html',
     sampleDownloadTitle: 'Sample Khelo India Student Scorecard — SmartPE India',
     sampleDownloadHtml: `
-      <h1 style="color:#0A1931;font-family:Arial,sans-serif;">Khelo India Student Fitness Assessment Sample (SAMPLE DATA)</h1>
+      <h1 style="color:#0D2B52;font-family:Arial,sans-serif;">Khelo India Student Fitness Assessment Sample (SAMPLE DATA)</h1>
       <p><strong>SAMPLE DATA ONLY</strong> | <strong>Age:</strong> 12 Years | <strong>Gender:</strong> Male | <strong>Class:</strong> Grade 7 | <strong>Standard:</strong> SAI Battery Norms</p>
       <table style="width:100%;border-collapse:collapse;margin-top:16px;" border="1" cellpadding="8">
-        <tr style="background:#0A1931;color:#FFFFFF;"><th>Battery Component</th><th>Sample Score</th><th>Percentile Band</th><th>Action Cue</th></tr>
+        <tr style="background:#0D2B52;color:#FFFFFF;"><th>Battery Component</th><th>Sample Score</th><th>Percentile Band</th><th>Action Cue</th></tr>
         <tr><td>BMI (Height / Weight)</td><td>148 cm / 40.3 kg (18.4)</td><td>Healthy Weight</td><td>Maintain balanced hydration and 60 min daily active play.</td></tr>
         <tr><td>50m Dash</td><td>8.4 seconds</td><td>Level 5 (Good)</td><td>Add arm-drive sprint starts twice a week.</td></tr>
         <tr><td>600m Run / Walk</td><td>2m 28s</td><td>Level 4 (Fair)</td><td>Practice 4-minute steady-pace lap intervals.</td></tr>
@@ -363,10 +363,10 @@ export const PAGE_EDITORIAL_GUIDES: Record<string, PageEditorialGuideData> = {
     sampleDownloadFilename: 'SmartPE_India_Sample_CBSE_30_Mark_Award_Sheet.html',
     sampleDownloadTitle: 'Sample CBSE Class 11-12 PE Practical 30-Mark Award Sheet — SmartPE India',
     sampleDownloadHtml: `
-      <h1 style="color:#0A1931;font-family:Arial,sans-serif;">CBSE Class 12 Physical Education (Code 048) — 30 Marks Award Sheet (SAMPLE DATA)</h1>
+      <h1 style="color:#0D2B52;font-family:Arial,sans-serif;">CBSE Class 12 Physical Education (Code 048) — 30 Marks Award Sheet (SAMPLE DATA)</h1>
       <p><strong>SAMPLE DATA ONLY</strong> | <strong>School:</strong> CBSE Senior Secondary Sample | <strong>Max Marks:</strong> 30</p>
       <table style="width:100%;border-collapse:collapse;margin-top:16px;font-size:13px;" border="1" cellpadding="7">
-        <tr style="background:#0A1931;color:#FFFFFF;">
+        <tr style="background:#0D2B52;color:#FFFFFF;">
           <th>Roll No</th><th>Student Name (Sample)</th><th>SAI Fitness (6)</th><th>Games Skill (7)</th><th>Yoga (7)</th><th>Record (5)</th><th>Viva (5)</th><th>Total (30)</th><th>Grade</th>
         </tr>
         <tr><td>1201</td><td>Aarav Sharma (Football)</td><td>6</td><td>6</td><td>6</td><td>5</td><td>5</td><td><strong>28</strong></td><td>A1</td></tr>
@@ -487,10 +487,10 @@ export const PAGE_EDITORIAL_GUIDES: Record<string, PageEditorialGuideData> = {
     sampleDownloadFilename: 'SmartPE_India_Sample_CBSE_HPE_SEWA_Guide.html',
     sampleDownloadTitle: 'Sample CBSE HPE Strands 1-4 & SEWA Guide — SmartPE India',
     sampleDownloadHtml: `
-      <h1 style="color:#0A1931;font-family:Arial,sans-serif;">CBSE HPE Strands 1–4 &amp; SEWA Compliance Reference Guide</h1>
+      <h1 style="color:#0D2B52;font-family:Arial,sans-serif;">CBSE HPE Strands 1–4 &amp; SEWA Compliance Reference Guide</h1>
       <p><strong>Audience:</strong> CBSE PE Teachers, HODs &amp; Principals | <strong>Framework:</strong> CBSE Mainstreaming HPE &amp; NEP 2020</p>
       <table style="width:100%;border-collapse:collapse;margin-top:16px;" border="1" cellpadding="8">
-        <tr style="background:#0A1931;color:#FFFFFF;"><th>CBSE Strand</th><th>Focus Areas</th><th>Inspection Evidence Required</th></tr>
+        <tr style="background:#0D2B52;color:#FFFFFF;"><th>CBSE Strand</th><th>Focus Areas</th><th>Inspection Evidence Required</th></tr>
         <tr><td>Strand 1: Games &amp; Sports</td><td>Athletics, team sports, indigenous games</td><td>Yearly PE syllabus map &amp; dated lesson plans</td></tr>
         <tr><td>Strand 2: Health &amp; Fitness</td><td>Yoga, posture, aerobics, nutrition</td><td>Fitness battery records &amp; yoga schedule</td></tr>
         <tr><td>Strand 3: SEWA</td><td>Community health, ground upkeep, first-aid club</td><td>SEWA project roster, student reflection &amp; hours sheet</td></tr>
@@ -612,10 +612,10 @@ export const PAGE_EDITORIAL_GUIDES: Record<string, PageEditorialGuideData> = {
     sampleDownloadFilename: 'SmartPE_India_Sample_Principal_Inspection_Report.html',
     sampleDownloadTitle: 'Sample Principal PE Inspection Report — SmartPE India',
     sampleDownloadHtml: `
-      <h1 style="color:#0A1931;font-family:Arial,sans-serif;">Principal PE Inspection Report — SAMPLE DATA Preview</h1>
+      <h1 style="color:#0D2B52;font-family:Arial,sans-serif;">Principal PE Inspection Report — SAMPLE DATA Preview</h1>
       <p><strong>SAMPLE DATA ONLY</strong> | <strong>Prepared via:</strong> SmartPE India Principal Dashboard | <strong>Audit Cycle:</strong> Term 1 CBSE Inspection</p>
       <table style="width:100%;border-collapse:collapse;margin-top:16px;" border="1" cellpadding="8">
-        <tr style="background:#0A1931;color:#FFFFFF;"><th>Department Metric</th><th>Sample School Status (Demo)</th><th>CBSE Benchmark</th></tr>
+        <tr style="background:#0D2B52;color:#FFFFFF;"><th>Department Metric</th><th>Sample School Status (Demo)</th><th>CBSE Benchmark</th></tr>
         <tr><td>Student Fitness Coverage (Grades 1–12)</td><td>SAMPLE DATA: 94% Completed (1,128 Students)</td><td>&ge; 90% Target Met</td></tr>
         <tr><td>Health &amp; Activity Cards (Strand 4)</td><td>SAMPLE DATA: 1,128 Digital Cards Ready</td><td>100% Mandatory</td></tr>
         <tr><td>Class 11–12 Practical (Code 048)</td><td>SAMPLE DATA: All Sections Scored (Out of 30)</td><td>Award Sheet Verified</td></tr>
@@ -735,10 +735,10 @@ export const PAGE_EDITORIAL_GUIDES: Record<string, PageEditorialGuideData> = {
     sampleDownloadFilename: 'SmartPE_India_Sample_Free_Pilot_Proposal.html',
     sampleDownloadTitle: 'Sample Free 1-Term School Pilot Proposal — SmartPE India',
     sampleDownloadHtml: `
-      <h1 style="color:#0A1931;font-family:Arial,sans-serif;">SmartPE India — Free 1-Term CBSE School Pilot Proposal</h1>
+      <h1 style="color:#0D2B52;font-family:Arial,sans-serif;">SmartPE India — Free 1-Term CBSE School Pilot Proposal</h1>
       <p><strong>Submitted To:</strong> The Principal &amp; Head of Physical Education | <strong>Prepared By:</strong> L Samy, Founder, SmartPE India</p>
       <table style="width:100%;border-collapse:collapse;margin-top:16px;" border="1" cellpadding="8">
-        <tr style="background:#0A1931;color:#FFFFFF;"><th>Pilot Deliverable</th><th>Included Value</th></tr>
+        <tr style="background:#0D2B52;color:#FFFFFF;"><th>Pilot Deliverable</th><th>Included Value</th></tr>
         <tr><td>Duration &amp; Pilot Cost</td><td>1 Complete School Term — 100% Free Pilot</td></tr>
         <tr><td>Teacher &amp; Principal Accounts</td><td>Unlimited School PE Staff + Principal Inspection Dashboard</td></tr>
         <tr><td>CBSE &amp; Khelo India Suite</td><td>60s Lesson Plans, SAI Percentiles, Practical 30M Award Sheets, Health Cards</td></tr>
@@ -858,7 +858,7 @@ export const PAGE_EDITORIAL_GUIDES: Record<string, PageEditorialGuideData> = {
     sampleDownloadFilename: 'SmartPE_India_School_Onboarding_Checklist.html',
     sampleDownloadTitle: 'SmartPE India CBSE School Onboarding Checklist',
     sampleDownloadHtml: `
-      <h1 style="color:#0A1931;font-family:Arial,sans-serif;">SmartPE India — School Onboarding &amp; Support Checklist</h1>
+      <h1 style="color:#0D2B52;font-family:Arial,sans-serif;">SmartPE India — School Onboarding &amp; Support Checklist</h1>
       <p><strong>Founder:</strong> L Samy, PE Teacher (15+ years), Founder and Physical Education Lead</p>
       <ul>
         <li>Step 1: Confirm School Name &amp; Optional Crest Logo for Student Report Cards.</li>
@@ -977,7 +977,7 @@ export const PAGE_EDITORIAL_GUIDES: Record<string, PageEditorialGuideData> = {
     sampleDownloadFilename: 'SmartPE_India_Sample_CBSE_Department_Calendar.html',
     sampleDownloadTitle: 'Sample CBSE PE Department Term Calendar — SmartPE India',
     sampleDownloadHtml: `
-      <h1 style="color:#0A1931;font-family:Arial,sans-serif;">CBSE PE Department Annual Term Calendar Sample — SmartPE India</h1>
+      <h1 style="color:#0D2B52;font-family:Arial,sans-serif;">CBSE PE Department Annual Term Calendar Sample — SmartPE India</h1>
       <p><strong>Audience:</strong> CBSE PE HODs &amp; Principals</p>
       <ul>
         <li><strong>Term 1 (Apr–Sep):</strong> Baseline Khelo India Testing, Strand 1 Sports Units, Strand 2 Yoga/Nutrition, Term-1 Health Card Sync.</li>
@@ -1074,7 +1074,7 @@ export const PAGE_EDITORIAL_GUIDES: Record<string, PageEditorialGuideData> = {
     sampleDownloadFilename: 'SmartPE_India_Sample_Fitness_Assessment_Guide.html',
     sampleDownloadTitle: 'Sample Khelo India Fitness Assessment Guide — SmartPE India',
     sampleDownloadHtml: `
-      <h1 style="color:#0A1931;font-family:Arial,sans-serif;">Khelo India Fitness Assessment School Guide — SmartPE India</h1>
+      <h1 style="color:#0D2B52;font-family:Arial,sans-serif;">Khelo India Fitness Assessment School Guide — SmartPE India</h1>
       <p><strong>Recommended Station Setup for 40-Student PE Periods:</strong></p>
       <ul>
         <li><strong>Station 1 (Shade):</strong> Stadiometer Height (cm) &amp; Digital Scale Weight (kg) for automatic BMI calculation.</li>
@@ -1173,7 +1173,7 @@ export const PAGE_EDITORIAL_GUIDES: Record<string, PageEditorialGuideData> = {
     sampleDownloadFilename: 'SmartPE_India_Sample_Class10_PE_Lesson_Plan.html',
     sampleDownloadTitle: 'Sample Class 10 PE Lesson Plan — SmartPE India',
     sampleDownloadHtml: `
-      <h1 style="color:#0A1931;font-family:Arial,sans-serif;">Class 10 CBSE PE Lesson Plan — 4x100m Relay Baton Exchange</h1>
+      <h1 style="color:#0D2B52;font-family:Arial,sans-serif;">Class 10 CBSE PE Lesson Plan — 4x100m Relay Baton Exchange</h1>
       <p><strong>Equipment:</strong> 4 Relay Batons (or rolled cones), 12 Marker Cones, Stopwatch, Whistle</p>
       <p><strong>Learning Objective:</strong> Execute safe visual and blind baton exchanges inside a 20-meter takeover zone with clear verbal cueing ("Hand!").</p>
       <ul>
@@ -1261,7 +1261,7 @@ export const PAGE_EDITORIAL_GUIDES: Record<string, PageEditorialGuideData> = {
     sampleDownloadFilename: 'SmartPE_India_Sample_Assessment_Rubric.html',
     sampleDownloadTitle: 'Sample PE Assessment Rubric — SmartPE India',
     sampleDownloadHtml: `
-      <h1 style="color:#0A1931;font-family:Arial,sans-serif;">Unified Physical Education Term Assessment Sample — SmartPE India</h1>
+      <h1 style="color:#0D2B52;font-family:Arial,sans-serif;">Unified Physical Education Term Assessment Sample — SmartPE India</h1>
       <p>Combine Playground Fitness (30M), Discipline/SEWA (20M), and Sports Skill (50M) into a transparent 100-mark student card.</p>
       ${SAMPLE_DOC_FOOTER}
     `,

@@ -328,12 +328,12 @@ https://www.smartpeindia.app/testpaper`;
       <style>
         body { font-family: Calibri, Arial, sans-serif; padding: 36px; color: #111827; }
         h1 { text-align: center; text-transform: uppercase; font-size: 18px; margin-bottom: 4px; }
-        .school-header { text-align: center; font-weight: bold; margin-bottom: 16px; border-bottom: 2px solid #0A1931; padding-bottom: 10px; }
+        .school-header { text-align: center; font-weight: bold; margin-bottom: 16px; border-bottom: 2px solid #0D2B52; padding-bottom: 10px; }
         .exam-meta { display: table; width: 100%; margin-bottom: 14px; font-weight: bold; font-size: 12px; }
         .meta-row { display: table-row; }
         .meta-cell { display: table-cell; padding: 4px; }
-        .instructions { font-size: 11px; margin-bottom: 16px; border: 1px solid #0A1931; padding: 10px; }
-        .section-header { background-color: #f3f4f6; padding: 6px 10px; font-weight: bold; margin-top: 18px; border: 1px solid #0A1931; font-size: 12px; }
+        .instructions { font-size: 11px; margin-bottom: 16px; border: 1px solid #0D2B52; padding: 10px; }
+        .section-header { background-color: #f3f4f6; padding: 6px 10px; font-weight: bold; margin-top: 18px; border: 1px solid #0D2B52; font-size: 12px; }
         .question-box { margin-top: 12px; display: table; width: 100%; font-size: 12px; }
         .q-num { display: table-cell; width: 42px; font-weight: bold; vertical-align: top; }
         .q-text { display: table-cell; vertical-align: top; }
@@ -341,13 +341,13 @@ https://www.smartpeindia.app/testpaper`;
         .options { margin-left: 12px; margin-top: 6px; display: table; width: 100%; }
         .opt-row { display: table-row; }
         .opt-cell { display: table-cell; padding: 2px 6px; font-size: 11px; }
-        .case-box { margin-top: 6px; background: #f8fafc; padding: 8px; border-left: 3px solid #0A1931; font-style: italic; }
+        .case-box { margin-top: 6px; background: #f8fafc; padding: 8px; border-left: 3px solid #0D2B52; font-style: italic; }
         .subqs { margin-top: 8px; margin-left: 8px; }
         .subq-item { margin-bottom: 6px; }
         .subq-opts { margin-left: 16px; font-size: 11px; color: #374151; }
         .or-choice { margin-top: 6px; padding: 6px; border: 1px dashed #64748b; background: #f8fafc; font-size: 11px; }
-        .vi-alt { margin-top: 6px; padding: 6px; border-left: 3px solid #D4AF37; background: #fffbeb; font-size: 11px; }
-        .fig-ref { font-size: 11px; font-weight: bold; color: #0A1931; margin-bottom: 4px; }
+        .vi-alt { margin-top: 6px; padding: 6px; border-left: 3px solid #D4A017; background: #fffbeb; font-size: 11px; }
+        .fig-ref { font-size: 11px; font-weight: bold; color: #0D2B52; margin-bottom: 4px; }
       </style>
       </head>
       <body>
@@ -383,10 +383,10 @@ https://www.smartpeindia.app/testpaper`;
   return (
     <div className="space-y-8 pb-12">
       {/* Header Section */}
-      <header className="bg-[#0A1931] rounded-2xl p-6 sm:p-8 lg:p-10 text-white border-2 border-[#D4AF37]">
+      <header className="bg-[#0D2B52] rounded-2xl p-6 sm:p-8 lg:p-10 text-white border-2 border-[#D4A017]">
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
           <div className="space-y-2.5 max-w-2xl">
-            <p className="text-xs font-extrabold uppercase tracking-wider text-[#D4AF37]">
+            <p className="text-xs font-extrabold uppercase tracking-wider text-[#D4A017]">
               SmartPE India · PLAN SMARTER. TEACH BETTER. · CBSE Code 048 (2026–27 Pattern)
             </p>
             <h1 className="text-2xl sm:text-3xl lg:text-4xl font-black tracking-tight font-display text-white">
@@ -397,13 +397,13 @@ https://www.smartpeindia.app/testpaper`;
             </p>
           </div>
 
-          <div className="flex bg-white/10 p-1.5 rounded-xl border border-[#D4AF37]/50 shrink-0">
+          <div className="flex bg-white/10 p-1.5 rounded-xl border border-[#D4A017]/50 shrink-0">
             <button
               type="button"
               onClick={() => handleGradeChange('11')}
               className={`min-h-[44px] px-5 py-2 rounded-lg text-xs font-black uppercase tracking-wider transition-colors ${
                 grade === '11'
-                  ? 'bg-[#D4AF37] text-[#0A1931]'
+                  ? 'bg-[#D4A017] text-[#0D2B52]'
                   : 'text-white hover:bg-white/10'
               }`}
             >
@@ -414,7 +414,7 @@ https://www.smartpeindia.app/testpaper`;
               onClick={() => handleGradeChange('12')}
               className={`min-h-[44px] px-5 py-2 rounded-lg text-xs font-black uppercase tracking-wider transition-colors ${
                 grade === '12'
-                  ? 'bg-[#D4AF37] text-[#0A1931]'
+                  ? 'bg-[#D4A017] text-[#0D2B52]'
                   : 'text-white hover:bg-white/10'
               }`}
             >
@@ -429,9 +429,9 @@ https://www.smartpeindia.app/testpaper`;
           {/* Configuration Panel */}
           <div className="lg:col-span-1 space-y-6">
             {/* Blueprint Card */}
-            <div className="bg-[#0A1931] text-white p-5 rounded-2xl border-2 border-[#D4AF37] space-y-3">
+            <div className="bg-[#0D2B52] text-white p-5 rounded-2xl border-2 border-[#D4A017] space-y-3">
               <div className="flex items-center justify-between border-b border-white/15 pb-2.5">
-                <span className="text-xs font-black uppercase tracking-wider text-[#D4AF37] flex items-center gap-2">
+                <span className="text-xs font-black uppercase tracking-wider text-[#D4A017] flex items-center gap-2">
                   <ClipboardCheck size={16} />
                   CBSE 2026–27 Blueprint
                 </span>
@@ -458,9 +458,9 @@ https://www.smartpeindia.app/testpaper`;
               )}
             </div>
 
-            <div className="bg-white p-6 rounded-2xl border-2 border-[#0A1931] shadow-sm space-y-5">
-              <h2 className="text-base font-black text-[#0A1931] uppercase tracking-tight flex items-center gap-2">
-                <Settings className="text-[#D4AF37]" size={18} />
+            <div className="bg-white p-6 rounded-2xl border-2 border-[#0D2B52] shadow-sm space-y-5">
+              <h2 className="text-base font-black text-[#0D2B52] uppercase tracking-tight flex items-center gap-2">
+                <Settings className="text-[#D4A017]" size={18} />
                 Paper Configuration
               </h2>
 
@@ -472,7 +472,7 @@ https://www.smartpeindia.app/testpaper`;
                   <select
                     value={testType}
                     onChange={(e) => handleTestTypeChange(e.target.value)}
-                    className="w-full min-h-[44px] px-3.5 py-2.5 bg-slate-50 border-2 border-slate-200 rounded-xl outline-none focus:border-[#0A1931] font-bold text-sm text-[#0A1931]"
+                    className="w-full min-h-[44px] px-3.5 py-2.5 bg-slate-50 border-2 border-slate-200 rounded-xl outline-none focus:border-[#0D2B52] font-bold text-sm text-[#0D2B52]"
                   >
                     <option value="CBSE Sample Paper (2026-27)">CBSE Sample Paper (2026-27) — 70M</option>
                     <option value="Pre-Board">Pre-Board Examination — 70M</option>
@@ -491,7 +491,7 @@ https://www.smartpeindia.app/testpaper`;
                       type="text"
                       value={timeAllowed}
                       onChange={(e) => setTimeAllowed(e.target.value)}
-                      className="w-full min-h-[44px] px-3.5 py-2.5 bg-slate-50 border-2 border-slate-200 rounded-xl outline-none focus:border-[#0A1931] font-bold text-sm text-[#0A1931]"
+                      className="w-full min-h-[44px] px-3.5 py-2.5 bg-slate-50 border-2 border-slate-200 rounded-xl outline-none focus:border-[#0D2B52] font-bold text-sm text-[#0D2B52]"
                     />
                   </div>
                   <div>
@@ -501,7 +501,7 @@ https://www.smartpeindia.app/testpaper`;
                     <select
                       value={maxMarks}
                       onChange={(e) => setMaxMarks(Number(e.target.value))}
-                      className="w-full min-h-[44px] px-3.5 py-2.5 bg-slate-50 border-2 border-slate-200 rounded-xl outline-none focus:border-[#0A1931] font-bold text-sm text-[#0A1931] tabular-nums"
+                      className="w-full min-h-[44px] px-3.5 py-2.5 bg-slate-50 border-2 border-slate-200 rounded-xl outline-none focus:border-[#0D2B52] font-bold text-sm text-[#0D2B52] tabular-nums"
                     >
                       <option value={70}>70 Marks (Board Pattern)</option>
                       <option value={35}>35 Marks (Unit Test)</option>
@@ -516,7 +516,7 @@ https://www.smartpeindia.app/testpaper`;
                   <select
                     value={language}
                     onChange={(e) => setLanguage(e.target.value as Language)}
-                    className="w-full min-h-[44px] px-3.5 py-2.5 bg-slate-50 border-2 border-slate-200 rounded-xl outline-none focus:border-[#0A1931] font-bold text-sm text-[#0A1931]"
+                    className="w-full min-h-[44px] px-3.5 py-2.5 bg-slate-50 border-2 border-slate-200 rounded-xl outline-none focus:border-[#0D2B52] font-bold text-sm text-[#0D2B52]"
                   >
                     <option value="English">English</option>
                     <option value="Hindi">Hindi</option>
@@ -528,11 +528,11 @@ https://www.smartpeindia.app/testpaper`;
 
           {/* Main Chapter Selection & Prompt Panel */}
           <div className="lg:col-span-2 space-y-6">
-            <div className="bg-white p-6 sm:p-8 rounded-2xl border-2 border-[#0A1931] shadow-sm flex flex-col justify-between space-y-6">
+            <div className="bg-white p-6 sm:p-8 rounded-2xl border-2 border-[#0D2B52] shadow-sm flex flex-col justify-between space-y-6">
               <div className="space-y-6">
                 <div className="flex flex-wrap justify-between items-center gap-3">
                   <div>
-                    <h2 className="text-xl font-black text-[#0A1931] tracking-tight font-display">
+                    <h2 className="text-xl font-black text-[#0D2B52] tracking-tight font-display">
                       Class {grade} CBSE Units (Subject Code 048)
                     </h2>
                     <p className="text-xs text-slate-600 mt-0.5">
@@ -546,7 +546,7 @@ https://www.smartpeindia.app/testpaper`;
                         selectedChapters.length === currentChapters.length ? [] : currentChapters
                       )
                     }
-                    className="min-h-[40px] px-4 py-2 rounded-xl border-2 border-[#0A1931] text-xs font-extrabold uppercase tracking-wider text-[#0A1931] hover:bg-slate-100 transition-colors"
+                    className="min-h-[40px] px-4 py-2 rounded-xl border-2 border-[#0D2B52] text-xs font-extrabold uppercase tracking-wider text-[#0D2B52] hover:bg-slate-100 transition-colors"
                   >
                     {selectedChapters.length === currentChapters.length ? 'Clear All' : 'Select All 10 Units'}
                   </button>
@@ -562,14 +562,14 @@ https://www.smartpeindia.app/testpaper`;
                         onClick={() => toggleChapter(ch)}
                         className={`min-h-[48px] p-3.5 rounded-xl text-left border-2 transition-colors flex items-center gap-3 ${
                           checked
-                            ? 'bg-[#0A1931] border-[#D4AF37] text-white'
-                            : 'bg-white border-slate-200 text-[#0A1931] hover:border-[#0A1931]'
+                            ? 'bg-[#0D2B52] border-[#D4A017] text-white'
+                            : 'bg-white border-slate-200 text-[#0D2B52] hover:border-[#0D2B52]'
                         }`}
                       >
                         <div
                           className={`w-5 h-5 rounded flex-shrink-0 flex items-center justify-center border ${
                             checked
-                              ? 'bg-[#D4AF37] border-[#D4AF37] text-[#0A1931]'
+                              ? 'bg-[#D4A017] border-[#D4A017] text-[#0D2B52]'
                               : 'bg-slate-50 border-slate-300'
                           }`}
                         >
@@ -585,13 +585,13 @@ https://www.smartpeindia.app/testpaper`;
 
                 <div className="space-y-3 pt-4 border-t border-slate-200">
                   <div className="flex items-center justify-between gap-3">
-                    <h3 className="text-sm font-black text-[#0A1931] uppercase tracking-wider">
+                    <h3 className="text-sm font-black text-[#0D2B52] uppercase tracking-wider">
                       Difficulty &amp; Focus Instructions
                     </h3>
                     <select
                       value={difficulty}
                       onChange={(e) => setDifficulty(e.target.value)}
-                      className="min-h-[40px] px-3 py-1.5 bg-slate-50 border-2 border-slate-200 rounded-lg outline-none font-bold text-xs uppercase text-[#0A1931]"
+                      className="min-h-[40px] px-3 py-1.5 bg-slate-50 border-2 border-slate-200 rounded-lg outline-none font-bold text-xs uppercase text-[#0D2B52]"
                     >
                       <option value="Easy">Easy</option>
                       <option value="Medium">Standard CBSE (Balanced)</option>
@@ -602,12 +602,12 @@ https://www.smartpeindia.app/testpaper`;
                     value={topic}
                     onChange={(e) => setTopic(e.target.value)}
                     placeholder="Optional: e.g., Include 19-team knockout fixture numerical in Section D, assertion-reason focus on Biomechanics..."
-                    className="w-full h-24 p-4 bg-slate-50 border-2 border-slate-200 rounded-xl outline-none focus:border-[#0A1931] font-medium text-sm text-[#0A1931] resize-none"
+                    className="w-full h-24 p-4 bg-slate-50 border-2 border-slate-200 rounded-xl outline-none focus:border-[#0D2B52] font-medium text-sm text-[#0D2B52] resize-none"
                   />
                 </div>
 
                 {error && (
-                  <div className="p-4 bg-amber-50 border-2 border-amber-400 rounded-xl flex items-center justify-between gap-4 text-[#0A1931]">
+                  <div className="p-4 bg-amber-50 border-2 border-amber-400 rounded-xl flex items-center justify-between gap-4 text-[#0D2B52]">
                     <div className="flex items-center gap-2.5">
                       <AlertTriangle size={18} className="text-amber-600 shrink-0" />
                       <p className="text-xs font-bold">{error}</p>
@@ -615,7 +615,7 @@ https://www.smartpeindia.app/testpaper`;
                     <button
                       type="button"
                       onClick={handleGenerate}
-                      className="min-h-[40px] px-4 py-2 bg-[#0A1931] text-white rounded-lg font-extrabold text-xs uppercase tracking-wider shrink-0"
+                      className="min-h-[40px] px-4 py-2 bg-[#0D2B52] text-white rounded-lg font-extrabold text-xs uppercase tracking-wider shrink-0"
                     >
                       Retry
                     </button>
@@ -627,7 +627,7 @@ https://www.smartpeindia.app/testpaper`;
                 type="button"
                 onClick={handleGenerate}
                 disabled={loading}
-                className="w-full min-h-[54px] py-4 px-6 bg-[#D4AF37] hover:bg-[#c5a02e] text-[#0A1931] border-2 border-[#0A1931] rounded-xl font-black text-sm uppercase tracking-wider transition-colors flex items-center justify-center gap-3 shadow-sm disabled:opacity-60"
+                className="w-full min-h-[54px] py-4 px-6 bg-[#D4A017] hover:bg-[#BE8E14] text-[#0D2B52] border-2 border-[#0D2B52] rounded-xl font-black text-sm uppercase tracking-wider transition-colors flex items-center justify-center gap-3 shadow-sm disabled:opacity-60"
               >
                 {loading ? (
                   <>
@@ -647,11 +647,11 @@ https://www.smartpeindia.app/testpaper`;
       ) : (
         <div className="space-y-6">
           {/* Action Toolbar */}
-          <div className="bg-white p-4 rounded-2xl border-2 border-[#0A1931] flex flex-wrap items-center justify-between gap-3 print:hidden">
+          <div className="bg-white p-4 rounded-2xl border-2 border-[#0D2B52] flex flex-wrap items-center justify-between gap-3 print:hidden">
             <button
               type="button"
               onClick={reset}
-              className="min-h-[44px] px-4 py-2 rounded-xl border-2 border-slate-200 hover:border-[#0A1931] text-[#0A1931] font-extrabold text-xs uppercase tracking-wider inline-flex items-center gap-2"
+              className="min-h-[44px] px-4 py-2 rounded-xl border-2 border-slate-200 hover:border-[#0D2B52] text-[#0D2B52] font-extrabold text-xs uppercase tracking-wider inline-flex items-center gap-2"
             >
               <ArrowLeft size={16} />
               <span>Generate New</span>
@@ -664,8 +664,8 @@ https://www.smartpeindia.app/testpaper`;
                   onClick={() => setShowMarkingScheme(!showMarkingScheme)}
                   className={`min-h-[44px] px-4 py-2 rounded-xl font-extrabold text-xs uppercase tracking-wider border-2 inline-flex items-center gap-2 transition-colors ${
                     showMarkingScheme
-                      ? 'bg-[#0A1931] text-white border-[#D4AF37]'
-                      : 'bg-white text-[#0A1931] border-[#0A1931] hover:bg-slate-100'
+                      ? 'bg-[#0D2B52] text-white border-[#D4A017]'
+                      : 'bg-white text-[#0D2B52] border-[#0D2B52] hover:bg-slate-100'
                   }`}
                 >
                   <BookOpen size={16} />
@@ -689,7 +689,7 @@ https://www.smartpeindia.app/testpaper`;
                 className={`min-h-[44px] px-4 py-2 rounded-xl font-extrabold text-xs uppercase tracking-wider border-2 inline-flex items-center gap-2 transition-colors ${
                   isSaved
                     ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
-                    : 'bg-white text-[#0A1931] border-slate-300 hover:border-[#0A1931]'
+                    : 'bg-white text-[#0D2B52] border-slate-300 hover:border-[#0D2B52]'
                 }`}
               >
                 {isSaved ? <CheckCircle2 size={16} /> : <Save size={16} />}
@@ -699,7 +699,7 @@ https://www.smartpeindia.app/testpaper`;
               <button
                 type="button"
                 onClick={handleExportWord}
-                className="min-h-[44px] px-4 py-2 bg-[#0A1931] text-white rounded-xl font-extrabold text-xs uppercase tracking-wider hover:bg-slate-800 transition-colors inline-flex items-center gap-2"
+                className="min-h-[44px] px-4 py-2 bg-[#0D2B52] text-white rounded-xl font-extrabold text-xs uppercase tracking-wider hover:bg-slate-800 transition-colors inline-flex items-center gap-2"
               >
                 <Download size={16} />
                 <span>Word (.doc)</span>
@@ -708,7 +708,7 @@ https://www.smartpeindia.app/testpaper`;
               <button
                 type="button"
                 onClick={handleExportPdf}
-                className="min-h-[44px] px-4 py-2 bg-[#D4AF37] text-[#0A1931] border-2 border-[#0A1931] rounded-xl font-black text-xs uppercase tracking-wider hover:bg-[#c5a02e] transition-colors inline-flex items-center gap-2"
+                className="min-h-[44px] px-4 py-2 bg-[#D4A017] text-[#0D2B52] border-2 border-[#0D2B52] rounded-xl font-black text-xs uppercase tracking-wider hover:bg-[#BE8E14] transition-colors inline-flex items-center gap-2"
               >
                 <Printer size={16} />
                 <span>Print / PDF</span>
@@ -723,15 +723,15 @@ https://www.smartpeindia.app/testpaper`;
               initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
               ref={contentRef}
-              className="bg-white rounded-2xl p-6 sm:p-10 lg:p-12 border-2 border-[#0A1931] shadow-lg max-w-4xl mx-auto print:shadow-none print:border-none print:p-0"
+              className="bg-white rounded-2xl p-6 sm:p-10 lg:p-12 border-2 border-[#0D2B52] shadow-lg max-w-4xl mx-auto print:shadow-none print:border-none print:p-0"
             >
               {showMarkingScheme ? (
                 <div className="space-y-8">
-                  <div className="text-center space-y-2 border-b-2 border-[#0A1931] pb-6">
+                  <div className="text-center space-y-2 border-b-2 border-[#0D2B52] pb-6">
                     <p className="text-xs font-extrabold uppercase tracking-wider text-slate-600">
                       {result.sessionLabel || 'Session 2026-27'} · Subject Code: {result.subjectCode || '048'}
                     </p>
-                    <h2 className="text-2xl sm:text-3xl font-black text-[#0A1931] uppercase tracking-tight font-display">
+                    <h2 className="text-2xl sm:text-3xl font-black text-[#0D2B52] uppercase tracking-tight font-display">
                       Marking Scheme &amp; Value Points
                     </h2>
                     <p className="text-sm font-bold text-slate-700">{result.title}</p>
@@ -743,7 +743,7 @@ https://www.smartpeindia.app/testpaper`;
                   <div className="space-y-8">
                     {result.markingScheme?.sections.map((section, sIdx) => (
                       <div key={sIdx} className="space-y-3">
-                        <div className="bg-[#0A1931] text-white px-4 py-2.5 rounded-xl border border-[#D4AF37]">
+                        <div className="bg-[#0D2B52] text-white px-4 py-2.5 rounded-xl border border-[#D4A017]">
                           <h3 className="font-black uppercase tracking-wider text-xs">
                             {section.sectionId}
                           </h3>
@@ -752,13 +752,13 @@ https://www.smartpeindia.app/testpaper`;
                           <table className="w-full text-left border-collapse">
                             <thead>
                               <tr className="bg-slate-50 border-b border-slate-200">
-                                <th className="px-4 py-3 text-[11px] font-black text-[#0A1931] uppercase tracking-wider w-20">
+                                <th className="px-4 py-3 text-[11px] font-black text-[#0D2B52] uppercase tracking-wider w-20">
                                   Q.No
                                 </th>
-                                <th className="px-4 py-3 text-[11px] font-black text-[#0A1931] uppercase tracking-wider">
+                                <th className="px-4 py-3 text-[11px] font-black text-[#0D2B52] uppercase tracking-wider">
                                   Expected Answer / Value Points
                                 </th>
-                                <th className="px-4 py-3 text-[11px] font-black text-[#0A1931] uppercase tracking-wider w-24 text-right">
+                                <th className="px-4 py-3 text-[11px] font-black text-[#0D2B52] uppercase tracking-wider w-24 text-right">
                                   Marks
                                 </th>
                               </tr>
@@ -766,14 +766,14 @@ https://www.smartpeindia.app/testpaper`;
                             <tbody className="divide-y divide-slate-100">
                               {section.items.map((item, iIdx) => (
                                 <tr key={iIdx} className="hover:bg-slate-50">
-                                  <td className="px-4 py-3 align-top font-black text-[#0A1931] text-sm tabular-nums">
+                                  <td className="px-4 py-3 align-top font-black text-[#0D2B52] text-sm tabular-nums">
                                     {item.qNo}
                                   </td>
                                   <td className="px-4 py-3 align-top text-sm text-slate-800 whitespace-pre-line leading-relaxed">
                                     {item.answer}
                                   </td>
                                   <td className="px-4 py-3 align-top text-right tabular-nums">
-                                    <span className="inline-flex items-center justify-center bg-slate-100 text-[#0A1931] text-xs font-extrabold px-2.5 py-1 rounded-md">
+                                    <span className="inline-flex items-center justify-center bg-slate-100 text-[#0D2B52] text-xs font-extrabold px-2.5 py-1 rounded-md">
                                       {item.marks}
                                     </span>
                                   </td>
@@ -789,16 +789,16 @@ https://www.smartpeindia.app/testpaper`;
               ) : (
                 <div className="space-y-8">
                   {/* Formal CBSE Question Paper Header */}
-                  <div className="border-b-2 border-[#0A1931] pb-6 space-y-3 text-center">
+                  <div className="border-b-2 border-[#0D2B52] pb-6 space-y-3 text-center">
                     <div className="flex flex-wrap items-center justify-between text-xs font-bold text-slate-600 uppercase tracking-wider">
                       <span>Subject Code: {result.subjectCode || '048'}</span>
                       <span>{result.sessionLabel || 'Session 2026-27'}</span>
                       <span>Roll No.: ___________</span>
                     </div>
-                    <h2 className="text-xl sm:text-2xl font-black text-[#0A1931] uppercase tracking-tight font-display">
+                    <h2 className="text-xl sm:text-2xl font-black text-[#0D2B52] uppercase tracking-tight font-display">
                       {result.title}
                     </h2>
-                    <div className="flex flex-wrap justify-between items-center gap-3 pt-2 text-xs sm:text-sm font-black uppercase text-[#0A1931] border-t border-slate-200 tabular-nums">
+                    <div className="flex flex-wrap justify-between items-center gap-3 pt-2 text-xs sm:text-sm font-black uppercase text-[#0D2B52] border-t border-slate-200 tabular-nums">
                       <span>Class: {result.displayGrade || result.grade}</span>
                       <span>Subject: Physical Education</span>
                       <span>Time Allowed: {result.timeAllowed}</span>
@@ -808,7 +808,7 @@ https://www.smartpeindia.app/testpaper`;
 
                   {/* General Instructions */}
                   <div className="bg-slate-50 p-5 rounded-xl border border-slate-300 space-y-2">
-                    <h3 className="font-black text-[#0A1931] uppercase tracking-wider text-xs">
+                    <h3 className="font-black text-[#0D2B52] uppercase tracking-wider text-xs">
                       General Instructions:
                     </h3>
                     <ol className="list-decimal pl-5 space-y-1.5 text-xs sm:text-sm text-slate-800 font-medium">
@@ -826,13 +826,13 @@ https://www.smartpeindia.app/testpaper`;
                     {Array.isArray(result.sections) &&
                       result.sections.map((section, sIdx) => (
                         <section key={sIdx} className="space-y-5">
-                          <div className="bg-[#0A1931] text-white px-4 py-3 rounded-xl border-l-4 border-[#D4AF37] flex flex-col sm:flex-row sm:items-center justify-between gap-1">
+                          <div className="bg-[#0D2B52] text-white px-4 py-3 rounded-xl border-l-4 border-[#D4A017] flex flex-col sm:flex-row sm:items-center justify-between gap-1">
                             <h3 className="font-black uppercase tracking-wider text-sm">
                               {section.sectionId}
                               {section.questionRange ? ` (${section.questionRange})` : ''}
                               {section.heading ? ` — ${section.heading}` : ''}
                             </h3>
-                            <span className="text-xs font-semibold text-[#D4AF37]">
+                            <span className="text-xs font-semibold text-[#D4A017]">
                               {section.instructions}
                             </span>
                           </div>
@@ -847,13 +847,13 @@ https://www.smartpeindia.app/testpaper`;
                                   <div className="flex justify-between items-start gap-4">
                                     <div className="flex-1 space-y-3">
                                       {q.figureLabel && (
-                                        <div className="inline-flex items-center gap-2 px-3 py-1 bg-slate-100 border border-slate-300 rounded-lg text-xs font-bold text-[#0A1931]">
+                                        <div className="inline-flex items-center gap-2 px-3 py-1 bg-slate-100 border border-slate-300 rounded-lg text-xs font-bold text-[#0D2B52]">
                                           <FileText size={13} />
                                           <span>Diagram / Visual Cue: {q.figureLabel}</span>
                                         </div>
                                       )}
 
-                                      <p className="text-sm sm:text-base font-bold text-[#0A1931] leading-relaxed whitespace-pre-line">
+                                      <p className="text-sm sm:text-base font-bold text-[#0D2B52] leading-relaxed whitespace-pre-line">
                                         <span className="font-black mr-2.5 tabular-nums">
                                           Q.{q.questionNumber || qIdx + 1}
                                         </span>
@@ -863,7 +863,7 @@ https://www.smartpeindia.app/testpaper`;
                                       </p>
 
                                       {q.caseStudyText && (
-                                        <div className="bg-slate-50 p-4 rounded-xl border-l-4 border-[#0A1931] text-xs sm:text-sm text-slate-700 leading-relaxed">
+                                        <div className="bg-slate-50 p-4 rounded-xl border-l-4 border-[#0D2B52] text-xs sm:text-sm text-slate-700 leading-relaxed">
                                           {typeof q.caseStudyText === 'object'
                                             ? JSON.stringify(q.caseStudyText)
                                             : q.caseStudyText}
@@ -877,7 +877,7 @@ https://www.smartpeindia.app/testpaper`;
                                               key={oIdx}
                                               className="text-xs sm:text-sm text-slate-800 font-medium flex items-start gap-2"
                                             >
-                                              <span className="font-black text-[#0A1931] shrink-0">
+                                              <span className="font-black text-[#0D2B52] shrink-0">
                                                 ({String.fromCharCode(65 + oIdx)})
                                               </span>
                                               <span>{stripLeadingOptionLabel(opt)}</span>
@@ -893,7 +893,7 @@ https://www.smartpeindia.app/testpaper`;
                                               key={sqIdx}
                                               className="bg-slate-50 p-3.5 rounded-xl border border-slate-200 space-y-2"
                                             >
-                                              <p className="text-xs sm:text-sm font-bold text-[#0A1931]">
+                                              <p className="text-xs sm:text-sm font-bold text-[#0D2B52]">
                                                 <span className="mr-2 font-black">
                                                   ({String.fromCharCode(97 + sqIdx)})
                                                 </span>
@@ -906,7 +906,7 @@ https://www.smartpeindia.app/testpaper`;
                                                       key={soidx}
                                                       className="text-xs text-slate-700 font-medium flex items-start gap-1.5"
                                                     >
-                                                      <span className="font-bold text-[#0A1931]">
+                                                      <span className="font-bold text-[#0D2B52]">
                                                         ({['i', 'ii', 'iii', 'iv'][soidx] || soidx + 1})
                                                       </span>
                                                       <span>{stripLeadingOptionLabel(sopt)}</span>
@@ -920,7 +920,7 @@ https://www.smartpeindia.app/testpaper`;
                                       )}
 
                                       {q.internalChoice && (
-                                        <div className="p-3 rounded-xl border border-dashed border-[#0A1931] bg-slate-50 text-xs sm:text-sm text-[#0A1931]">
+                                        <div className="p-3 rounded-xl border border-dashed border-[#0D2B52] bg-slate-50 text-xs sm:text-sm text-[#0D2B52]">
                                           <p className="font-black uppercase text-[10px] tracking-wider text-slate-500 mb-1">
                                             Internal Choice (OR)
                                           </p>
@@ -929,8 +929,8 @@ https://www.smartpeindia.app/testpaper`;
                                       )}
 
                                       {q.visuallyImpairedAlternative && (
-                                        <div className="p-3 rounded-xl border-l-4 border-[#D4AF37] bg-amber-50/70 text-xs text-slate-800">
-                                          <span className="font-black text-[#0A1931] uppercase tracking-wider mr-1.5">
+                                        <div className="p-3 rounded-xl border-l-4 border-[#D4A017] bg-amber-50/70 text-xs text-slate-800">
+                                          <span className="font-black text-[#0D2B52] uppercase tracking-wider mr-1.5">
                                             For Visually Impaired Candidates:
                                           </span>
                                           <span>{q.visuallyImpairedAlternative}</span>
@@ -938,7 +938,7 @@ https://www.smartpeindia.app/testpaper`;
                                       )}
                                     </div>
 
-                                    <span className="bg-slate-100 border border-slate-300 px-2.5 py-1 rounded-lg text-xs font-black text-[#0A1931] shrink-0 tabular-nums">
+                                    <span className="bg-slate-100 border border-slate-300 px-2.5 py-1 rounded-lg text-xs font-black text-[#0D2B52] shrink-0 tabular-nums">
                                       [{q.marks}]
                                     </span>
                                   </div>

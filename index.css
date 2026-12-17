@@ -60,7 +60,7 @@
     background: transparent;
   }
   .custom-scrollbar::-webkit-scrollbar-thumb {
-    @apply bg-slate-800 rounded-full;
+    @apply bg-white/25 rounded-full;
   }
 }
 
@@ -74,7 +74,7 @@
     background: white !important;
     padding: 0 !important;
     margin: 0 !important;
-    color: #0f172a !important;
+    color: #333333 !important;
   }
 
   /* CRITICAL: Overwrite scroll containment of App layout blocks to allow printing over multiple pages */

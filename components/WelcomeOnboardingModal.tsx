@@ -46,7 +46,7 @@ export const WelcomeOnboardingModal: React.FC<WelcomeOnboardingModalProps> = ({
           </div>
 
           <div className="bg-gradient-to-br from-slate-900 to-indigo-950 text-white p-6 rounded-3xl border-2 border-slate-900 shadow-md space-y-3">
-            <div className="flex items-center space-x-2 text-[#D4AF37] font-black text-xs uppercase tracking-wider">
+            <div className="flex items-center space-x-2 text-[#D4A017] font-black text-xs uppercase tracking-wider">
               <Gift size={16} />
               <span>SmartPE India Digital PE Department Activation</span>
             </div>
@@ -80,9 +80,9 @@ export const WelcomeOnboardingModal: React.FC<WelcomeOnboardingModalProps> = ({
                 onClose();
                 onNavigateTab('planner');
               }}
-              className="w-full py-4 bg-[#0A1931] text-white rounded-2xl font-black text-xs uppercase tracking-widest hover:bg-[#13294d] transition-all shadow-[4px_4px_0px_0px_rgba(15,23,42,1)] flex items-center justify-center space-x-2 cursor-pointer"
+              className="w-full py-4 bg-[#0D2B52] text-white rounded-2xl font-black text-xs uppercase tracking-widest hover:bg-[#164077] transition-all shadow-[4px_4px_0px_0px_rgba(15,23,42,1)] flex items-center justify-center space-x-2 cursor-pointer"
             >
-              <Sparkles size={16} className="text-[#D4AF37]" />
+              <Sparkles size={16} className="text-[#D4A017]" />
               <span>Start Generating PE Lessons Now</span>
               <ArrowRight size={16} />
             </button>

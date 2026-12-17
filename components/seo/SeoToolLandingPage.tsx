@@ -1,0 +1,280 @@
+import React from 'react';
+import {
+  ArrowDown,
+  ArrowRight,
+  CheckCircle2,
+  HelpCircle,
+  Home,
+  Info,
+  MessageCircle
+} from 'lucide-react';
+import {
+  SEO_TOOL_PAGES_BY_SLUG,
+  SeoToolPageSlug,
+  getRelatedSeoToolLinks
+} from './seoToolPagesData.ts';
+import { openOfficialWhatsApp } from '../SiteNavigation.tsx';
+
+interface SeoToolLandingPageProps {
+  slug: SeoToolPageSlug;
+  onNavigate: (tabId: any) => void;
+  /** Optional embedded interactive tool rendered AFTER the readable intro, table/checklist, and disclaimer. */
+  children: React.ReactNode;
+}
+
+export const SeoToolLandingPage: React.FC<SeoToolLandingPageProps> = ({
+  slug,
+  onNavigate,
+  children
+}) => {
+  const page = SEO_TOOL_PAGES_BY_SLUG[slug];
+  const relatedLinks = getRelatedSeoToolLinks(slug);
+
+  const handleInternalLinkClick = (e: React.MouseEvent<HTMLAnchorElement>, tabId: string) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    onNavigate(tabId);
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
+  const handleJumpToTool = (e: React.MouseEvent<HTMLAnchorElement>) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    const target = document.getElementById('interactive-tool');
+    if (target) {
+      e.preventDefault();
+      target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
+
+  return (
+    <div className="space-y-6 sm:space-y-8">
+      {/* Breadcrumb */}
+      <nav aria-label="Breadcrumb" className="text-xs font-semibold text-slate-600 flex items-center gap-1.5 flex-wrap print:hidden">
+        <a
+          href="/"
+          onClick={(e) => handleInternalLinkClick(e, 'dashboard')}
+          className="inline-flex items-center gap-1 hover:text-[#0D2B52] hover:underline"
+        >
+          <Home size={13} />
+          <span>Home</span>
+        </a>
+        <span aria-hidden="true" className="text-slate-400">/</span>
+        <span className="text-[#0D2B52] font-bold">{page.navLabel}</span>
+      </nav>
+
+      {/* Brand-Aligned SEO Header */}
+      <header className="bg-[#0D2B52] text-white rounded-2xl p-5 sm:p-8 lg:p-10 border-2 border-[#D4A017] space-y-4 shadow-sm print:hidden">
+        <div className="space-y-1">
+          <p className="text-sm sm:text-base font-black tracking-tight text-white">
+            SmartPE India
+          </p>
+          <p className="text-xs sm:text-sm font-extrabold uppercase tracking-widest text-[#D4A017]">
+            PLAN SMARTER. TEACH BETTER.
+          </p>
+          <p className="text-xs sm:text-sm font-bold text-slate-200">
+            Your Digital PE Department
+          </p>
+        </div>
+
+        <h1 className="text-2xl sm:text-3xl lg:text-4xl font-black font-display tracking-tight leading-tight text-white">
+          {page.h1}
+        </h1>
+
+        <p className="text-sm sm:text-base text-slate-200 max-w-3xl leading-relaxed">
+          {page.subtitle}
+        </p>
+
+        <div className="flex flex-wrap items-center gap-3 pt-1">
+          <a
+            href="#interactive-tool"
+            onClick={handleJumpToTool}
+            className="min-h-[46px] px-5 py-3 bg-[#D4A017] hover:bg-[#BE8E14] text-[#0D2B52] font-extrabold text-xs sm:text-sm rounded-xl inline-flex items-center justify-center gap-2 transition-colors shadow-sm whitespace-nowrap"
+          >
+            <span>{page.freeToolButtonLabel}</span>
+            <ArrowDown size={15} className="shrink-0" />
+          </a>
+
+          <button
+            type="button"
+            onClick={() => openOfficialWhatsApp(page.whatsappPrefill)}
+            className="min-h-[46px] px-5 py-3 bg-white hover:bg-slate-50 text-[#0D2B52] font-extrabold text-xs sm:text-sm rounded-xl border border-slate-200 hover:border-slate-300 inline-flex items-center justify-center gap-2 transition-colors shadow-sm cursor-pointer whitespace-nowrap"
+          >
+            <MessageCircle size={15} className="shrink-0" />
+            <span>WhatsApp Us</span>
+          </button>
+        </div>
+      </header>
+
+      {/* Readable Intro Text BEFORE the Tool (150–300 words, always visible without login or click) */}
+      <article className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-7 space-y-3.5 shadow-sm print:hidden">
+        <div className="space-y-3 text-sm sm:text-[15px] text-slate-700 leading-relaxed max-w-4xl">
+          {page.introParagraphs.map((paragraph, idx) => (
+            <p key={idx}>{paragraph}</p>
+          ))}
+        </div>
+
+        {/* Independent Platform Disclaimer */}
+        <div
+          role="note"
+          aria-label="Independent Platform Disclaimer"
+          className="mt-4 bg-slate-50 border border-slate-200 rounded-xl p-3.5 flex items-start gap-2.5 text-xs sm:text-[13px] text-slate-700 leading-relaxed"
+        >
+          <Info size={16} className="text-[#0D2B52] shrink-0 mt-0.5" />
+          <p className="font-medium">{page.disclaimer}</p>
+        </div>
+      </article>
+
+      {/* Table or Checklist BEFORE the Tool */}
+      <section className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-7 space-y-4 shadow-sm print:hidden">
+        <div className="space-y-1">
+          <h2 className="text-lg sm:text-xl font-black text-[#0D2B52] font-display">
+            {page.structuredHeading}
+          </h2>
+          <p className="text-xs sm:text-sm text-slate-600">{page.structuredCaption}</p>
+        </div>
+
+        {page.structuredKind === 'table' && page.tableHeaders && page.tableRows ? (
+          <div className="overflow-x-auto border border-slate-200 rounded-xl">
+            <table className="w-full text-left border-collapse text-xs sm:text-sm">
+              <thead>
+                <tr className="bg-[#0D2B52] text-white">
+                  {page.tableHeaders.map((header) => (
+                    <th key={header} scope="col" className="px-4 py-3 font-extrabold whitespace-nowrap">
+                      {header}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200 bg-white">
+                {page.tableRows.map((row, idx) => (
+                  <tr key={idx} className="align-top odd:bg-white even:bg-slate-50/70">
+                    <th scope="row" className="px-4 py-3 font-bold text-[#0D2B52]">
+                      {row.col1}
+                    </th>
+                    <td className="px-4 py-3 font-semibold text-slate-800 whitespace-nowrap">
+                      {row.col2}
+                    </td>
+                    {row.col3 !== undefined && (
+                      <td className="px-4 py-3 text-slate-700 leading-relaxed">
+                        {row.col3}
+                      </td>
+                    )}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : page.checklistItems ? (
+          <ul className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {page.checklistItems.map((item, idx) => (
+              <li
+                key={idx}
+                className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 flex items-start gap-2.5"
+              >
+                <CheckCircle2 size={17} className="text-[#0D2B52] shrink-0 mt-0.5" />
+                <div className="space-y-0.5">
+                  <p className="text-xs sm:text-sm font-extrabold text-[#0D2B52]">{item.title}</p>
+                  <p className="text-xs text-slate-700 leading-relaxed">{item.detail}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+      </section>
+
+      {/* Embedded Live Interactive Tool */}
+      <section
+        id="interactive-tool"
+        aria-label={page.toolSectionHeading}
+        className="scroll-mt-24 space-y-3"
+      >
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-1 px-0.5 print:hidden">
+          <div>
+            <h2 className="text-lg sm:text-xl font-black text-[#0D2B52] font-display">
+              {page.toolSectionHeading}
+            </h2>
+            <p className="text-xs sm:text-sm text-slate-600">{page.toolSectionHint}</p>
+          </div>
+        </div>
+        {children}
+      </section>
+
+      {/* 5 FAQs — ALL visible by default without login or button click */}
+      <section className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-7 space-y-4 shadow-sm print:hidden">
+        <div className="flex items-center gap-2">
+          <HelpCircle size={20} className="text-[#0D2B52]" />
+          <h2 className="text-lg sm:text-xl font-black text-[#0D2B52] font-display">
+            Frequently Asked Questions
+          </h2>
+        </div>
+
+        <div className="divide-y divide-slate-200 border border-slate-200 rounded-xl overflow-hidden">
+          {page.faqs.map((faq, idx) => (
+            <article key={idx} className="p-4 sm:p-5 bg-white space-y-1.5">
+              <h3 className="text-sm sm:text-base font-extrabold text-[#0D2B52]">
+                {faq.question}
+              </h3>
+              <p className="text-xs sm:text-sm text-slate-700 leading-relaxed">
+                {faq.answer}
+              </p>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      {/* Internal Links to All Other SEO Pages + Home */}
+      <section className="bg-slate-50 border border-slate-200 rounded-2xl p-5 sm:p-7 space-y-4 print:hidden">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <h2 className="text-base sm:text-lg font-black text-[#0D2B52] font-display">
+            More SmartPE India Tools for Schools &amp; Coaches
+          </h2>
+          <a
+            href="/"
+            onClick={(e) => handleInternalLinkClick(e, 'dashboard')}
+            className="text-xs font-extrabold text-[#0D2B52] hover:underline inline-flex items-center gap-1"
+          >
+            <span>Back to SmartPE India Home</span>
+            <ArrowRight size={13} />
+          </a>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+          {relatedLinks.map((link) => (
+            <a
+              key={link.href}
+              href={link.href}
+              onClick={(e) => handleInternalLinkClick(e, link.tabId)}
+              className="p-4 bg-white border border-slate-200 hover:border-[#0D2B52] rounded-xl transition-colors flex flex-col justify-between gap-1.5 group"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-sm font-black text-[#0D2B52] group-hover:underline">
+                  {link.label}
+                </h3>
+                <ArrowRight size={15} className="text-[#D4A017] shrink-0" />
+              </div>
+              <p className="text-xs text-slate-600 leading-relaxed">{link.summary}</p>
+            </a>
+          ))}
+        </div>
+
+        <div className="pt-2 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <p className="text-xs text-slate-600 font-medium leading-relaxed">
+            {page.disclaimer}
+          </p>
+          <button
+            type="button"
+            onClick={() => openOfficialWhatsApp(page.whatsappPrefill)}
+            className="min-h-[44px] px-4 py-2.5 bg-[#0D2B52] hover:bg-[#164077] text-white font-extrabold text-xs rounded-xl inline-flex items-center justify-center gap-2 transition-colors shrink-0 cursor-pointer whitespace-nowrap"
+          >
+            <MessageCircle size={14} className="text-[#D4A017]" />
+            <span>WhatsApp Us</span>
+          </button>
+        </div>
+      </section>
+    </div>
+  );
+};
+
+export default SeoToolLandingPage;

@@ -679,7 +679,7 @@ Return exactly a valid JSON object matching this structure (no markdown envelope
           <button
             type="button"
             onClick={() => handleLoadSampleClass()}
-            className="p-3 bg-[#0A1931] text-white rounded-xl text-xs font-black uppercase tracking-widest border-2 border-slate-900 hover:bg-[#13294B] transition-colors shadow-sm flex items-center gap-1.5"
+            className="p-3 bg-[#0D2B52] text-white rounded-xl text-xs font-black uppercase tracking-widest border-2 border-slate-900 hover:bg-[#13294B] transition-colors shadow-sm flex items-center gap-1.5"
           >
             <Plus size={14} />
             <span>+ Load Sample Class</span>
@@ -866,7 +866,7 @@ Return exactly a valid JSON object matching this structure (no markdown envelope
                           <button
                             type="button"
                             onClick={() => handleLoadSampleClass(day, period)}
-                            className="px-2 py-1 bg-[#0A1931] text-white hover:bg-[#13294B] rounded-lg text-[9px] font-black uppercase tracking-wider transition-colors cursor-pointer"
+                            className="px-2 py-1 bg-[#0D2B52] text-white hover:bg-[#13294B] rounded-lg text-[9px] font-black uppercase tracking-wider transition-colors cursor-pointer"
                           >
                             + Load Sample Class
                           </button>
@@ -883,7 +883,7 @@ Return exactly a valid JSON object matching this structure (no markdown envelope
 
       {/* Instructions card */}
       <div className="p-4 bg-slate-50 border-2 border-slate-900 border-dashed rounded-2xl flex items-start gap-3">
-        <Compass className="text-[#005BFF] flex-shrink-0 mt-0.5" size={18} />
+        <Compass className="text-[#0D2B52] flex-shrink-0 mt-0.5" size={18} />
         <div>
           <span className="text-[10px] font-black text-indigo-600 uppercase tracking-widest block">Educational Tip</span>
           <p className="text-[11px] text-slate-600 font-bold leading-normal">

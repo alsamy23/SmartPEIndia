@@ -54,6 +54,30 @@
       "destination": "/api/index.ts"
     },
     {
+      "source": "/cbse-class-12-pe-practical",
+      "destination": "/cbse-class-12-pe-practical/index.html"
+    },
+    {
+      "source": "/khelo-india-fitness-test-calculator",
+      "destination": "/khelo-india-fitness-test-calculator/index.html"
+    },
+    {
+      "source": "/cbse-pe-lesson-planner",
+      "destination": "/cbse-pe-lesson-planner/index.html"
+    },
+    {
+      "source": "/cbse-pe-record-file",
+      "destination": "/cbse-pe-record-file/index.html"
+    },
+    {
+      "source": "/school-tournament-fixture-generator",
+      "destination": "/school-tournament-fixture-generator/index.html"
+    },
+    {
+      "source": "/coaching-academy",
+      "destination": "/coaching-academy/index.html"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }

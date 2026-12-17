@@ -1079,7 +1079,7 @@ const YearlyPlanner: React.FC<YearlyPlannerProps> = ({ onNavigate }) => {
             <p className="text-xs font-bold text-slate-400 uppercase tracking-widest mt-1">Syllabus pacing made efficient</p>
           </div>
           {step === 4 && (
-             <button onClick={() => {setStep(1); setPlan(null); localStorage.removeItem('peYearlyPlan');}} className="flex items-center space-x-2 text-slate-400 font-bold hover:text-[#005BFF] transition-colors">
+             <button onClick={() => {setStep(1); setPlan(null); localStorage.removeItem('peYearlyPlan');}} className="flex items-center space-x-2 text-slate-400 font-bold hover:text-[#0D2B52] transition-colors">
                 <RotateCcw size={18} />
                 <span>Start New Plan</span>
              </button>
@@ -1102,7 +1102,7 @@ const YearlyPlanner: React.FC<YearlyPlannerProps> = ({ onNavigate }) => {
               </p>
             </div>
           </div>
-          <div className="px-4 py-2 bg-[#001D3D] text-white text-[10px] font-black uppercase tracking-widest rounded-xl shadow-sm">
+          <div className="px-4 py-2 bg-[#0D2B52] text-white text-[10px] font-black uppercase tracking-widest rounded-xl shadow-sm">
             AI pacing active
           </div>
         </div>

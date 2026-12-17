@@ -78,6 +78,7 @@ export const CoachingAcademyHub: React.FC<CoachingAcademyHubProps> = ({
   const [startVideoModeForAssessment, setStartVideoModeForAssessment] = useState<boolean>(false);
   const [isDatabaseModalOpen, setIsDatabaseModalOpen] = useState(false);
   const [isManagementExcelModalOpen, setIsManagementExcelModalOpen] = useState(false);
+  const [openAddPlayerModal, setOpenAddPlayerModal] = useState(false);
   const [activeProgram, setActiveProgram] = useState<AcademicCoachingProgram | null>(() => 
     academicCoachingCloudService.getLocalProgram()
   );
@@ -101,6 +102,10 @@ export const CoachingAcademyHub: React.FC<CoachingAcademyHubProps> = ({
       setSyncing(false);
     }
   };
+
+  useEffect(() => {
+    academyService.purgeDemoData(false).catch(() => {});
+  }, []);
 
   useEffect(() => {
     handleSyncCloud(false);
@@ -174,14 +179,14 @@ export const CoachingAcademyHub: React.FC<CoachingAcademyHubProps> = ({
   return (
     <div className="space-y-6 pb-10">
       {/* Clean Workspace Action Toolbar aligned with School PE styling */}
-      <div className="bg-white border-2 border-[#0A1931] rounded-2xl p-3.5 sm:p-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 shadow-sm">
+      <div className="bg-white border-2 border-[#0D2B52] rounded-2xl p-3.5 sm:p-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 shadow-sm">
         <div className="flex items-center gap-3 min-w-0">
-          <div className="w-10 h-10 rounded-xl bg-[#0A1931] text-[#D4AF37] flex items-center justify-center shrink-0">
+          <div className="w-10 h-10 rounded-xl bg-[#0D2B52] text-[#D4A017] flex items-center justify-center shrink-0">
             <Trophy size={20} />
           </div>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-600">
-              <span className="font-extrabold uppercase tracking-wider text-[#0B192C]">
+              <span className="font-extrabold uppercase tracking-wider text-[#0D2B52]">
                 {activeProgram?.programName || 'Coaching & Academy Workspace'}
               </span>
               <span aria-hidden="true">&middot;</span>
@@ -199,7 +204,7 @@ export const CoachingAcademyHub: React.FC<CoachingAcademyHubProps> = ({
             onClick={() => handleSyncCloud(true)}
             disabled={syncing}
             title="Sync players and assessments from Firebase Cloud"
-            className="min-h-[44px] px-3.5 py-2 bg-slate-50 hover:bg-slate-100 text-[#0B192C] border border-slate-200 hover:border-slate-300 rounded-xl text-xs font-bold transition flex items-center gap-1.5 disabled:opacity-50 cursor-pointer whitespace-nowrap"
+            className="min-h-[44px] px-3.5 py-2 bg-slate-50 hover:bg-slate-100 text-[#0D2B52] border border-slate-200 hover:border-slate-300 rounded-xl text-xs font-bold transition flex items-center gap-1.5 disabled:opacity-50 cursor-pointer whitespace-nowrap"
           >
             <RefreshCw size={14} className={syncing ? 'animate-spin' : ''} />
             <span>Sync Data</span>
@@ -209,7 +214,7 @@ export const CoachingAcademyHub: React.FC<CoachingAcademyHubProps> = ({
             type="button"
             onClick={() => setIsManagementExcelModalOpen(true)}
             title="Download Management Excel Report (.xlsx) for entire athlete cohort"
-            className="min-h-[44px] px-3.5 py-2 bg-white hover:bg-slate-50 text-[#0B192C] border border-slate-200 hover:border-slate-300 rounded-xl text-xs font-extrabold transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+            className="min-h-[44px] px-3.5 py-2 bg-white hover:bg-slate-50 text-[#0D2B52] border border-slate-200 hover:border-slate-300 rounded-xl text-xs font-extrabold transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
           >
             <FileSpreadsheet size={15} className="text-emerald-700" />
             <span>Management Excel</span>
@@ -218,7 +223,7 @@ export const CoachingAcademyHub: React.FC<CoachingAcademyHubProps> = ({
           <button
             type="button"
             onClick={() => setIsDatabaseModalOpen(true)}
-            className="min-h-[44px] px-4 py-2 bg-[#D4AF37] hover:bg-[#c5a02e] text-[#0B192C] border border-[#D4AF37] font-extrabold rounded-xl text-xs transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+            className="min-h-[44px] px-4 py-2 bg-[#D4A017] hover:bg-[#BE8E14] text-[#0D2B52] border border-[#D4A017] font-extrabold rounded-xl text-xs transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
           >
             <Database size={15} />
             <span>Academy Settings</span>
@@ -228,9 +233,9 @@ export const CoachingAcademyHub: React.FC<CoachingAcademyHubProps> = ({
             <button
               type="button"
               onClick={onSwitchToSchoolPe}
-              className="min-h-[44px] px-4 py-2 bg-[#0B192C] hover:bg-[#13294d] text-white rounded-xl text-xs font-extrabold transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+              className="min-h-[44px] px-4 py-2 bg-[#0D2B52] hover:bg-[#164077] text-white rounded-xl text-xs font-extrabold transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
             >
-              <School size={15} className="text-[#D4AF37]" />
+              <School size={15} className="text-[#D4A017]" />
               <span>School PE</span>
             </button>
           )}
@@ -243,13 +248,18 @@ export const CoachingAcademyHub: React.FC<CoachingAcademyHubProps> = ({
           <CoachingDashboard
             onNavigateTab={tab => setActiveTab(tab as CoachingSubTab)}
             onNewAssessment={handleStartAssessment}
-            onNewPlayer={() => setActiveTab('players')}
+            onNewPlayer={() => {
+              setOpenAddPlayerModal(true);
+              setActiveTab('players');
+            }}
             onViewReport={handleOpenReport}
           />
         )}
 
         {activeTab === 'players' && (
           <PlayerDirectory
+            autoOpenAdd={openAddPlayerModal}
+            onAutoOpenAddHandled={() => setOpenAddPlayerModal(false)}
             onNewAssessment={handleStartAssessment}
             onViewReport={handleOpenReport}
           />
@@ -284,6 +294,10 @@ export const CoachingAcademyHub: React.FC<CoachingAcademyHubProps> = ({
               setActiveTab('dashboard');
             }}
             onViewReport={handleOpenReport}
+            onAddAthlete={() => {
+              setOpenAddPlayerModal(true);
+              setActiveTab('players');
+            }}
           />
         )}
 

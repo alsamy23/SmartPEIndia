@@ -361,7 +361,7 @@ export const ParentReportModal: React.FC<ParentReportModalProps> = ({
     return `🏆 *${academyName.toUpperCase()} • ATHLETIC MERIT REPORT*
 (Co-Certified with SmartPE India Athletic Evaluation Framework)
 
-👤 *Athlete:* ${player.name} (${player.age} yrs, ${player.gender})
+👤 *Athlete:* ${player.name}${player.age > 0 ? ` (${player.age} yrs, ${player.gender})` : player.gender ? ` (${player.gender})` : ''}
 🏅 *Sport:* ${sportTemplate.name} • ${player.position}
 📅 *Assessment Cycle:* ${assessment.assessmentType} (${assessment.assessmentDate})
 ⭐ *Overall Score:* ${assessment.overallScore}/100 [${assessment.developmentLevel}]
@@ -755,7 +755,7 @@ ${assessment.nextGoals?.length ? `🚀 *Next 90-Day Goals:*\n${assessment.nextGo
                     <p className="text-[10px] font-black uppercase text-slate-400">Athlete</p>
                     <p className="text-sm font-black text-slate-900">{player.name}</p>
                     <p className="text-[11px] text-slate-500 font-medium">
-                      {player.gradeOrClass || 'Class Standard'} • DOB: {player.dob || `${2024 - player.age}-06-15`}
+                      {player.gradeOrClass || 'Class Standard'}{player.dob ? ` • DOB: ${player.dob}` : ''}
                     </p>
                   </div>
                   <div>
@@ -769,9 +769,11 @@ ${assessment.nextGoals?.length ? `🚀 *Next 90-Day Goals:*\n${assessment.nextGo
                       <span className={`text-[10px] font-black px-2 py-0.5 rounded-md border ${ageCategoryStyle.bg} ${ageCategoryStyle.text} ${ageCategoryStyle.border}`}>
                         {ageCategory}
                       </span>
-                      <span className="text-[11px] font-bold text-slate-700">
-                        {player.age} yrs
-                      </span>
+                      {player.age > 0 && (
+                        <span className="text-[11px] font-bold text-slate-700">
+                          {player.age} yrs
+                        </span>
+                      )}
                     </div>
                     <p className="text-[10px] text-slate-500 font-medium mt-0.5">{player.batchOrTeam || 'Academy Squad'}</p>
                   </div>

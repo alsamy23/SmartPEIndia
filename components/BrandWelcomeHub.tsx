@@ -114,7 +114,7 @@ export const BrandWelcomeHub: React.FC<BrandWelcomeHubProps> = ({
               <span>1-Year Free Access Active</span>
             </div>
             <h1 className="text-3xl md:text-5xl font-black tracking-tight leading-tight uppercase font-display">
-              Welcome to <span className="text-[#D4AF37]">SmartPE India</span>
+              Welcome to <span className="text-[#D4A017]">SmartPE India</span>
             </h1>
             <p className="text-slate-300 font-medium text-base md:text-lg leading-relaxed">
               Empowering Physical Education Teachers across India with AI Lesson Planning, Khelo India Assessments, CBSE Question Generators & Digital Sports Management.
@@ -242,7 +242,7 @@ export const BrandWelcomeHub: React.FC<BrandWelcomeHubProps> = ({
                     Official Brand Guidelines & Colors
                   </div>
                   <h2 className="text-3xl font-black font-display tracking-tight uppercase">SMARTPE INDIA</h2>
-                  <p className="text-[#D4AF37] font-bold text-sm tracking-wide mt-0.5">PLAN SMARTER. TEACH BETTER.</p>
+                  <p className="text-[#D4A017] font-bold text-sm tracking-wide mt-0.5">PLAN SMARTER. TEACH BETTER.</p>
                 </div>
                 <div className="flex items-center space-x-2">
                   <Logo size="lg" variant="light" />

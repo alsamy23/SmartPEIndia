@@ -62,19 +62,19 @@ export const PeAssessmentPage: React.FC<PeAssessmentPageProps> = ({
             e.preventDefault();
             onNavigate('dashboard');
           }}
-          className="hover:text-[#0A1931] transition-colors flex items-center gap-1 font-bold"
+          className="hover:text-[#0D2B52] transition-colors flex items-center gap-1 font-bold"
         >
           Home
         </a>
         <ChevronRight size={14} />
-        <span className="text-[#0A1931] font-bold">Physical Education Assessment &amp; Report Cards</span>
+        <span className="text-[#0D2B52] font-bold">Physical Education Assessment &amp; Report Cards</span>
       </nav>
 
       {/* Navy & Gold Hero Section */}
-      <header className="bg-[#0A1931] text-white rounded-2xl p-6 sm:p-8 lg:p-10 border-2 border-[#D4AF37] space-y-4">
-        <div className="inline-flex items-center gap-2 px-3 py-1 bg-white/10 border border-[#D4AF37]/50 rounded-full">
-          <ClipboardCheck size={14} className="text-[#D4AF37]" />
-          <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#D4AF37]">
+      <header className="bg-[#0D2B52] text-white rounded-2xl p-6 sm:p-8 lg:p-10 border-2 border-[#D4A017] space-y-4">
+        <div className="inline-flex items-center gap-2 px-3 py-1 bg-white/10 border border-[#D4A017]/50 rounded-full">
+          <ClipboardCheck size={14} className="text-[#D4A017]" />
+          <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#D4A017]">
             SmartPE India · PLAN SMARTER. TEACH BETTER.
           </span>
         </div>
@@ -93,10 +93,10 @@ export const PeAssessmentPage: React.FC<PeAssessmentPageProps> = ({
       {/* Assessment Modules Grid */}
       <section className="space-y-5">
         <div className="space-y-1">
-          <p className="text-xs font-extrabold uppercase tracking-wider text-[#0A1931]/70">
+          <p className="text-xs font-extrabold uppercase tracking-wider text-[#0D2B52]/70">
             ASSESSMENT CAPABILITIES
           </p>
-          <h2 className="text-xl sm:text-2xl font-black text-[#0A1931] font-display">
+          <h2 className="text-xl sm:text-2xl font-black text-[#0D2B52] font-display">
             Comprehensive CBSE PE Assessment in SmartPE India
           </h2>
         </div>
@@ -137,10 +137,10 @@ export const PeAssessmentPage: React.FC<PeAssessmentPageProps> = ({
             const Icon = card.icon;
             return (
               <div key={i} className="bg-white p-6 rounded-2xl border border-slate-200 space-y-3">
-                <div className="w-10 h-10 rounded-xl bg-[#0A1931] text-[#D4AF37] flex items-center justify-center">
+                <div className="w-10 h-10 rounded-xl bg-[#0D2B52] text-[#D4A017] flex items-center justify-center">
                   <Icon size={20} />
                 </div>
-                <h3 className="text-base font-black text-[#0A1931] font-display">{card.title}</h3>
+                <h3 className="text-base font-black text-[#0D2B52] font-display">{card.title}</h3>
                 <p className="text-xs text-slate-600 leading-relaxed">{card.desc}</p>
               </div>
             );

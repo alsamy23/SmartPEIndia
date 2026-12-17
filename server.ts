@@ -81,7 +81,7 @@ async function startServer() {
     console.log("Starting in production mode with SSR HTML...");
     const distPath = path.resolve(process.cwd(), "dist");
     const distTemplatePath = path.join(distPath, "index.html");
-    app.use(express.static(distPath, { index: false }));
+    app.use(express.static(distPath, { index: false, redirect: false }));
     app.get(/.*/, async (req, res, next) => {
       try {
         const rawTemplate = await fs.promises.readFile(distTemplatePath, "utf-8");

@@ -132,12 +132,12 @@ export const SportTemplates: React.FC = () => {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="bg-white border-2 border-[#0A1931] rounded-2xl p-6 sm:p-8 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="bg-white border-2 border-[#0D2B52] rounded-2xl p-6 sm:p-8 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <p className="text-[11px] font-black uppercase tracking-[0.16em] text-[#D4AF37] mb-1">
+          <p className="text-[11px] font-black uppercase tracking-[0.16em] text-[#D4A017] mb-1">
             Curriculum &amp; 40-Skill Libraries &middot; Standardized 1–5 Scale
           </p>
-          <h1 className="text-2xl sm:text-3xl font-black text-[#0A1931] tracking-tight font-display">
+          <h1 className="text-2xl sm:text-3xl font-black text-[#0D2B52] tracking-tight font-display">
             Sport Frameworks &amp; Skill Matrices
           </h1>
           <p className="text-xs text-slate-600 font-medium mt-1">
@@ -156,8 +156,8 @@ export const SportTemplates: React.FC = () => {
                 onClick={() => handleSelectSport(tmpl.id)}
                 className={`px-3.5 min-h-[44px] rounded-xl text-xs font-black uppercase tracking-wider transition border-2 flex items-center space-x-2 ${
                   isSelected
-                    ? 'bg-[#0A1931] text-white border-[#0A1931] shadow-sm'
-                    : 'bg-white text-[#0A1931] border-slate-300 hover:border-[#0A1931]'
+                    ? 'bg-[#0D2B52] text-white border-[#0D2B52] shadow-sm'
+                    : 'bg-white text-[#0D2B52] border-slate-300 hover:border-[#0D2B52]'
                 }`}
               >
                 <div className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: tmpl.color }} />
@@ -169,10 +169,10 @@ export const SportTemplates: React.FC = () => {
       </div>
 
       {/* Sport Overview Hero */}
-      <div className="bg-[#0A1931] text-white rounded-2xl p-6 sm:p-8 border-2 border-[#D4AF37] shadow-lg space-y-5">
+      <div className="bg-[#0D2B52] text-white rounded-2xl p-6 sm:p-8 border-2 border-[#D4A017] shadow-lg space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <p className="text-[11px] font-black uppercase tracking-[0.16em] text-[#D4AF37]">
+            <p className="text-[11px] font-black uppercase tracking-[0.16em] text-[#D4A017]">
               {currentTemplate.tagline}
             </p>
             <h2 className="text-2xl sm:text-3xl font-black tracking-tight mt-0.5">{currentTemplate.name}</h2>
@@ -186,7 +186,7 @@ export const SportTemplates: React.FC = () => {
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-3 border-t border-white/15 tabular-nums">
           <div className="bg-white/5 p-3 rounded-xl border border-white/10">
             <span className="text-[10px] font-bold text-slate-300 uppercase block">Technical Skills</span>
-            <span className="text-base font-black text-[#D4AF37]">{pillarCounts.technical} Criteria</span>
+            <span className="text-base font-black text-[#D4A017]">{pillarCounts.technical} Criteria</span>
           </div>
           <div className="bg-white/5 p-3 rounded-xl border border-white/10">
             <span className="text-[10px] font-bold text-slate-300 uppercase block">Tactical &amp; Game IQ</span>
@@ -208,7 +208,7 @@ export const SportTemplates: React.FC = () => {
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2.5">
             {currentTemplate.positions.map(pos => (
               <div key={pos.id} className="p-3 bg-white/5 rounded-xl border border-white/10">
-                <p className="text-xs font-black text-[#D4AF37]">{pos.name}</p>
+                <p className="text-xs font-black text-[#D4A017]">{pos.name}</p>
                 <p className="text-[11px] text-slate-300 leading-snug mt-1">{pos.description}</p>
               </div>
             ))}
@@ -217,13 +217,13 @@ export const SportTemplates: React.FC = () => {
       </div>
 
       {/* Head Sports Scientist Standardized Test Setup & Coach Guideline Generator */}
-      <div className="bg-white border-2 border-[#0A1931] rounded-2xl p-6 sm:p-8 shadow-sm space-y-5">
+      <div className="bg-white border-2 border-[#0D2B52] rounded-2xl p-6 sm:p-8 shadow-sm space-y-5">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200 pb-4">
           <div>
-            <p className="text-[11px] font-black uppercase tracking-[0.16em] text-[#D4AF37] mb-1">
+            <p className="text-[11px] font-black uppercase tracking-[0.16em] text-[#D4A017] mb-1">
               Sports Scientist Protocol Generator &middot; Under 3 Min School Ground Setup
             </p>
-            <h3 className="text-lg sm:text-xl font-black text-[#0A1931] tracking-tight">
+            <h3 className="text-lg sm:text-xl font-black text-[#0D2B52] tracking-tight">
               Standardized Test Setup &amp; Coach Guideline
             </h3>
             <p className="text-xs text-slate-600 font-medium mt-0.5">
@@ -235,7 +235,7 @@ export const SportTemplates: React.FC = () => {
             type="button"
             onClick={handleGenerateProtocol}
             disabled={isGeneratingProtocol}
-            className="px-5 min-h-[44px] bg-[#D4AF37] hover:bg-amber-400 text-[#0A1931] font-black rounded-xl text-xs uppercase tracking-wider shadow-sm flex items-center justify-center space-x-2 transition disabled:opacity-50 shrink-0"
+            className="px-5 min-h-[44px] bg-[#D4A017] hover:bg-amber-400 text-[#0D2B52] font-black rounded-xl text-xs uppercase tracking-wider shadow-sm flex items-center justify-center space-x-2 transition disabled:opacity-50 shrink-0"
           >
             <Sparkles className="w-4 h-4" />
             <span>{isGeneratingProtocol ? 'Building Protocol...' : 'Generate Ground Protocol'}</span>
@@ -254,7 +254,7 @@ export const SportTemplates: React.FC = () => {
               value={protocolSkillName}
               onChange={(e) => setProtocolSkillName(e.target.value)}
               placeholder="e.g. Slalom Dribble, Chest Pass, Wall Volley"
-              className="w-full bg-slate-50 border-2 border-slate-200 focus:border-[#0A1931] rounded-xl px-3 min-h-[44px] text-xs font-bold text-[#0A1931] outline-none"
+              className="w-full bg-slate-50 border-2 border-slate-200 focus:border-[#0D2B52] rounded-xl px-3 min-h-[44px] text-xs font-bold text-[#0D2B52] outline-none"
             />
             <datalist id="sport-skills-datalist">
               {currentTemplate.skills.slice(0, 20).map((sk) => (
@@ -273,7 +273,7 @@ export const SportTemplates: React.FC = () => {
               max={18}
               value={protocolAge}
               onChange={(e) => setProtocolAge(Math.max(6, Math.min(18, parseInt(e.target.value, 10) || 12)))}
-              className="w-full bg-slate-50 border-2 border-slate-200 focus:border-[#0A1931] rounded-xl px-3 min-h-[44px] text-xs font-bold text-[#0A1931] outline-none tabular-nums"
+              className="w-full bg-slate-50 border-2 border-slate-200 focus:border-[#0D2B52] rounded-xl px-3 min-h-[44px] text-xs font-bold text-[#0D2B52] outline-none tabular-nums"
             />
           </div>
 
@@ -284,7 +284,7 @@ export const SportTemplates: React.FC = () => {
             <select
               value={protocolStandard}
               onChange={(e) => setProtocolStandard(e.target.value as any)}
-              className="w-full bg-slate-50 border-2 border-slate-200 focus:border-[#0A1931] rounded-xl px-3 min-h-[44px] text-xs font-bold text-[#0A1931] outline-none"
+              className="w-full bg-slate-50 border-2 border-slate-200 focus:border-[#0D2B52] rounded-xl px-3 min-h-[44px] text-xs font-bold text-[#0D2B52] outline-none"
             >
               <option value="Auto-Select Best Standard">Auto-Select Best Standard</option>
               <option value="FIFA Grassroots/TDS">FIFA Grassroots / TDS</option>
@@ -298,14 +298,14 @@ export const SportTemplates: React.FC = () => {
 
         {/* Rendered Ground-Ready Guideline Card */}
         {generatedProtocol && (
-          <div className="bg-slate-50 border-2 border-[#0A1931] rounded-2xl p-5 space-y-4">
+          <div className="bg-slate-50 border-2 border-[#0D2B52] rounded-2xl p-5 space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 border-b border-slate-200 pb-3">
               <div>
                 <p className="text-[11px] font-black uppercase tracking-wider text-slate-600 tabular-nums">
                   {generatedProtocol.internationalStandardReference} &middot; Setup &le;{generatedProtocol.setupTimeMinutes} Min &middot; {generatedProtocol.scoringAndBenchmarks.ageBand}
                   {cachedOfflineIndicator ? ' · Cached Offline' : ''}
                 </p>
-                <h4 className="text-base sm:text-lg font-black text-[#0A1931] mt-1">
+                <h4 className="text-base sm:text-lg font-black text-[#0D2B52] mt-1">
                   {generatedProtocol.officialTestName}
                 </h4>
               </div>
@@ -313,7 +313,7 @@ export const SportTemplates: React.FC = () => {
               <button
                 type="button"
                 onClick={handleCopyProtocol}
-                className="px-3.5 min-h-[44px] bg-white hover:bg-slate-100 border-2 border-[#0A1931] rounded-xl text-xs font-black text-[#0A1931] flex items-center space-x-1.5 self-start shrink-0"
+                className="px-3.5 min-h-[44px] bg-white hover:bg-slate-100 border-2 border-[#0D2B52] rounded-xl text-xs font-black text-[#0D2B52] flex items-center space-x-1.5 self-start shrink-0"
               >
                 <Copy className="w-3.5 h-3.5" />
                 <span>Copy Card</span>
@@ -323,8 +323,8 @@ export const SportTemplates: React.FC = () => {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {/* Equipment & Ground Measurements */}
               <div className="bg-white p-4 rounded-xl border border-slate-200 space-y-2">
-                <h5 className="text-xs font-black uppercase tracking-wider text-[#0A1931] flex items-center gap-1.5">
-                  <Ruler className="w-4 h-4 text-[#0A1931]" />
+                <h5 className="text-xs font-black uppercase tracking-wider text-[#0D2B52] flex items-center gap-1.5">
+                  <Ruler className="w-4 h-4 text-[#0D2B52]" />
                   <span>Equipment &amp; Ground Measurements (m / ft)</span>
                 </h5>
                 <p className="text-xs text-slate-600 font-medium">{generatedProtocol.equipmentAndMeasurements.layoutSummary}</p>
@@ -340,8 +340,8 @@ export const SportTemplates: React.FC = () => {
 
               {/* Execution Rules & Fouls */}
               <div className="bg-white p-4 rounded-xl border border-slate-200 space-y-2">
-                <h5 className="text-xs font-black uppercase tracking-wider text-[#0A1931] flex items-center gap-1.5">
-                  <ClipboardList className="w-4 h-4 text-[#0A1931]" />
+                <h5 className="text-xs font-black uppercase tracking-wider text-[#0D2B52] flex items-center gap-1.5">
+                  <ClipboardList className="w-4 h-4 text-[#0D2B52]" />
                   <span>Execution Rules &amp; Fouls</span>
                 </h5>
                 <p className="text-xs text-slate-700"><strong>Warm-Up Trial:</strong> {generatedProtocol.executionRules.warmUpTrial}</p>
@@ -360,7 +360,7 @@ export const SportTemplates: React.FC = () => {
             {/* Scoring Formula & Age-Group Benchmark Ranges */}
             <div className="bg-white p-4 rounded-xl border border-slate-200 space-y-3">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                <h5 className="text-xs font-black uppercase tracking-wider text-[#0A1931]">
+                <h5 className="text-xs font-black uppercase tracking-wider text-[#0D2B52]">
                   Scoring Formula &amp; {generatedProtocol.scoringAndBenchmarks.ageBand} Benchmarks
                 </h5>
                 <span className="text-[11px] font-bold text-slate-500">
@@ -371,11 +371,11 @@ export const SportTemplates: React.FC = () => {
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 tabular-nums">
                 <div className="p-2.5 bg-slate-100 rounded-xl border border-slate-200">
                   <span className="text-[10px] font-black uppercase text-slate-500 block">Beginner</span>
-                  <span className="text-xs font-black text-[#0A1931]">{generatedProtocol.scoringAndBenchmarks.ranges.beginner}</span>
+                  <span className="text-xs font-black text-[#0D2B52]">{generatedProtocol.scoringAndBenchmarks.ranges.beginner}</span>
                 </div>
-                <div className="p-2.5 bg-[#FFF9E6] rounded-xl border border-[#D4AF37]">
-                  <span className="text-[10px] font-black uppercase text-[#0A1931] block">Developing</span>
-                  <span className="text-xs font-black text-[#0A1931]">{generatedProtocol.scoringAndBenchmarks.ranges.developing}</span>
+                <div className="p-2.5 bg-[#FFF9E6] rounded-xl border border-[#D4A017]">
+                  <span className="text-[10px] font-black uppercase text-[#0D2B52] block">Developing</span>
+                  <span className="text-xs font-black text-[#0D2B52]">{generatedProtocol.scoringAndBenchmarks.ranges.developing}</span>
                 </div>
                 <div className="p-2.5 bg-blue-50 rounded-xl border border-blue-200">
                   <span className="text-[10px] font-black uppercase text-blue-800 block">Proficient</span>
@@ -389,17 +389,17 @@ export const SportTemplates: React.FC = () => {
             </div>
 
             {/* 5-Minute Beginner Lead-Up Game */}
-            <div className="bg-[#FFF9E6] border border-[#D4AF37] rounded-xl p-4 space-y-2">
+            <div className="bg-[#FFF9E6] border border-[#D4A017] rounded-xl p-4 space-y-2">
               <div className="flex items-center justify-between gap-2">
-                <h5 className="text-xs font-black uppercase tracking-wider text-[#0A1931] flex items-center gap-1.5">
-                  <Gamepad2 className="w-4 h-4 text-[#0A1931]" />
+                <h5 className="text-xs font-black uppercase tracking-wider text-[#0D2B52] flex items-center gap-1.5">
+                  <Gamepad2 className="w-4 h-4 text-[#0D2B52]" />
                   <span>Beginner Lead-Up Game: {generatedProtocol.beginnerLeadUpGame.gameName}</span>
                 </h5>
-                <span className="text-[11px] font-black text-[#0A1931] tabular-nums">
+                <span className="text-[11px] font-black text-[#0D2B52] tabular-nums">
                   {generatedProtocol.beginnerLeadUpGame.durationMinutes} Mins
                 </span>
               </div>
-              <p className="text-xs font-bold text-[#0A1931]">{generatedProtocol.beginnerLeadUpGame.objective}</p>
+              <p className="text-xs font-bold text-[#0D2B52]">{generatedProtocol.beginnerLeadUpGame.objective}</p>
               <ul className="text-xs text-slate-700 space-y-1 list-disc list-inside">
                 {generatedProtocol.beginnerLeadUpGame.rules.map((r, i) => (
                   <li key={i}>{r}</li>
@@ -411,9 +411,9 @@ export const SportTemplates: React.FC = () => {
       </div>
 
       {/* Preset Syllabus Packages Overview */}
-      <div className="bg-[#FFF9E6] border-2 border-[#D4AF37] rounded-2xl p-6 shadow-sm space-y-4">
+      <div className="bg-[#FFF9E6] border-2 border-[#D4A017] rounded-2xl p-6 shadow-sm space-y-4">
         <div>
-          <h3 className="text-base font-black text-[#0A1931] uppercase tracking-tight">
+          <h3 className="text-base font-black text-[#0D2B52] uppercase tracking-tight">
             Flexible Skill Criteria Presets for Coaches
           </h3>
           <p className="text-xs text-slate-700 font-medium mt-0.5">
@@ -429,17 +429,17 @@ export const SportTemplates: React.FC = () => {
               onClick={() => setSelectedPresetFilter(preset.id as any)}
               className={`p-4 bg-white rounded-xl border-2 text-left transition ${
                 selectedPresetFilter === preset.id
-                  ? 'border-[#0A1931] ring-2 ring-[#D4AF37] shadow-sm'
-                  : 'border-slate-200 hover:border-[#0A1931]'
+                  ? 'border-[#0D2B52] ring-2 ring-[#D4A017] shadow-sm'
+                  : 'border-slate-200 hover:border-[#0D2B52]'
               }`}
             >
               <div className="flex items-center justify-between mb-1">
-                <span className="text-[10px] font-black uppercase tracking-wider text-[#D4AF37]">
+                <span className="text-[10px] font-black uppercase tracking-wider text-[#D4A017]">
                   {preset.badge}
                 </span>
-                {selectedPresetFilter === preset.id && <CheckCircle2 className="w-4 h-4 text-[#0A1931]" />}
+                {selectedPresetFilter === preset.id && <CheckCircle2 className="w-4 h-4 text-[#0D2B52]" />}
               </div>
-              <h4 className="text-xs font-black text-[#0A1931]">{preset.name}</h4>
+              <h4 className="text-xs font-black text-[#0D2B52]">{preset.name}</h4>
               <p className="text-[11px] text-slate-600 mt-1">{preset.description}</p>
             </button>
           ))}
@@ -447,10 +447,10 @@ export const SportTemplates: React.FC = () => {
       </div>
 
       {/* Skills Matrix Explorer */}
-      <div className="bg-white border-2 border-[#0A1931] rounded-2xl p-6 sm:p-8 shadow-sm space-y-6">
+      <div className="bg-white border-2 border-[#0D2B52] rounded-2xl p-6 sm:p-8 shadow-sm space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-slate-200 pb-4 gap-4">
           <div>
-            <h3 className="text-base font-black text-[#0A1931] uppercase tracking-tight tabular-nums">
+            <h3 className="text-base font-black text-[#0D2B52] uppercase tracking-tight tabular-nums">
               Skill Competencies &amp; Coaching Cues ({filteredSkills.length} of {currentTemplate.skills.length})
             </h3>
             <p className="text-xs text-slate-500 font-medium mt-0.5">
@@ -467,7 +467,7 @@ export const SportTemplates: React.FC = () => {
                 placeholder="Search skills..."
                 value={searchQuery}
                 onChange={e => setSearchQuery(e.target.value)}
-                className="bg-slate-50 border-2 border-slate-300 rounded-xl pl-8 pr-3 min-h-[40px] text-xs font-bold text-[#0A1931] focus:outline-none focus:border-[#0A1931] w-40 sm:w-48"
+                className="bg-slate-50 border-2 border-slate-300 rounded-xl pl-8 pr-3 min-h-[40px] text-xs font-bold text-[#0D2B52] focus:outline-none focus:border-[#0D2B52] w-40 sm:w-48"
               />
             </div>
 
@@ -480,7 +480,7 @@ export const SportTemplates: React.FC = () => {
                   onClick={() => setSelectedPillar(pill)}
                   className={`px-3 min-h-[40px] rounded-xl text-xs font-black uppercase tracking-wider transition ${
                     selectedPillar === pill
-                      ? 'bg-[#0A1931] text-white'
+                      ? 'bg-[#0D2B52] text-white'
                       : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
                   }`}
                 >
@@ -496,10 +496,10 @@ export const SportTemplates: React.FC = () => {
           {filteredSkills.map(skill => (
             <div
               key={skill.id}
-              className="p-4 bg-slate-50 border-2 border-slate-200 rounded-2xl space-y-2 hover:border-[#0A1931] transition"
+              className="p-4 bg-slate-50 border-2 border-slate-200 rounded-2xl space-y-2 hover:border-[#0D2B52] transition"
             >
               <div className="flex items-center justify-between text-[11px] font-black uppercase tracking-wider">
-                <span className="text-[#0A1931]">
+                <span className="text-[#0D2B52]">
                   {skill.category === 'gameBehaviour' ? 'Behaviour' : skill.category}
                   {skill.isCore ? ' · Core' : ''}
                 </span>
@@ -510,12 +510,12 @@ export const SportTemplates: React.FC = () => {
                 )}
               </div>
 
-              <h4 className="text-sm font-black text-[#0A1931]">{skill.name}</h4>
+              <h4 className="text-sm font-black text-[#0D2B52]">{skill.name}</h4>
               <p className="text-xs text-slate-600 font-medium leading-relaxed">{skill.description}</p>
 
               {skill.coachingCue && (
                 <div className="pt-2 border-t border-slate-200">
-                  <span className="text-xs text-[#0A1931] font-semibold bg-[#FFF9E6] px-2.5 py-1.5 rounded-lg block border border-[#D4AF37]/40">
+                  <span className="text-xs text-[#0D2B52] font-semibold bg-[#FFF9E6] px-2.5 py-1.5 rounded-lg block border border-[#D4A017]/40">
                     Coaching Cue: {skill.coachingCue}
                   </span>
                 </div>
@@ -527,19 +527,19 @@ export const SportTemplates: React.FC = () => {
         {/* Recommended Training Drills */}
         {currentTemplate.drills && currentTemplate.drills.length > 0 && (
           <div className="pt-6 border-t border-slate-200 space-y-4">
-            <h3 className="text-base font-black text-[#0A1931] uppercase tracking-tight">
+            <h3 className="text-base font-black text-[#0D2B52] uppercase tracking-tight">
               Recommended Training Drills &amp; Protocols
             </h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {currentTemplate.drills.map(drill => (
-                <div key={drill.id} className="p-4 bg-slate-50 border-2 border-[#0A1931] rounded-2xl space-y-2">
+                <div key={drill.id} className="p-4 bg-slate-50 border-2 border-[#0D2B52] rounded-2xl space-y-2">
                   <div className="flex items-center justify-between text-[11px] font-bold text-slate-600">
-                    <span className="uppercase font-black text-[#D4AF37]">Focus: {drill.skillName}</span>
+                    <span className="uppercase font-black text-[#D4A017]">Focus: {drill.skillName}</span>
                     <span>Intensity: <strong>{drill.intensity}</strong></span>
                   </div>
-                  <h4 className="text-xs font-black text-[#0A1931]">{drill.drillName}</h4>
+                  <h4 className="text-xs font-black text-[#0D2B52]">{drill.drillName}</h4>
                   <p className="text-xs text-slate-700 font-medium">{drill.description}</p>
-                  <p className="text-[11px] text-[#0A1931] font-bold">
+                  <p className="text-[11px] text-[#0D2B52] font-bold">
                     Frequency: {drill.recommendedFrequency}
                   </p>
                 </div>

@@ -30,9 +30,12 @@ export const ACADEMY_MENU_ITEMS: TopMenuLink[] = [
 ];
 
 export const FOOTER_QUICK_LINKS: TopMenuLink[] = [
-  { id: 'planner', label: 'Lesson Planner', href: '/lesson-planner' },
-  { id: 'khelo', label: 'Khelo India Calculator', href: '/khelo-india' },
-  { id: 'cbse-practical', label: 'Practical 30 Marks', href: '/cbse-practical' },
+  { id: 'cbse-class-12-pe-practical', label: 'CBSE Class 12 PE Practical', href: '/cbse-class-12-pe-practical' },
+  { id: 'khelo-india-fitness-test-calculator', label: 'Khelo India Calculator', href: '/khelo-india-fitness-test-calculator' },
+  { id: 'cbse-pe-lesson-planner', label: 'CBSE PE Lesson Planner', href: '/cbse-pe-lesson-planner' },
+  { id: 'cbse-pe-record-file', label: 'CBSE PE Record File', href: '/cbse-pe-record-file' },
+  { id: 'school-tournament-fixture-generator', label: 'Tournament Fixture Generator', href: '/school-tournament-fixture-generator' },
+  { id: 'coaching-academy', label: 'Coaching & Academy', href: '/coaching-academy' },
   { id: 'compliance', label: 'HPE + SEWA', href: '/compliance' },
   { id: 'principal-dashboard', label: 'Principal Dashboard', href: '/principal-dashboard' },
   { id: 'subscription-plans', label: 'Pricing', href: '/pricing' }
@@ -59,6 +62,7 @@ interface SiteTopNavProps {
   mode?: 'school' | 'academy';
   activeAcademyTab?: string;
   onNavigateAcademyTab?: (subTab: any) => void;
+  hideOnMobile?: boolean;
 }
 
 export const SiteTopNav: React.FC<SiteTopNavProps> = ({
@@ -66,7 +70,8 @@ export const SiteTopNav: React.FC<SiteTopNavProps> = ({
   onNavigate,
   mode = 'school',
   activeAcademyTab = 'dashboard',
-  onNavigateAcademyTab
+  onNavigateAcademyTab,
+  hideOnMobile = false
 }) => {
   const isAcademy = mode === 'academy';
   const menuItems = isAcademy ? ACADEMY_MENU_ITEMS : TOP_MENU_ITEMS;
@@ -84,7 +89,7 @@ export const SiteTopNav: React.FC<SiteTopNavProps> = ({
   return (
     <nav
       aria-label={isAcademy ? 'Coaching and Academy Navigation' : 'Primary Site Navigation'}
-      className="bg-[#0B192C] border-b-2 border-[#D4AF37] text-white print:hidden relative z-20"
+      className={`${hideOnMobile ? 'hidden lg:block' : ''} bg-[#0D2B52] border-b-2 border-[#D4A017] text-white print:hidden relative z-20`}
     >
       <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
         <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar py-2 pr-4 scroll-smooth">
@@ -97,8 +102,8 @@ export const SiteTopNav: React.FC<SiteTopNavProps> = ({
                 onClick={(e) => handleLinkClick(e, item.id)}
                 className={`min-h-[44px] px-3 py-2 rounded-lg text-xs sm:text-[13px] font-bold whitespace-nowrap transition-colors flex items-center shrink-0 border-b-2 ${
                   isActive
-                    ? 'bg-white text-[#0B192C] border-[#D4AF37]'
-                    : 'text-white/90 hover:text-[#D4AF37] border-transparent hover:bg-white/10'
+                    ? 'bg-white text-[#0D2B52] border-[#D4A017]'
+                    : 'text-white/90 hover:text-[#D4A017] border-transparent hover:bg-white/10'
                 }`}
               >
                 {item.label}
@@ -126,7 +131,7 @@ export const DualActionButtons: React.FC<DualActionButtonsProps> = ({ onNavigate
           e.preventDefault();
           onNavigate('planner');
         }}
-        className="min-h-[48px] px-6 py-3.5 bg-[#D4AF37] hover:bg-[#c5a02e] text-[#0B192C] font-extrabold text-sm rounded-xl border border-[#D4AF37] inline-flex items-center justify-center gap-2 transition-colors shadow-sm whitespace-nowrap"
+        className="min-h-[48px] px-6 py-3.5 bg-[#D4A017] hover:bg-[#BE8E14] text-[#0D2B52] font-extrabold text-sm rounded-xl border border-[#D4A017] inline-flex items-center justify-center gap-2 transition-colors shadow-sm whitespace-nowrap"
       >
         <Sparkles size={17} className="shrink-0" />
         <span>Try 1 Free Lesson Plan</span>
@@ -139,9 +144,9 @@ export const DualActionButtons: React.FC<DualActionButtonsProps> = ({ onNavigate
           e.preventDefault();
           openOfficialWhatsApp('Hello SmartPE India, I would like a Free 1-Term Pilot / CBSE PE walkthrough for our school.');
         }}
-        className="min-h-[48px] px-6 py-3.5 bg-white hover:bg-slate-50 text-[#0B192C] font-extrabold text-sm rounded-xl border border-slate-200 hover:border-slate-300 inline-flex items-center justify-center gap-2 transition-colors shadow-sm whitespace-nowrap"
+        className="min-h-[48px] px-6 py-3.5 bg-white hover:bg-slate-50 text-[#0D2B52] font-extrabold text-sm rounded-xl border border-slate-200 hover:border-slate-300 inline-flex items-center justify-center gap-2 transition-colors shadow-sm whitespace-nowrap"
       >
-        <MessageCircle size={17} className="shrink-0 text-[#0B192C]" />
+        <MessageCircle size={17} className="shrink-0 text-[#0D2B52]" />
         <span>WhatsApp Us</span>
       </a>
     </div>
@@ -160,14 +165,14 @@ export const SiteFooter: React.FC<SiteFooterProps> = ({ onNavigate }) => {
   };
 
   return (
-    <footer className="bg-[#0B192C] text-white border-t-4 border-[#D4AF37] mt-12 print:hidden">
+    <footer className="bg-[#0D2B52] text-white border-t-4 border-[#D4A017] mt-12 print:hidden">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-5">
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-b border-white/15 pb-5">
           <div>
             <p className="text-base sm:text-lg font-black tracking-tight text-white">
               SmartPE India - Plan Smarter. Teach Better.
             </p>
-            <p className="text-sm font-semibold text-[#D4AF37] mt-0.5">
+            <p className="text-sm font-semibold text-[#D4A017] mt-0.5">
               Your Digital PE Department
             </p>
           </div>
@@ -179,7 +184,7 @@ export const SiteFooter: React.FC<SiteFooterProps> = ({ onNavigate }) => {
               e.preventDefault();
               openOfficialWhatsApp();
             }}
-            className="min-h-[44px] px-5 py-2.5 bg-[#D4AF37] hover:bg-[#c5a02e] text-[#0A1931] font-extrabold text-sm rounded-xl inline-flex items-center justify-center gap-2 transition-colors self-start md:self-auto"
+            className="min-h-[44px] px-5 py-2.5 bg-[#D4A017] hover:bg-[#BE8E14] text-[#0D2B52] font-extrabold text-sm rounded-xl inline-flex items-center justify-center gap-2 transition-colors self-start md:self-auto"
           >
             <MessageCircle size={17} />
             <span>Contact: WhatsApp Us</span>
@@ -187,13 +192,13 @@ export const SiteFooter: React.FC<SiteFooterProps> = ({ onNavigate }) => {
         </div>
 
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-xs sm:text-sm">
-          <span className="font-bold text-[#D4AF37]">Quick Links:</span>
+          <span className="font-bold text-[#D4A017]">Quick Links:</span>
           {FOOTER_QUICK_LINKS.map((link, idx) => (
             <React.Fragment key={link.id}>
               <a
                 href={link.href}
                 onClick={(e) => handleLinkClick(e, link.id)}
-                className="text-white/90 hover:text-[#D4AF37] underline-offset-4 hover:underline font-medium py-1"
+                className="text-white/90 hover:text-[#D4A017] underline-offset-4 hover:underline font-medium py-1"
               >
                 {link.label}
               </a>
@@ -214,7 +219,7 @@ export const SiteFooter: React.FC<SiteFooterProps> = ({ onNavigate }) => {
             </p>
           </div>
           <p className="text-[11px] text-slate-300/90 leading-relaxed">
-            SmartPE India is an independent platform built by a PE teacher. It is aligned with CBSE and Khelo India guidelines. It is not owned, endorsed, or officially approved by CBSE, SAI, or Khelo India.
+            SmartPE India is an independent platform built by a PE teacher. It is aligned with CBSE and Khelo India guidelines. It is not owned, endorsed, or approved by CBSE, SAI, or Khelo India.
           </p>
         </div>
       </div>

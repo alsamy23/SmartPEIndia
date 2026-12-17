@@ -1050,14 +1050,14 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
   return (
     <div className="space-y-8 pb-16 print:bg-white print:p-0 print:space-y-4">
       {(!auth.currentUser || isSampleCohortActive || effectiveStudents.length === 0) && (
-        <div className="bg-white border-2 border-[#0A1931] rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 print:hidden">
+        <div className="bg-white border-2 border-[#0D2B52] rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 print:hidden">
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2">
-              <p className="text-xs font-black uppercase tracking-wider text-[#0A1931]">
+              <p className="text-xs font-black uppercase tracking-wider text-[#0D2B52]">
                 {isSampleCohortActive ? 'Sample Class Preview Active' : 'Inspection Preview Mode · SmartPE India'}
               </p>
               {(isSampleCohortActive || isUsingDefaultHodCounts || isUsingStarterEvents) && (
-                <span className="px-2 py-0.5 bg-amber-100 text-[#0A1931] border border-amber-400 rounded text-[10px] font-black uppercase tracking-wider">
+                <span className="px-2 py-0.5 bg-amber-100 text-[#0D2B52] border border-amber-400 rounded text-[10px] font-black uppercase tracking-wider">
                   SAMPLE DATA
                 </span>
               )}
@@ -1075,7 +1075,7 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
               <button
                 type="button"
                 onClick={() => setIsSampleClassLoaded(false)}
-                className="min-h-[42px] px-4 py-2 bg-slate-100 hover:bg-slate-200 text-[#0A1931] border border-slate-300 font-extrabold text-xs uppercase tracking-wider rounded-xl cursor-pointer transition-colors"
+                className="min-h-[42px] px-4 py-2 bg-slate-100 hover:bg-slate-200 text-[#0D2B52] border border-slate-300 font-extrabold text-xs uppercase tracking-wider rounded-xl cursor-pointer transition-colors"
               >
                 Clear Sample Class
               </button>
@@ -1083,7 +1083,7 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
               <button
                 type="button"
                 onClick={() => setIsSampleClassLoaded(true)}
-                className="min-h-[42px] px-4 py-2 bg-[#D4AF37] hover:bg-[#c5a02e] text-[#0A1931] border border-[#0A1931] font-extrabold text-xs uppercase tracking-wider rounded-xl cursor-pointer transition-colors"
+                className="min-h-[42px] px-4 py-2 bg-[#D4A017] hover:bg-[#BE8E14] text-[#0D2B52] border border-[#0D2B52] font-extrabold text-xs uppercase tracking-wider rounded-xl cursor-pointer transition-colors"
               >
                 + Load Sample Class
               </button>
@@ -1092,7 +1092,7 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
               <button
                 type="button"
                 onClick={onOpenAuth}
-                className="min-h-[42px] px-4 py-2 bg-[#0A1931] hover:bg-[#13294d] text-white font-extrabold text-xs uppercase tracking-wider rounded-xl shrink-0 cursor-pointer transition-colors"
+                className="min-h-[42px] px-4 py-2 bg-[#0D2B52] hover:bg-[#164077] text-white font-extrabold text-xs uppercase tracking-wider rounded-xl shrink-0 cursor-pointer transition-colors"
               >
                 Sign In to Sync Live School Data
               </button>
@@ -1102,25 +1102,25 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
       )}
 
       {/* Institutional Branding Header */}
-      <header className="bg-[#0A1931] text-white border-2 border-[#D4AF37] rounded-2xl p-6 md:p-8 relative overflow-hidden print:border-2 print:rounded-none print:shadow-none print:bg-slate-900">
+      <header className="bg-[#0D2B52] text-white border-2 border-[#D4A017] rounded-2xl p-6 md:p-8 relative overflow-hidden print:border-2 print:rounded-none print:shadow-none print:bg-slate-900">
         <div className="relative z-10 flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
           <div className="flex items-start md:items-center gap-4">
             {displaySchoolLogo ? (
               <img 
                 src={displaySchoolLogo} 
                 alt="School Logo" 
-                className="w-16 h-16 md:w-20 md:h-20 rounded-2xl bg-white p-1 border-2 border-[#D4AF37] object-contain shadow-lg"
+                className="w-16 h-16 md:w-20 md:h-20 rounded-2xl bg-white p-1 border-2 border-[#D4A017] object-contain shadow-lg"
                 referrerPolicy="no-referrer"
               />
             ) : (
-              <div className="w-16 h-16 md:w-20 md:h-20 rounded-2xl bg-[#D4AF37] border-2 border-white/20 flex items-center justify-center text-[#0A1931] font-black text-2xl shadow-lg flex-shrink-0">
+              <div className="w-16 h-16 md:w-20 md:h-20 rounded-2xl bg-[#D4A017] border-2 border-white/20 flex items-center justify-center text-[#0D2B52] font-black text-2xl shadow-lg flex-shrink-0">
                 <SchoolIcon size={32} />
               </div>
             )}
 
             <div className="space-y-1.5">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="px-2.5 py-0.5 bg-[#D4AF37] text-[#0A1931] font-black text-[10px] uppercase rounded-full tracking-wider">
+                <span className="px-2.5 py-0.5 bg-[#D4A017] text-[#0D2B52] font-black text-[10px] uppercase rounded-full tracking-wider">
                   {displaySchoolName}
                 </span>
                 <span className="px-2.5 py-0.5 bg-white/10 text-white font-black text-[10px] uppercase rounded-full tracking-wider">
@@ -1142,7 +1142,7 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
               <p className="text-xs md:text-sm text-slate-300 font-semibold flex flex-wrap items-center gap-x-3 gap-y-1">
                 <span>{displayAffiliation}</span>
                 <span>&bull;</span>
-                <span className="text-[#D4AF37]">Head of Physical Education &amp; Sports Oversight</span>
+                <span className="text-[#D4A017]">Head of Physical Education &amp; Sports Oversight</span>
                 <span>&bull;</span>
                 <span className="text-slate-300">{displayPrincipalName}</span>
               </p>
@@ -1665,7 +1665,7 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
             </span>
             <div className="flex flex-wrap justify-end gap-1">
               {isUsingDefaultHodCounts && (
-                <span className="px-2 py-0.5 bg-amber-100 text-[#0A1931] border border-amber-400 text-[9px] font-black uppercase rounded-md">
+                <span className="px-2 py-0.5 bg-amber-100 text-[#0D2B52] border border-amber-400 text-[9px] font-black uppercase rounded-md">
                   SAMPLE DATA
                 </span>
               )}
@@ -1680,7 +1680,7 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
                 <button
                   type="button"
                   onClick={() => onNavigate?.('planner')}
-                  className="px-3 py-1.5 bg-[#0A1931] text-white rounded-lg text-[10px] font-black uppercase tracking-wider"
+                  className="px-3 py-1.5 bg-[#0D2B52] text-white rounded-lg text-[10px] font-black uppercase tracking-wider"
                 >
                   Make your first plan
                 </button>
@@ -1704,7 +1704,7 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
             </span>
             <div className="flex flex-wrap justify-end gap-1">
               {isSampleCohortActive && (
-                <span className="px-2 py-0.5 bg-amber-100 text-[#0A1931] border border-amber-400 text-[9px] font-black uppercase rounded-md">
+                <span className="px-2 py-0.5 bg-amber-100 text-[#0D2B52] border border-amber-400 text-[9px] font-black uppercase rounded-md">
                   SAMPLE DATA
                 </span>
               )}
@@ -1719,7 +1719,7 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
                 <button
                   type="button"
                   onClick={() => setIsSampleClassLoaded(true)}
-                  className="px-3 py-1.5 bg-[#0A1931] hover:bg-[#13294d] text-white rounded-lg text-[10px] font-black uppercase tracking-wider cursor-pointer"
+                  className="px-3 py-1.5 bg-[#0D2B52] hover:bg-[#164077] text-white rounded-lg text-[10px] font-black uppercase tracking-wider cursor-pointer"
                 >
                   + Load Sample Class
                 </button>
@@ -1747,7 +1747,7 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
             </span>
             <div className="flex flex-wrap justify-end gap-1">
               {isSampleCohortActive && (
-                <span className="px-2 py-0.5 bg-amber-100 text-[#0A1931] border border-amber-400 text-[9px] font-black uppercase rounded-md">
+                <span className="px-2 py-0.5 bg-amber-100 text-[#0D2B52] border border-amber-400 text-[9px] font-black uppercase rounded-md">
                   SAMPLE DATA
                 </span>
               )}
@@ -1762,7 +1762,7 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
                 <button
                   type="button"
                   onClick={() => setIsSampleClassLoaded(true)}
-                  className="px-3 py-1.5 bg-[#0A1931] hover:bg-[#13294d] text-white rounded-lg text-[10px] font-black uppercase tracking-wider cursor-pointer"
+                  className="px-3 py-1.5 bg-[#0D2B52] hover:bg-[#164077] text-white rounded-lg text-[10px] font-black uppercase tracking-wider cursor-pointer"
                 >
                   + Load Sample Class
                 </button>
@@ -1786,7 +1786,7 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
             </span>
             <div className="flex flex-wrap justify-end gap-1">
               {isSampleCohortActive && (
-                <span className="px-2 py-0.5 bg-amber-100 text-[#0A1931] border border-amber-400 text-[9px] font-black uppercase rounded-md">
+                <span className="px-2 py-0.5 bg-amber-100 text-[#0D2B52] border border-amber-400 text-[9px] font-black uppercase rounded-md">
                   SAMPLE DATA
                 </span>
               )}
@@ -1801,7 +1801,7 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
                 <button
                   type="button"
                   onClick={() => setIsSampleClassLoaded(true)}
-                  className="px-3 py-1.5 bg-[#0A1931] hover:bg-[#13294d] text-white rounded-lg text-[10px] font-black uppercase tracking-wider cursor-pointer"
+                  className="px-3 py-1.5 bg-[#0D2B52] hover:bg-[#164077] text-white rounded-lg text-[10px] font-black uppercase tracking-wider cursor-pointer"
                 >
                   + Load Sample Class
                 </button>
@@ -1913,21 +1913,21 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
         {/* Class-Wise Expandable Table */}
         {classWiseBreakdown.length === 0 ? (
           <div className="p-8 sm:p-10 text-center border border-dashed border-slate-300 rounded-2xl space-y-4">
-            <p className="text-sm font-black text-[#0A1931]">
+            <p className="text-sm font-black text-[#0D2B52]">
               No plans yet. Make your first plan
             </p>
             <div className="flex flex-wrap items-center justify-center gap-3">
               <button
                 type="button"
                 onClick={() => onNavigate?.('planner')}
-                className="min-h-[42px] px-4 py-2 bg-[#D4AF37] hover:bg-[#c5a02e] text-[#0A1931] border border-[#0A1931] rounded-xl text-xs font-black uppercase tracking-wider cursor-pointer"
+                className="min-h-[42px] px-4 py-2 bg-[#D4A017] hover:bg-[#BE8E14] text-[#0D2B52] border border-[#0D2B52] rounded-xl text-xs font-black uppercase tracking-wider cursor-pointer"
               >
                 Make your first plan
               </button>
               <button
                 type="button"
                 onClick={() => setIsSampleClassLoaded(true)}
-                className="min-h-[42px] px-4 py-2 bg-[#0A1931] hover:bg-[#13294d] text-white rounded-xl text-xs font-black uppercase tracking-wider cursor-pointer"
+                className="min-h-[42px] px-4 py-2 bg-[#0D2B52] hover:bg-[#164077] text-white rounded-xl text-xs font-black uppercase tracking-wider cursor-pointer"
               >
                 + Load Sample Class
               </button>
@@ -2137,13 +2137,13 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
                 <tr>
                   <td colSpan={8} className="py-8 text-center">
                     <div className="space-y-3">
-                      <p className="text-sm font-black text-[#0A1931]">
+                      <p className="text-sm font-black text-[#0D2B52]">
                         No plans yet. Make your first plan
                       </p>
                       <button
                         type="button"
                         onClick={() => setIsSampleClassLoaded(true)}
-                        className="px-4 py-2 bg-[#0A1931] hover:bg-[#13294d] text-white rounded-xl text-xs font-black uppercase tracking-wider cursor-pointer"
+                        className="px-4 py-2 bg-[#0D2B52] hover:bg-[#164077] text-white rounded-xl text-xs font-black uppercase tracking-wider cursor-pointer"
                       >
                         + Load Sample Class
                       </button>
@@ -2266,7 +2266,7 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
               <div className="flex flex-wrap items-center gap-2">
                 <h3 className="text-xl font-black text-slate-900 uppercase">Fitness Improvement Evidence</h3>
                 {isSampleCohortActive && (
-                  <span className="px-2 py-0.5 bg-amber-100 text-[#0A1931] border border-amber-400 text-[10px] font-black uppercase rounded">
+                  <span className="px-2 py-0.5 bg-amber-100 text-[#0D2B52] border border-amber-400 text-[10px] font-black uppercase rounded">
                     SAMPLE DATA
                   </span>
                 )}
@@ -2280,19 +2280,19 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
 
           {!hasFitnessChartData ? (
             <div className="p-8 text-center border border-dashed border-slate-300 rounded-2xl space-y-4 my-4">
-              <p className="text-sm font-black text-[#0A1931]">No plans yet. Make your first plan</p>
+              <p className="text-sm font-black text-[#0D2B52]">No plans yet. Make your first plan</p>
               <div className="flex flex-wrap items-center justify-center gap-3">
                 <button
                   type="button"
                   onClick={() => onNavigate?.('planner')}
-                  className="min-h-[42px] px-4 py-2 bg-[#D4AF37] hover:bg-[#c5a02e] text-[#0A1931] border border-[#0A1931] rounded-xl text-xs font-black uppercase tracking-wider cursor-pointer"
+                  className="min-h-[42px] px-4 py-2 bg-[#D4A017] hover:bg-[#BE8E14] text-[#0D2B52] border border-[#0D2B52] rounded-xl text-xs font-black uppercase tracking-wider cursor-pointer"
                 >
                   Make your first plan
                 </button>
                 <button
                   type="button"
                   onClick={() => setIsSampleClassLoaded(true)}
-                  className="min-h-[42px] px-4 py-2 bg-[#0A1931] hover:bg-[#13294d] text-white rounded-xl text-xs font-black uppercase tracking-wider cursor-pointer"
+                  className="min-h-[42px] px-4 py-2 bg-[#0D2B52] hover:bg-[#164077] text-white rounded-xl text-xs font-black uppercase tracking-wider cursor-pointer"
                 >
                   + Load Sample Class
                 </button>
@@ -2367,7 +2367,7 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
               <div className="flex flex-wrap items-center gap-2">
                 <h3 className="text-xl font-black text-slate-900 uppercase">Weekly Participation Trends</h3>
                 {isSampleCohortActive && (
-                  <span className="px-2 py-0.5 bg-amber-100 text-[#0A1931] border border-amber-400 text-[10px] font-black uppercase rounded">
+                  <span className="px-2 py-0.5 bg-amber-100 text-[#0D2B52] border border-amber-400 text-[10px] font-black uppercase rounded">
                     SAMPLE DATA
                   </span>
                 )}
@@ -2379,11 +2379,11 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
 
           {!hasParticipationChartData ? (
             <div className="p-8 text-center border border-dashed border-slate-300 rounded-2xl space-y-4 my-4">
-              <p className="text-sm font-black text-[#0A1931]">No plans yet. Make your first plan</p>
+              <p className="text-sm font-black text-[#0D2B52]">No plans yet. Make your first plan</p>
               <button
                 type="button"
                 onClick={() => setIsSampleClassLoaded(true)}
-                className="min-h-[42px] px-4 py-2 bg-[#0A1931] hover:bg-[#13294d] text-white rounded-xl text-xs font-black uppercase tracking-wider cursor-pointer"
+                className="min-h-[42px] px-4 py-2 bg-[#0D2B52] hover:bg-[#164077] text-white rounded-xl text-xs font-black uppercase tracking-wider cursor-pointer"
               >
                 + Load Sample Class
               </button>
@@ -2434,7 +2434,7 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
                 School Calendar & Sports Events
               </h3>
               {isUsingStarterEvents && (
-                <span className="px-2 py-0.5 bg-amber-100 text-[#0A1931] border border-amber-400 text-[10px] font-black uppercase rounded">
+                <span className="px-2 py-0.5 bg-amber-100 text-[#0D2B52] border border-amber-400 text-[10px] font-black uppercase rounded">
                   SAMPLE DATA
                 </span>
               )}

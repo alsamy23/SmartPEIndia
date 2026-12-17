@@ -9,8 +9,9 @@ import {
   Layers,
   MessageCircle,
   Wrench,
-  GraduationCap,
-  ClipboardList
+  FileCheck2,
+  Trophy,
+  Users
 } from 'lucide-react';
 import { openOfficialWhatsApp } from './SiteNavigation.tsx';
 
@@ -20,47 +21,64 @@ interface DashboardProps {
   onTestConnection?: () => Promise<void>;
   isTesting?: boolean;
   onNavigate?: (tab: any) => void;
+  mobileBelowHeroSearch?: React.ReactNode;
 }
 
 const QUICK_TOOLS_CARDS = [
   {
-    id: 'planner',
-    href: '/lesson-planner',
-    title: 'CBSE Lesson Planner',
-    line: 'Make a PE plan in 60s',
-    buttonText: 'Open Planner',
-    icon: Sparkles
+    id: 'cbse-class-12-pe-practical',
+    href: '/cbse-class-12-pe-practical',
+    title: 'CBSE Class 12 PE Practical',
+    line: '30-mark format & award sheet',
+    buttonText: 'Open Practical',
+    icon: ClipboardCheck
   },
   {
-    id: 'khelo',
-    href: '/khelo-india',
-    title: 'Khelo India Calculator',
-    line: 'BMI, 50m & 600m percentiles',
+    id: 'khelo-india-fitness-test-calculator',
+    href: '/khelo-india-fitness-test-calculator',
+    title: 'Khelo India Fitness Calculator',
+    line: 'BMI, 50m & 600m test norms',
     buttonText: 'Open Calculator',
     icon: Activity
   },
   {
-    id: 'theory',
-    href: '/theory',
-    title: 'CBSE Theory & Notes',
-    line: 'Class 11–12 units & study guide',
-    buttonText: 'Open Notes',
-    icon: GraduationCap
+    id: 'cbse-pe-lesson-planner',
+    href: '/cbse-pe-lesson-planner',
+    title: 'CBSE PE Lesson Planner',
+    line: 'Make a PE plan in 60 seconds',
+    buttonText: 'Open Planner',
+    icon: Sparkles
   },
   {
-    id: 'testpaper',
-    href: '/testpaper',
-    title: 'Question Paper Maker',
-    line: '2026–27 Code 048 exam format',
-    buttonText: 'Open Maker',
-    icon: ClipboardList
+    id: 'cbse-pe-record-file',
+    href: '/cbse-pe-record-file',
+    title: 'CBSE PE Record File',
+    line: 'Practical file & viva checklist',
+    buttonText: 'Open Checklist',
+    icon: FileCheck2
+  },
+  {
+    id: 'school-tournament-fixture-generator',
+    href: '/school-tournament-fixture-generator',
+    title: 'Tournament Fixture Maker',
+    line: 'Knockout & league brackets',
+    buttonText: 'Open Generator',
+    icon: Trophy
+  },
+  {
+    id: 'coaching-academy',
+    href: '/coaching-academy',
+    title: 'Coaching & Academy',
+    line: 'Player profiles & skill tracking',
+    buttonText: 'Open Academy',
+    icon: Users
   }
 ];
 
 const DEPARTMENT_CARDS = [
   {
-    id: 'cbse-practical',
-    href: '/cbse-practical',
+    id: 'cbse-class-12-pe-practical',
+    href: '/cbse-class-12-pe-practical',
     title: 'Class 11-12 Practical 30 Marks',
     line: 'Full format + Free Award Sheet',
     buttonText: 'Open Guide',
@@ -92,7 +110,7 @@ const DEPARTMENT_CARDS = [
   }
 ];
 
-const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
+const Dashboard: React.FC<DashboardProps> = ({ onNavigate, mobileBelowHeroSearch }) => {
   const handleNavigate = (tabId: string) => {
     onNavigate?.(tabId);
   };
@@ -104,11 +122,12 @@ const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
   };
 
   return (
-    <div className="space-y-7 sm:space-y-10 pb-6 sm:pb-4">
+    <div className="space-y-6 sm:space-y-10 pb-8 sm:pb-4">
       {/* Top Brand Strip + Short Clear Hero */}
-      <section className="bg-[#0B192C] text-white rounded-2xl p-4 sm:p-10 lg:p-12 border-2 border-[#D4AF37] space-y-5 sm:space-y-6 shadow-sm">
+      <div className="space-y-2.5 sm:space-y-3">
+      <section className="bg-[#0D2B52] text-white rounded-2xl p-4 sm:p-10 lg:p-12 border-2 border-[#D4A017] space-y-5 sm:space-y-6 shadow-sm">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 border-b border-white/15 pb-3.5 sm:pb-4">
-          <p className="text-xs font-extrabold uppercase tracking-wider text-[#D4AF37]">
+          <p className="text-xs font-extrabold uppercase tracking-wider text-[#D4A017]">
             FOR CBSE SCHOOLS IN INDIA
           </p>
           <p className="text-xs text-slate-200">
@@ -121,7 +140,7 @@ const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
             SmartPE India
           </h1>
 
-          <p className="text-xs sm:text-base font-extrabold uppercase tracking-widest text-[#D4AF37]">
+          <p className="text-xs sm:text-base font-extrabold uppercase tracking-widest text-[#D4A017]">
             PLAN SMARTER. TEACH BETTER.
           </p>
 
@@ -141,29 +160,40 @@ const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
                   'Hello SmartPE India, I would like a Free 1-Term Pilot / CBSE PE walkthrough for our school.'
                 )
               }
-              className="min-h-[46px] sm:min-h-[48px] px-2 sm:px-5 py-3 bg-[#D4AF37] hover:bg-[#c5a02e] text-[#0B192C] font-extrabold text-[11px] sm:text-sm rounded-xl inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-colors shadow-sm cursor-pointer min-w-0"
+              className="min-h-[46px] sm:min-h-[48px] px-2 min-[360px]:px-3 sm:px-5 py-3 bg-[#D4A017] hover:bg-[#BE8E14] text-[#0D2B52] font-extrabold text-[11.5px] min-[360px]:text-xs sm:text-sm rounded-xl inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-colors shadow-sm cursor-pointer min-w-0"
             >
               <MessageCircle size={15} className="shrink-0" />
-              <span className="truncate">Contact on WhatsApp</span>
+              <span className="whitespace-nowrap">WhatsApp Us</span>
             </button>
 
             <a
               href="/tools"
               onClick={(e) => handleLinkClick(e, 'tools')}
-              className="min-h-[46px] sm:min-h-[48px] px-2 sm:px-5 py-3 bg-white hover:bg-slate-50 text-[#0B192C] font-extrabold text-[11px] sm:text-sm rounded-xl border border-slate-200 hover:border-slate-300 inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-colors shadow-sm min-w-0"
+              className="min-h-[46px] sm:min-h-[48px] px-2 min-[360px]:px-3 sm:px-5 py-3 bg-white hover:bg-slate-50 text-[#0D2B52] font-extrabold text-[11.5px] min-[360px]:text-xs sm:text-sm rounded-xl border border-slate-200 hover:border-slate-300 inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-colors shadow-sm min-w-0"
             >
-              <Wrench size={15} className="shrink-0 text-[#0B192C]" />
-              <span className="truncate">Explore Tools</span>
+              <Wrench size={15} className="shrink-0 text-[#0D2B52]" />
+              <span className="whitespace-nowrap">Explore Tools</span>
             </a>
           </div>
         </div>
       </section>
 
-      {/* 2x2 Quick Tools Grid (Uniform Height) */}
+      <p className="lg:hidden text-xs font-medium text-slate-600 px-1 leading-snug">
+        Built by a PE teacher. Independent platform for CBSE PE and fitness tests.
+      </p>
+
+      {mobileBelowHeroSearch && (
+        <div className="lg:hidden pt-1 relative z-20 isolate">
+          {mobileBelowHeroSearch}
+        </div>
+      )}
+      </div>
+
+      {/* 6-Card Quick Tools Grid (Uniform Height) */}
       <section id="quick-tools" aria-label="Quick Tools" className="space-y-3.5 sm:space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-1.5">
           <div>
-            <h2 className="text-lg sm:text-2xl font-black text-[#0B192C] font-display">
+            <h2 className="text-lg sm:text-2xl font-black text-[#0D2B52] font-display">
               Quick Tools
             </h2>
             <p className="text-xs sm:text-sm text-slate-600">
@@ -172,20 +202,26 @@ const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-3 sm:gap-5 items-stretch">
+        <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-5 items-stretch">
           {QUICK_TOOLS_CARDS.map((card) => {
             const Icon = card.icon;
             return (
               <article
                 key={card.id}
-                className="min-w-0 h-full bg-white border border-slate-200 hover:border-[#D4AF37] rounded-2xl p-3 sm:p-5 flex flex-col justify-between gap-3.5 sm:gap-5 shadow-sm hover:shadow-md transition-all"
+                className="min-w-0 h-full bg-white border border-slate-200 hover:border-[#D4A017] rounded-2xl p-3 sm:p-5 flex flex-col justify-between gap-3.5 sm:gap-5 shadow-sm hover:shadow-md transition-all"
               >
                 <div className="space-y-2 min-w-0">
-                  <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl bg-[#0B192C] text-[#D4AF37] flex items-center justify-center shrink-0">
+                  <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl bg-[#0D2B52] text-[#D4A017] flex items-center justify-center shrink-0">
                     <Icon size={19} className="sm:w-[22px] sm:h-[22px]" />
                   </div>
-                  <h3 className="text-[11.5px] sm:text-base lg:text-lg font-black text-[#0B192C] font-display leading-snug tracking-[-0.02em] sm:tracking-tight truncate">
-                    {card.title}
+                  <h3 className="text-[12px] sm:text-base lg:text-lg font-black text-[#0D2B52] font-display leading-snug tracking-[-0.015em] sm:tracking-tight line-clamp-2">
+                    <a
+                      href={card.href}
+                      onClick={(e) => handleLinkClick(e, card.id)}
+                      className="hover:underline focus:outline-none"
+                    >
+                      {card.title}
+                    </a>
                   </h3>
                   <p className="text-[11px] sm:text-sm font-medium text-slate-600 leading-snug">
                     {card.line}
@@ -195,10 +231,10 @@ const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
                 <a
                   href={card.href}
                   onClick={(e) => handleLinkClick(e, card.id)}
-                  className="min-h-[44px] sm:min-h-[46px] px-2.5 sm:px-4 py-2.5 bg-[#0B192C] hover:bg-[#13294d] text-white font-extrabold text-xs sm:text-sm rounded-xl inline-flex items-center justify-between gap-1.5 transition-colors"
+                  className="min-h-[44px] sm:min-h-[46px] px-2.5 sm:px-4 py-2.5 bg-[#0D2B52] hover:bg-[#164077] text-white font-extrabold text-xs sm:text-sm rounded-xl inline-flex items-center justify-between gap-1.5 transition-colors"
                 >
                   <span className="truncate">{card.buttonText}</span>
-                  <ArrowRight size={15} className="text-[#D4AF37] shrink-0" />
+                  <ArrowRight size={15} className="text-[#D4A017] shrink-0" />
                 </a>
               </article>
             );
@@ -209,7 +245,7 @@ const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
       {/* Department & Compliance Modules */}
       <section aria-label="Department and Compliance Modules" className="space-y-3.5 sm:space-y-4">
         <div>
-          <h2 className="text-lg sm:text-2xl font-black text-[#0B192C] font-display">
+          <h2 className="text-lg sm:text-2xl font-black text-[#0D2B52] font-display">
             Everything Your School PE Department Needs
           </h2>
           <p className="text-xs sm:text-sm text-slate-600">
@@ -223,13 +259,13 @@ const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
             return (
               <article
                 key={card.id}
-                className="h-full bg-white border border-slate-200 hover:border-[#D4AF37] rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-4 shadow-sm hover:shadow-md transition-all"
+                className="h-full bg-white border border-slate-200 hover:border-[#D4A017] rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-4 shadow-sm hover:shadow-md transition-all"
               >
                 <div className="space-y-2">
-                  <div className="w-10 h-10 rounded-xl bg-[#0B192C] text-[#D4AF37] flex items-center justify-center shrink-0">
+                  <div className="w-10 h-10 rounded-xl bg-[#0D2B52] text-[#D4A017] flex items-center justify-center shrink-0">
                     <Icon size={20} />
                   </div>
-                  <h3 className="text-base sm:text-lg font-black text-[#0B192C] font-display leading-snug">
+                  <h3 className="text-base sm:text-lg font-black text-[#0D2B52] font-display leading-snug">
                     {card.title}
                   </h3>
                   <p className="text-xs sm:text-sm font-medium text-slate-600 leading-snug">
@@ -240,10 +276,10 @@ const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
                 <a
                   href={card.href}
                   onClick={(e) => handleLinkClick(e, card.id)}
-                  className="min-h-[44px] px-4 py-2.5 bg-slate-50 hover:bg-slate-100 text-[#0B192C] border border-slate-200 hover:border-slate-300 font-extrabold text-xs sm:text-sm rounded-xl inline-flex items-center justify-between gap-2 transition-colors"
+                  className="min-h-[44px] px-4 py-2.5 bg-slate-50 hover:bg-slate-100 text-[#0D2B52] border border-slate-200 hover:border-slate-300 font-extrabold text-xs sm:text-sm rounded-xl inline-flex items-center justify-between gap-2 transition-colors"
                 >
                   <span className="whitespace-nowrap">{card.buttonText}</span>
-                  <ArrowRight size={16} className="text-[#0B192C] shrink-0" />
+                  <ArrowRight size={16} className="text-[#0D2B52] shrink-0" />
                 </a>
               </article>
             );
@@ -258,10 +294,10 @@ const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
       >
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
           <div className="lg:col-span-8 space-y-3">
-            <p className="text-xs font-extrabold uppercase tracking-wider text-[#D4AF37] bg-[#0B192C] inline-block px-3 py-1 rounded">
+            <p className="text-xs font-extrabold uppercase tracking-wider text-[#D4A017] bg-[#0D2B52] inline-block px-3 py-1 rounded">
               Trusted by CBSE PE Educators Across India
             </p>
-            <h2 className="text-xl sm:text-3xl font-black text-[#0B192C] font-display">
+            <h2 className="text-xl sm:text-3xl font-black text-[#0D2B52] font-display">
               Built by L Samy, PE Teacher, 15+ years, Founder and Physical Education Lead
             </h2>
             <p className="text-sm sm:text-base text-slate-700 leading-relaxed">
@@ -270,7 +306,7 @@ const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
           </div>
 
           <div className="lg:col-span-4 bg-slate-50 border border-slate-200 rounded-xl p-5 space-y-3">
-            <h3 className="text-sm font-black text-[#0B192C] uppercase tracking-wide">
+            <h3 className="text-sm font-black text-[#0D2B52] uppercase tracking-wide">
               Why CBSE Schools Choose SmartPE India
             </h3>
             <ul className="space-y-2 text-sm text-slate-700">

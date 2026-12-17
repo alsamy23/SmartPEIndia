@@ -1,4 +1,10 @@
 import { storageService } from './storageService';
+import {
+  isLegacyDemoAssessment,
+  isLegacyDemoCoachProfile,
+  isLegacyDemoPlayer,
+  purgeLegacyAcademyDemoStorage
+} from '../utils/academyDemoPurge';
 
 export type CoachProgramType = 'school_team' | 'after_school_academy' | 'sports_club' | 'individual_coach';
 export type AgeBracket = 'U-8' | 'U-10' | 'U-12' | 'U-14' | 'U-16' | 'U-18';
@@ -887,78 +893,23 @@ export interface CoachProfile {
 
 const DEFAULT_COACH_PROFILE: CoachProfile = {
   id: 'coach_default',
-  coachName: 'Coach Suresh Nair',
-  programName: 'Pinnacle Sports Coaching Academy & After-School Club',
+  coachName: 'Academy Coach',
+  programName: 'SmartPE Sports Academy',
   programType: 'after_school_academy',
   primarySport: 'football',
-  city: 'Bengaluru / Mumbai',
-  licenseOrExperience: 'AFC B-License & Senior PE Lead'
+  city: '',
+  licenseOrExperience: ''
 };
-
-const SAMPLE_ATHLETES: AthleteProfile[] = [
-  {
-    id: 'ath_101',
-    name: 'Aarav Sharma',
-    age: 13,
-    gender: 'Male',
-    sport: 'football',
-    programType: 'after_school_academy',
-    squadOrBatch: 'U-14 Development Squad',
-    jerseyNo: '10',
-    guardianName: 'Rajesh Sharma',
-    guardianContact: '+91 98765 43210',
-    joiningDate: '2025-06-15',
-    notes: 'Natural left foot, strong vision, working on sprint agility.'
-  },
-  {
-    id: 'ath_102',
-    name: 'Diya Patel',
-    age: 12,
-    gender: 'Female',
-    sport: 'football',
-    programType: 'school_team',
-    squadOrBatch: 'Girls Sub-Junior Team',
-    jerseyNo: '7',
-    guardianName: 'Meera Patel',
-    guardianContact: '+91 98111 22334',
-    joiningDate: '2025-08-01',
-    notes: 'Exceptional ball control and dribbling pace.'
-  },
-  {
-    id: 'ath_103',
-    name: 'Rohan Deshmukh',
-    age: 15,
-    gender: 'Male',
-    sport: 'basketball',
-    programType: 'sports_club',
-    squadOrBatch: 'U-16 Varsity Tigers',
-    jerseyNo: '23',
-    guardianName: 'Sunil Deshmukh',
-    guardianContact: '+91 97654 32109',
-    joiningDate: '2025-04-10',
-    notes: 'Point guard with high court vision and solid perimeter shot.'
-  },
-  {
-    id: 'ath_104',
-    name: 'Ananya Reddy',
-    age: 11,
-    gender: 'Female',
-    sport: 'cricket',
-    programType: 'individual_coach',
-    squadOrBatch: 'U-12 Elite Academy',
-    jerseyNo: '18',
-    guardianName: 'Venkatesh Reddy',
-    guardianContact: '+91 99887 76655',
-    joiningDate: '2025-07-20',
-    notes: 'Top order opening batter with classic front foot technique.'
-  }
-];
 
 export const sportsCoachingService = {
   getCoachProfile: (): CoachProfile => {
+    purgeLegacyAcademyDemoStorage();
     try {
       const stored = localStorage.getItem(COACH_PROFILE_STORAGE_KEY);
-      if (stored) return JSON.parse(stored);
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        if (!isLegacyDemoCoachProfile(parsed)) return parsed;
+      }
     } catch (e) {
       console.error('Failed to load coach profile', e);
     }
@@ -974,25 +925,33 @@ export const sportsCoachingService = {
   },
 
   getAllAthletes: (): AthleteProfile[] => {
+    purgeLegacyAcademyDemoStorage();
     try {
       const stored = localStorage.getItem(ATHLETES_STORAGE_KEY);
       if (stored !== null) {
         const parsed = JSON.parse(stored);
-        if (Array.isArray(parsed)) return parsed;
+        if (Array.isArray(parsed)) {
+          return parsed.filter((a) => !isLegacyDemoPlayer(a, false));
+        }
       }
     } catch (e) {
       console.error('Failed to load athletes', e);
     }
-    // Seed initial samples only if storage has never been initialized
-    localStorage.setItem(ATHLETES_STORAGE_KEY, JSON.stringify(SAMPLE_ATHLETES));
-    return SAMPLE_ATHLETES;
+    return [];
   },
 
   clearDummyAthletes: (): number => {
-    const dummyIds = new Set(SAMPLE_ATHLETES.map(a => a.id));
-    const list = sportsCoachingService.getAllAthletes().filter(a => !dummyIds.has(a.id));
-    localStorage.setItem(ATHLETES_STORAGE_KEY, JSON.stringify(list));
-    return dummyIds.size;
+    let before = 0;
+    try {
+      const stored = localStorage.getItem(ATHLETES_STORAGE_KEY);
+      const parsed = stored ? JSON.parse(stored) : [];
+      before = Array.isArray(parsed) ? parsed.length : 0;
+    } catch {
+      before = 0;
+    }
+    purgeLegacyAcademyDemoStorage({ forceNamePurge: true });
+    const afterList = sportsCoachingService.getAllAthletes();
+    return Math.max(0, before - afterList.length);
   },
 
   saveAthlete: (athlete: Omit<AthleteProfile, 'id'> & { id?: string }): AthleteProfile => {
@@ -1020,9 +979,15 @@ export const sportsCoachingService = {
   },
 
   getAllAssessments: (): AssessmentRecord[] => {
+    purgeLegacyAcademyDemoStorage();
     try {
       const stored = localStorage.getItem(ASSESSMENTS_STORAGE_KEY);
-      if (stored) return JSON.parse(stored);
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        if (Array.isArray(parsed)) {
+          return parsed.filter((a) => !isLegacyDemoAssessment(a, undefined, false));
+        }
+      }
     } catch (e) {
       console.error('Failed to load assessments', e);
     }

@@ -201,7 +201,7 @@ const FitnessDashboard: React.FC<FitnessDashboardProps> = ({ onNavigate, onSelec
             <button
               type="button"
               onClick={() => setShowSampleClass(prev => !prev)}
-              className="px-5 py-3 bg-[#0A1931] text-white border-2 border-slate-900 rounded-2xl font-black text-xs uppercase tracking-widest hover:bg-[#13294B] transition-all"
+              className="px-5 py-3 bg-[#0D2B52] text-white border-2 border-slate-900 rounded-2xl font-black text-xs uppercase tracking-widest hover:bg-[#13294B] transition-all"
             >
               {isSampleActive ? 'Clear Sample Class' : '+ Load Sample Class'}
             </button>
@@ -331,7 +331,7 @@ const FitnessDashboard: React.FC<FitnessDashboardProps> = ({ onNavigate, onSelec
                       <button
                         type="button"
                         onClick={() => setShowSampleClass(true)}
-                        className="px-6 py-3 bg-[#0A1931] text-white rounded-2xl font-black text-xs uppercase tracking-widest hover:bg-[#13294B] transition-all"
+                        className="px-6 py-3 bg-[#0D2B52] text-white rounded-2xl font-black text-xs uppercase tracking-widest hover:bg-[#13294B] transition-all"
                       >
                         + Load Sample Class
                       </button>

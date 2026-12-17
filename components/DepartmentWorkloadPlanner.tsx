@@ -1122,7 +1122,7 @@ Generate exactly ${totalPeriodsActive > 0 ? totalPeriodsActive : 3} period struc
                 <button
                   type="button"
                   onClick={() => handleLoadSampleClass()}
-                  className="flex items-center space-x-2 px-4 py-3 bg-[#0A1931] text-white rounded-xl text-xs font-black uppercase tracking-widest hover:bg-[#13294B] transition-colors shadow-md"
+                  className="flex items-center space-x-2 px-4 py-3 bg-[#0D2B52] text-white rounded-xl text-xs font-black uppercase tracking-widest hover:bg-[#13294B] transition-colors shadow-md"
                 >
                   <span>+ Load Sample Class</span>
                 </button>
@@ -1337,7 +1337,7 @@ Generate exactly ${totalPeriodsActive > 0 ? totalPeriodsActive : 3} period struc
                               <button
                                 type="button"
                                 onClick={() => handleLoadSampleClass(w.id)}
-                                className="px-2.5 py-1 bg-[#0A1931] text-white rounded-lg text-[9px] font-black uppercase tracking-wider"
+                                className="px-2.5 py-1 bg-[#0D2B52] text-white rounded-lg text-[9px] font-black uppercase tracking-wider"
                               >
                                 + Load Sample Class
                               </button>
@@ -1779,7 +1779,7 @@ Generate exactly ${totalPeriodsActive > 0 ? totalPeriodsActive : 3} period struc
                     <button
                       type="button"
                       onClick={() => handleLoadSampleClass()}
-                      className="px-4 py-2 bg-[#0A1931] text-white hover:bg-[#13294B] rounded-xl text-[10px] font-black uppercase tracking-wider transition-colors"
+                      className="px-4 py-2 bg-[#0D2B52] text-white hover:bg-[#13294B] rounded-xl text-[10px] font-black uppercase tracking-wider transition-colors"
                     >
                       + Load Sample Class
                     </button>

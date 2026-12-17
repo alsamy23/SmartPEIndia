@@ -119,81 +119,23 @@ export const CoachingReportsView: React.FC<CoachingReportsViewProps> = ({
     });
   };
 
-  // Preview or generate a quick sample merit report for any chosen sport category
+  // Preview an existing real athlete report for the selected sport (never fabricate demo data)
   const handlePreviewSportSample = (targetSport: string) => {
-    const sportKey = (targetSport === 'all' ? 'football' : targetSport) as CoachingSportId;
-    const existing = assessments.find(a => a.sport === sportKey);
+    if (assessments.length === 0) return;
+    const sportKey = targetSport === 'all' ? null : (targetSport as CoachingSportId);
+    const sorted = [...assessments].sort(
+      (a, b) => new Date(b.assessmentDate).getTime() - new Date(a.assessmentDate).getTime()
+    );
+    const existing = sportKey ? sorted.find(a => a.sport === sportKey) : sorted[0];
 
-    if (existing) {
-      const p = players.find(player => player.id === existing.playerId) || createPlayerFromAssessment(existing);
-      onViewReport(p, existing);
+    if (!existing) {
+      const sportName = sportKey ? (SPORT_TEMPLATES[sportKey]?.name || sportKey) : 'this sport';
+      showToast(`No assessments recorded yet for ${sportName}.`, 'info');
       return;
     }
 
-    const tmpl = SPORT_TEMPLATES[sportKey] || SPORT_TEMPLATES.football;
-    const sampleRatings: Record<string, number> = {};
-    tmpl.skills.forEach((s, idx) => {
-      sampleRatings[s.id] = idx % 2 === 0 ? 4 : 5;
-    });
-
-    const sampleAssessment: PlayerAssessmentRecord = {
-      id: `sample-${sportKey}-${Date.now()}`,
-      playerId: `player-sample-${sportKey}`,
-      playerName: `Cadet ${tmpl.name} Exemplar`,
-      sport: sportKey,
-      position: tmpl.positions[0]?.name || 'Athlete',
-      assessmentType: '3-Month Review',
-      assessmentDate: new Date().toISOString().split('T')[0],
-      coachName: 'Coach Vikram Roy',
-      skillRatings: sampleRatings,
-      skillObservations: {},
-      skillTargets: {},
-      includedPositionSkills: [],
-      domainScores: {
-        technical: 86,
-        tactical: 82,
-        physical: 88,
-        gameBehaviour: 92
-      },
-      overallScore: 87,
-      developmentLevel: 'Proficient',
-      strengths: [
-        'Exceptional footwork and body balance',
-        'Consistently quick decision making under defensive pressure',
-        'Outstanding coachability and sportsmanship'
-      ],
-      developmentPriorities: [
-        'Fine-tune transition recovery speed during high-intensity phases',
-        'Maintain tactical communication across full match duration'
-      ],
-      coachObservation: `Exemplary performance demonstrating high technical mastery and match composure in ${tmpl.name}. Candidate qualifies for High Merit distinction.`,
-      coachRecommendation: 'Continue 30-minute individual technical drills 3 times a week.',
-      nextGoals: [],
-      nextAssessmentDate: new Date().toISOString().split('T')[0],
-      createdAt: new Date().toISOString()
-    };
-
-    const samplePlayer: PlayerProfileData = {
-      id: `player-sample-${sportKey}`,
-      name: `Cadet ${tmpl.name} Exemplar`,
-      dob: '2012-05-15',
-      age: 12,
-      gender: 'Male',
-      sport: sportKey,
-      position: tmpl.positions[0]?.name || 'Athlete',
-      batchOrTeam: `${tmpl.name} Junior Academy`,
-      coachName: 'Coach Vikram Roy',
-      joiningDate: '2023-01-10',
-      parentName: 'Ramesh Sharma',
-      parentContact: '+91 98765 43210',
-      dominantSide: 'Right',
-      previousExperience: '2 years school academy training',
-      playerGoals: 'Reach state division squad',
-      createdAt: new Date().toISOString(),
-      active: true
-    };
-
-    onViewReport(samplePlayer, sampleAssessment);
+    const p = players.find(player => player.id === existing.playerId) || createPlayerFromAssessment(existing);
+    onViewReport(p, existing);
   };
 
   const handleInstantExcelDownload = () => {
@@ -210,21 +152,21 @@ export const CoachingReportsView: React.FC<CoachingReportsViewProps> = ({
     if (s.includes('Significant Improvement')) return 'bg-purple-50 text-purple-900 border-purple-200';
     if (s.includes('Improving') || (s.includes('IN PROGRESS') && !s.includes('NOT PROGRESSING'))) return 'bg-emerald-50 text-emerald-900 border-emerald-200';
     if (s.includes('Stable') || s.includes('STABLE')) return 'bg-blue-50 text-blue-900 border-blue-200';
-    if (s.includes('Needs Attention') || s.includes('NOT PROGRESSING')) return 'bg-[#FFF9E6] text-[#0A1931] border-[#D4AF37]';
+    if (s.includes('Needs Attention') || s.includes('NOT PROGRESSING')) return 'bg-[#FFF9E6] text-[#0D2B52] border-[#D4A017]';
     if (s.includes('Declining')) return 'bg-rose-50 text-rose-900 border-rose-200';
-    if (s.includes('Initial Assessment') || s.includes('INITIAL ASSESSMENT')) return 'bg-slate-100 text-[#0A1931] border-slate-300';
+    if (s.includes('Initial Assessment') || s.includes('INITIAL ASSESSMENT')) return 'bg-slate-100 text-[#0D2B52] border-slate-300';
     return 'bg-slate-100 text-slate-600 border-slate-200';
   };
 
   return (
     <div className="space-y-6">
       {/* Header Banner */}
-      <div className="bg-white border-2 border-[#0A1931] rounded-2xl p-6 sm:p-8 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="bg-white border-2 border-[#0D2B52] rounded-2xl p-6 sm:p-8 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <p className="text-[11px] font-black uppercase tracking-[0.16em] text-[#D4AF37] mb-1 tabular-nums">
+          <p className="text-[11px] font-black uppercase tracking-[0.16em] text-[#D4A017] mb-1 tabular-nums">
             Student Progress &amp; Merit Archive &middot; {players.length} Students &middot; {assessments.length} Reviews
           </p>
-          <h1 className="text-2xl sm:text-3xl font-black text-[#0A1931] tracking-tight font-display">
+          <h1 className="text-2xl sm:text-3xl font-black text-[#0D2B52] tracking-tight font-display">
             Student-by-Student Progress Reports
           </h1>
           <p className="text-xs text-slate-600 font-medium mt-1">
@@ -235,18 +177,19 @@ export const CoachingReportsView: React.FC<CoachingReportsViewProps> = ({
         <div className="flex flex-wrap items-center gap-2.5">
           <button
             type="button"
+            disabled={players.length === 0}
             onClick={handleInstantExcelDownload}
-            className="px-4 min-h-[44px] bg-[#0A1931] hover:bg-[#13294B] text-white font-black rounded-xl text-xs uppercase tracking-wider transition shadow-sm flex items-center justify-center space-x-2"
-            title="Download primary Student_Progress_Report Excel workbook"
+            className="px-4 min-h-[44px] bg-[#0D2B52] hover:bg-[#13294B] disabled:bg-slate-400 disabled:cursor-not-allowed text-white font-black rounded-xl text-xs uppercase tracking-wider transition shadow-sm flex items-center justify-center space-x-2"
+            title={players.length === 0 ? 'Add at least one athlete to export Excel' : 'Download primary Student_Progress_Report Excel workbook'}
           >
-            <FileSpreadsheet size={16} className="text-[#D4AF37]" />
+            <FileSpreadsheet size={16} className="text-[#D4A017]" />
             <span>Export Excel (.xlsx)</span>
           </button>
 
           <button
             type="button"
             onClick={() => setIsExcelModalOpen(true)}
-            className="px-3.5 min-h-[44px] bg-white hover:bg-slate-100 text-[#0A1931] border-2 border-[#0A1931] font-black rounded-xl text-xs uppercase tracking-wider transition flex items-center justify-center space-x-1.5"
+            className="px-3.5 min-h-[44px] bg-white hover:bg-slate-100 text-[#0D2B52] border-2 border-[#0D2B52] font-black rounded-xl text-xs uppercase tracking-wider transition flex items-center justify-center space-x-1.5"
             title="Configure report title, session, and management options"
           >
             <SlidersHorizontal size={15} />
@@ -256,7 +199,7 @@ export const CoachingReportsView: React.FC<CoachingReportsViewProps> = ({
           <button
             type="button"
             onClick={() => onNewAssessment()}
-            className="px-4 min-h-[44px] bg-[#D4AF37] hover:bg-amber-400 text-[#0A1931] font-black rounded-xl text-xs uppercase tracking-wider transition shadow-sm flex items-center justify-center space-x-2"
+            className="px-4 min-h-[44px] bg-[#D4A017] hover:bg-amber-400 text-[#0D2B52] font-black rounded-xl text-xs uppercase tracking-wider transition shadow-sm flex items-center justify-center space-x-2"
           >
             <FileText size={16} />
             <span>Conduct Test</span>
@@ -272,11 +215,11 @@ export const CoachingReportsView: React.FC<CoachingReportsViewProps> = ({
             onClick={() => setActiveReportTab('progress')}
             className={`px-4 min-h-[44px] rounded-xl text-xs font-black uppercase tracking-wider transition flex items-center gap-2 border-2 tabular-nums ${
               activeReportTab === 'progress'
-                ? 'bg-[#0A1931] text-white border-[#0A1931]'
-                : 'bg-white text-[#0A1931] hover:bg-slate-50 border-slate-300'
+                ? 'bg-[#0D2B52] text-white border-[#0D2B52]'
+                : 'bg-white text-[#0D2B52] hover:bg-slate-50 border-slate-300'
             }`}
           >
-            <TrendingUp size={15} className={activeReportTab === 'progress' ? 'text-[#D4AF37]' : 'text-[#0A1931]'} />
+            <TrendingUp size={15} className={activeReportTab === 'progress' ? 'text-[#D4A017]' : 'text-[#0D2B52]'} />
             <span>Student Progress ({players.length})</span>
           </button>
 
@@ -285,11 +228,11 @@ export const CoachingReportsView: React.FC<CoachingReportsViewProps> = ({
             onClick={() => setActiveReportTab('merit')}
             className={`px-4 min-h-[44px] rounded-xl text-xs font-black uppercase tracking-wider transition flex items-center gap-2 border-2 tabular-nums ${
               activeReportTab === 'merit'
-                ? 'bg-[#0A1931] text-white border-[#0A1931]'
-                : 'bg-white text-[#0A1931] hover:bg-slate-50 border-slate-300'
+                ? 'bg-[#0D2B52] text-white border-[#0D2B52]'
+                : 'bg-white text-[#0D2B52] hover:bg-slate-50 border-slate-300'
             }`}
           >
-            <Award size={15} className={activeReportTab === 'merit' ? 'text-[#D4AF37]' : 'text-[#0A1931]'} />
+            <Award size={15} className={activeReportTab === 'merit' ? 'text-[#D4A017]' : 'text-[#0D2B52]'} />
             <span>Merit Cards &amp; Archive ({assessments.length})</span>
           </button>
         </div>
@@ -304,33 +247,33 @@ export const CoachingReportsView: React.FC<CoachingReportsViewProps> = ({
         <div className="space-y-5">
           {/* Dynamic Cohort Progress Summary Block */}
           <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3 tabular-nums">
-            <div className="p-3.5 bg-white rounded-2xl border-2 border-[#0A1931] shadow-sm text-center">
+            <div className="p-3.5 bg-white rounded-2xl border-2 border-[#0D2B52] shadow-sm text-center">
               <span className="text-[10px] font-black uppercase text-slate-500 block">Total Students</span>
-              <span className="text-xl font-black text-[#0A1931] block mt-0.5">{progressSummary.totalStudents}</span>
+              <span className="text-xl font-black text-[#0D2B52] block mt-0.5">{progressSummary.totalStudents}</span>
               <span className="text-[10px] text-slate-400 font-bold">Enrolled Cohort</span>
             </div>
 
-            <div className="p-3.5 bg-white rounded-2xl border-2 border-[#0A1931] shadow-sm text-center">
+            <div className="p-3.5 bg-white rounded-2xl border-2 border-[#0D2B52] shadow-sm text-center">
               <span className="text-[10px] font-black uppercase text-slate-500 block">Assessed</span>
               <span className="text-xl font-black text-emerald-700 block mt-0.5">{progressSummary.assessedCount}</span>
               <span className="text-[10px] text-slate-500 font-bold">Evaluated</span>
             </div>
 
-            <div className="p-3.5 bg-white rounded-2xl border-2 border-[#0A1931] shadow-sm text-center">
+            <div className="p-3.5 bg-white rounded-2xl border-2 border-[#0D2B52] shadow-sm text-center">
               <span className="text-[10px] font-black uppercase text-slate-500 block">Pending</span>
               <span className="text-xl font-black text-amber-700 block mt-0.5">{progressSummary.pendingCount}</span>
               <span className="text-[10px] text-slate-500 font-bold">Needs Baseline</span>
             </div>
 
-            <div className="p-3.5 bg-white rounded-2xl border-2 border-[#0A1931] shadow-sm text-center">
+            <div className="p-3.5 bg-white rounded-2xl border-2 border-[#0D2B52] shadow-sm text-center">
               <span className="text-[10px] font-black uppercase text-slate-500 block">Completion</span>
-              <span className="text-xl font-black text-[#0A1931] block mt-0.5">{progressSummary.completionRate}%</span>
+              <span className="text-xl font-black text-[#0D2B52] block mt-0.5">{progressSummary.completionRate}%</span>
               <span className="text-[10px] text-slate-500 font-bold">Roster Assessed</span>
             </div>
 
-            <div className="p-3.5 bg-white rounded-2xl border-2 border-[#0A1931] shadow-sm text-center">
+            <div className="p-3.5 bg-white rounded-2xl border-2 border-[#0D2B52] shadow-sm text-center">
               <span className="text-[10px] font-black uppercase text-slate-500 block">Avg Score</span>
-              <span className="text-xl font-black text-[#0A1931] block mt-0.5">
+              <span className="text-xl font-black text-[#0D2B52] block mt-0.5">
                 {progressSummary.averageScore > 0 ? `${progressSummary.averageScore}/100` : '—'}
               </span>
               <span className="text-[10px] text-slate-400 font-bold">Cohort Mean</span>
@@ -342,9 +285,9 @@ export const CoachingReportsView: React.FC<CoachingReportsViewProps> = ({
               <span className="text-[10px] text-emerald-600 font-bold">Growth Delta</span>
             </div>
 
-            <div className="p-3.5 bg-[#FFF9E6] rounded-2xl border-2 border-[#D4AF37] shadow-sm text-center">
-              <span className="text-[10px] font-black uppercase text-[#0A1931] block">Needs Focus</span>
-              <span className="text-xl font-black text-[#0A1931] block mt-0.5">{progressSummary.needsAttentionCount}</span>
+            <div className="p-3.5 bg-[#FFF9E6] rounded-2xl border-2 border-[#D4A017] shadow-sm text-center">
+              <span className="text-[10px] font-black uppercase text-[#0D2B52] block">Needs Focus</span>
+              <span className="text-xl font-black text-[#0D2B52] block mt-0.5">{progressSummary.needsAttentionCount}</span>
               <span className="text-[10px] text-slate-600 font-bold">Priority Drills</span>
             </div>
           </div>
@@ -359,7 +302,7 @@ export const CoachingReportsView: React.FC<CoachingReportsViewProps> = ({
                   value={searchQuery}
                   onChange={e => setSearchQuery(e.target.value)}
                   placeholder="Search student by name, roll ID, position, or squad..."
-                  className="w-full bg-white border-2 border-[#0A1931] rounded-xl pl-10 pr-4 min-h-[44px] text-xs font-bold text-[#0A1931] placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#D4AF37]"
+                  className="w-full bg-white border-2 border-[#0D2B52] rounded-xl pl-10 pr-4 min-h-[44px] text-xs font-bold text-[#0D2B52] placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#D4A017]"
                 />
               </div>
 
@@ -368,7 +311,7 @@ export const CoachingReportsView: React.FC<CoachingReportsViewProps> = ({
                   value={sportFilter}
                   onChange={e => setSportFilter(e.target.value)}
                   aria-label="Filter reports by sport"
-                  className="w-full bg-white border-2 border-[#0A1931] rounded-xl px-4 min-h-[44px] text-xs font-bold text-[#0A1931] focus:outline-none"
+                  className="w-full bg-white border-2 border-[#0D2B52] rounded-xl px-4 min-h-[44px] text-xs font-bold text-[#0D2B52] focus:outline-none"
                 >
                   <option value="all">All Sports ({players.length} Students)</option>
                   {Object.values(SPORT_TEMPLATES).map(tmpl => (
@@ -396,8 +339,8 @@ export const CoachingReportsView: React.FC<CoachingReportsViewProps> = ({
                   onClick={() => setStatusFilter(f.id as any)}
                   className={`px-3 min-h-[36px] rounded-xl font-bold whitespace-nowrap transition ${
                     statusFilter === f.id
-                      ? 'bg-[#0A1931] text-white'
-                      : 'bg-white border border-slate-300 text-[#0A1931] hover:bg-slate-100'
+                      ? 'bg-[#0D2B52] text-white'
+                      : 'bg-white border border-slate-300 text-[#0D2B52] hover:bg-slate-100'
                   }`}
                 >
                   {f.label}
@@ -407,10 +350,10 @@ export const CoachingReportsView: React.FC<CoachingReportsViewProps> = ({
           </div>
 
           {/* Progress Table: ONE ROW PER STUDENT */}
-          <div className="bg-white border-2 border-[#0A1931] rounded-2xl shadow-sm overflow-hidden">
+          <div className="bg-white border-2 border-[#0D2B52] rounded-2xl shadow-sm overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs border-collapse tabular-nums">
-                <thead className="bg-[#0A1931] text-white text-[10px] font-black uppercase tracking-wider">
+                <thead className="bg-[#0D2B52] text-white text-[10px] font-black uppercase tracking-wider">
                   <tr>
                     <th className="p-3 w-12 border-b border-white/15">#</th>
                     <th className="p-3 border-b border-white/15">Student Name</th>
@@ -431,8 +374,16 @@ export const CoachingReportsView: React.FC<CoachingReportsViewProps> = ({
                     <tr>
                       <td colSpan={12} className="p-10 text-center text-slate-500 space-y-2">
                         <AlertCircle size={28} className="mx-auto text-slate-400" />
-                        <div className="font-bold text-[#0A1931]">No students found matching your query.</div>
-                        <p className="text-[11px] text-slate-400">Try adjusting your search terms or filter selection.</p>
+                        {players.length === 0 ? (
+                          <div className="font-bold text-[#0D2B52]">
+                            No players or assessments yet. Add an athlete to track progress.
+                          </div>
+                        ) : (
+                          <>
+                            <div className="font-bold text-[#0D2B52]">No students found matching your query.</div>
+                            <p className="text-[11px] text-slate-400">Try adjusting your search terms or filter selection.</p>
+                          </>
+                        )}
                       </td>
                     </tr>
                   ) : (
@@ -445,7 +396,7 @@ export const CoachingReportsView: React.FC<CoachingReportsViewProps> = ({
                         <td className="p-3 font-bold text-slate-400">{item.sNo}</td>
 
                         <td className="p-3">
-                          <div className="font-black text-[#0A1931]">{item.studentName}</div>
+                          <div className="font-black text-[#0D2B52]">{item.studentName}</div>
                           <span className="text-[10px] text-slate-400 font-mono">{item.studentId}</span>
                         </td>
 
@@ -455,7 +406,7 @@ export const CoachingReportsView: React.FC<CoachingReportsViewProps> = ({
                         </td>
 
                         <td className="p-3">
-                          <div className="font-bold text-[#0A1931]">{item.sport}</div>
+                          <div className="font-bold text-[#0D2B52]">{item.sport}</div>
                           <span className="text-[11px] text-slate-500">{item.position}</span>
                         </td>
 
@@ -467,7 +418,7 @@ export const CoachingReportsView: React.FC<CoachingReportsViewProps> = ({
                           {item.baselineScore !== '—' ? `${item.baselineScore}` : <span className="text-slate-300">—</span>}
                         </td>
 
-                        <td className="p-3 text-center font-black text-[#0A1931]">
+                        <td className="p-3 text-center font-black text-[#0D2B52]">
                           {item.latestScore !== '—' ? `${item.latestScore}/100` : <span className="text-slate-300">—</span>}
                         </td>
 
@@ -481,7 +432,7 @@ export const CoachingReportsView: React.FC<CoachingReportsViewProps> = ({
                               {item.progressChange}
                             </span>
                           ) : item.progressChange === 'Baseline Established' ? (
-                            <span className="text-[#0A1931] font-bold text-[10px] px-1.5 py-0.5 bg-slate-100 rounded">
+                            <span className="text-[#0D2B52] font-bold text-[10px] px-1.5 py-0.5 bg-slate-100 rounded">
                               Baseline Est.
                             </span>
                           ) : (
@@ -520,7 +471,7 @@ export const CoachingReportsView: React.FC<CoachingReportsViewProps> = ({
                             <button
                               type="button"
                               onClick={() => setSelectedProgressItem(item)}
-                              className="px-2.5 min-h-[36px] bg-slate-100 hover:bg-slate-200 text-[#0A1931] rounded-lg text-[11px] font-bold transition flex items-center gap-1"
+                              className="px-2.5 min-h-[36px] bg-slate-100 hover:bg-slate-200 text-[#0D2B52] rounded-lg text-[11px] font-bold transition flex items-center gap-1"
                               title="View complete student progress dossier"
                             >
                               <Eye size={13} />
@@ -531,7 +482,7 @@ export const CoachingReportsView: React.FC<CoachingReportsViewProps> = ({
                               <button
                                 type="button"
                                 onClick={() => onViewReport(item.player, item.latestAssessment!)}
-                                className="px-2.5 min-h-[36px] bg-[#0A1931] hover:bg-[#13294B] text-[#D4AF37] rounded-lg text-[11px] font-black transition flex items-center gap-1"
+                                className="px-2.5 min-h-[36px] bg-[#0D2B52] hover:bg-[#13294B] text-[#D4A017] rounded-lg text-[11px] font-black transition flex items-center gap-1"
                                 title="View printable merit report card"
                               >
                                 <FileText size={13} />
@@ -541,7 +492,7 @@ export const CoachingReportsView: React.FC<CoachingReportsViewProps> = ({
                               <button
                                 type="button"
                                 onClick={() => onNewAssessment(item.studentId)}
-                                className="px-2.5 min-h-[36px] bg-[#D4AF37] hover:bg-amber-400 text-[#0A1931] rounded-lg text-[11px] font-black transition flex items-center gap-1"
+                                className="px-2.5 min-h-[36px] bg-[#D4A017] hover:bg-amber-400 text-[#0D2B52] rounded-lg text-[11px] font-black transition flex items-center gap-1"
                                 title="Conduct baseline evaluation"
                               >
                                 <Target size={13} />
@@ -578,24 +529,26 @@ export const CoachingReportsView: React.FC<CoachingReportsViewProps> = ({
       {activeReportTab === 'merit' && (
         <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2 pb-2">
-            <h3 className="text-base font-black text-[#0A1931] uppercase tracking-tight tabular-nums">
+            <h3 className="text-base font-black text-[#0D2B52] uppercase tracking-tight tabular-nums">
               Merit Cards &amp; Evaluation History ({assessments.length} Records)
             </h3>
             <button
               type="button"
+              disabled={assessments.length === 0}
+              title={assessments.length === 0 ? 'Complete your first assessment to preview a report' : 'Preview latest athlete report'}
               onClick={() => handlePreviewSportSample(sportFilter)}
-              className="px-3.5 min-h-[44px] bg-white border-2 border-[#0A1931] hover:bg-slate-50 text-[#0A1931] rounded-xl text-xs font-bold transition flex items-center gap-1.5"
+              className="px-3.5 min-h-[44px] bg-white border-2 border-[#0D2B52] hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-white text-[#0D2B52] rounded-xl text-xs font-bold transition flex items-center gap-1.5"
             >
-              <Trophy size={14} className="text-[#D4AF37]" />
-              <span>Preview Exemplar Certificate</span>
+              <Trophy size={14} className="text-[#D4A017]" />
+              <span>Preview Report</span>
             </button>
           </div>
 
           <div className="space-y-3">
             {filteredAssessments.length === 0 ? (
-              <div className="text-center py-14 bg-white border-2 border-[#0A1931] rounded-2xl p-6 space-y-3">
+              <div className="text-center py-14 bg-white border-2 border-[#0D2B52] rounded-2xl p-6 space-y-3">
                 <FileText size={42} className="mx-auto text-slate-300" />
-                <h3 className="text-base font-black text-[#0A1931]">
+                <h3 className="text-base font-black text-[#0D2B52]">
                   No Merit Reports Found
                 </h3>
                 <p className="text-xs text-slate-500 max-w-md mx-auto">
@@ -605,7 +558,7 @@ export const CoachingReportsView: React.FC<CoachingReportsViewProps> = ({
                   <button
                     type="button"
                     onClick={() => onNewAssessment()}
-                    className="px-5 min-h-[44px] bg-[#D4AF37] text-[#0A1931] text-xs font-black uppercase tracking-wider rounded-xl shadow-sm"
+                    className="px-5 min-h-[44px] bg-[#D4A017] text-[#0D2B52] text-xs font-black uppercase tracking-wider rounded-xl shadow-sm"
                   >
                     Conduct Evaluation
                   </button>
@@ -620,11 +573,11 @@ export const CoachingReportsView: React.FC<CoachingReportsViewProps> = ({
                 return (
                   <div
                     key={record.id}
-                    className="bg-white border-2 border-[#0A1931] rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                    className="bg-white border-2 border-[#0D2B52] rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4"
                   >
                     <div className="flex items-center space-x-3.5">
                       {/* Score & Merit Grade */}
-                      <div className="flex flex-col items-center justify-center w-14 h-14 rounded-xl bg-[#0A1931] text-[#D4AF37] font-black flex-shrink-0 tabular-nums">
+                      <div className="flex flex-col items-center justify-center w-14 h-14 rounded-xl bg-[#0D2B52] text-[#D4A017] font-black flex-shrink-0 tabular-nums">
                         <span className="text-base leading-none">{record.overallScore}</span>
                         <span className="text-[9px] uppercase tracking-tighter text-slate-300 font-bold mt-0.5">
                           {merit.grade}
@@ -633,13 +586,13 @@ export const CoachingReportsView: React.FC<CoachingReportsViewProps> = ({
 
                       <div>
                         <div className="flex items-center flex-wrap gap-2">
-                          <h3 className="text-sm font-black text-[#0A1931]">{record.playerName}</h3>
-                          <span className="text-[11px] font-black uppercase text-[#D4AF37]">
+                          <h3 className="text-sm font-black text-[#0D2B52]">{record.playerName}</h3>
+                          <span className="text-[11px] font-black uppercase text-[#D4A017]">
                             {record.developmentLevel} &middot; {merit.category}
                           </span>
                         </div>
                         <p className="text-xs text-slate-600 font-medium mt-0.5">
-                          <span className="font-bold text-[#0A1931]">{sportTemplate.name}</span> &middot; {record.position} &middot; {record.assessmentType}
+                          <span className="font-bold text-[#0D2B52]">{sportTemplate.name}</span> &middot; {record.position} &middot; {record.assessmentType}
                         </p>
                         <p className="text-[11px] text-slate-400 mt-0.5 tabular-nums">
                           Evaluated on {record.assessmentDate} by Coach {record.coachName}
@@ -656,9 +609,9 @@ export const CoachingReportsView: React.FC<CoachingReportsViewProps> = ({
                       <button
                         type="button"
                         onClick={() => onViewReport(player, record)}
-                        className="px-4 min-h-[44px] bg-[#0A1931] hover:bg-[#13294B] text-white rounded-xl text-xs font-black uppercase tracking-wider transition flex items-center space-x-1.5 shadow-sm"
+                        className="px-4 min-h-[44px] bg-[#0D2B52] hover:bg-[#13294B] text-white rounded-xl text-xs font-black uppercase tracking-wider transition flex items-center space-x-1.5 shadow-sm"
                       >
-                        <FileText size={14} className="text-[#D4AF37]" />
+                        <FileText size={14} className="text-[#D4A017]" />
                         <span>View Report</span>
                       </button>
 

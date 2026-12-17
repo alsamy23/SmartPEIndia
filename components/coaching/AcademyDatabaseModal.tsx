@@ -702,7 +702,7 @@ export const AcademyDatabaseModal: React.FC<AcademyDatabaseModalProps> = ({
                       type="text"
                       value={headCoachName}
                       onChange={e => setHeadCoachName(e.target.value)}
-                      placeholder="e.g. Coach Vikram Roy"
+                      placeholder="e.g. Head Coach Name"
                       className="w-full bg-slate-50 border-2 border-slate-900 rounded-xl px-3 py-2.5 text-xs font-bold text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-500"
                     />
                   </div>

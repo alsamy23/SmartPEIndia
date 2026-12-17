@@ -17,12 +17,12 @@ const About: React.FC<AboutProps> = ({ onNavigate }) => {
         <div className="absolute bottom-0 left-0 w-96 h-96 bg-orange-500/10 rounded-full blur-[100px] -ml-48 -mb-48 pointer-events-none"></div>
         
         <div className="relative z-10 max-w-4xl space-y-6">
-          <div className="inline-flex items-center gap-2 px-4 py-1.5 bg-[#0A1931] border border-[#D4AF37] rounded-full text-xs font-black uppercase text-[#D4AF37] tracking-widest">
+          <div className="inline-flex items-center gap-2 px-4 py-1.5 bg-[#0D2B52] border border-[#D4A017] rounded-full text-xs font-black uppercase text-[#D4A017] tracking-widest">
             <Sparkles size={14} />
             <span>About SmartPE India</span>
           </div>
 
-          <h1 className="text-3xl sm:text-5xl md:text-6xl font-black text-[#0A1931] tracking-tight leading-tight">
+          <h1 className="text-3xl sm:text-5xl md:text-6xl font-black text-[#0D2B52] tracking-tight leading-tight">
             Built by an educator. For CBSE PE teachers.
           </h1>
 
@@ -39,15 +39,15 @@ const About: React.FC<AboutProps> = ({ onNavigate }) => {
         {/* Left biography */}
         <div className="lg:col-span-7 bg-white p-8 md:p-12 rounded-[2.5rem] border-4 border-slate-900 shadow-[8px_8px_0px_0px_rgba(15,23,42,1)] space-y-6">
           <div className="space-y-2">
-            <span className="text-[10px] font-black uppercase tracking-widest text-[#0A1931]">01. OUR FOUNDER</span>
-            <h2 className="text-3xl md:text-4xl font-black text-[#0A1931] tracking-tight uppercase leading-snug">
+            <span className="text-[10px] font-black uppercase tracking-widest text-[#0D2B52]">01. OUR FOUNDER</span>
+            <h2 className="text-3xl md:text-4xl font-black text-[#0D2B52] tracking-tight uppercase leading-snug">
               Built by L Samy — for every PE teacher in India.
             </h2>
           </div>
 
           <div className="space-y-4 text-slate-600 font-semibold leading-relaxed text-sm md:text-base">
             <p>
-              SmartPE India is built by <strong className="text-slate-950 font-black">L Samy, PE Teacher, 15+ years, Founder and Physical Education Lead</strong> — holding <span className="bg-amber-100 text-[#0A1931] px-2 py-0.5 rounded font-black text-xs">B.P.E.S</span>, <span className="bg-amber-100 text-[#0A1931] px-2 py-0.5 rounded font-black text-xs">M.P.Ed</span>, <span className="bg-amber-100 text-[#0A1931] px-2 py-0.5 rounded font-black text-xs">M.Phil</span>, and a <span className="bg-indigo-100 text-[#0A1931] px-2 py-0.5 rounded font-black text-xs">Post-Graduate Diploma in Yoga</span>. With 15+ years of ground experience across school boards, L Samy knows what works on an Indian school playground and what wastes a teacher's time.
+              SmartPE India is built by <strong className="text-slate-950 font-black">L Samy, PE Teacher, 15+ years, Founder and Physical Education Lead</strong> — holding <span className="bg-amber-100 text-[#0D2B52] px-2 py-0.5 rounded font-black text-xs">B.P.E.S</span>, <span className="bg-amber-100 text-[#0D2B52] px-2 py-0.5 rounded font-black text-xs">M.P.Ed</span>, <span className="bg-amber-100 text-[#0D2B52] px-2 py-0.5 rounded font-black text-xs">M.Phil</span>, and a <span className="bg-indigo-100 text-[#0D2B52] px-2 py-0.5 rounded font-black text-xs">Post-Graduate Diploma in Yoga</span>. With 15+ years of ground experience across school boards, L Samy knows what works on an Indian school playground and what wastes a teacher's time.
             </p>
             <p>
               SmartPE India was built out of that direct experience: a clean, purpose-driven digital PE department to help every PE teacher, HOD, and Principal plan better lessons, run smarter classes, and finish paperwork without staying up late.
@@ -112,7 +112,7 @@ const About: React.FC<AboutProps> = ({ onNavigate }) => {
       </section>
 
       {/* Give evenings back block (Deep Dark Navy Blue background) */}
-      <section className="bg-[#001D3D] text-white rounded-[3rem] p-8 md:p-16 border-4 border-slate-900 shadow-[12px_12px_0px_0px_rgba(15,23,42,1)] overflow-hidden relative">
+      <section className="bg-[#0D2B52] text-white rounded-[3rem] p-8 md:p-16 border-4 border-slate-900 shadow-[12px_12px_0px_0px_rgba(15,23,42,1)] overflow-hidden relative">
         <div className="absolute top-0 right-0 w-80 h-80 bg-blue-600/10 rounded-full blur-[80px] pointer-events-none"></div>
         
         <div className="relative z-10 max-w-4xl space-y-6 mb-12">

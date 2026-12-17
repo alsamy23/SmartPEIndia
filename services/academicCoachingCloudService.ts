@@ -13,6 +13,11 @@ import {
 import { db, auth } from './firebase';
 import { AthleteProfile, AssessmentRecord, CoachProgramType } from './sportsCoachingService';
 import { logError } from './logService';
+import {
+  isLegacyDemoAssessment,
+  isLegacyDemoPlayer,
+  purgeLegacyAcademyDemoStorage
+} from '../utils/academyDemoPurge';
 
 export interface AcademyTeacher {
   id?: string;
@@ -863,30 +868,45 @@ export const academicCoachingCloudService = {
         });
       }
 
-      const athletes = Array.from(athleteMap.values());
+      const allFetched = Array.from(athleteMap.values());
+      const demoIds: string[] = [];
+      const athletes = allFetched.filter(a => {
+        if (isLegacyDemoPlayer(a, false)) {
+          if (a.id) demoIds.push(a.id);
+          return false;
+        }
+        return true;
+      });
+
+      if (demoIds.length > 0 && user?.uid) {
+        this.deleteCloudAthletesBatch(demoIds).catch(() => {});
+      }
+
       if (programId && !programId.startsWith('solo_') && user?.uid) {
         const localProg = this.getLocalProgram();
         this.syncAcademyRegistrationCount(programId, localProg?.programName || 'Sports Academy', athletes.length).catch(() => {});
       }
 
-      if (athletes.length > 0) {
-        localStorage.setItem(LOCAL_ATHLETES_KEY, JSON.stringify(athletes));
-        return athletes;
-      }
+      localStorage.setItem(LOCAL_ATHLETES_KEY, JSON.stringify(athletes));
+      return athletes;
     } catch (err) {
       console.warn('Cloud athletes fetch failed or offline, reading local cache:', err);
+      purgeLegacyAcademyDemoStorage();
+      try {
+        const stored = localStorage.getItem(LOCAL_ATHLETES_KEY);
+        if (stored) {
+          const parsed = JSON.parse(stored);
+          if (Array.isArray(parsed)) {
+            return parsed.filter(a => !isLegacyDemoPlayer(a, false));
+          }
+        }
+      } catch (e) {}
+      return [];
     }
-
-    // Fallback to local storage
-    try {
-      const stored = localStorage.getItem(LOCAL_ATHLETES_KEY);
-      if (stored) return JSON.parse(stored);
-    } catch (e) {}
-    return [];
   },
 
   /**
-   * Fetches all assessments for an Academic Program from Firestore (with local fallback)
+   * Fetches all assessments for an Academic Program from Firestore (with local fallback on offline/error)
    */
   async fetchCloudAssessments(programId: string): Promise<AssessmentRecord[]> {
     const user = auth.currentUser;
@@ -914,34 +934,53 @@ export const academicCoachingCloudService = {
         });
       }
 
-      if (assessmentMap.size > 0) {
-        const assessments = Array.from(assessmentMap.values());
-        localStorage.setItem(LOCAL_ASSESSMENTS_KEY, JSON.stringify(assessments));
-        return assessments;
+      const allFetched = Array.from(assessmentMap.values());
+      const demoIds: string[] = [];
+      const assessments = allFetched.filter(a => {
+        if (isLegacyDemoAssessment(a, undefined, false)) {
+          if (a.id) demoIds.push(a.id);
+          return false;
+        }
+        return true;
+      });
+
+      if (demoIds.length > 0 && user?.uid) {
+        Promise.all(demoIds.map(id => this.deleteCloudAssessment(id).catch(() => {}))).catch(() => {});
       }
+
+      localStorage.setItem(LOCAL_ASSESSMENTS_KEY, JSON.stringify(assessments));
+      return assessments;
     } catch (err) {
       console.warn('Cloud assessments fetch failed or offline, reading local cache:', err);
+      purgeLegacyAcademyDemoStorage();
+      try {
+        const stored = localStorage.getItem(LOCAL_ASSESSMENTS_KEY);
+        if (stored) {
+          const parsed = JSON.parse(stored);
+          if (Array.isArray(parsed)) {
+            return parsed.filter(a => !isLegacyDemoAssessment(a, undefined, false));
+          }
+        }
+      } catch (e) {}
+      return [];
     }
-
-    // Fallback to local storage
-    try {
-      const stored = localStorage.getItem(LOCAL_ASSESSMENTS_KEY);
-      if (stored) return JSON.parse(stored);
-    } catch (e) {}
-    return [];
   },
 
   /**
    * Fetches a single assessment by ID from Firestore (with local fallback) for link-sharing
    */
   async fetchSingleCloudAssessment(assessmentId: string): Promise<any | null> {
+    if (isLegacyDemoAssessment({ id: assessmentId }, undefined, false)) {
+      return null;
+    }
+
     // Check local storage first
     try {
       const raw = localStorage.getItem(LOCAL_ASSESSMENTS_KEY);
       if (raw) {
         const list = JSON.parse(raw);
         const found = list.find((a: any) => a.id === assessmentId);
-        if (found) return found;
+        if (found && !isLegacyDemoAssessment(found, undefined, false)) return found;
       }
     } catch (e) {}
 
@@ -952,7 +991,7 @@ export const academicCoachingCloudService = {
         if (rawAcad) {
           const list = JSON.parse(rawAcad);
           const found = list.find((a: any) => a.id === assessmentId);
-          if (found) return found;
+          if (found && !isLegacyDemoAssessment(found, undefined, false)) return found;
         }
       } catch (e) {}
     }
@@ -961,7 +1000,10 @@ export const academicCoachingCloudService = {
     try {
       const snap = await getDoc(doc(db, 'academic_assessments', assessmentId));
       if (snap.exists()) {
-        return snap.data();
+        const data = snap.data();
+        if (!isLegacyDemoAssessment({ id: assessmentId, ...data }, undefined, false)) {
+          return data;
+        }
       }
     } catch (err) {
       console.warn('Could not fetch cloud assessment by id:', err);

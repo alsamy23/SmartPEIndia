@@ -39,8 +39,8 @@ export const SchoolManagementExcelModal: React.FC<SchoolManagementExcelModalProp
   assessments,
   initialSportFilter = 'all'
 }) => {
-  const resolvedPlayers = players || academyService.getPlayers();
-  const resolvedAssessments = assessments || academyService.getAssessments();
+  const resolvedPlayers = players !== undefined ? players : academyService.getPlayers();
+  const resolvedAssessments = assessments !== undefined ? assessments : academyService.getAssessments();
 
   const program = academicCoachingCloudService.getLocalProgram();
   const [programName, setProgramName] = useState(program?.programName || 'SmartPE Sports Academy & PE Department');
@@ -266,15 +266,22 @@ export const SchoolManagementExcelModal: React.FC<SchoolManagementExcelModalProp
             Cancel
           </button>
 
-          <button
-            type="button"
-            onClick={handleExport}
-            disabled={isExporting || targetPlayers.length === 0}
-            className="px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-400 text-white rounded-xl font-black text-xs uppercase tracking-wider flex items-center gap-2 shadow-md cursor-pointer transition active:scale-95"
-          >
-            <Download size={15} />
-            <span>{isExporting ? 'Generating Excel Report...' : 'Download 1-Sheet Progress Excel (.xlsx)'}</span>
-          </button>
+          <div className="flex flex-col items-end gap-1">
+            <button
+              type="button"
+              onClick={handleExport}
+              disabled={isExporting || targetPlayers.length === 0}
+              className="px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-400 disabled:cursor-not-allowed text-white rounded-xl font-black text-xs uppercase tracking-wider flex items-center gap-2 shadow-md cursor-pointer transition active:scale-95"
+            >
+              <Download size={15} />
+              <span>{isExporting ? 'Generating Excel Report...' : 'Download 1-Sheet Progress Excel (.xlsx)'}</span>
+            </button>
+            {targetPlayers.length === 0 && (
+              <span className="text-[11px] font-semibold text-slate-500">
+                Add at least one athlete to download the Excel report.
+              </span>
+            )}
+          </div>
         </div>
 
       </div>

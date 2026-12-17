@@ -106,9 +106,10 @@ export const isGradeMatching = (studentGrade: string | number | undefined, targe
 
 interface PracticalAssessmentHubProps {
   onNavigate?: (tab: any) => void;
+  hideEditorialGuide?: boolean;
 }
 
-export const PracticalAssessmentHub: React.FC<PracticalAssessmentHubProps> = ({ onNavigate }) => {
+export const PracticalAssessmentHub: React.FC<PracticalAssessmentHubProps> = ({ onNavigate, hideEditorialGuide = false }) => {
   const [students, setStudents] = useState<Student[]>([]);
   const [assessments, setAssessments] = useState<Record<string, PracticalAssessment>>({});
   const [school, setSchool] = useState<School | null>(null);
@@ -520,10 +521,10 @@ export const PracticalAssessmentHub: React.FC<PracticalAssessmentHubProps> = ({ 
   return (
     <div className="space-y-6 max-w-7xl mx-auto pb-12 animate-fade-in">
       {/* Top Header Card */}
-      <header className="bg-[#0A1931] text-white p-6 sm:p-8 rounded-2xl border-2 border-[#D4AF37] relative overflow-hidden">
+      <header className="bg-[#0D2B52] text-white p-6 sm:p-8 rounded-2xl border-2 border-[#D4A017] relative overflow-hidden">
         <div className="relative z-10 flex flex-wrap items-center justify-between gap-6">
           <div className="space-y-2 max-w-3xl">
-            <p className="text-xs font-extrabold uppercase tracking-wider text-[#D4AF37]">
+            <p className="text-xs font-extrabold uppercase tracking-wider text-[#D4A017]">
               SmartPE India · Subject Code 048 · 30 Marks CBSE Practical Format
             </p>
             <h1 className="text-2xl sm:text-3xl lg:text-4xl font-black tracking-tight text-white font-display">
@@ -541,13 +542,13 @@ export const PracticalAssessmentHub: React.FC<PracticalAssessmentHubProps> = ({ 
               className="min-h-[44px] px-4 py-2.5 bg-white/10 hover:bg-white/20 text-white rounded-xl text-xs font-black uppercase tracking-wider transition-all flex items-center gap-2 cursor-pointer border border-white/20"
               title="Export CSV for CBSE OASIS Portal"
             >
-              <FileSpreadsheet size={15} className="text-[#D4AF37]" />
+              <FileSpreadsheet size={15} className="text-[#D4A017]" />
               <span>Export CSV</span>
             </button>
 
             <button
               onClick={handleExportPdf}
-              className="min-h-[44px] px-4 py-2.5 bg-[#D4AF37] hover:bg-[#c5a02e] text-[#0A1931] rounded-xl text-xs font-black uppercase tracking-wider transition-all flex items-center gap-2 shadow-md cursor-pointer"
+              className="min-h-[44px] px-4 py-2.5 bg-[#D4A017] hover:bg-[#BE8E14] text-[#0D2B52] rounded-xl text-xs font-black uppercase tracking-wider transition-all flex items-center gap-2 shadow-md cursor-pointer"
               title="Download Print-Ready CBSE Marks Award Sheet PDF with Signature Blocks"
             >
               <Download size={15} />
@@ -1262,11 +1263,13 @@ export const PracticalAssessmentHub: React.FC<PracticalAssessmentHubProps> = ({ 
         />
       )}
 
-      <PageEditorialGuide
-        guide={PAGE_EDITORIAL_GUIDES['cbse-practical']}
-        onNavigate={navigateSafe}
-        showHeroHeader={false}
-      />
+      {!hideEditorialGuide && (
+        <PageEditorialGuide
+          guide={PAGE_EDITORIAL_GUIDES['cbse-practical']}
+          onNavigate={navigateSafe}
+          showHeroHeader={false}
+        />
+      )}
     </div>
   );
 };

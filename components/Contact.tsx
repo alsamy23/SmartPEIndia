@@ -99,9 +99,9 @@ const Contact: React.FC<ContactProps> = ({ onNavigate }) => {
   return (
     <div className="space-y-12 pb-16 overflow-x-hidden">
       {/* Contact Hero Segment */}
-      <header className="bg-[#0A1931] text-white rounded-2xl border-2 border-[#D4AF37] p-6 sm:p-10 lg:p-12 overflow-hidden">
+      <header className="bg-[#0D2B52] text-white rounded-2xl border-2 border-[#D4A017] p-6 sm:p-10 lg:p-12 overflow-hidden">
         <div className="max-w-4xl space-y-5">
-          <p className="text-xs font-extrabold uppercase tracking-wider text-[#D4AF37]">
+          <p className="text-xs font-extrabold uppercase tracking-wider text-[#D4A017]">
             SmartPE India · PLAN SMARTER. TEACH BETTER. · Direct Educator Support
           </p>
           <h1 className="text-2xl sm:text-4xl lg:text-5xl font-black text-white tracking-tight font-display">
@@ -118,10 +118,10 @@ const Contact: React.FC<ContactProps> = ({ onNavigate }) => {
               href={`mailto:${BRAND_EMAILS.contact}`}
               className="min-h-[44px] px-5 py-3 bg-white/10 text-white rounded-xl font-bold text-xs uppercase tracking-wider border border-white/25 hover:bg-white/20 transition-all flex items-center gap-2.5"
             >
-              <Mail size={16} className="text-[#D4AF37]" />
+              <Mail size={16} className="text-[#D4A017]" />
               <span>{BRAND_EMAILS.contact}</span>
             </a>
-            <span className="text-xs font-bold uppercase tracking-wider text-[#D4AF37]">
+            <span className="text-xs font-bold uppercase tracking-wider text-[#D4A017]">
               Typical response within 12 working hours
             </span>
           </div>
@@ -131,7 +131,7 @@ const Contact: React.FC<ContactProps> = ({ onNavigate }) => {
       {/* Grid of Reasons to Write */}
       <section className="space-y-8">
         <div className="text-center md:text-left space-y-2">
-          <span className="text-[10px] font-black uppercase tracking-[0.3em] text-[#005BFF]">Channels</span>
+          <span className="text-[10px] font-black uppercase tracking-[0.3em] text-[#0D2B52]">Channels</span>
           <h2 className="text-2xl md:text-3xl font-black uppercase tracking-tight">One inbox. Four reasons to write.</h2>
         </div>
 
@@ -175,7 +175,7 @@ const Contact: React.FC<ContactProps> = ({ onNavigate }) => {
                 <span className="text-[11px] font-bold text-slate-400">{item.email}</span>
                 <a 
                   href={`mailto:${item.email}?subject=[SmartPE India] ${item.title}`}
-                  className="text-xs font-black text-[#FF6B00] hover:text-[#005BFF] transition-colors uppercase tracking-wider inline-flex items-center gap-1.5"
+                  className="text-xs font-black text-[#FF6B00] hover:text-[#0D2B52] transition-colors uppercase tracking-wider inline-flex items-center gap-1.5"
                 >
                   <span>Email</span>
                   <span>&rarr;</span>
@@ -189,7 +189,7 @@ const Contact: React.FC<ContactProps> = ({ onNavigate }) => {
       {/* Form & Disclaimer row */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-stretch">
         {/* Left Form */}
-        <div className="lg:col-span-7 bg-[#001D3D] text-white p-8 md:p-12 rounded-[2.5rem] border-4 border-slate-900 shadow-[8px_8px_0px_0px_rgba(15,23,42,1)] space-y-6">
+        <div className="lg:col-span-7 bg-[#0D2B52] text-white p-8 md:p-12 rounded-[2.5rem] border-4 border-slate-900 shadow-[8px_8px_0px_0px_rgba(15,23,42,1)] space-y-6">
           <div className="space-y-2">
             <span className="text-[10px] font-black uppercase text-[#FF6B00] tracking-widest">FEEDBACK & ACCIDENT REPORTS</span>
             <h3 className="text-2xl md:text-3xl font-black uppercase tracking-tight">Found a glitch? Tell us — we fix fast.</h3>
@@ -318,7 +318,7 @@ const Contact: React.FC<ContactProps> = ({ onNavigate }) => {
       {/* FAQ Row/Accordions */}
       <section className="space-y-8 max-w-4xl mx-auto">
         <div className="text-center space-y-2">
-          <span className="text-[10px] font-black uppercase tracking-[0.3em] text-[#005BFF]">Q&A</span>
+          <span className="text-[10px] font-black uppercase tracking-[0.3em] text-[#0D2B52]">Q&A</span>
           <h2 className="text-2xl md:text-3xl font-black uppercase tracking-tight">A few quick answers before you write.</h2>
         </div>
 

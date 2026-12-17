@@ -61,19 +61,19 @@ export const CbsePhysicalEducationPage: React.FC<CbsePhysicalEducationPageProps>
             e.preventDefault();
             onNavigate('dashboard');
           }}
-          className="hover:text-[#0A1931] transition-colors flex items-center gap-1 font-bold"
+          className="hover:text-[#0D2B52] transition-colors flex items-center gap-1 font-bold"
         >
           Home
         </a>
         <ChevronRight size={14} />
-        <span className="text-[#0A1931] font-bold">CBSE Physical Education Department Platform</span>
+        <span className="text-[#0D2B52] font-bold">CBSE Physical Education Department Platform</span>
       </nav>
 
       {/* Navy & Gold Hero Section */}
-      <header className="bg-[#0A1931] text-white rounded-2xl p-6 sm:p-8 lg:p-10 border-2 border-[#D4AF37] space-y-4">
-        <div className="inline-flex items-center gap-2 px-3 py-1 bg-white/10 border border-[#D4AF37]/50 rounded-full">
-          <GraduationCap size={14} className="text-[#D4AF37]" />
-          <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#D4AF37]">
+      <header className="bg-[#0D2B52] text-white rounded-2xl p-6 sm:p-8 lg:p-10 border-2 border-[#D4A017] space-y-4">
+        <div className="inline-flex items-center gap-2 px-3 py-1 bg-white/10 border border-[#D4A017]/50 rounded-full">
+          <GraduationCap size={14} className="text-[#D4A017]" />
+          <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#D4A017]">
             SmartPE India · PLAN SMARTER. TEACH BETTER.
           </span>
         </div>
@@ -92,10 +92,10 @@ export const CbsePhysicalEducationPage: React.FC<CbsePhysicalEducationPageProps>
       {/* Core Workflow Pillars */}
       <section className="space-y-5">
         <div className="space-y-1">
-          <p className="text-xs font-extrabold uppercase tracking-wider text-[#0A1931]/70">
+          <p className="text-xs font-extrabold uppercase tracking-wider text-[#0D2B52]/70">
             CURRICULUM ALIGNMENT
           </p>
-          <h2 className="text-xl sm:text-2xl font-black text-[#0A1931] font-display">
+          <h2 className="text-xl sm:text-2xl font-black text-[#0D2B52] font-display">
             Complete CBSE Physical Education Department Workflow
           </h2>
         </div>
@@ -107,12 +107,12 @@ export const CbsePhysicalEducationPage: React.FC<CbsePhysicalEducationPageProps>
               e.preventDefault();
               onNavigate('planner');
             }}
-            className="bg-white p-6 rounded-2xl border border-slate-200 hover:border-[#0A1931] transition-colors space-y-3 block"
+            className="bg-white p-6 rounded-2xl border border-slate-200 hover:border-[#0D2B52] transition-colors space-y-3 block"
           >
-            <div className="w-10 h-10 rounded-xl bg-[#0A1931] text-[#D4AF37] flex items-center justify-center">
+            <div className="w-10 h-10 rounded-xl bg-[#0D2B52] text-[#D4A017] flex items-center justify-center">
               <BookOpen size={20} />
             </div>
-            <h3 className="text-base font-black text-[#0A1931] font-display">CBSE PE Lesson Planning</h3>
+            <h3 className="text-base font-black text-[#0D2B52] font-display">CBSE PE Lesson Planning</h3>
             <p className="text-xs text-slate-600 leading-relaxed">
               Generate daily and weekly PE lesson plans mapped to Strands 1 to 4 with warm-ups, safety protocols, and drills.
             </p>
@@ -124,12 +124,12 @@ export const CbsePhysicalEducationPage: React.FC<CbsePhysicalEducationPageProps>
               e.preventDefault();
               onNavigate('cbse-practical');
             }}
-            className="bg-white p-6 rounded-2xl border border-slate-200 hover:border-[#0A1931] transition-colors space-y-3 block"
+            className="bg-white p-6 rounded-2xl border border-slate-200 hover:border-[#0D2B52] transition-colors space-y-3 block"
           >
-            <div className="w-10 h-10 rounded-xl bg-[#0A1931] text-[#D4AF37] flex items-center justify-center">
+            <div className="w-10 h-10 rounded-xl bg-[#0D2B52] text-[#D4A017] flex items-center justify-center">
               <ClipboardCheck size={20} />
             </div>
-            <h3 className="text-base font-black text-[#0A1931] font-display">Practical Assessment (30 Marks)</h3>
+            <h3 className="text-base font-black text-[#0D2B52] font-display">Practical Assessment (30 Marks)</h3>
             <p className="text-xs text-slate-600 leading-relaxed">
               Digital award sheets and rubric calculators for Class 11 and Class 12 CBSE Board practical examinations.
             </p>
@@ -141,12 +141,12 @@ export const CbsePhysicalEducationPage: React.FC<CbsePhysicalEducationPageProps>
               e.preventDefault();
               onNavigate('khelo');
             }}
-            className="bg-white p-6 rounded-2xl border border-slate-200 hover:border-[#0A1931] transition-colors space-y-3 block"
+            className="bg-white p-6 rounded-2xl border border-slate-200 hover:border-[#0D2B52] transition-colors space-y-3 block"
           >
-            <div className="w-10 h-10 rounded-xl bg-[#0A1931] text-[#D4AF37] flex items-center justify-center">
+            <div className="w-10 h-10 rounded-xl bg-[#0D2B52] text-[#D4A017] flex items-center justify-center">
               <Activity size={20} />
             </div>
-            <h3 className="text-base font-black text-[#0A1931] font-display">Khelo India Fitness Records</h3>
+            <h3 className="text-base font-black text-[#0D2B52] font-display">Khelo India Fitness Records</h3>
             <p className="text-xs text-slate-600 leading-relaxed">
               Maintain student health cards, BMI metrics, sprint speed, flexibility, and SAI norms compliant fitness records.
             </p>
@@ -158,12 +158,12 @@ export const CbsePhysicalEducationPage: React.FC<CbsePhysicalEducationPageProps>
               e.preventDefault();
               onNavigate('principal-dashboard');
             }}
-            className="bg-white p-6 rounded-2xl border border-slate-200 hover:border-[#0A1931] transition-colors space-y-3 block"
+            className="bg-white p-6 rounded-2xl border border-slate-200 hover:border-[#0D2B52] transition-colors space-y-3 block"
           >
-            <div className="w-10 h-10 rounded-xl bg-[#0A1931] text-[#D4AF37] flex items-center justify-center">
+            <div className="w-10 h-10 rounded-xl bg-[#0D2B52] text-[#D4A017] flex items-center justify-center">
               <FileText size={20} />
             </div>
-            <h3 className="text-base font-black text-[#0A1931] font-display">Principal Inspection Reports</h3>
+            <h3 className="text-base font-black text-[#0D2B52] font-display">Principal Inspection Reports</h3>
             <p className="text-xs text-slate-600 leading-relaxed">
               Inspection-ready sports summaries for Principals, SEWA logs, parent letters, and substitute teacher coverage.
             </p>
@@ -174,43 +174,43 @@ export const CbsePhysicalEducationPage: React.FC<CbsePhysicalEducationPageProps>
       {/* CBSE Strands Breakdown */}
       <section className="bg-white rounded-2xl border border-slate-200 p-6 md:p-8 space-y-5">
         <div className="space-y-1">
-          <p className="text-xs font-extrabold uppercase tracking-wider text-[#D4AF37]">
+          <p className="text-xs font-extrabold uppercase tracking-wider text-[#D4A017]">
             CBSE CURRICULUM ARCHITECTURE
           </p>
-          <h2 className="text-xl sm:text-2xl font-black text-[#0A1931] font-display">
+          <h2 className="text-xl sm:text-2xl font-black text-[#0D2B52] font-display">
             Built Around CBSE Health &amp; Physical Education Strands 1 to 4
           </h2>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div className="p-4 bg-slate-50 rounded-xl border border-slate-200 flex items-start gap-3">
-            <span className="w-7 h-7 rounded-lg bg-[#0A1931] text-[#D4AF37] flex items-center justify-center text-xs font-black shrink-0">1</span>
+            <span className="w-7 h-7 rounded-lg bg-[#0D2B52] text-[#D4A017] flex items-center justify-center text-xs font-black shrink-0">1</span>
             <div>
-              <h3 className="text-sm font-black text-[#0A1931]">Strand 1: Athletics, Games &amp; Sports</h3>
+              <h3 className="text-sm font-black text-[#0D2B52]">Strand 1: Athletics, Games &amp; Sports</h3>
               <p className="text-xs text-slate-600 mt-1">Individual athletics, major team sports (football, basketball, cricket, volleyball), and movement progressions.</p>
             </div>
           </div>
 
           <div className="p-4 bg-slate-50 rounded-xl border border-slate-200 flex items-start gap-3">
-            <span className="w-7 h-7 rounded-lg bg-[#0A1931] text-[#D4AF37] flex items-center justify-center text-xs font-black shrink-0">2</span>
+            <span className="w-7 h-7 rounded-lg bg-[#0D2B52] text-[#D4A017] flex items-center justify-center text-xs font-black shrink-0">2</span>
             <div>
-              <h3 className="text-sm font-black text-[#0A1931]">Strand 2: Health, Fitness &amp; Yoga</h3>
+              <h3 className="text-sm font-black text-[#0D2B52]">Strand 2: Health, Fitness &amp; Yoga</h3>
               <p className="text-xs text-slate-600 mt-1">Yoga asanas, pranayama, posture correction, nutritional hygiene, and cardiorespiratory endurance development.</p>
             </div>
           </div>
 
           <div className="p-4 bg-slate-50 rounded-xl border border-slate-200 flex items-start gap-3">
-            <span className="w-7 h-7 rounded-lg bg-[#0A1931] text-[#D4AF37] flex items-center justify-center text-xs font-black shrink-0">3</span>
+            <span className="w-7 h-7 rounded-lg bg-[#0D2B52] text-[#D4A017] flex items-center justify-center text-xs font-black shrink-0">3</span>
             <div>
-              <h3 className="text-sm font-black text-[#0A1931]">Strand 3: SEWA (Social Empowerment)</h3>
+              <h3 className="text-sm font-black text-[#0D2B52]">Strand 3: SEWA (Social Empowerment)</h3>
               <p className="text-xs text-slate-600 mt-1">Student sports leadership, community physical activity drives, peer first-aid responders, and fair-play tournaments.</p>
             </div>
           </div>
 
           <div className="p-4 bg-slate-50 rounded-xl border border-slate-200 flex items-start gap-3">
-            <span className="w-7 h-7 rounded-lg bg-[#0A1931] text-[#D4AF37] flex items-center justify-center text-xs font-black shrink-0">4</span>
+            <span className="w-7 h-7 rounded-lg bg-[#0D2B52] text-[#D4A017] flex items-center justify-center text-xs font-black shrink-0">4</span>
             <div>
-              <h3 className="text-sm font-black text-[#0A1931]">Strand 4: Health and Activity Card</h3>
+              <h3 className="text-sm font-black text-[#0D2B52]">Strand 4: Health and Activity Card</h3>
               <p className="text-xs text-slate-600 mt-1">Continuous diagnostic health cards, baseline and term assessments, and comprehensive student report cards.</p>
             </div>
           </div>

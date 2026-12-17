@@ -233,12 +233,12 @@ export const SkillProgressView: React.FC = () => {
   return (
     <div className="space-y-6">
       {/* Header & Player Selector */}
-      <div className="bg-white border-2 border-[#0A1931] rounded-2xl p-6 sm:p-8 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="bg-white border-2 border-[#0D2B52] rounded-2xl p-6 sm:p-8 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <p className="text-[11px] font-black uppercase tracking-[0.16em] text-[#D4AF37] mb-1">
+          <p className="text-[11px] font-black uppercase tracking-[0.16em] text-[#D4A017] mb-1">
             Longitudinal Development Tracker &middot; Multi-Cycle Trends
           </p>
-          <h1 className="text-2xl sm:text-3xl font-black text-[#0A1931] tracking-tight font-display">
+          <h1 className="text-2xl sm:text-3xl font-black text-[#0D2B52] tracking-tight font-display">
             Skill Progress &amp; Analytics
           </h1>
           <p className="text-xs text-slate-600 font-medium mt-1">
@@ -255,7 +255,7 @@ export const SkillProgressView: React.FC = () => {
             value={selectedPlayerId}
             onChange={e => setSelectedPlayerId(e.target.value)}
             disabled={players.length === 0}
-            className="w-full bg-slate-50 border-2 border-[#0A1931] rounded-xl px-4 min-h-[44px] text-xs font-bold text-[#0A1931] focus:outline-none"
+            className="w-full bg-slate-50 border-2 border-[#0D2B52] rounded-xl px-4 min-h-[44px] text-xs font-bold text-[#0D2B52] focus:outline-none"
           >
             {players.length === 0 ? (
               <option value="">No athletes registered</option>
@@ -271,22 +271,22 @@ export const SkillProgressView: React.FC = () => {
       </div>
 
       {!selectedPlayer && (
-        <div className="bg-white border-2 border-[#0A1931] rounded-2xl p-10 text-center space-y-2">
+        <div className="bg-white border-2 border-[#0D2B52] rounded-2xl p-10 text-center space-y-2">
           <User size={36} className="mx-auto text-slate-300" />
-          <p className="text-sm font-black text-[#0A1931]">No athletes in roster yet</p>
+          <p className="text-sm font-black text-[#0D2B52]">No athletes in roster yet</p>
           <p className="text-xs text-slate-500">Add a student in the Player Directory to track longitudinal progress.</p>
         </div>
       )}
 
       {/* Hero Progression Banner for Selected Player */}
       {selectedPlayer && (
-        <div className="bg-[#0A1931] text-white rounded-2xl p-6 sm:p-8 border-2 border-[#D4AF37] shadow-lg flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+        <div className="bg-[#0D2B52] text-white rounded-2xl p-6 sm:p-8 border-2 border-[#D4A017] shadow-lg flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           <div className="flex items-center space-x-4">
-            <div className="w-16 h-16 rounded-2xl bg-[#D4AF37] text-[#0A1931] font-black text-2xl flex items-center justify-center flex-shrink-0">
+            <div className="w-16 h-16 rounded-2xl bg-[#D4A017] text-[#0D2B52] font-black text-2xl flex items-center justify-center flex-shrink-0">
               {selectedPlayer.name.charAt(0)}
             </div>
             <div>
-              <p className="text-[11px] font-black uppercase tracking-[0.14em] text-[#D4AF37]">
+              <p className="text-[11px] font-black uppercase tracking-[0.14em] text-[#D4A017]">
                 {sportTemplate.name}
               </p>
               <h2 className="text-xl font-black text-white">{selectedPlayer.name}</h2>
@@ -301,7 +301,7 @@ export const SkillProgressView: React.FC = () => {
             <button
               type="button"
               onClick={() => setIsReportCardOpen(true)}
-              className="px-4 min-h-[44px] bg-[#D4AF37] hover:bg-amber-400 text-[#0A1931] font-black rounded-xl text-xs uppercase tracking-wider flex items-center gap-2 transition"
+              className="px-4 min-h-[44px] bg-[#D4A017] hover:bg-amber-400 text-[#0D2B52] font-black rounded-xl text-xs uppercase tracking-wider flex items-center gap-2 transition"
             >
               <FileText className="w-4 h-4" />
               <span>View Report Card</span>
@@ -312,14 +312,14 @@ export const SkillProgressView: React.FC = () => {
               onClick={() => setIsStorageDrawerOpen((prev) => !prev)}
               className="px-3.5 min-h-[44px] bg-white/10 hover:bg-white/20 text-white border border-white/20 font-bold rounded-xl text-xs flex items-center gap-2 transition tabular-nums"
             >
-              <HardDrive className="w-4 h-4 text-[#D4AF37]" />
+              <HardDrive className="w-4 h-4 text-[#D4A017]" />
               <span>Local Clips ({storageStats.clipCount})</span>
             </button>
 
             <div className="flex items-center space-x-4 bg-white/5 px-4 py-3 rounded-xl border border-white/15 tabular-nums">
               <div className="text-right">
                 <span className="text-[10px] font-black uppercase text-slate-300 block">Current Level</span>
-                <span className="text-sm font-black text-[#D4AF37]">
+                <span className="text-sm font-black text-[#D4A017]">
                   {latestAssessment?.developmentLevel || 'Pending'}
                 </span>
               </div>
@@ -347,11 +347,11 @@ export const SkillProgressView: React.FC = () => {
 
       {/* Local IndexedDB Storage & Clip Replay Drawer */}
       {isStorageDrawerOpen && (
-        <div className="bg-[#0A1931] text-white rounded-2xl p-5 border-2 border-[#D4AF37] shadow-lg space-y-4">
+        <div className="bg-[#0D2B52] text-white rounded-2xl p-5 border-2 border-[#D4A017] shadow-lg space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/15 pb-3">
             <div>
               <h3 className="text-sm font-black uppercase tracking-wider flex items-center gap-2 tabular-nums">
-                <HardDrive className="w-4 h-4 text-[#D4AF37]" />
+                <HardDrive className="w-4 h-4 text-[#D4A017]" />
                 <span>Browser IndexedDB Local Video Clips ({storageStats.totalMB} MB)</span>
               </h3>
               <p className="text-xs text-slate-300">
@@ -361,7 +361,7 @@ export const SkillProgressView: React.FC = () => {
             <button
               type="button"
               onClick={handleClearOldClips}
-              className="px-3.5 min-h-[40px] bg-[#D4AF37] hover:bg-amber-400 text-[#0A1931] font-black rounded-xl text-xs flex items-center gap-1.5"
+              className="px-3.5 min-h-[40px] bg-[#D4A017] hover:bg-amber-400 text-[#0D2B52] font-black rounded-xl text-xs flex items-center gap-1.5"
             >
               <Trash2 className="w-3.5 h-3.5" />
               <span>Clear Old Clips (Keep 5)</span>
@@ -386,7 +386,7 @@ export const SkillProgressView: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => handlePlayLocalClip(clip.assessmentId, clip.testName)}
-                    className="px-3 min-h-[36px] bg-[#D4AF37] hover:bg-amber-400 text-[#0A1931] font-black rounded-lg text-[11px] flex items-center gap-1 shrink-0"
+                    className="px-3 min-h-[36px] bg-[#D4A017] hover:bg-amber-400 text-[#0D2B52] font-black rounded-lg text-[11px] flex items-center gap-1 shrink-0"
                   >
                     <Video className="w-3.5 h-3.5" />
                     <span>Play</span>
@@ -399,7 +399,7 @@ export const SkillProgressView: React.FC = () => {
           {replayClipUrl && (
             <div className="bg-black/40 border border-white/20 rounded-xl p-3 space-y-2">
               <div className="flex items-center justify-between text-xs">
-                <span className="font-bold text-[#D4AF37]">{replayClipTitle}</span>
+                <span className="font-bold text-[#D4A017]">{replayClipTitle}</span>
                 <button
                   type="button"
                   onClick={() => {
@@ -418,10 +418,10 @@ export const SkillProgressView: React.FC = () => {
       )}
 
       {/* Longitudinal Progress Chart (Initial -> 3-Month -> 6-Month) */}
-      <div className="bg-white border-2 border-[#0A1931] rounded-2xl p-6 sm:p-8 shadow-sm space-y-6">
+      <div className="bg-white border-2 border-[#0D2B52] rounded-2xl p-6 sm:p-8 shadow-sm space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-slate-200 pb-4 gap-2">
           <div>
-            <h3 className="text-base font-black text-[#0A1931] uppercase tracking-tight">
+            <h3 className="text-base font-black text-[#0D2B52] uppercase tracking-tight">
               Longitudinal Development Progression
             </h3>
             <p className="text-xs text-slate-500 font-medium">
@@ -450,20 +450,20 @@ export const SkillProgressView: React.FC = () => {
                 </div>
 
                 <div>
-                  <h4 className="text-sm font-black text-[#0A1931]">{record.assessmentType}</h4>
-                  <p className="text-[11px] font-black uppercase text-[#D4AF37] mt-0.5">
+                  <h4 className="text-sm font-black text-[#0D2B52]">{record.assessmentType}</h4>
+                  <p className="text-[11px] font-black uppercase text-[#D4A017] mt-0.5">
                     {record.developmentLevel}
                   </p>
                 </div>
 
                 <div className="flex items-baseline justify-between pt-2 border-t border-slate-200">
-                  <span className="text-2xl font-black text-[#0A1931]">{record.overallScore}</span>
+                  <span className="text-2xl font-black text-[#0D2B52]">{record.overallScore}</span>
                   <span className="text-xs font-bold text-slate-400">/ 100 points</span>
                 </div>
 
                 {/* Progress Bar */}
                 <div className="w-full bg-slate-200 rounded-full h-2 overflow-hidden">
-                  <div className="bg-[#0A1931] h-2 rounded-full transition-all" style={{ width: `${record.overallScore}%` }} />
+                  <div className="bg-[#0D2B52] h-2 rounded-full transition-all" style={{ width: `${record.overallScore}%` }} />
                 </div>
 
                 {(record.standardizedSkillTest || record.hasLocalClip) && (
@@ -480,7 +480,7 @@ export const SkillProgressView: React.FC = () => {
                           setIsStorageDrawerOpen(true);
                           handlePlayLocalClip(record.id, record.standardizedSkillTest?.testName || record.assessmentType);
                         }}
-                        className="text-[#0A1931] hover:underline font-bold flex items-center gap-1"
+                        className="text-[#0D2B52] hover:underline font-bold flex items-center gap-1"
                       >
                         <Video className="w-3 h-3" />
                         <span>Play Clip</span>
@@ -496,11 +496,11 @@ export const SkillProgressView: React.FC = () => {
 
       {/* Head Sports Scientist Longitudinal Evaluation */}
       {selectedPlayer && latestAssessment && (
-        <div className="bg-[#0A1931] text-white border-2 border-[#D4AF37] rounded-2xl p-6 sm:p-8 shadow-lg space-y-4">
+        <div className="bg-[#0D2B52] text-white border-2 border-[#D4A017] rounded-2xl p-6 sm:p-8 shadow-lg space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/15 pb-4">
             <div>
               <div className="flex items-center space-x-2">
-                <Sparkles className="w-5 h-5 text-[#D4AF37]" />
+                <Sparkles className="w-5 h-5 text-[#D4A017]" />
                 <h3 className="text-base sm:text-lg font-black uppercase tracking-tight">
                   Sports Scientist Progress Review
                 </h3>
@@ -514,7 +514,7 @@ export const SkillProgressView: React.FC = () => {
               type="button"
               onClick={handleRunLongitudinalEvaluation}
               disabled={isEvaluatingScientist}
-              className="px-4 min-h-[44px] bg-[#D4AF37] hover:bg-amber-400 text-[#0A1931] font-black rounded-xl text-xs uppercase tracking-wider flex items-center space-x-2 transition disabled:opacity-50 shrink-0"
+              className="px-4 min-h-[44px] bg-[#D4A017] hover:bg-amber-400 text-[#0D2B52] font-black rounded-xl text-xs uppercase tracking-wider flex items-center space-x-2 transition disabled:opacity-50 shrink-0"
             >
               <Target className="w-4 h-4" />
               <span>{isEvaluatingScientist ? 'Analyzing Curve...' : 'Evaluate Skill Curve'}</span>
@@ -524,7 +524,7 @@ export const SkillProgressView: React.FC = () => {
           {activeScientistEval ? (
             <div className="space-y-3 tabular-nums">
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-black">
-                <span className="text-[#D4AF37] uppercase tracking-wider">
+                <span className="text-[#D4A017] uppercase tracking-wider">
                   Trajectory: {activeScientistEval.trajectory}
                 </span>
                 <span className="text-emerald-300">
@@ -533,21 +533,21 @@ export const SkillProgressView: React.FC = () => {
               </div>
 
               <p className="text-xs text-slate-200 leading-relaxed">
-                <strong className="text-[#D4AF37]">Baseline Comparison:</strong> {activeScientistEval.baselineComparisonSummary}
+                <strong className="text-[#D4A017]">Baseline Comparison:</strong> {activeScientistEval.baselineComparisonSummary}
               </p>
               <p className="text-xs text-slate-200 leading-relaxed">
-                <strong className="text-[#D4AF37]">Metric vs Rubric Cross-Check:</strong> {activeScientistEval.objectiveVsQualitativeCrossCheck}
+                <strong className="text-[#D4A017]">Metric vs Rubric Cross-Check:</strong> {activeScientistEval.objectiveVsQualitativeCrossCheck}
               </p>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
                 <div className="p-4 bg-white/5 rounded-xl border border-white/15 space-y-1">
-                  <span className="text-[10px] font-black uppercase text-[#D4AF37] block">Specific Corrective Drill</span>
+                  <span className="text-[10px] font-black uppercase text-[#D4A017] block">Specific Corrective Drill</span>
                   <p className="text-sm font-black text-white">{activeScientistEval.prescribedCorrectiveDrill.drillName}</p>
                   <p className="text-xs text-slate-300">{activeScientistEval.prescribedCorrectiveDrill.setupAndExecution}</p>
                   <p className="text-[11px] font-bold text-emerald-300">{activeScientistEval.prescribedCorrectiveDrill.frequency}</p>
                 </div>
                 <div className="p-4 bg-white/5 rounded-xl border border-white/15 space-y-1">
-                  <span className="text-[10px] font-black uppercase text-[#D4AF37] block">
+                  <span className="text-[10px] font-black uppercase text-[#D4A017] block">
                     Measurable Target ({activeScientistEval.nextRetestTarget.targetHorizon})
                   </span>
                   <p className="text-base font-black text-white">{activeScientistEval.nextRetestTarget.targetScore}</p>
@@ -565,17 +565,17 @@ export const SkillProgressView: React.FC = () => {
 
       {/* Horizontal Skill Bar Chart (1–5 Coaching Scale) */}
       {latestAssessment && (
-        <div className="bg-white border-2 border-[#0A1931] rounded-2xl p-6 sm:p-8 shadow-sm space-y-6">
+        <div className="bg-white border-2 border-[#0D2B52] rounded-2xl p-6 sm:p-8 shadow-sm space-y-6">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-slate-200 pb-4 gap-2">
             <div>
-              <h3 className="text-base font-black text-[#0A1931] uppercase tracking-tight">
+              <h3 className="text-base font-black text-[#0D2B52] uppercase tracking-tight">
                 Skill Competency Breakdown (1–5 Coaching Scale)
               </h3>
               <p className="text-xs text-slate-500 font-medium">
                 Visual rating across each individual assessed technical, tactical, and behavioral skill.
               </p>
             </div>
-            <span className="text-xs font-black text-[#0A1931] bg-[#FFF9E6] px-3 py-1 rounded-lg border border-[#D4AF37]">
+            <span className="text-xs font-black text-[#0D2B52] bg-[#FFF9E6] px-3 py-1 rounded-lg border border-[#D4A017]">
               Latest: {latestAssessment.assessmentType}
             </span>
           </div>
@@ -594,7 +594,7 @@ export const SkillProgressView: React.FC = () => {
                 <div key={skillId} className="space-y-1.5 p-3 rounded-xl bg-slate-50 border border-slate-200">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between text-xs gap-1">
                     <div className="flex items-center space-x-2">
-                      <span className="font-black text-[#0A1931]">{skillObj.name}</span>
+                      <span className="font-black text-[#0D2B52]">{skillObj.name}</span>
                       <span className="text-[10px] text-slate-500 uppercase font-bold">
                         &middot; {skillObj.category}
                       </span>
@@ -632,21 +632,21 @@ export const SkillProgressView: React.FC = () => {
       {/* 4 Pillars Comparison Cards */}
       {latestAssessment && (
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 tabular-nums">
-          <div className="bg-white border-2 border-[#0A1931] rounded-2xl p-4 shadow-sm">
+          <div className="bg-white border-2 border-[#0D2B52] rounded-2xl p-4 shadow-sm">
             <span className="text-[10px] font-black uppercase text-slate-500 block mb-1">Technical Domain</span>
             <div className="flex items-baseline justify-between">
-              <span className="text-2xl font-black text-[#0A1931]">{latestAssessment.domainScores.technical}</span>
+              <span className="text-2xl font-black text-[#0D2B52]">{latestAssessment.domainScores.technical}</span>
               <span className="text-xs font-bold text-slate-400">/ 100</span>
             </div>
             <div className="w-full bg-slate-100 rounded-full h-2 mt-2">
-              <div className="bg-[#0A1931] h-2 rounded-full" style={{ width: `${latestAssessment.domainScores.technical}%` }} />
+              <div className="bg-[#0D2B52] h-2 rounded-full" style={{ width: `${latestAssessment.domainScores.technical}%` }} />
             </div>
           </div>
 
-          <div className="bg-white border-2 border-[#0A1931] rounded-2xl p-4 shadow-sm">
+          <div className="bg-white border-2 border-[#0D2B52] rounded-2xl p-4 shadow-sm">
             <span className="text-[10px] font-black uppercase text-slate-500 block mb-1">Tactical Domain</span>
             <div className="flex items-baseline justify-between">
-              <span className="text-2xl font-black text-[#0A1931]">{latestAssessment.domainScores.tactical}</span>
+              <span className="text-2xl font-black text-[#0D2B52]">{latestAssessment.domainScores.tactical}</span>
               <span className="text-xs font-bold text-slate-400">/ 100</span>
             </div>
             <div className="w-full bg-slate-100 rounded-full h-2 mt-2">
@@ -654,21 +654,21 @@ export const SkillProgressView: React.FC = () => {
             </div>
           </div>
 
-          <div className="bg-white border-2 border-[#0A1931] rounded-2xl p-4 shadow-sm">
+          <div className="bg-white border-2 border-[#0D2B52] rounded-2xl p-4 shadow-sm">
             <span className="text-[10px] font-black uppercase text-slate-500 block mb-1">Physical Domain</span>
             <div className="flex items-baseline justify-between">
-              <span className="text-2xl font-black text-[#0A1931]">{latestAssessment.domainScores.physical}</span>
+              <span className="text-2xl font-black text-[#0D2B52]">{latestAssessment.domainScores.physical}</span>
               <span className="text-xs font-bold text-slate-400">/ 100</span>
             </div>
             <div className="w-full bg-slate-100 rounded-full h-2 mt-2">
-              <div className="bg-[#D4AF37] h-2 rounded-full" style={{ width: `${latestAssessment.domainScores.physical}%` }} />
+              <div className="bg-[#D4A017] h-2 rounded-full" style={{ width: `${latestAssessment.domainScores.physical}%` }} />
             </div>
           </div>
 
-          <div className="bg-white border-2 border-[#0A1931] rounded-2xl p-4 shadow-sm">
+          <div className="bg-white border-2 border-[#0D2B52] rounded-2xl p-4 shadow-sm">
             <span className="text-[10px] font-black uppercase text-slate-500 block mb-1">Behaviour Domain</span>
             <div className="flex items-baseline justify-between">
-              <span className="text-2xl font-black text-[#0A1931]">{latestAssessment.domainScores.gameBehaviour}</span>
+              <span className="text-2xl font-black text-[#0D2B52]">{latestAssessment.domainScores.gameBehaviour}</span>
               <span className="text-xs font-bold text-slate-400">/ 100</span>
             </div>
             <div className="w-full bg-slate-100 rounded-full h-2 mt-2">

@@ -35,14 +35,14 @@ export const PageEditorialGuide: React.FC<PageEditorialGuideProps> = ({
   <meta charset="utf-8" />
   <title>${guide.sampleDownloadTitle}</title>
   <style>
-    body { font-family: Arial, sans-serif; color: #0A1931; padding: 32px; max-width: 820px; margin: 0 auto; line-height: 1.6; }
+    body { font-family: Arial, sans-serif; color: #0D2B52; padding: 32px; max-width: 820px; margin: 0 auto; line-height: 1.6; }
     table { width: 100%; border-collapse: collapse; margin-top: 16px; }
     th, td { border: 1px solid #cbd5e1; padding: 8px 10px; text-align: left; font-size: 13px; }
-    th { background: #0A1931; color: #FFFFFF; }
+    th { background: #0D2B52; color: #FFFFFF; }
   </style>
 </head>
 <body>
-  <p style="display:inline-block;background:#FEF3C7;color:#0A1931;border:1px solid #F59E0B;padding:3px 10px;border-radius:4px;font-size:11px;font-weight:900;text-transform:uppercase;">SAMPLE DATA — Illustrative Preview Only</p>
+  <p style="display:inline-block;background:#FEF3C7;color:#0D2B52;border:1px solid #F59E0B;padding:3px 10px;border-radius:4px;font-size:11px;font-weight:900;text-transform:uppercase;">SAMPLE DATA — Illustrative Preview Only</p>
   ${guide.sampleDownloadHtml}
   <script>window.onload = function() { try { window.print(); } catch(e) {} };</script>
 </body>
@@ -67,12 +67,12 @@ export const PageEditorialGuide: React.FC<PageEditorialGuideProps> = ({
   return (
     <div className="space-y-10 mt-8">
       {showHeroHeader && (
-        <header className="bg-[#0A1931] text-white rounded-2xl p-6 sm:p-8 lg:p-10 border border-[#D4AF37]/50 space-y-4">
+        <header className="bg-[#0D2B52] text-white rounded-2xl p-6 sm:p-8 lg:p-10 border border-[#D4A017]/50 space-y-4">
           <div className="space-y-1">
             <p className="text-base font-black tracking-tight text-white">
               SmartPE India
             </p>
-            <p className="text-xs sm:text-sm font-extrabold uppercase tracking-widest text-[#D4AF37]">
+            <p className="text-xs sm:text-sm font-extrabold uppercase tracking-widest text-[#D4A017]">
               PLAN SMARTER. TEACH BETTER.
             </p>
             <p className="text-sm font-bold text-slate-100">
@@ -92,10 +92,10 @@ export const PageEditorialGuide: React.FC<PageEditorialGuideProps> = ({
       {/* Problem & Solution */}
       <section className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <article className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 space-y-4">
-          <p className="text-xs font-bold uppercase tracking-wider text-[#0A1931]/70">
+          <p className="text-xs font-bold uppercase tracking-wider text-[#0D2B52]/70">
             The Staffroom Problem
           </p>
-          <h2 className="text-xl sm:text-2xl font-black text-[#0A1931] font-display">
+          <h2 className="text-xl sm:text-2xl font-black text-[#0D2B52] font-display">
             {guide.problemTitle}
           </h2>
           <div className="space-y-3 text-sm text-slate-700 leading-relaxed">
@@ -106,10 +106,10 @@ export const PageEditorialGuide: React.FC<PageEditorialGuideProps> = ({
         </article>
 
         <article className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 space-y-4">
-          <p className="text-xs font-bold uppercase tracking-wider text-[#D4AF37]">
+          <p className="text-xs font-bold uppercase tracking-wider text-[#D4A017]">
             The SmartPE India Solution
           </p>
-          <h2 className="text-xl sm:text-2xl font-black text-[#0A1931] font-display">
+          <h2 className="text-xl sm:text-2xl font-black text-[#0D2B52] font-display">
             {guide.solutionTitle}
           </h2>
           <div className="space-y-3 text-sm text-slate-700 leading-relaxed">
@@ -123,10 +123,10 @@ export const PageEditorialGuide: React.FC<PageEditorialGuideProps> = ({
       {/* How It Works in 3 Steps */}
       <section className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 space-y-6">
         <div className="space-y-1">
-          <p className="text-xs font-bold uppercase tracking-wider text-[#0A1931]/70">
+          <p className="text-xs font-bold uppercase tracking-wider text-[#0D2B52]/70">
             Simple 3-Step Workflow
           </p>
-          <h2 className="text-xl sm:text-2xl font-black text-[#0A1931] font-display">
+          <h2 className="text-xl sm:text-2xl font-black text-[#0D2B52] font-display">
             {guide.stepsTitle}
           </h2>
         </div>
@@ -137,10 +137,10 @@ export const PageEditorialGuide: React.FC<PageEditorialGuideProps> = ({
               key={step.stepNumber}
               className="bg-slate-50 border border-slate-200 rounded-xl p-5 space-y-2"
             >
-              <p className="text-xs font-black uppercase tracking-wider text-[#D4AF37] bg-[#0A1931] inline-block px-2.5 py-1 rounded">
+              <p className="text-xs font-black uppercase tracking-wider text-[#D4A017] bg-[#0D2B52] inline-block px-2.5 py-1 rounded">
                 Step {step.stepNumber}
               </p>
-              <h3 className="text-base font-black text-[#0A1931] font-display">
+              <h3 className="text-base font-black text-[#0D2B52] font-display">
                 {step.title}
               </h3>
               <p className="text-sm text-slate-700 leading-relaxed">
@@ -154,13 +154,13 @@ export const PageEditorialGuide: React.FC<PageEditorialGuideProps> = ({
       {/* What You Get & Free Sample Preview */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <div className="lg:col-span-5 bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 space-y-4">
-          <h2 className="text-xl sm:text-2xl font-black text-[#0A1931] font-display">
+          <h2 className="text-xl sm:text-2xl font-black text-[#0D2B52] font-display">
             {guide.whatYouGetTitle}
           </h2>
           <ul className="space-y-3">
             {guide.whatYouGet.map((item, i) => (
               <li key={i} className="flex items-start gap-2.5 text-sm text-slate-700 leading-relaxed">
-                <CheckCircle2 size={18} className="text-[#0A1931] shrink-0 mt-0.5" />
+                <CheckCircle2 size={18} className="text-[#0D2B52] shrink-0 mt-0.5" />
                 <span>{item}</span>
               </li>
             ))}
@@ -170,19 +170,19 @@ export const PageEditorialGuide: React.FC<PageEditorialGuideProps> = ({
 
         <div
           ref={samplePrintRef}
-          className="lg:col-span-7 bg-white border-2 border-[#0A1931] rounded-2xl p-6 sm:p-8 space-y-5"
+          className="lg:col-span-7 bg-white border-2 border-[#0D2B52] rounded-2xl p-6 sm:p-8 space-y-5"
         >
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-slate-200 pb-4">
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-block px-2 py-0.5 bg-amber-100 text-[#0A1931] border border-amber-400 rounded text-[10px] font-black uppercase tracking-wider">
+                <span className="inline-block px-2 py-0.5 bg-amber-100 text-[#0D2B52] border border-amber-400 rounded text-[10px] font-black uppercase tracking-wider">
                   SAMPLE DATA
                 </span>
-                <p className="text-xs font-extrabold uppercase tracking-wider text-[#0A1931]">
+                <p className="text-xs font-extrabold uppercase tracking-wider text-[#0D2B52]">
                   {guide.sampleBadge}
                 </p>
               </div>
-              <h2 className="text-xl font-black text-[#0A1931] font-display mt-1">
+              <h2 className="text-xl font-black text-[#0D2B52] font-display mt-1">
                 {guide.sampleTitle}
               </h2>
             </div>
@@ -190,9 +190,9 @@ export const PageEditorialGuide: React.FC<PageEditorialGuideProps> = ({
             <button
               type="button"
               onClick={handleDownloadSample}
-              className="min-h-[44px] px-4 py-2.5 bg-[#0A1931] hover:bg-[#13294d] text-white font-bold text-xs sm:text-sm rounded-xl inline-flex items-center justify-center gap-2 transition-colors shrink-0 cursor-pointer"
+              className="min-h-[44px] px-4 py-2.5 bg-[#0D2B52] hover:bg-[#164077] text-white font-bold text-xs sm:text-sm rounded-xl inline-flex items-center justify-center gap-2 transition-colors shrink-0 cursor-pointer"
             >
-              <Download size={16} className="text-[#D4AF37]" />
+              <Download size={16} className="text-[#D4A017]" />
               <span>Download Free Sample</span>
             </button>
           </div>
@@ -207,7 +207,7 @@ export const PageEditorialGuide: React.FC<PageEditorialGuideProps> = ({
                 key={idx}
                 className="p-3.5 bg-slate-50/60 flex flex-col sm:flex-row sm:items-start gap-1 sm:gap-4"
               >
-                <span className="text-xs font-black text-[#0A1931] sm:w-52 shrink-0">
+                <span className="text-xs font-black text-[#0D2B52] sm:w-52 shrink-0">
                   {row.label}
                 </span>
                 <span className="text-xs sm:text-sm text-slate-700 flex-1">
@@ -222,8 +222,8 @@ export const PageEditorialGuide: React.FC<PageEditorialGuideProps> = ({
       {/* FAQ with 5 Questions */}
       <section className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 space-y-5">
         <div className="flex items-center gap-2">
-          <HelpCircle size={20} className="text-[#0A1931]" />
-          <h2 className="text-xl sm:text-2xl font-black text-[#0A1931] font-display">
+          <HelpCircle size={20} className="text-[#0D2B52]" />
+          <h2 className="text-xl sm:text-2xl font-black text-[#0D2B52] font-display">
             Frequently Asked Questions
           </h2>
         </div>
@@ -239,13 +239,13 @@ export const PageEditorialGuide: React.FC<PageEditorialGuideProps> = ({
                   aria-expanded={isOpen}
                   className="w-full min-h-[48px] px-5 py-4 text-left flex items-center justify-between gap-4 hover:bg-slate-50 transition-colors cursor-pointer"
                 >
-                  <h3 className="text-sm sm:text-base font-bold text-[#0A1931]">
+                  <h3 className="text-sm sm:text-base font-bold text-[#0D2B52]">
                     {faq.question}
                   </h3>
                   {isOpen ? (
-                    <ChevronUp size={18} className="text-[#0A1931] shrink-0" />
+                    <ChevronUp size={18} className="text-[#0D2B52] shrink-0" />
                   ) : (
-                    <ChevronDown size={18} className="text-[#0A1931] shrink-0" />
+                    <ChevronDown size={18} className="text-[#0D2B52] shrink-0" />
                   )}
                 </button>
                 <div className={`px-5 pb-4 text-sm text-slate-700 leading-relaxed ${isOpen ? 'block' : 'hidden'}`}>
@@ -259,7 +259,7 @@ export const PageEditorialGuide: React.FC<PageEditorialGuideProps> = ({
 
       {/* 3 Internal Links to Related SmartPE India Tools */}
       <section className="bg-slate-50 border border-slate-200 rounded-2xl p-6 sm:p-8 space-y-4">
-        <h2 className="text-base sm:text-lg font-black text-[#0A1931] font-display">
+        <h2 className="text-base sm:text-lg font-black text-[#0D2B52] font-display">
           Explore Related SmartPE India Tools for Your School
         </h2>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -268,12 +268,12 @@ export const PageEditorialGuide: React.FC<PageEditorialGuideProps> = ({
               key={link.href}
               href={link.href}
               onClick={(e) => handleLinkClick(e, link.tabId)}
-              className="p-5 bg-white border border-slate-200 hover:border-[#0A1931] rounded-xl transition-colors flex flex-col justify-between gap-2 group"
+              className="p-5 bg-white border border-slate-200 hover:border-[#0D2B52] rounded-xl transition-colors flex flex-col justify-between gap-2 group"
             >
               <div>
-                <h3 className="text-sm font-black text-[#0A1931] group-hover:underline flex items-center justify-between">
+                <h3 className="text-sm font-black text-[#0D2B52] group-hover:underline flex items-center justify-between">
                   <span>{link.label}</span>
-                  <ArrowRight size={15} className="text-[#D4AF37]" />
+                  <ArrowRight size={15} className="text-[#D4A017]" />
                 </h3>
                 <p className="text-xs text-slate-600 mt-1 leading-relaxed">{link.summary}</p>
               </div>
@@ -283,10 +283,10 @@ export const PageEditorialGuide: React.FC<PageEditorialGuideProps> = ({
       </section>
 
       {/* Required Next Step Box at Bottom of Every Page */}
-      <section className="bg-[#0A1931] text-white border-2 border-[#D4AF37] rounded-2xl p-6 sm:p-8 space-y-5">
+      <section className="bg-[#0D2B52] text-white border-2 border-[#D4A017] rounded-2xl p-6 sm:p-8 space-y-5">
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
           <div className="space-y-1">
-            <p className="text-xs font-extrabold uppercase tracking-wider text-[#D4AF37]">
+            <p className="text-xs font-extrabold uppercase tracking-wider text-[#D4A017]">
               Next Step with SmartPE India
             </p>
             <h2 className="text-xl sm:text-2xl font-black text-white font-display">
@@ -303,7 +303,7 @@ export const PageEditorialGuide: React.FC<PageEditorialGuideProps> = ({
             className="min-h-[44px] px-4 py-3 bg-white/10 hover:bg-white/20 text-white rounded-xl font-bold text-sm flex items-center justify-between transition-colors"
           >
             <span>Try Lesson Planner</span>
-            <ArrowRight size={16} className="text-[#D4AF37]" />
+            <ArrowRight size={16} className="text-[#D4A017]" />
           </a>
           <a
             href="/khelo-india"
@@ -311,7 +311,7 @@ export const PageEditorialGuide: React.FC<PageEditorialGuideProps> = ({
             className="min-h-[44px] px-4 py-3 bg-white/10 hover:bg-white/20 text-white rounded-xl font-bold text-sm flex items-center justify-between transition-colors"
           >
             <span>Try Khelo India Calculator</span>
-            <ArrowRight size={16} className="text-[#D4AF37]" />
+            <ArrowRight size={16} className="text-[#D4A017]" />
           </a>
           <a
             href="/pricing"
@@ -319,7 +319,7 @@ export const PageEditorialGuide: React.FC<PageEditorialGuideProps> = ({
             className="min-h-[44px] px-4 py-3 bg-white/10 hover:bg-white/20 text-white rounded-xl font-bold text-sm flex items-center justify-between transition-colors"
           >
             <span>See Pricing</span>
-            <ArrowRight size={16} className="text-[#D4AF37]" />
+            <ArrowRight size={16} className="text-[#D4A017]" />
           </a>
         </div>
       </section>

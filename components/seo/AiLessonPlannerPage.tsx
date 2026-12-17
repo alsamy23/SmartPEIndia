@@ -54,19 +54,19 @@ export const AiLessonPlannerPage: React.FC<AiLessonPlannerPageProps> = ({
             e.preventDefault();
             onNavigate('dashboard');
           }}
-          className="hover:text-[#0A1931] transition-colors flex items-center gap-1 font-bold"
+          className="hover:text-[#0D2B52] transition-colors flex items-center gap-1 font-bold"
         >
           Home
         </a>
         <ChevronRight size={14} />
-        <span className="text-[#0A1931] font-bold">CBSE PE Lesson Planner for Class 6 to 12</span>
+        <span className="text-[#0D2B52] font-bold">CBSE PE Lesson Planner for Class 6 to 12</span>
       </nav>
 
       {/* Navy & Gold Hero Section */}
-      <header className="bg-[#0A1931] text-white rounded-2xl p-6 sm:p-8 lg:p-10 border-2 border-[#D4AF37] space-y-4">
-        <div className="inline-flex items-center gap-2 px-3 py-1 bg-white/10 border border-[#D4AF37]/50 rounded-full">
-          <Sparkles size={14} className="text-[#D4AF37]" />
-          <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#D4AF37]">
+      <header className="bg-[#0D2B52] text-white rounded-2xl p-6 sm:p-8 lg:p-10 border-2 border-[#D4A017] space-y-4">
+        <div className="inline-flex items-center gap-2 px-3 py-1 bg-white/10 border border-[#D4A017]/50 rounded-full">
+          <Sparkles size={14} className="text-[#D4A017]" />
+          <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#D4A017]">
             SmartPE India · PLAN SMARTER. TEACH BETTER.
           </span>
         </div>
@@ -85,10 +85,10 @@ export const AiLessonPlannerPage: React.FC<AiLessonPlannerPageProps> = ({
       {/* Structured Lesson Architecture */}
       <section className="space-y-5">
         <div className="space-y-1">
-          <p className="text-xs font-extrabold uppercase tracking-wider text-[#0A1931]/70">
+          <p className="text-xs font-extrabold uppercase tracking-wider text-[#0D2B52]/70">
             LESSON PLAN STRUCTURE
           </p>
-          <h2 className="text-xl sm:text-2xl font-black text-[#0A1931] font-display">
+          <h2 className="text-xl sm:text-2xl font-black text-[#0D2B52] font-display">
             What Every SmartPE India Lesson Plan Includes
           </h2>
         </div>
@@ -103,10 +103,10 @@ export const AiLessonPlannerPage: React.FC<AiLessonPlannerPageProps> = ({
             { num: '6', title: 'Assessment Rubric & Outcomes', desc: 'Observable skill criteria and CBSE Strands 1 to 4 alignment ready for school registers.' }
           ].map((item) => (
             <div key={item.num} className="bg-white p-6 rounded-2xl border border-slate-200 space-y-2">
-              <div className="w-8 h-8 rounded-lg bg-[#0A1931] text-[#D4AF37] flex items-center justify-center font-black text-xs">
+              <div className="w-8 h-8 rounded-lg bg-[#0D2B52] text-[#D4A017] flex items-center justify-center font-black text-xs">
                 {item.num}
               </div>
-              <h3 className="text-sm font-black text-[#0A1931] font-display">{item.title}</h3>
+              <h3 className="text-sm font-black text-[#0D2B52] font-display">{item.title}</h3>
               <p className="text-xs text-slate-600 leading-relaxed">{item.desc}</p>
             </div>
           ))}
@@ -116,10 +116,10 @@ export const AiLessonPlannerPage: React.FC<AiLessonPlannerPageProps> = ({
       {/* Broad Sports Library */}
       <section className="bg-white rounded-2xl border border-slate-200 p-6 md:p-8 space-y-4">
         <div className="space-y-1">
-          <p className="text-xs font-extrabold uppercase tracking-wider text-[#D4AF37]">
+          <p className="text-xs font-extrabold uppercase tracking-wider text-[#D4A017]">
             CURRICULUM VERSATILITY
           </p>
-          <h2 className="text-xl sm:text-2xl font-black text-[#0A1931] font-display">
+          <h2 className="text-xl sm:text-2xl font-black text-[#0D2B52] font-display">
             Supports All Major Indian School Sports &amp; Activities
           </h2>
         </div>
@@ -143,7 +143,7 @@ export const AiLessonPlannerPage: React.FC<AiLessonPlannerPageProps> = ({
           ].map((sport, idx) => (
             <span
               key={idx}
-              className="px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-bold text-[#0A1931]"
+              className="px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-bold text-[#0D2B52]"
             >
               {sport}
             </span>

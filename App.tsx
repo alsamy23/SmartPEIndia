@@ -58,6 +58,7 @@ import CbsePhysicalEducationPage from './components/seo/CbsePhysicalEducationPag
 import KheloIndiaFitnessPage from './components/seo/KheloIndiaFitnessPage.tsx';
 import AiLessonPlannerPage from './components/seo/AiLessonPlannerPage.tsx';
 import PeAssessmentPage from './components/seo/PeAssessmentPage.tsx';
+import { SeoToolLandingPage } from './components/seo/SeoToolLandingPage.tsx';
 import { GlobalSearch } from './components/GlobalSearch.tsx';
 import { UserSupportModal } from './components/UserSupportModal.tsx';
 import TeacherFeedbackModal from './components/TeacherFeedbackModal.tsx';
@@ -118,11 +119,12 @@ import { toast, SHOW_TOAST_EVENT, SHOW_CONFIRM_EVENT, ToastConfig, ConfirmConfig
 import { userActivityService } from './services/userActivityService.ts';
 import { isBrandSuperAdmin, SchoolMember } from './types.ts';
 import { resolveUserAccessLevel, getAccessLevelMeta, UserAccessLevel } from './utils/accessControl.ts';
+import { purgeLegacyAcademyDemoStorage } from './utils/academyDemoPurge.ts';
 
 const isVerifiedSuperAdminUser = (u?: FirebaseUser | null): boolean =>
   Boolean(u && u.emailVerified === true && isBrandSuperAdmin(u.email));
 
-type Tab = 'dashboard' | 'super-admin-dashboard' | 'cbse-physical-education' | 'khelo-india-fitness-assessment' | 'ai-pe-lesson-planner' | 'physical-education-assessment' | 'planner' | 'yearly' | 'weekly-planner' | 'skillmastery' | 'workload-planner' | 'compliance' | 'tools' | 'theory' | 'khelo' | 'ai-camera-fitness' | 'rules' | 'fitness' | 'cbse-practical' | 'physical-development' | 'coaching-assessment' | 'coaching-academy' | 'testpaper' | 'tournament-fixtures' | 'parentletters' | 'widgets' | 'school-results' | 'school-students' | 'school-teams' | 'school-overview' | 'school-admin' | 'skill-analysis' | 'logs' | 'fitness-reports' | 'about' | 'contact' | 'privacy' | 'principal-dashboard' | 'department-office' | 'brand-welcome' | 'subscription-plans';
+type Tab = 'dashboard' | 'super-admin-dashboard' | 'cbse-physical-education' | 'khelo-india-fitness-assessment' | 'ai-pe-lesson-planner' | 'physical-education-assessment' | 'cbse-class-12-pe-practical' | 'khelo-india-fitness-test-calculator' | 'cbse-pe-lesson-planner' | 'cbse-pe-record-file' | 'school-tournament-fixture-generator' | 'planner' | 'yearly' | 'weekly-planner' | 'skillmastery' | 'workload-planner' | 'compliance' | 'tools' | 'theory' | 'khelo' | 'ai-camera-fitness' | 'rules' | 'fitness' | 'cbse-practical' | 'physical-development' | 'coaching-assessment' | 'coaching-academy' | 'testpaper' | 'tournament-fixtures' | 'parentletters' | 'widgets' | 'school-results' | 'school-students' | 'school-teams' | 'school-overview' | 'school-admin' | 'skill-analysis' | 'logs' | 'fitness-reports' | 'about' | 'contact' | 'privacy' | 'principal-dashboard' | 'department-office' | 'brand-welcome' | 'subscription-plans';
 
 const TAB_ROUTES: Record<Tab, string> = {
   'dashboard': '/',
@@ -130,6 +132,11 @@ const TAB_ROUTES: Record<Tab, string> = {
   'brand-welcome': '/welcome',
   'coaching-academy': '/coaching-academy',
   'coaching-assessment': '/coaching-academy',
+  'cbse-class-12-pe-practical': '/cbse-class-12-pe-practical',
+  'khelo-india-fitness-test-calculator': '/khelo-india-fitness-test-calculator',
+  'cbse-pe-lesson-planner': '/cbse-pe-lesson-planner',
+  'cbse-pe-record-file': '/cbse-pe-record-file',
+  'school-tournament-fixture-generator': '/school-tournament-fixture-generator',
   'cbse-physical-education': '/cbse-physical-education',
   'khelo-india-fitness-assessment': '/khelo-india-fitness-assessment',
   'ai-pe-lesson-planner': '/ai-pe-lesson-planner',
@@ -235,6 +242,11 @@ const getInitialTab = (): Tab => {
   const hash = window.location.hash.replace(/^#+/, '').toLowerCase();
 
   const seoPathMap: Record<string, Tab> = {
+    'cbse-class-12-pe-practical': 'cbse-class-12-pe-practical',
+    'khelo-india-fitness-test-calculator': 'khelo-india-fitness-test-calculator',
+    'cbse-pe-lesson-planner': 'cbse-pe-lesson-planner',
+    'cbse-pe-record-file': 'cbse-pe-record-file',
+    'school-tournament-fixture-generator': 'school-tournament-fixture-generator',
     'cbse-physical-education': 'cbse-physical-education',
     'khelo-india-fitness-assessment': 'khelo-india-fitness-assessment',
     'ai-pe-lesson-planner': 'ai-pe-lesson-planner',
@@ -408,22 +420,23 @@ interface MobileHeaderProps {
   setIsSidebarOpen: (open: boolean) => void;
   schoolName?: string | null;
   schoolLogo?: string | null;
+  hideTagline?: boolean;
 }
-const MobileHeader: React.FC<MobileHeaderProps> = React.memo(({ isSidebarOpen, setIsSidebarOpen, schoolName, schoolLogo }) => {
+const MobileHeader: React.FC<MobileHeaderProps> = React.memo(({ isSidebarOpen, setIsSidebarOpen, schoolName, schoolLogo, hideTagline = false }) => {
   return (
     <header className="lg:hidden sticky top-0 bg-white/95 backdrop-blur-xl text-slate-900 px-3 sm:px-4 py-2.5 flex items-center justify-between gap-2 z-30 border-b border-slate-200 shadow-sm overflow-hidden print:hidden">
       <div className="flex items-center gap-2.5 min-w-0 flex-1 overflow-hidden">
         <button 
           type="button"
           onClick={() => setIsSidebarOpen(!isSidebarOpen)} 
-          className="relative z-10 min-w-[44px] min-h-[44px] p-2 bg-slate-50 border border-slate-200 rounded-xl active:scale-90 transition-all flex items-center justify-center hover:bg-slate-100 text-[#0B192C] shrink-0 cursor-pointer"
+          className="relative z-10 min-w-[44px] min-h-[44px] p-2 bg-slate-50 border border-slate-200 rounded-xl active:scale-90 transition-all flex items-center justify-center hover:bg-slate-100 text-[#0D2B52] shrink-0 cursor-pointer"
           aria-label="Toggle Navigation Menu"
           aria-expanded={isSidebarOpen}
         >
           {isSidebarOpen ? <X size={20} /> : <Menu size={20} />}
         </button>
         <div className="min-w-0 flex-1 overflow-hidden flex items-center">
-          <Logo variant="color" size="md" customLogoUrl={schoolLogo} customSchoolName={schoolName} />
+          <Logo variant="color" size="md" showTagline={!hideTagline} customLogoUrl={schoolLogo} customSchoolName={schoolName} />
         </div>
       </div>
     </header>
@@ -468,20 +481,20 @@ const Sidebar: React.FC<SidebarProps> = React.memo(({
   const accessMeta = getAccessLevelMeta(accessLevel);
   return (
     <aside className={`
-      fixed inset-y-0 left-0 z-50 w-80 max-w-[85vw] bg-slate-950 text-white flex flex-col h-[100dvh] lg:h-full overflow-hidden transform transition-[transform,visibility] duration-300 ease-out lg:relative lg:translate-x-0 lg:visible lg:pointer-events-auto
-      ${isSidebarOpen ? 'translate-x-0 visible pointer-events-auto' : '-translate-x-full invisible pointer-events-none'}
-      border-r border-white/5
+      fixed inset-y-0 left-0 z-50 w-80 max-w-[85vw] bg-[#0D2B52] text-white flex flex-col h-[100dvh] lg:h-full overflow-hidden transform transition-[transform,visibility,opacity] duration-300 ease-out lg:relative lg:translate-x-0 lg:visible lg:pointer-events-auto lg:opacity-100
+      ${isSidebarOpen ? 'translate-x-0 visible pointer-events-auto opacity-100' : '-translate-x-full invisible pointer-events-none opacity-0'}
+      border-r border-[#D4A017]/25
       print:hidden
     `}>
       {/* Sidebar Header with Logo and Close Button (Mobile & Tablet Only) */}
-      <div className="p-5 lg:p-8 flex items-center gap-2 border-b border-white/5 lg:border-b-0 shrink-0">
+      <div className="p-5 lg:p-8 flex items-center gap-2 border-b border-white/10 lg:border-b-0 shrink-0">
         <div className="min-w-0 flex-1 overflow-hidden">
           <Logo variant="light" className="origin-left" customLogoUrl={schoolLogo} customSchoolName={schoolName} />
         </div>
         <button 
           type="button"
           onClick={() => setIsSidebarOpen(false)}
-          className="lg:hidden ml-auto flex-shrink-0 min-w-[44px] min-h-[44px] p-2.5 bg-white/5 border border-white/10 rounded-2xl active:scale-90 transition-all flex items-center justify-center hover:bg-white/10 text-slate-400 hover:text-white cursor-pointer"
+          className="lg:hidden ml-auto flex-shrink-0 min-w-[44px] min-h-[44px] p-2.5 bg-white/10 border border-white/15 rounded-2xl active:scale-90 transition-all flex items-center justify-center hover:bg-white/20 text-white/80 hover:text-white cursor-pointer"
           aria-label="Close Navigation Menu"
         >
           <X size={18} />
@@ -489,8 +502,8 @@ const Sidebar: React.FC<SidebarProps> = React.memo(({
       </div>
 
       {/* Workspace Switcher Selector */}
-      <div className="mx-6 mb-4 p-1.5 bg-slate-900 border border-white/10 rounded-2xl shadow-inner">
-        <div className="text-[10px] font-black uppercase tracking-widest text-slate-400 px-2 py-1 mb-1 flex items-center justify-between">
+      <div className="mx-6 mb-4 p-1.5 bg-[#081C38] border border-white/15 rounded-2xl shadow-inner">
+        <div className="text-[10px] font-black uppercase tracking-widest text-white/75 px-2 py-1 mb-1 flex items-center justify-between">
           <span>Active Workspace</span>
         </div>
         <div className="grid grid-cols-2 gap-1.5">
@@ -503,8 +516,8 @@ const Sidebar: React.FC<SidebarProps> = React.memo(({
             }}
             className={`flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-xl font-black text-[11px] uppercase tracking-wider transition-all whitespace-nowrap ${
               activeWorkspace === 'school'
-                ? 'bg-[#0B192C] text-white border border-[#D4AF37] shadow-lg'
-                : 'text-slate-400 hover:text-white hover:bg-white/5'
+                ? 'bg-[#0D2B52] text-white border border-[#D4A017] shadow-lg'
+                : 'text-white/75 hover:text-white hover:bg-white/10'
             }`}
           >
             <School size={14} className="shrink-0" />
@@ -519,8 +532,8 @@ const Sidebar: React.FC<SidebarProps> = React.memo(({
             }}
             className={`flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-xl font-black text-[11px] uppercase tracking-wider transition-all whitespace-nowrap ${
               activeWorkspace === 'academy'
-                ? 'bg-[#D4AF37] text-[#0B192C] shadow-lg'
-                : 'text-slate-400 hover:text-white hover:bg-white/5'
+                ? 'bg-[#D4A017] text-[#0D2B52] shadow-lg'
+                : 'text-white/75 hover:text-white hover:bg-white/10'
             }`}
           >
             <Trophy size={14} className="shrink-0" />
@@ -533,21 +546,21 @@ const Sidebar: React.FC<SidebarProps> = React.memo(({
       <div className="mx-6 mb-4">
         <button 
           onClick={handleSelectKey}
-          className="w-full bg-slate-800/80 border border-slate-700/80 rounded-2xl p-3 flex items-center justify-between hover:bg-slate-800 transition-all group"
+          className="w-full bg-white/10 border border-white/15 rounded-2xl p-3 flex items-center justify-between hover:bg-white/15 transition-all group"
         >
           <div className="flex items-center space-x-3">
             <div className={`w-2 h-2 rounded-full ${
               apiStatus === 'ok' 
                 ? 'bg-emerald-400' 
-                : 'bg-amber-400'
+                : 'bg-[#D4A017]'
             }`}></div>
             <div className="flex flex-col items-start">
-              <span className="text-[10px] font-black uppercase tracking-widest text-slate-200">
+              <span className="text-[10px] font-black uppercase tracking-widest text-white">
                 {apiStatus === 'ok' ? 'AI Connected' : 'AI Engine Ready'}
               </span>
             </div>
           </div>
-          <Wifi size={12} className="text-slate-400 group-hover:text-white transition-colors" />
+          <Wifi size={12} className="text-white/75 group-hover:text-white transition-colors" />
         </button>
       </div>
 
@@ -560,7 +573,7 @@ const Sidebar: React.FC<SidebarProps> = React.memo(({
             if (visibleItems.length === 0) return null;
             return (
               <div key={`section-${idx}`} className="py-3">
-                <p className="px-6 mb-2 text-[10px] font-black text-slate-600 uppercase tracking-[0.2em]">{item.section}</p>
+                <p className="px-6 mb-2 text-[10px] font-black text-[#D4A017]/90 uppercase tracking-[0.2em]">{item.section}</p>
                 <div className="space-y-1">
                   {visibleItems.map((subItem) => (
                     <button
@@ -569,11 +582,11 @@ const Sidebar: React.FC<SidebarProps> = React.memo(({
                       className={`
                         w-full flex items-center justify-start text-left space-x-4 px-6 py-3.5 rounded-2xl transition-all duration-300 relative group
                         ${activeTab === subItem.id 
-                          ? 'bg-white text-on-surface shadow-2xl shadow-white/5 scale-[1.02] font-black font-sans' 
-                          : 'text-slate-500 hover:bg-white/5 hover:text-white font-bold font-sans'}
+                          ? 'bg-white text-[#0D2B52] shadow-2xl shadow-black/15 scale-[1.02] font-black font-sans' 
+                          : 'text-white/80 hover:bg-white/10 hover:text-white font-bold font-sans'}
                       `}
                     >
-                      <subItem.icon size={20} className={`flex-shrink-0 ${activeTab === subItem.id ? 'text-primary' : 'text-slate-600 group-hover:text-white'}`} />
+                      <subItem.icon size={20} className={`flex-shrink-0 ${activeTab === subItem.id ? 'text-[#0D2B52]' : 'text-white/70 group-hover:text-white'}`} />
                       <span className="text-sm tracking-wide uppercase font-display text-left flex-1 leading-snug">{subItem.name}</span>
                     </button>
                   ))}
@@ -589,11 +602,11 @@ const Sidebar: React.FC<SidebarProps> = React.memo(({
                 className={`
                   w-full flex items-center justify-start text-left space-x-4 px-6 py-3.5 rounded-2xl transition-all duration-300 relative group
                   ${activeTab === item.id 
-                    ? 'bg-white text-on-surface shadow-2xl shadow-white/5 scale-[1.02] font-black' 
-                    : 'text-slate-500 hover:bg-white/5 hover:text-white font-bold'}
+                    ? 'bg-white text-[#0D2B52] shadow-2xl shadow-black/15 scale-[1.02] font-black' 
+                    : 'text-white/80 hover:bg-white/10 hover:text-white font-bold'}
                 `}
               >
-                <item.icon size={20} className={`flex-shrink-0 ${activeTab === item.id ? 'text-primary' : 'text-slate-600 group-hover:text-white'}`} />
+                <item.icon size={20} className={`flex-shrink-0 ${activeTab === item.id ? 'text-[#0D2B52]' : 'text-white/70 group-hover:text-white'}`} />
                 <span className="text-sm tracking-wide uppercase font-display text-left flex-1 leading-snug">{item.name}</span>
               </button>
             );
@@ -603,7 +616,7 @@ const Sidebar: React.FC<SidebarProps> = React.memo(({
       </nav>
 
       {/* Profile Footer */}
-      <div className="shrink-0 p-4 sm:p-5 bg-slate-950 border-t border-white/5 space-y-2.5">
+      <div className="shrink-0 p-4 sm:p-5 bg-[#081C38] border-t border-white/10 space-y-2.5">
         <div className="grid grid-cols-2 gap-2">
           <button
             type="button"
@@ -611,9 +624,9 @@ const Sidebar: React.FC<SidebarProps> = React.memo(({
               onOpenFeedback();
               setIsSidebarOpen(false);
             }}
-            className="min-h-[44px] py-2 px-3 bg-white/5 hover:bg-white/10 border border-white/10 text-slate-200 rounded-2xl font-bold text-xs flex items-center justify-center gap-1.5 transition-colors"
+            className="min-h-[44px] py-2 px-3 bg-white/5 hover:bg-white/10 border border-white/15 text-white rounded-2xl font-bold text-xs flex items-center justify-center gap-1.5 transition-colors"
           >
-            <MessageSquareHeart size={15} className="text-amber-400 shrink-0" />
+            <MessageSquareHeart size={15} className="text-[#D4A017] shrink-0" />
             <span>Feedback</span>
           </button>
 
@@ -631,16 +644,16 @@ const Sidebar: React.FC<SidebarProps> = React.memo(({
         </div>
 
         {user ? (
-          <div className="w-full bg-white/5 rounded-[2rem] p-4 flex items-center space-x-4">
+          <div className="w-full bg-white/5 border border-white/10 rounded-[2rem] p-4 flex items-center space-x-4">
             <div className="relative">
-              <div className="w-12 h-12 bg-primary rounded-2xl border-2 border-primary/30 flex items-center justify-center text-white font-black text-lg font-display">
+              <div className="w-12 h-12 bg-[#0D2B52] rounded-2xl border-2 border-[#D4A017]/50 flex items-center justify-center text-white font-black text-lg font-display">
                 {user.displayName?.charAt(0) || user.email?.charAt(0)}
               </div>
-              <div className="absolute -bottom-1 -right-1 w-4 h-4 bg-secondary border-2 border-slate-950 rounded-full"></div>
+              <div className="absolute -bottom-1 -right-1 w-4 h-4 bg-[#D4A017] border-2 border-[#081C38] rounded-full"></div>
             </div>
             <div className="overflow-hidden text-left flex-1">
               <p className="text-sm font-black truncate leading-none mb-1 text-white font-display uppercase">{user.displayName || 'Teacher'}</p>
-              <p className="text-[10px] text-slate-500 font-bold uppercase truncate tracking-widest mb-1">{user.email}</p>
+              <p className="text-[10px] text-white/70 font-bold uppercase truncate tracking-widest mb-1">{user.email}</p>
               <span className={`inline-flex px-2 py-0.5 rounded-md border text-[9px] font-black uppercase tracking-wider ${accessMeta.darkBadgeClassName}`}>
                 {accessMeta.shortLabel}
               </span>
@@ -650,7 +663,7 @@ const Sidebar: React.FC<SidebarProps> = React.memo(({
                 handleLogout();
                 setIsSidebarOpen(false);
               }}
-              className="p-2 hover:bg-white/10 rounded-xl text-slate-500 hover:text-white transition-colors flex items-center justify-center border border-white/10 hover:border-white/30"
+              className="p-2 hover:bg-white/10 rounded-xl text-white/70 hover:text-white transition-colors flex items-center justify-center border border-white/15 hover:border-white/30"
               title="Logout"
               style={{ width: '36px', height: '36px' }}
             >
@@ -663,7 +676,7 @@ const Sidebar: React.FC<SidebarProps> = React.memo(({
               setIsAuthView(true);
               setIsSidebarOpen(false);
             }}
-            className="w-full py-4 bg-primary text-white border-2 border-slate-900 rounded-2xl font-black text-xs uppercase tracking-widest hover:bg-primary-container transition-all shadow-[4px_4px_0px_0px_rgba(15,23,42,1)] flex items-center justify-center gap-2"
+            className="w-full py-4 bg-[#D4A017] text-[#0D2B52] border-2 border-[#D4A017] rounded-2xl font-black text-xs uppercase tracking-widest hover:bg-[#BE8E14] transition-all shadow-md flex items-center justify-center gap-2"
           >
             <Users size={16} />
             <span>Teacher Login</span>
@@ -685,6 +698,7 @@ interface StickyHeaderProps {
   setActiveWorkspace: (ws: 'school' | 'academy') => void;
   user?: FirebaseUser | null;
   accessLevel: UserAccessLevel;
+  hideOnMobile?: boolean;
 }
 const StickyHeader: React.FC<StickyHeaderProps> = React.memo(({
   activeTab,
@@ -695,11 +709,12 @@ const StickyHeader: React.FC<StickyHeaderProps> = React.memo(({
   activeWorkspace,
   setActiveWorkspace,
   user,
-  accessLevel
+  accessLevel,
+  hideOnMobile = false
 }) => {
   const accessMeta = getAccessLevelMeta(accessLevel);
   return (
-    <div className="relative lg:sticky lg:top-0 z-[25] bg-white/95 backdrop-blur-md border-b border-slate-200/80 px-4 py-3 lg:px-8 lg:py-3.5 print:hidden shadow-sm flex items-center justify-between gap-4">
+    <div className={`${hideOnMobile ? 'hidden lg:flex' : 'flex'} relative lg:sticky lg:top-0 z-[25] bg-white/95 backdrop-blur-md border-b border-slate-200/80 px-4 py-3 lg:px-8 lg:py-3.5 print:hidden shadow-sm items-center justify-between gap-4`}>
       {/* Primary Header dedicated to SmartPE India / Custom School Logo */}
       <div className="hidden lg:flex items-center gap-4">
         <div className="cursor-pointer" onClick={() => handleTabChange('dashboard')}>
@@ -728,19 +743,19 @@ const StickyHeader: React.FC<StickyHeaderProps> = React.memo(({
           }}
           className={`hidden lg:flex items-center gap-2 px-3.5 py-1.5 rounded-xl border text-xs font-extrabold whitespace-nowrap transition-all ${
             activeWorkspace === 'academy'
-              ? 'bg-[#0B192C] border-[#D4AF37] text-[#D4AF37] hover:bg-[#13294d]'
-              : 'bg-white border-slate-200 hover:border-slate-300 text-[#0B192C] hover:bg-slate-50'
+              ? 'bg-[#0D2B52] border-[#D4A017] text-[#D4A017] hover:bg-[#164077]'
+              : 'bg-white border-slate-200 hover:border-slate-300 text-[#0D2B52] hover:bg-slate-50'
           }`}
           title="Toggle between School and Academy workspaces"
         >
           {activeWorkspace === 'academy' ? (
             <>
-              <Trophy size={14} className="text-[#D4AF37] shrink-0" />
+              <Trophy size={14} className="text-[#D4A017] shrink-0" />
               <span>Coaching &amp; Academy</span>
             </>
           ) : (
             <>
-              <School size={14} className="text-[#0B192C] shrink-0" />
+              <School size={14} className="text-[#0D2B52] shrink-0" />
               <span>School PE</span>
             </>
           )}
@@ -754,11 +769,11 @@ const StickyHeader: React.FC<StickyHeaderProps> = React.memo(({
             className={`hidden sm:flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl border text-xs font-extrabold whitespace-nowrap transition-all cursor-pointer ${
               activeTab === 'super-admin-dashboard'
                 ? 'bg-emerald-600 border-emerald-500 text-white'
-                : 'bg-[#0A1931] border-[#D4AF37] text-white hover:bg-[#13294d]'
+                : 'bg-[#0D2B52] border-[#D4A017] text-white hover:bg-[#164077]'
             }`}
             title="Super Admin: Registered Schools, Assigned Teachers, App Usage, Downloads & Teacher Feedback"
           >
-            <Shield size={13} className={activeTab === 'super-admin-dashboard' ? 'text-white' : 'text-[#D4AF37]'} />
+            <Shield size={13} className={activeTab === 'super-admin-dashboard' ? 'text-white' : 'text-[#D4A017]'} />
             <span>Super Admin Hub</span>
           </button>
         )}
@@ -787,13 +802,15 @@ interface MobileBottomNavProps {
   isAcademyMode?: boolean;
   activeAcademyTab?: CoachingSubTab;
   onNavigateAcademyTab?: (subTab: CoachingSubTab) => void;
+  dockedFlush?: boolean;
 }
 const MobileBottomNav: React.FC<MobileBottomNavProps> = React.memo(({
   activeTab,
   handleTabChange,
   isAcademyMode = false,
   activeAcademyTab = 'dashboard',
-  onNavigateAcademyTab
+  onNavigateAcademyTab,
+  dockedFlush = false
 }) => {
   const schoolItems = useMemo(() => [
     { id: 'dashboard', icon: LayoutDashboard, label: 'Home' },
@@ -814,7 +831,14 @@ const MobileBottomNav: React.FC<MobileBottomNavProps> = React.memo(({
   const bottomItems = isAcademyMode ? academyItems : schoolItems;
 
   return (
-    <nav className="lg:hidden fixed bottom-3 left-3 right-3 bg-white/95 backdrop-blur-xl border border-slate-200/80 p-1.5 rounded-[1.5rem] flex justify-around items-center z-40 shadow-[0_8px_30px_rgb(0,0,0,0.08)] print:hidden">
+    <nav
+      aria-label="Mobile Bottom Navigation"
+      className={
+        dockedFlush
+          ? 'lg:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-slate-200 px-1.5 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] grid grid-cols-5 items-center z-40 shadow-[0_-4px_16px_rgba(15,23,42,0.06)] overflow-hidden print:hidden'
+          : 'lg:hidden fixed bottom-3 left-3 right-3 bg-white/95 backdrop-blur-xl border border-slate-200/80 p-1.5 rounded-[1.5rem] flex justify-around items-center z-40 shadow-[0_8px_30px_rgb(0,0,0,0.08)] print:hidden'
+      }
+    >
       {bottomItems.map((item) => {
         const isActive = isAcademyMode ? activeAcademyTab === item.id : activeTab === item.id;
         return (
@@ -830,12 +854,12 @@ const MobileBottomNav: React.FC<MobileBottomNavProps> = React.memo(({
             }}
             className={`min-h-[44px] flex-1 min-w-0 flex flex-col items-center justify-center py-1.5 px-1 sm:px-3 rounded-2xl transition-all duration-200 active:scale-95 relative ${
               isActive 
-                ? 'text-[#0A1931] bg-[#0A1931]/10 font-extrabold' 
-                : 'text-slate-500 hover:text-[#0A1931]'
+                ? 'text-[#0D2B52] bg-[#0D2B52]/10 font-extrabold' 
+                : 'text-slate-500 hover:text-[#0D2B52]'
             }`}
           >
-            <item.icon size={18} className={`transition-transform duration-200 ${isActive ? 'scale-110 stroke-[2.5px] text-[#0A1931]' : 'stroke-[2px]'}`} />
-            <span className={`text-[10px] font-extrabold uppercase tracking-wider mt-0.5 whitespace-nowrap ${isActive ? 'text-[#0A1931]' : 'text-slate-500'}`}>
+            <item.icon size={18} className={`transition-transform duration-200 ${isActive ? 'scale-110 stroke-[2.5px] text-[#0D2B52]' : 'stroke-[2px]'}`} />
+            <span className={`text-[10px] font-extrabold uppercase tracking-wider mt-0.5 whitespace-nowrap ${isActive ? 'text-[#0D2B52]' : 'text-slate-500'}`}>
               {item.label}
             </span>
           </button>
@@ -1067,6 +1091,7 @@ const App: React.FC = () => {
       console.log("Auth state changed:", currentUser?.email);
       setUser(currentUser);
       setIsAuthReady(true);
+      purgeLegacyAcademyDemoStorage();
       if (currentUser) {
         setIsAuthView(false); // Reset auth view when user logs in
         const isSuperAdmin = isVerifiedSuperAdminUser(currentUser);
@@ -1220,6 +1245,7 @@ const App: React.FC = () => {
       try {
         await signOut(auth);
         offlineCacheService.clearSensitiveCacheOnLogout();
+        purgeLegacyAcademyDemoStorage();
         setSchoolMember(null);
         setSchoolAdminUid(null);
         setSchoolBranding({ schoolName: null, schoolLogo: null });
@@ -1379,7 +1405,12 @@ const App: React.FC = () => {
       'coaching-academy': 'Coaching & Academy',
       'tournament-fixtures': 'Tournament Fixtures',
       'physical-development': 'PE Fitness & Development',
-      'cbse-practical': 'CBSE Practical (30M)'
+      'cbse-practical': 'CBSE Practical (30M)',
+      'cbse-class-12-pe-practical': 'CBSE Class 12 PE Practical',
+      'khelo-india-fitness-test-calculator': 'Khelo India Fitness Test Calculator',
+      'cbse-pe-lesson-planner': 'CBSE PE Lesson Planner',
+      'cbse-pe-record-file': 'CBSE PE Record File',
+      'school-tournament-fixture-generator': 'School Tournament Fixture Generator'
     };
     if (toolTabs[tabId]) {
       trackEvent('tool_used', { tool_name: toolTabs[tabId] });
@@ -1454,13 +1485,36 @@ const App: React.FC = () => {
       }
     }
 
+    const renderDashboard = () => (
+      <Dashboard
+        apiStatus={apiStatus}
+        debugInfo={debugInfo}
+        onTestConnection={handleTestConnection}
+        isTesting={isTesting}
+        onNavigate={handleTabChange}
+        mobileBelowHeroSearch={
+          user ? (
+            <GlobalSearch
+              onNavigate={(tabId, data) => {
+                handleTabChange(tabId as Tab);
+                if (data?.studentId) {
+                  setHighlightStudentId(data.studentId);
+                } else {
+                  setHighlightStudentId(null);
+                }
+              }}
+            />
+          ) : null
+        }
+      />
+    );
     switch (activeTab) {
-      case 'dashboard': return <Dashboard apiStatus={apiStatus} debugInfo={debugInfo} onTestConnection={handleTestConnection} isTesting={isTesting} onNavigate={handleTabChange} />;
+      case 'dashboard': return renderDashboard();
       case 'super-admin-dashboard':
         if (isVerifiedSuperAdminUser(user)) {
           return <SuperAdminDashboard onNavigate={handleTabChange} />;
         }
-        return <Dashboard apiStatus={apiStatus} debugInfo={debugInfo} onTestConnection={handleTestConnection} isTesting={isTesting} onNavigate={handleTabChange} />;
+        return renderDashboard();
       case 'cbse-physical-education': return <CbsePhysicalEducationPage onNavigate={handleTabChange} onOpenAuth={openAuth} />;
       case 'khelo-india-fitness-assessment': return <KheloIndiaFitnessPage onNavigate={handleTabChange} onOpenAuth={openAuth} />;
       case 'ai-pe-lesson-planner': return <AiLessonPlannerPage onNavigate={handleTabChange} onOpenAuth={openAuth} />;
@@ -1500,10 +1554,40 @@ const App: React.FC = () => {
       case 'rules': return <RulesBot />;
       case 'physical-development': return <UnifiedPhysicalDevelopmentHub onNavigate={handleTabChange} initialStudentId={selectedReportStudentId || undefined} initialMode="term_grading" />;
       case 'fitness': return <UnifiedPhysicalDevelopmentHub onNavigate={handleTabChange} initialStudentId={selectedReportStudentId || undefined} initialMode="fitness_tests" />;
+      case 'cbse-class-12-pe-practical':
+        return (
+          <SeoToolLandingPage slug="cbse-class-12-pe-practical" onNavigate={handleTabChange}>
+            <PracticalAssessmentHub onNavigate={handleTabChange} hideEditorialGuide />
+          </SeoToolLandingPage>
+        );
+      case 'khelo-india-fitness-test-calculator':
+        return (
+          <SeoToolLandingPage slug="khelo-india-fitness-test-calculator" onNavigate={handleTabChange}>
+            <KheloIndia onNavigate={handleTabChange} hideEditorialGuide />
+          </SeoToolLandingPage>
+        );
+      case 'cbse-pe-lesson-planner':
+        return (
+          <SeoToolLandingPage slug="cbse-pe-lesson-planner" onNavigate={handleTabChange}>
+            <AIPlanner onNavigate={handleTabChange} onOpenAuth={openAuth} hideEditorialGuide />
+          </SeoToolLandingPage>
+        );
+      case 'cbse-pe-record-file':
+        return (
+          <SeoToolLandingPage slug="cbse-pe-record-file" onNavigate={handleTabChange}>
+            <PracticalAssessmentHub onNavigate={handleTabChange} hideEditorialGuide />
+          </SeoToolLandingPage>
+        );
+      case 'school-tournament-fixture-generator':
+        return (
+          <SeoToolLandingPage slug="school-tournament-fixture-generator" onNavigate={handleTabChange}>
+            <TournamentMaker user={user} onOpenAuth={openAuth} onOpenLiveView={openLiveTournament} />
+          </SeoToolLandingPage>
+        );
       case 'cbse-practical': return <PracticalAssessmentHub onNavigate={handleTabChange} />;
       case 'coaching-assessment':
-      case 'coaching-academy':
-        return (
+      case 'coaching-academy': {
+        const academyHub = (
           <CoachingAcademyHub
             activeSubTab={coachingSubTab}
             onSubTabChange={setCoachingSubTab}
@@ -1511,6 +1595,15 @@ const App: React.FC = () => {
             initialReportId={coachingReportId || undefined}
           />
         );
+        if (coachingSubTab === 'dashboard' && !coachingReportId) {
+          return (
+            <SeoToolLandingPage slug="coaching-academy" onNavigate={handleTabChange}>
+              {academyHub}
+            </SeoToolLandingPage>
+          );
+        }
+        return academyHub;
+      }
       case 'school-results': return <FitnessDashboard onNavigate={handleTabChange} onSelectStudent={(id) => { setSelectedReportStudentId(id); handleTabChange('fitness-reports'); }} />;
       case 'school-students': return <StudentManagement onNavigate={handleTabChange} onSelectStudent={(id) => { setSelectedReportStudentId(id); handleTabChange('fitness-reports'); }} onLaunchAICamera={(id) => { setSelectedReportStudentId(id); handleTabChange('ai-camera-fitness'); }} highlightStudentId={highlightStudentId} />;
       case 'school-teams': return <TeamManagement />;
@@ -1519,7 +1612,7 @@ const App: React.FC = () => {
         if (isVerifiedSuperAdminUser(user)) {
           return <AdminLogs />;
         }
-        return <Dashboard apiStatus={apiStatus} debugInfo={debugInfo} onTestConnection={handleTestConnection} isTesting={isTesting} onNavigate={handleTabChange} />;
+        return renderDashboard();
       case 'fitness-reports': return <FitnessReports initialStudentId={selectedReportStudentId || undefined} />;
       case 'testpaper': return <TestPaperGenerator />;
       case 'tournament-fixtures': return <TournamentMaker user={user} onOpenAuth={openAuth} onOpenLiveView={openLiveTournament} />;
@@ -1530,7 +1623,7 @@ const App: React.FC = () => {
         if (isVerifiedSuperAdminUser(user)) {
           return <BrandWelcomeHub userEmail={user?.email} userName={user?.displayName} schoolName={schoolBranding.schoolName} onNavigateToPlans={() => handleTabChange('subscription-plans')} />;
         }
-        return <Dashboard apiStatus={apiStatus} debugInfo={debugInfo} onTestConnection={handleTestConnection} isTesting={isTesting} onNavigate={handleTabChange} />;
+        return renderDashboard();
       case 'subscription-plans': return <PricingAndPlans userEmail={user?.email} onNavigate={handleTabChange} />;
       case 'privacy': return <PrivacyPolicyPage onNavigate={handleTabChange} />;
       case 'school-overview': return <FitnessManagementIntro onLogin={() => {
@@ -1542,7 +1635,7 @@ const App: React.FC = () => {
       }} onTryDemo={() => handleTabChange('fitness')} />;
       case 'about': return <About onNavigate={handleTabChange} />;
       case 'contact': return <Contact onNavigate={handleTabChange} />;
-      default: return <Dashboard apiStatus={apiStatus} debugInfo={debugInfo} onTestConnection={handleTestConnection} isTesting={isTesting} onNavigate={handleTabChange} />;
+      default: return renderDashboard();
     }
   };
 
@@ -1586,7 +1679,7 @@ const App: React.FC = () => {
             <Suspense
               fallback={
                 <div className="min-h-[320px] flex flex-col items-center justify-center p-8 text-center">
-                  <Loader2 className="animate-spin text-[#0A1931] mb-3" size={36} />
+                  <Loader2 className="animate-spin text-[#0D2B52] mb-3" size={36} />
                   <p className="text-sm font-bold text-slate-600">Loading SmartPE India Live Module...</p>
                 </div>
               }
@@ -1605,11 +1698,16 @@ const App: React.FC = () => {
     );
   }
 
+  const isHomePage =
+    activeTab === 'dashboard' ||
+    ((activeTab === 'super-admin-dashboard' || activeTab === 'logs' || activeTab === 'brand-welcome') &&
+      !isVerifiedSuperAdminUser(user));
+
   return (
     <HelmetProvider>
       <SEOHead activeTab={activeTab} />
       <ErrorBoundary>
-        <div className="min-h-[100dvh] lg:h-dvh lg:overflow-hidden overflow-x-clip bg-slate-50 flex flex-col lg:flex-row print:h-auto print:overflow-visible font-sans">
+        <div className="min-h-[100dvh] lg:h-dvh lg:overflow-hidden overflow-x-clip bg-[#F5F7FA] flex flex-col lg:flex-row print:h-auto print:overflow-visible font-sans">
         {/* Toast Notification Container */}
         <div className="fixed top-20 right-4 sm:right-6 z-[200] space-y-3 max-w-sm w-[calc(100%-2rem)] sm:w-full pointer-events-none">
           {toasts.map(t => (
@@ -1674,6 +1772,7 @@ const App: React.FC = () => {
           setIsSidebarOpen={setIsSidebarOpen} 
           schoolName={user ? schoolBranding.schoolName : null}
           schoolLogo={user ? schoolBranding.schoolLogo : null}
+          hideTagline={isHomePage}
         />
 
         {/* Mobile & Tablet Sidebar Backdrop */}
@@ -1704,7 +1803,12 @@ const App: React.FC = () => {
         />
 
         {/* Content Area */}
-        <main ref={mainRef} className="flex-1 min-w-0 min-h-0 lg:overflow-y-auto bg-slate-50 relative print:overflow-visible print:h-auto print:bg-white pb-28 lg:pb-16">
+        <main
+          ref={mainRef}
+          className={`flex-1 min-w-0 min-h-0 lg:overflow-y-auto bg-[#F5F7FA] relative print:overflow-visible print:h-auto print:bg-white ${
+            isHomePage ? 'pb-[calc(7.5rem+env(safe-area-inset-bottom))] lg:pb-16' : 'pb-28 lg:pb-16'
+          }`}
+        >
           {/* Outdoor Offline Status Banner (inline inside content pane) */}
           <OfflineBanner />
 
@@ -1718,6 +1822,7 @@ const App: React.FC = () => {
             setActiveWorkspace={setActiveWorkspace}
             user={user}
             accessLevel={accessLevel}
+            hideOnMobile={isHomePage}
           />
 
           <SiteTopNav
@@ -1725,6 +1830,7 @@ const App: React.FC = () => {
             onNavigate={handleTabChange}
             mode={activeTab === 'coaching-academy' || activeTab === 'coaching-assessment' ? 'academy' : 'school'}
             activeAcademyTab={coachingSubTab}
+            hideOnMobile={isHomePage}
             onNavigateAcademyTab={(subTab) => {
               setCoachingSubTab(subTab);
               if (activeTab !== 'coaching-academy') {
@@ -1755,11 +1861,11 @@ const App: React.FC = () => {
               </div>
             </div>
           )}
-          <div className="max-w-7xl mx-auto p-3 sm:p-4 md:p-6 lg:p-6 min-h-full print:p-0 pb-28 lg:pb-10">
+          <div className={`max-w-7xl mx-auto p-3 sm:p-4 md:p-6 lg:p-6 min-h-full print:p-0 ${isHomePage ? 'pb-10 lg:pb-10' : 'pb-28 lg:pb-10'}`}>
             <Suspense
               fallback={
                 <div className="min-h-[300px] flex flex-col items-center justify-center p-8 text-center">
-                  <Loader2 className="animate-spin text-[#0A1931] mb-3" size={36} />
+                  <Loader2 className="animate-spin text-[#0D2B52] mb-3" size={36} />
                   <p className="text-sm font-bold text-slate-600">Loading SmartPE India Module...</p>
                 </div>
               }
@@ -1797,6 +1903,7 @@ const App: React.FC = () => {
             handleTabChange={handleTabChange}
             isAcademyMode={activeTab === 'coaching-academy' || activeTab === 'coaching-assessment'}
             activeAcademyTab={coachingSubTab}
+            dockedFlush={isHomePage}
             onNavigateAcademyTab={(subTab) => {
               setCoachingSubTab(subTab);
               if (activeTab !== 'coaching-academy') {

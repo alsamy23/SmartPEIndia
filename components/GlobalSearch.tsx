@@ -87,8 +87,9 @@ export const GlobalSearch: React.FC<GlobalSearchProps> = ({ onNavigate }) => {
     
     const handleKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
+        if (!inputRef.current || inputRef.current.offsetParent === null) return;
         e.preventDefault();
-        inputRef.current?.focus();
+        inputRef.current.focus();
         setIsOpen(true);
       }
     };
@@ -252,7 +253,7 @@ export const GlobalSearch: React.FC<GlobalSearchProps> = ({ onNavigate }) => {
         <input
           ref={inputRef}
           type="text"
-          className="block w-full pl-10 pr-10 sm:pr-20 py-2.5 bg-white/95 backdrop-blur-md border border-slate-200 rounded-xl leading-5 placeholder-slate-400 text-slate-900 focus:outline-none focus:bg-white focus:ring-2 focus:ring-[#0B192C]/20 focus:border-[#0B192C] transition-all text-xs font-bold shadow-[0_2px_8px_rgba(0,0,0,0.04)]"
+          className="block w-full pl-10 pr-10 sm:pr-20 py-2.5 bg-white/95 backdrop-blur-md border border-slate-200 rounded-xl leading-5 placeholder-slate-400 text-slate-900 focus:outline-none focus:bg-white focus:ring-2 focus:ring-[#0D2B52]/20 focus:border-[#0D2B52] transition-all text-xs font-bold shadow-[0_2px_8px_rgba(0,0,0,0.04)]"
           placeholder="Search students, tools, or theory..."
           value={query}
           onChange={(e) => {

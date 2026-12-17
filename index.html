@@ -24,7 +24,7 @@
     <link rel="icon" type="image/png" sizes="512x512" href="/icon-512.png">
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
     <link rel="manifest" href="/site.webmanifest">
-    <meta name="theme-color" content="#0A1931">
+    <meta name="theme-color" content="#0D2B52">
     <meta name="application-name" content="SmartPE India">
     <meta name="apple-mobile-web-app-title" content="SmartPE India">
     <meta name="apple-mobile-web-app-capable" content="yes">
@@ -38,22 +38,40 @@
         var ORIGIN = 'https://www.smartpeindia.app';
         var path = (window.location.pathname || '/').toLowerCase().replace(/\/+$/, '') || '/';
         var duplicateHomePaths = { '/home': true, '/index': true, '/index.html': true, '/dashboard': true };
+        var aliasCanonicalPaths = {
+          '/lesson-planner': '/cbse-pe-lesson-planner',
+          '/khelo-india': '/khelo-india-fitness-test-calculator',
+          '/cbse-practical': '/cbse-class-12-pe-practical',
+          '/tournament-fixtures': '/school-tournament-fixture-generator'
+        };
         var routeMeta = {
           '/': {
             t: 'SmartPE India - Your Digital PE Department | PLAN SMARTER. TEACH BETTER.',
             d: 'SmartPE India is Your Digital PE Department for CBSE schools. Free PE lesson plans in 60s, Khelo India calculator & inspection-ready reports for PE teachers.'
           },
-          '/lesson-planner': {
-            t: 'CBSE PE Lesson Planner - Make Plan in 60 Seconds | SmartPE India',
-            d: 'Generate a CBSE PE lesson planner output in 60 seconds with SmartPE India. Get free warm-ups, drills, safety notes, Strands 1-4 mapping, and printable PDFs.'
+          '/cbse-class-12-pe-practical': {
+            t: 'CBSE Class 12 PE Practical 30 Marks: Record File and Viva | SmartPE India',
+            d: 'Free CBSE Class 12 PE practical 30-mark breakup, SAI fitness norms, yoga rubric, viva topics, and printable award sheet tools for Indian PE teachers.'
           },
-          '/khelo-india': {
-            t: 'Khelo India Fitness Calculator - BMI, 50m, 600m | SmartPE India',
-            d: 'Free Khelo India fitness calculator for CBSE schools by SmartPE India. Check BMI, 50m dash, 600m run, sit & reach, and print SAI percentiles in one click.'
+          '/khelo-india-fitness-test-calculator': {
+            t: 'Khelo India Fitness Test Calculator Free | SmartPE India',
+            d: 'Free Khelo India fitness test calculator for ages 5 to 18. Check BMI, 50m dash, 600m run, sit and reach, and push-up norms with instant score cards.'
           },
-          '/cbse-practical': {
-            t: 'Class 11-12 PE Practical 30 Marks - Full Format + Award Sheet | SmartPE India',
-            d: 'Complete Class 11-12 PE practical 30 marks guide by SmartPE India. Download a free CBSE Board award sheet, SAI fitness rubric, yoga marks & viva questions now.'
+          '/cbse-pe-lesson-planner': {
+            t: 'CBSE PE Lesson Planner in 60 Seconds | SmartPE India',
+            d: 'Create structured CBSE PE lesson plans in 60 seconds for Classes 1 to 12. Includes warm-ups, skill drills, safety notes, HPE strand mapping, and PDF.'
+          },
+          '/cbse-pe-record-file': {
+            t: 'CBSE Class 12 PE Record File Format and Checklist | SmartPE India',
+            d: 'Complete CBSE Class 11 and 12 Physical Education record file checklist. Verify fitness tests, yoga asanas, game diagrams, and certificate pages fast.'
+          },
+          '/school-tournament-fixture-generator': {
+            t: 'School Tournament Fixture Generator Free | SmartPE India',
+            d: 'Build free school knockout, round-robin league, and league-cum-knockout fixtures. Generate printable A4 brackets, pool schedules, and live match cards.'
+          },
+          '/coaching-academy': {
+            t: 'Sports Academy Player Assessment and Report | SmartPE India',
+            d: 'Free sports coaching and academy workspace for Indian coaches. Manage player rosters, training batches, multi-sport skill ratings, and parent reports.'
           },
           '/compliance': {
             t: 'CBSE HPE Strands 1-4 + SEWA Guide for Schools | SmartPE India',
@@ -75,8 +93,8 @@
         var isLiveTournament = /^\/live(\/|$)/.test(path) || /[?&]live=[^&]+/i.test(window.location.search || '');
         var isLoginPath = path === '/login';
         var canonicalPath = isLiveTournament
-          ? '/tournament-fixtures'
-          : (duplicateHomePaths[path] ? '/' : path);
+          ? '/school-tournament-fixture-generator'
+          : (duplicateHomePaths[path] ? '/' : (aliasCanonicalPaths[path] || path));
         var canonicalUrl = ORIGIN + (canonicalPath === '/' ? '/' : canonicalPath);
         var link = document.querySelector('link[rel="canonical"]');
         if (link) link.setAttribute('href', canonicalUrl);
@@ -94,6 +112,16 @@
             document.title = meta.t;
             var desc = document.querySelector('meta[name="description"]');
             if (desc) desc.setAttribute('content', meta.d);
+            var ogT = document.querySelector('meta[property="og:title"]');
+            if (ogT) ogT.setAttribute('content', meta.t);
+            var ogD = document.querySelector('meta[property="og:description"]');
+            if (ogD) ogD.setAttribute('content', meta.d);
+            var ogU = document.querySelector('meta[property="og:url"]');
+            if (ogU) ogU.setAttribute('content', canonicalUrl);
+            var twT = document.querySelector('meta[name="twitter:title"]');
+            if (twT) twT.setAttribute('content', meta.t);
+            var twD = document.querySelector('meta[name="twitter:description"]');
+            if (twD) twD.setAttribute('content', meta.d);
           }
         }
       })();
@@ -222,9 +250,9 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous">
     <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800;900&family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet" crossorigin="anonymous">
     <style>
-        body { font-family: 'Poppins', sans-serif; background-color: #FFFFFF; color: #0A1931; }
+        body { font-family: 'Poppins', sans-serif; background-color: #F5F7FA; color: #333333; }
         h1, h2, h3, h4, .font-display { font-family: 'Montserrat', sans-serif; }
-        #root:empty { min-height: 100vh; background: #FFFFFF; }
+        #root:empty { min-height: 100vh; background: #F5F7FA; }
         @keyframes slideUp {
           from { transform: translateY(20px); opacity: 0; }
           to { transform: translateY(0); opacity: 1; }
@@ -343,7 +371,7 @@
       })();
     </script>
 </head>
-<body class="bg-white text-[#0A1931] selection:bg-[#D4AF37]/25 selection:text-[#0A1931]">
+<body class="bg-white text-[#0D2B52] selection:bg-[#D4A017]/25 selection:text-[#0D2B52]">
     <div id="root"></div>
     <script type="module" src="/index.tsx"></script>
 </body>

@@ -86,12 +86,12 @@ export const TrainingGoalsView: React.FC = () => {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="bg-white border-2 border-[#0A1931] rounded-2xl p-6 sm:p-8 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="bg-white border-2 border-[#0D2B52] rounded-2xl p-6 sm:p-8 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <p className="text-[11px] font-black uppercase tracking-[0.16em] text-[#D4AF37] mb-1">
+          <p className="text-[11px] font-black uppercase tracking-[0.16em] text-[#D4A017] mb-1">
             Target Milestones &bull; 3-Month Development Focus
           </p>
-          <h1 className="text-2xl sm:text-3xl font-black text-[#0A1931] tracking-tight font-display">
+          <h1 className="text-2xl sm:text-3xl font-black text-[#0D2B52] tracking-tight font-display">
             Training Goals &amp; Action Plans
           </h1>
           <p className="text-xs text-slate-600 font-medium mt-1">
@@ -105,7 +105,7 @@ export const TrainingGoalsView: React.FC = () => {
             value={selectedPlayerFilter}
             onChange={e => setSelectedPlayerFilter(e.target.value)}
             aria-label="Filter goals by athlete"
-            className="bg-slate-50 border-2 border-[#0A1931] rounded-xl px-3 min-h-[44px] text-xs font-bold text-[#0A1931] focus:outline-none"
+            className="bg-slate-50 border-2 border-[#0D2B52] rounded-xl px-3 min-h-[44px] text-xs font-bold text-[#0D2B52] focus:outline-none"
           >
             <option value="all">All Athletes</option>
             {players.map(p => (
@@ -117,7 +117,7 @@ export const TrainingGoalsView: React.FC = () => {
             value={statusFilter}
             onChange={e => setStatusFilter(e.target.value)}
             aria-label="Filter goals by status"
-            className="bg-slate-50 border-2 border-[#0A1931] rounded-xl px-3 min-h-[44px] text-xs font-bold text-[#0A1931] focus:outline-none"
+            className="bg-slate-50 border-2 border-[#0D2B52] rounded-xl px-3 min-h-[44px] text-xs font-bold text-[#0D2B52] focus:outline-none"
           >
             <option value="all">All Statuses</option>
             <option value="In Progress">In Progress</option>
@@ -130,10 +130,18 @@ export const TrainingGoalsView: React.FC = () => {
       {/* Goals Cards List */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {filteredGoals.length === 0 ? (
-          <div className="col-span-full text-center py-12 bg-white border-2 border-[#0A1931] rounded-2xl p-6">
+          <div className="col-span-full text-center py-12 bg-white border-2 border-[#0D2B52] rounded-2xl p-6">
             <Target size={36} className="mx-auto text-slate-300 mb-2" />
-            <p className="text-sm font-black text-[#0A1931]">No active goals match the filter.</p>
-            <p className="text-xs text-slate-500 mt-1">Goals are created during assessment evaluation or via the Sports Scientist review.</p>
+            {players.length === 0 ? (
+              <p className="text-sm font-black text-[#0D2B52]">
+                No training goals yet. Add an athlete and complete an assessment to set goals.
+              </p>
+            ) : (
+              <>
+                <p className="text-sm font-black text-[#0D2B52]">No active goals match the filter.</p>
+                <p className="text-xs text-slate-500 mt-1">Goals are created during assessment evaluation or via the Sports Scientist review.</p>
+              </>
+            )}
           </div>
         ) : (
           filteredGoals.map(({ player, goal, assessmentId }) => {
@@ -142,7 +150,7 @@ export const TrainingGoalsView: React.FC = () => {
             return (
               <div
                 key={`${assessmentId}-${goal.id}`}
-                className="bg-white border-2 border-[#0A1931] rounded-2xl p-5 shadow-sm space-y-3 flex flex-col justify-between"
+                className="bg-white border-2 border-[#0D2B52] rounded-2xl p-5 shadow-sm space-y-3 flex flex-col justify-between"
               >
                 <div className="space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
@@ -155,19 +163,19 @@ export const TrainingGoalsView: React.FC = () => {
                       className={`px-3 min-h-[36px] rounded-xl text-[11px] font-black uppercase tracking-wider transition border ${
                         isAchieved
                           ? 'bg-emerald-50 text-emerald-900 border-emerald-300 hover:bg-emerald-100'
-                          : 'bg-[#FFF9E6] text-[#0A1931] border-[#D4AF37] hover:bg-amber-100'
+                          : 'bg-[#FFF9E6] text-[#0D2B52] border-[#D4A017] hover:bg-amber-100'
                       }`}
                     >
                       {goal.status}
                     </button>
                   </div>
 
-                  <h3 className="text-sm font-black text-[#0A1931] leading-snug">
+                  <h3 className="text-sm font-black text-[#0D2B52] leading-snug">
                     {goal.goal}
                   </h3>
 
                   <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 text-xs text-slate-700 space-y-1">
-                    <p><span className="font-bold text-[#0A1931]">Target Milestone:</span> {goal.target}</p>
+                    <p><span className="font-bold text-[#0D2B52]">Target Milestone:</span> {goal.target}</p>
                     <p className="text-[11px] text-slate-500 tabular-nums">
                       Review Window: {goal.startDate} to {goal.reviewDate || 'Next Cycle'}
                     </p>
@@ -176,10 +184,10 @@ export const TrainingGoalsView: React.FC = () => {
 
                 <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
                   <div className="flex items-center space-x-2">
-                    <div className="w-7 h-7 rounded-lg bg-[#0A1931] text-[#D4AF37] flex items-center justify-center font-black text-xs">
+                    <div className="w-7 h-7 rounded-lg bg-[#0D2B52] text-[#D4A017] flex items-center justify-center font-black text-xs">
                       {player.name.charAt(0)}
                     </div>
-                    <span className="font-bold text-[#0A1931]">{player.name}</span>
+                    <span className="font-bold text-[#0D2B52]">{player.name}</span>
                   </div>
                   <span className="text-[11px] font-semibold">
                     {player.sport.toUpperCase()} &middot; {player.position}

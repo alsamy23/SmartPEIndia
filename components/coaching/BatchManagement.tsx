@@ -36,9 +36,9 @@ export const BatchManagement: React.FC<BatchManagementProps> = ({
     name: '',
     sport: 'football',
     ageGroup: 'U-12',
-    coachName: 'Coach Vikram Roy',
-    trainingSchedule: 'Mon, Wed, Fri 4:30 PM - 6:00 PM',
-    location: 'Main Turf Ground',
+    coachName: '',
+    trainingSchedule: '',
+    location: '',
     playerIds: []
   });
 
@@ -58,9 +58,9 @@ export const BatchManagement: React.FC<BatchManagementProps> = ({
       name: '',
       sport: 'football',
       ageGroup: 'U-12',
-      coachName: 'Coach Vikram Roy',
-      trainingSchedule: 'Mon, Wed, Fri 4:30 PM - 6:00 PM',
-      location: 'Main Sports Ground',
+      coachName: '',
+      trainingSchedule: '',
+      location: '',
       playerIds: []
     });
     setIsModalOpen(true);
@@ -117,12 +117,12 @@ export const BatchManagement: React.FC<BatchManagementProps> = ({
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="bg-white border-2 border-[#0A1931] rounded-2xl p-6 sm:p-8 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="bg-white border-2 border-[#0D2B52] rounded-2xl p-6 sm:p-8 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <p className="text-[11px] font-black uppercase tracking-[0.16em] text-[#D4AF37] mb-1 tabular-nums">
+          <p className="text-[11px] font-black uppercase tracking-[0.16em] text-[#D4A017] mb-1 tabular-nums">
             Batches &amp; Training Squads &middot; {batches.length} Active Batches
           </p>
-          <h1 className="text-2xl sm:text-3xl font-black text-[#0A1931] tracking-tight font-display">
+          <h1 className="text-2xl sm:text-3xl font-black text-[#0D2B52] tracking-tight font-display">
             Batches &amp; Groups Management
           </h1>
           <p className="text-xs text-slate-600 font-medium mt-1">
@@ -133,7 +133,7 @@ export const BatchManagement: React.FC<BatchManagementProps> = ({
         <button
           type="button"
           onClick={handleOpenAdd}
-          className="px-5 min-h-[44px] bg-[#D4AF37] hover:bg-amber-400 text-[#0A1931] font-black rounded-xl text-xs uppercase tracking-wider transition shadow-sm flex items-center justify-center space-x-2"
+          className="px-5 min-h-[44px] bg-[#D4A017] hover:bg-amber-400 text-[#0D2B52] font-black rounded-xl text-xs uppercase tracking-wider transition shadow-sm flex items-center justify-center space-x-2"
         >
           <Plus size={16} />
           <span>Create New Batch</span>
@@ -142,16 +142,16 @@ export const BatchManagement: React.FC<BatchManagementProps> = ({
 
       {/* Batches Grid */}
       {batches.length === 0 ? (
-        <div className="bg-white border-2 border-[#0A1931] rounded-2xl p-10 text-center space-y-3">
+        <div className="bg-white border-2 border-[#0D2B52] rounded-2xl p-10 text-center space-y-3">
           <Users size={36} className="mx-auto text-slate-300" />
-          <h3 className="text-base font-black text-[#0A1931]">No training batches created yet</h3>
+          <h3 className="text-base font-black text-[#0D2B52]">No training batches created yet</h3>
           <p className="text-xs text-slate-500 max-w-md mx-auto">
             Create age-group batches to assign coaches, schedules, and run rapid assessments.
           </p>
           <button
             type="button"
             onClick={handleOpenAdd}
-            className="px-5 min-h-[44px] bg-[#0A1931] text-white font-black rounded-xl text-xs uppercase tracking-wider inline-flex items-center gap-2"
+            className="px-5 min-h-[44px] bg-[#0D2B52] text-white font-black rounded-xl text-xs uppercase tracking-wider inline-flex items-center gap-2"
           >
             <Plus size={15} />
             <span>Create First Batch</span>
@@ -166,18 +166,18 @@ export const BatchManagement: React.FC<BatchManagementProps> = ({
             return (
               <div
                 key={batch.id}
-                className="bg-white border-2 border-[#0A1931] rounded-2xl p-6 shadow-sm space-y-4 flex flex-col justify-between"
+                className="bg-white border-2 border-[#0D2B52] rounded-2xl p-6 shadow-sm space-y-4 flex flex-col justify-between"
               >
                 <div className="space-y-3">
                   <div className="flex items-center justify-between text-[11px] font-black uppercase tracking-wider">
                     <span className="text-slate-600">{sportTemplate.name}</span>
-                    <span className="px-2 py-0.5 bg-[#FFF9E6] text-[#0A1931] rounded border border-[#D4AF37]">
+                    <span className="px-2 py-0.5 bg-[#FFF9E6] text-[#0D2B52] rounded border border-[#D4A017]">
                       {batch.ageGroup}
                     </span>
                   </div>
 
                   <div>
-                    <h3 className="text-base font-black text-[#0A1931] leading-tight">
+                    <h3 className="text-base font-black text-[#0D2B52] leading-tight">
                       {batch.name}
                     </h3>
                     <p className="text-xs text-slate-600 font-semibold mt-0.5">
@@ -188,19 +188,19 @@ export const BatchManagement: React.FC<BatchManagementProps> = ({
                   <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-1.5 text-xs text-slate-600">
                     {batch.trainingSchedule && (
                       <div className="flex items-center space-x-2">
-                        <Calendar size={14} className="text-[#0A1931] shrink-0" />
+                        <Calendar size={14} className="text-[#0D2B52] shrink-0" />
                         <span className="font-medium">{batch.trainingSchedule}</span>
                       </div>
                     )}
                     {batch.location && (
                       <div className="flex items-center space-x-2">
-                        <MapPin size={14} className="text-[#0A1931] shrink-0" />
+                        <MapPin size={14} className="text-[#0D2B52] shrink-0" />
                         <span className="font-medium">{batch.location}</span>
                       </div>
                     )}
                     <div className="flex items-center space-x-2 tabular-nums">
-                      <Users size={14} className="text-[#0A1931] shrink-0" />
-                      <span className="font-bold text-[#0A1931]">{assignedPlayers.length} Enrolled Students</span>
+                      <Users size={14} className="text-[#0D2B52] shrink-0" />
+                      <span className="font-bold text-[#0D2B52]">{assignedPlayers.length} Enrolled Students</span>
                     </div>
                   </div>
 
@@ -227,7 +227,7 @@ export const BatchManagement: React.FC<BatchManagementProps> = ({
                         showToast('No students in this batch yet', 'warning');
                       }
                     }}
-                    className="flex-1 min-h-[44px] bg-[#0A1931] hover:bg-[#13294B] text-white rounded-xl text-xs font-black uppercase tracking-wider transition text-center"
+                    className="flex-1 min-h-[44px] bg-[#0D2B52] hover:bg-[#13294B] text-white rounded-xl text-xs font-black uppercase tracking-wider transition text-center"
                   >
                     Assess Batch
                   </button>
@@ -236,7 +236,7 @@ export const BatchManagement: React.FC<BatchManagementProps> = ({
                     type="button"
                     onClick={() => handleOpenEdit(batch)}
                     aria-label={`Edit ${batch.name}`}
-                    className="min-w-[44px] min-h-[44px] flex items-center justify-center text-slate-500 hover:text-[#0A1931] hover:bg-slate-100 rounded-xl transition border border-slate-200"
+                    className="min-w-[44px] min-h-[44px] flex items-center justify-center text-slate-500 hover:text-[#0D2B52] hover:bg-slate-100 rounded-xl transition border border-slate-200"
                   >
                     <Edit3 size={16} />
                   </button>
@@ -257,10 +257,10 @@ export const BatchManagement: React.FC<BatchManagementProps> = ({
 
       {/* Add / Edit Batch Modal */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-[320] bg-[#0A1931]/75 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white border-2 border-[#0A1931] rounded-2xl max-w-lg w-full p-6 sm:p-8 space-y-5 shadow-2xl max-h-[90vh] overflow-y-auto">
+        <div className="fixed inset-0 z-[320] bg-[#0D2B52]/75 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white border-2 border-[#0D2B52] rounded-2xl max-w-lg w-full p-6 sm:p-8 space-y-5 shadow-2xl max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between border-b border-slate-200 pb-4">
-              <h2 className="text-xl font-black text-[#0A1931] uppercase tracking-tight">
+              <h2 className="text-xl font-black text-[#0D2B52] uppercase tracking-tight">
                 {editingBatch ? 'Edit Batch' : 'Create New Batch'}
               </h2>
               <button
@@ -275,24 +275,24 @@ export const BatchManagement: React.FC<BatchManagementProps> = ({
 
             <form onSubmit={handleSave} className="space-y-4 text-xs font-bold">
               <div>
-                <label className="block text-[#0A1931] uppercase tracking-wider mb-1">Batch Name *</label>
+                <label className="block text-[#0D2B52] uppercase tracking-wider mb-1">Batch Name *</label>
                 <input
                   type="text"
                   required
                   value={formData.name || ''}
                   onChange={e => setFormData({ ...formData, name: e.target.value })}
                   placeholder="e.g. Morning Batch A (U-12)"
-                  className="w-full bg-slate-50 border-2 border-[#0A1931] rounded-xl px-3 min-h-[44px] text-xs font-bold text-[#0A1931] focus:outline-none focus:ring-2 focus:ring-[#D4AF37]"
+                  className="w-full bg-slate-50 border-2 border-[#0D2B52] rounded-xl px-3 min-h-[44px] text-xs font-bold text-[#0D2B52] focus:outline-none focus:ring-2 focus:ring-[#D4A017]"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[#0A1931] uppercase tracking-wider mb-1">Sport / Game</label>
+                  <label className="block text-[#0D2B52] uppercase tracking-wider mb-1">Sport / Game</label>
                   <select
                     value={formData.sport || 'football'}
                     onChange={e => setFormData({ ...formData, sport: e.target.value as CoachingSportId })}
-                    className="w-full bg-slate-50 border-2 border-[#0A1931] rounded-xl px-3 min-h-[44px] text-xs font-bold text-[#0A1931]"
+                    className="w-full bg-slate-50 border-2 border-[#0D2B52] rounded-xl px-3 min-h-[44px] text-xs font-bold text-[#0D2B52]"
                   >
                     {Object.values(SPORT_TEMPLATES).map(tmpl => (
                       <option key={tmpl.id} value={tmpl.id}>
@@ -303,72 +303,78 @@ export const BatchManagement: React.FC<BatchManagementProps> = ({
                 </div>
 
                 <div>
-                  <label className="block text-[#0A1931] uppercase tracking-wider mb-1">Age Group</label>
+                  <label className="block text-[#0D2B52] uppercase tracking-wider mb-1">Age Group</label>
                   <input
                     type="text"
                     value={formData.ageGroup || 'U-12'}
                     onChange={e => setFormData({ ...formData, ageGroup: e.target.value })}
                     placeholder="e.g. U-10, U-12, U-14, Senior"
-                    className="w-full bg-slate-50 border-2 border-[#0A1931] rounded-xl px-3 min-h-[44px] text-xs font-bold text-[#0A1931]"
+                    className="w-full bg-slate-50 border-2 border-[#0D2B52] rounded-xl px-3 min-h-[44px] text-xs font-bold text-[#0D2B52]"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-[#0A1931] uppercase tracking-wider mb-1">Coach Name</label>
+                <label className="block text-[#0D2B52] uppercase tracking-wider mb-1">Coach Name</label>
                 <input
                   type="text"
                   value={formData.coachName || ''}
                   onChange={e => setFormData({ ...formData, coachName: e.target.value })}
                   placeholder="Coach Name"
-                  className="w-full bg-slate-50 border-2 border-[#0A1931] rounded-xl px-3 min-h-[44px] text-xs font-bold text-[#0A1931]"
+                  className="w-full bg-slate-50 border-2 border-[#0D2B52] rounded-xl px-3 min-h-[44px] text-xs font-bold text-[#0D2B52]"
                 />
               </div>
 
               <div>
-                <label className="block text-[#0A1931] uppercase tracking-wider mb-1">Training Timing &amp; Days</label>
+                <label className="block text-[#0D2B52] uppercase tracking-wider mb-1">Training Timing &amp; Days</label>
                 <input
                   type="text"
                   value={formData.trainingSchedule || ''}
                   onChange={e => setFormData({ ...formData, trainingSchedule: e.target.value })}
                   placeholder="e.g. Mon, Wed, Fri 4:30 PM - 6:00 PM"
-                  className="w-full bg-slate-50 border-2 border-[#0A1931] rounded-xl px-3 min-h-[44px] text-xs font-bold text-[#0A1931]"
+                  className="w-full bg-slate-50 border-2 border-[#0D2B52] rounded-xl px-3 min-h-[44px] text-xs font-bold text-[#0D2B52]"
                 />
               </div>
 
               <div>
-                <label className="block text-[#0A1931] uppercase tracking-wider mb-1">Training Ground / Venue</label>
+                <label className="block text-[#0D2B52] uppercase tracking-wider mb-1">Training Ground / Venue</label>
                 <input
                   type="text"
                   value={formData.location || ''}
                   onChange={e => setFormData({ ...formData, location: e.target.value })}
                   placeholder="e.g. Ground 1 / Court 2"
-                  className="w-full bg-slate-50 border-2 border-[#0A1931] rounded-xl px-3 min-h-[44px] text-xs font-bold text-[#0A1931]"
+                  className="w-full bg-slate-50 border-2 border-[#0D2B52] rounded-xl px-3 min-h-[44px] text-xs font-bold text-[#0D2B52]"
                 />
               </div>
 
               {/* Player Multi-Select */}
               <div>
-                <label className="block text-[#0A1931] uppercase tracking-wider mb-1.5">
+                <label className="block text-[#0D2B52] uppercase tracking-wider mb-1.5">
                   Select Students for this Batch
                 </label>
                 <div className="max-h-44 overflow-y-auto bg-slate-50 border border-slate-300 rounded-xl p-2 space-y-1">
-                  {players.map(p => {
-                    const isSelected = (formData.playerIds || []).includes(p.id);
-                    return (
-                      <button
-                        key={p.id}
-                        type="button"
-                        onClick={() => togglePlayerInBatch(p.id)}
-                        className={`w-full px-3 min-h-[40px] rounded-lg text-left flex items-center justify-between text-xs transition ${
-                          isSelected ? 'bg-[#D4AF37] text-[#0A1931] font-black' : 'hover:bg-slate-200 text-slate-800'
-                        }`}
-                      >
-                        <span>{p.name} ({p.sport.toUpperCase()} &middot; {p.position})</span>
-                        <span className="text-[10px] uppercase font-black">{isSelected ? 'Selected' : '+ Add'}</span>
-                      </button>
-                    );
-                  })}
+                  {players.length === 0 ? (
+                    <p className="px-3 py-4 text-center text-xs font-medium text-slate-500">
+                      No athletes added yet. You can add players later.
+                    </p>
+                  ) : (
+                    players.map(p => {
+                      const isSelected = (formData.playerIds || []).includes(p.id);
+                      return (
+                        <button
+                          key={p.id}
+                          type="button"
+                          onClick={() => togglePlayerInBatch(p.id)}
+                          className={`w-full px-3 min-h-[40px] rounded-lg text-left flex items-center justify-between text-xs transition ${
+                            isSelected ? 'bg-[#D4A017] text-[#0D2B52] font-black' : 'hover:bg-slate-200 text-slate-800'
+                          }`}
+                        >
+                          <span>{p.name} ({p.sport.toUpperCase()} &middot; {p.position})</span>
+                          <span className="text-[10px] uppercase font-black">{isSelected ? 'Selected' : '+ Add'}</span>
+                        </button>
+                      );
+                    })
+                  )}
                 </div>
               </div>
 
@@ -376,13 +382,13 @@ export const BatchManagement: React.FC<BatchManagementProps> = ({
                 <button
                   type="button"
                   onClick={() => setIsModalOpen(false)}
-                  className="px-4 min-h-[44px] bg-slate-100 text-[#0A1931] rounded-xl text-xs uppercase tracking-wider font-black"
+                  className="px-4 min-h-[44px] bg-slate-100 text-[#0D2B52] rounded-xl text-xs uppercase tracking-wider font-black"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-6 min-h-[44px] bg-[#0A1931] hover:bg-[#13294B] text-white rounded-xl text-xs uppercase tracking-wider font-black shadow-sm"
+                  className="px-6 min-h-[44px] bg-[#0D2B52] hover:bg-[#13294B] text-white rounded-xl text-xs uppercase tracking-wider font-black shadow-sm"
                 >
                   Save Batch
                 </button>
