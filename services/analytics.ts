@@ -23,8 +23,99 @@ export const PRODUCTION_ANALYTICS_HOSTS = new Set([
   'www.smartpeindia.app'
 ]);
 
-const INTERNAL_ADMIN_PATH_PATTERN = /^\/(super-admin|logs|brand-welcome)(\/|$)/i;
+export const CANONICAL_ANALYTICS_ORIGIN = 'https://www.smartpeindia.app';
+
+const INTERNAL_ADMIN_PATH_PATTERN = /^\/(super-admin(?:-dashboard)?|logs|brand-welcome)(\/|$)/i;
 const GA_SELF_EXCLUDE_STORAGE_KEY = 'smartpe_ga_ignore';
+const GA_SUPER_ADMIN_STORAGE_KEY = 'smartpe_ga_superadmin';
+
+const ANALYTICS_PATH_ALIASES: Record<string, string> = {
+  '/home': '/',
+  '/index': '/',
+  '/index.html': '/',
+  '/dashboard': '/',
+  '/hpe-sewa': '/compliance',
+  '/cbse-practical-alt': '/cbse-practical',
+  '/coaching-assessment': '/coaching-academy',
+  '/privacy-policy': '/privacy',
+  '/terms': '/privacy'
+};
+
+/**
+ * Normalizes route paths before sending to GA4 so dynamic IDs (such as
+ * /live/trn_D7wvkKctYw), alias routes, trailing slashes, and query strings
+ * never fragment reports or leak shareable record identifiers.
+ */
+export function normalizeAnalyticsPath(rawPath?: string | null, rawSearch?: string | null): string {
+  const input = (rawPath || '/').trim();
+  const [pathOnly, inlineQuery = ''] = input.split('#')[0].split('?');
+  const combinedSearch = [rawSearch || '', inlineQuery ? `?${inlineQuery}` : ''].join('&');
+
+  if (/(?:^|[?&])live=[^&]+/i.test(combinedSearch)) {
+    return '/live/tournament';
+  }
+
+  let normalized = (pathOnly || '/')
+    .replace(/\/{2,}/g, '/')
+    .toLowerCase();
+
+  if (!normalized.startsWith('/')) {
+    normalized = `/${normalized}`;
+  }
+  if (normalized.length > 1) {
+    normalized = normalized.replace(/\/+$/, '');
+  }
+
+  if (/^\/live(?:\/[^/]+)*$/i.test(normalized)) {
+    return '/live/tournament';
+  }
+
+  if (/^\/(?:merit-report|report)(?:\/|-|$)/i.test(normalized)) {
+    return '/coaching-academy';
+  }
+
+  return ANALYTICS_PATH_ALIASES[normalized] || normalized || '/';
+}
+
+/**
+ * Builds a canonical, query-free, ID-redacted page_location URL for GA4.
+ * Unifies apex smartpeindia.app and www.smartpeindia.app onto the canonical origin.
+ */
+export function buildCanonicalAnalyticsLocation(
+  rawPathOrUrl?: string | null,
+  fallbackOrigin?: string | null
+): string {
+  const raw = (rawPathOrUrl || '/').trim();
+  let pathname = raw;
+  let search = '';
+  let origin = (fallbackOrigin || '').trim().replace(/\/+$/, '');
+
+  if (/^https?:\/\//i.test(raw)) {
+    try {
+      const parsed = new URL(raw);
+      pathname = parsed.pathname;
+      search = parsed.search;
+      origin = parsed.origin;
+    } catch {
+      pathname = raw;
+    }
+  } else if (typeof window !== 'undefined' && !origin) {
+    origin = window.location.origin;
+  }
+
+  const normalizedPath = normalizeAnalyticsPath(pathname, search);
+  let resolvedOrigin = origin || CANONICAL_ANALYTICS_ORIGIN;
+  try {
+    const host = new URL(resolvedOrigin).hostname.toLowerCase();
+    if (isProductionAnalyticsHost(host)) {
+      resolvedOrigin = CANONICAL_ANALYTICS_ORIGIN;
+    }
+  } catch {
+    resolvedOrigin = CANONICAL_ANALYTICS_ORIGIN;
+  }
+
+  return `${resolvedOrigin}${normalizedPath}`;
+}
 
 export function isProductionAnalyticsHost(hostname?: string | null): boolean {
   if (!hostname) return false;
@@ -97,10 +188,13 @@ function getRuntimeEligibility(pathOverride?: string): AnalyticsEligibilityResul
     return { eligible: false, skipReason: 'ssr_environment' };
   }
   let debugStorage = false;
+  let cachedSuperAdmin = false;
   try {
     debugStorage = window.localStorage.getItem('smartpe_ga_debug') === 'true';
+    cachedSuperAdmin = window.localStorage.getItem(GA_SUPER_ADMIN_STORAGE_KEY) === 'true';
   } catch {
     debugStorage = false;
+    cachedSuperAdmin = false;
   }
 
   return evaluateAnalyticsEligibility({
@@ -109,7 +203,7 @@ function getRuntimeEligibility(pathOverride?: string): AnalyticsEligibilityResul
     search: window.location.search,
     isAutomatedBrowser: Boolean(window.navigator && window.navigator.webdriver),
     selfExcluded: isAnalyticsSelfExcluded(),
-    isSuperAdminSession: Boolean(window.__smartpeIsSuperAdminSession),
+    isSuperAdminSession: Boolean(window.__smartpeIsSuperAdminSession || cachedSuperAdmin),
     debugOverride: debugStorage
   });
 }
@@ -264,6 +358,18 @@ export function sanitizeAnalyticsParams(params?: Record<string, any>): Record<st
       continue; // Strip forbidden student personal data & scores
     }
 
+    if (normalizedKey === 'pagepath' && typeof value === 'string') {
+      clean[key] = normalizeAnalyticsPath(value);
+      continue;
+    }
+
+    if (normalizedKey === 'pagelocation' && typeof value === 'string') {
+      clean[key] = /^https?:\/\//i.test(value.trim())
+        ? buildCanonicalAnalyticsLocation(value)
+        : normalizeAnalyticsPath(value);
+      continue;
+    }
+
     if (typeof value === 'object' && value !== null) {
       if (Array.isArray(value)) {
         clean[key] = value.length; // Convert raw arrays to item counts
@@ -289,14 +395,29 @@ export function setAnalyticsUser(
 ): void {
   try {
     if (typeof window === 'undefined') return;
-    window.__smartpeIsSuperAdminSession = Boolean(options?.isSuperAdmin);
+    const isSuperAdmin = Boolean(options?.isSuperAdmin);
+    window.__smartpeIsSuperAdminSession = isSuperAdmin;
+    try {
+      if (isSuperAdmin) {
+        window.localStorage.setItem(GA_SUPER_ADMIN_STORAGE_KEY, 'true');
+      } else {
+        window.localStorage.removeItem(GA_SUPER_ADMIN_STORAGE_KEY);
+      }
+    } catch {
+      // Ignore storage restriction
+    }
     const { eligible } = syncGaDisableFlag();
     if (!eligible || typeof window.gtag !== 'function') return;
 
     const measurementId = window.GA_MEASUREMENT_ID || 'G-TYN05R4X9Q';
+    const cleanPath = normalizeAnalyticsPath(window.location.pathname, window.location.search);
+    const cleanLocation = buildCanonicalAnalyticsLocation(cleanPath, window.location.origin);
     window.gtag('config', measurementId, {
       user_id: uid || undefined,
-      send_page_view: false
+      send_page_view: false,
+      page_path: cleanPath,
+      page_location: cleanLocation,
+      transport_type: 'beacon'
     });
     window.gtag('set', 'user_properties', {
       auth_status: uid ? 'signed_in' : 'guest',
@@ -309,7 +430,7 @@ export function setAnalyticsUser(
 
 /**
  * Sends a standard GA4 page_view event during SPA route transitions on eligible production hosts.
- * Strips query parameters/hashes to ensure zero accidental PII or tokens enter GA4 URLs.
+ * Strips query parameters/hashes and masks dynamic IDs (e.g. /live/trn_*) before reporting.
  */
 export function trackPageView(params?: {
   page_path?: string;
@@ -318,15 +439,22 @@ export function trackPageView(params?: {
 }): void {
   try {
     if (typeof window === 'undefined') return;
-    const rawPath = params?.page_path || window.location.pathname || '/';
-    const cleanPath = rawPath.split('?')[0].split('#')[0] || '/';
+    const cleanPath = normalizeAnalyticsPath(
+      params?.page_path || window.location.pathname || '/',
+      params?.page_path ? '' : window.location.search
+    );
     const { eligible } = syncGaDisableFlag(cleanPath);
     if (!eligible) return;
 
-    const cleanLocation = params?.page_location
-      ? params.page_location.split('?')[0].split('#')[0]
-      : `${window.location.origin}${cleanPath}`;
-    const cleanTitle = (params?.page_title || document.title || 'SmartPE India').slice(0, 200);
+    const cleanLocation = buildCanonicalAnalyticsLocation(
+      params?.page_location || cleanPath,
+      window.location.origin
+    );
+    const cleanTitle = (
+      params?.page_title ||
+      (cleanPath === '/live/tournament' ? 'Live Tournament Match Center | SmartPE India' : document.title) ||
+      'SmartPE India'
+    ).slice(0, 200);
     const measurementId = window.GA_MEASUREMENT_ID || 'G-TYN05R4X9Q';
 
     const payload = sanitizeAnalyticsParams({
@@ -337,8 +465,18 @@ export function trackPageView(params?: {
     });
 
     if (typeof window.gtag === 'function') {
+      window.gtag('set', {
+        page_path: cleanPath,
+        page_location: cleanLocation,
+        page_title: cleanTitle
+      });
       window.gtag('event', 'page_view', payload);
     } else if (Array.isArray(window.dataLayer)) {
+      window.dataLayer.push(['set', {
+        page_path: cleanPath,
+        page_location: cleanLocation,
+        page_title: cleanTitle
+      }]);
       window.dataLayer.push(['event', 'page_view', payload]);
     }
   } catch {
@@ -400,7 +538,13 @@ export function trackEvent<K extends keyof AnalyticsEventParams>(
     const { eligible } = syncGaDisableFlag();
 
     if (eligible && typeof window !== 'undefined' && typeof window.gtag === 'function') {
-      window.gtag('event', eventName, sanitized);
+      const activePath = normalizeAnalyticsPath(window.location.pathname, window.location.search);
+      const activeLocation = buildCanonicalAnalyticsLocation(activePath, window.location.origin);
+      window.gtag('event', eventName, {
+        page_path: activePath,
+        page_location: activeLocation,
+        ...sanitized
+      });
     }
 
     if (

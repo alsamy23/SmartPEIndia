@@ -420,9 +420,9 @@ export const KnockoutBracket: React.FC<KnockoutBracketProps> = ({
   const buildUnifiedConfig = (overrides?: Record<string, { time?: string; date?: string }>): TournamentPdfConfig => ({
     organizationName: (() => {
       try {
-        return localStorage.getItem('smartpe_school_name') || "SHRADDHA CHILDREN'S ACADEMY";
+        return localStorage.getItem('smartpe_school_name') || 'SMARTPE INDIA';
       } catch {
-        return "SHRADDHA CHILDREN'S ACADEMY";
+        return 'SMARTPE INDIA';
       }
     })(),
     tournamentName,

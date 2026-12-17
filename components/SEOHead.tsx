@@ -48,7 +48,9 @@ export const SEOHead: React.FC<SEOHeadProps> = ({
 
   const subPath = isDuplicateHome
     ? '/'
-    : routeOverride.canonicalPath || (activeTab === 'dashboard' ? '/' : `/${activeTab}`);
+    : activeTab === 'live-tournament'
+      ? '/tournament-fixtures'
+      : routeOverride.canonicalPath || (activeTab === 'dashboard' ? '/' : `/${activeTab}`);
   const normalizedSubPath = subPath === '/' ? '/' : subPath.startsWith('/') ? subPath : `/${subPath}`;
   const canonicalFullUrl = `${CANONICAL_ORIGIN}${normalizedSubPath}`;
 
@@ -76,24 +78,36 @@ export const SEOHead: React.FC<SEOHeadProps> = ({
     'fitness-reports',
     'school-teams',
     'super-admin-dashboard',
-    'brand-welcome'
+    'brand-welcome',
+    'login',
+    'live-tournament'
   ].includes(activeTab);
 
   const robotsSetting = !isPrivateTab && config.allowCrawling ? 'index, follow' : 'noindex, nofollow';
 
-  // Ensure strictly single canonical/meta tags in <head> and immediate title sync
+  // Ensure strictly single canonical/meta tags in <head> and immediate title sync without detaching React-managed nodes
   useEffect(() => {
     if (typeof document === 'undefined') return;
     if (fullTitle) {
       document.title = fullTitle;
     }
-    // Remove any leftover static non-Helmet canonical tags so strictly 1 canonical exists
-    const canonicalNodes = document.querySelectorAll('link[rel="canonical"]');
-    canonicalNodes.forEach((node) => {
-      if (!node.hasAttribute('data-rh')) {
-        node.remove();
+    const existingCanonicals = Array.from(document.querySelectorAll('link[rel="canonical"]'));
+    let canonicalLink = existingCanonicals[0] as HTMLLinkElement | undefined;
+    if (!canonicalLink) {
+      canonicalLink = document.createElement('link');
+      canonicalLink.setAttribute('rel', 'canonical');
+      document.head.appendChild(canonicalLink);
+    }
+    if (canonicalLink.getAttribute('href') !== canonicalFullUrl) {
+      canonicalLink.setAttribute('href', canonicalFullUrl);
+    }
+    // Remove only genuine duplicate canonicals beyond the primary tag (and never React-hoisted tags)
+    for (let i = 1; i < existingCanonicals.length; i++) {
+      const dup = existingCanonicals[i];
+      if (dup.parentNode && !Object.keys(dup).some((k) => k.startsWith('__react'))) {
+        dup.parentNode.removeChild(dup);
       }
-    });
+    }
   }, [fullTitle, canonicalFullUrl]);
 
   const guideForPage = PAGE_EDITORIAL_GUIDES[activeTab];
@@ -202,8 +216,6 @@ export const SEOHead: React.FC<SEOHeadProps> = ({
       <meta name="author" content="L Samy, Founder and Physical Education Lead, SmartPE India" />
       <meta name="robots" content={robotsSetting} />
       <meta name="googlebot" content={robotsSetting} />
-
-      <link rel="canonical" href={canonicalFullUrl} />
 
       <meta name="theme-color" content="#0A1931" />
       <meta property="og:site_name" content="SmartPE India" />

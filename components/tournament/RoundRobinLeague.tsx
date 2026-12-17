@@ -333,9 +333,9 @@ export const RoundRobinLeague: React.FC<RoundRobinLeagueProps> = ({
 
   const getSchoolName = () => {
     try {
-      return localStorage.getItem('smartpe_school_name') || "SHRADDHA CHILDREN'S ACADEMY";
+      return localStorage.getItem('smartpe_school_name') || 'SMARTPE INDIA';
     } catch {
-      return "SHRADDHA CHILDREN'S ACADEMY";
+      return 'SMARTPE INDIA';
     }
   };
 

@@ -72,15 +72,29 @@
             d: 'Contact SmartPE India for a free 1-term school PE pilot, CBSE onboarding, or WhatsApp help. Speak directly with founder L Samy and our PE educator team.'
           }
         };
-        var canonicalPath = duplicateHomePaths[path] ? '/' : path;
+        var isLiveTournament = /^\/live(\/|$)/.test(path) || /[?&]live=[^&]+/i.test(window.location.search || '');
+        var isLoginPath = path === '/login';
+        var canonicalPath = isLiveTournament
+          ? '/tournament-fixtures'
+          : (duplicateHomePaths[path] ? '/' : path);
         var canonicalUrl = ORIGIN + (canonicalPath === '/' ? '/' : canonicalPath);
         var link = document.querySelector('link[rel="canonical"]');
         if (link) link.setAttribute('href', canonicalUrl);
-        var meta = routeMeta[canonicalPath];
-        if (meta) {
-          document.title = meta.t;
-          var desc = document.querySelector('meta[name="description"]');
-          if (desc) desc.setAttribute('content', meta.d);
+        if (isLiveTournament || isLoginPath) {
+          document.title = isLiveTournament
+            ? 'Live Tournament Match Center | SmartPE India'
+            : 'Sign In | SmartPE India';
+          var robotsMeta = document.querySelector('meta[name="robots"]');
+          if (robotsMeta) robotsMeta.setAttribute('content', 'noindex, nofollow');
+          var googlebotMeta = document.querySelector('meta[name="googlebot"]');
+          if (googlebotMeta) googlebotMeta.setAttribute('content', 'noindex, nofollow');
+        } else {
+          var meta = routeMeta[canonicalPath];
+          if (meta) {
+            document.title = meta.t;
+            var desc = document.querySelector('meta[name="description"]');
+            if (desc) desc.setAttribute('content', meta.d);
+          }
         }
       })();
     </script>
@@ -249,10 +263,13 @@
         var isProductionHost = host === 'smartpeindia.app' || host === 'www.smartpeindia.app';
         var isAutomatedBrowser = Boolean(window.navigator && window.navigator.webdriver);
         var isIgnoredDevice = false;
+        var isSuperAdminDevice = false;
         try {
           isIgnoredDevice = window.localStorage.getItem('smartpe_ga_ignore') === 'true';
+          isSuperAdminDevice = window.localStorage.getItem('smartpe_ga_superadmin') === 'true';
         } catch (e) {}
-        var isInternalAdminPath = /^\/(super-admin|logs|brand-welcome)(\/|$)/i.test(window.location.pathname || '');
+        var rawPath = (window.location.pathname || '/');
+        var isInternalAdminPath = /^\/(super-admin(?:-dashboard)?|logs|brand-welcome)(\/|$)/i.test(rawPath);
         var isDebugOverride = /[?&]ga_debug=1(?:&|$)/i.test(window.location.search || '');
         try {
           if (!isDebugOverride && window.localStorage.getItem('smartpe_ga_debug') === 'true') {
@@ -260,7 +277,7 @@
           }
         } catch (e) {}
 
-        var eligible = isDebugOverride || (isProductionHost && !isAutomatedBrowser && !isIgnoredDevice && !isInternalAdminPath);
+        var eligible = isDebugOverride || (isProductionHost && !isAutomatedBrowser && !isIgnoredDevice && !isSuperAdminDevice && !isInternalAdminPath);
         window.__smartpeGaEligible = eligible;
         if (!eligible) {
           window['ga-disable-' + trackingId] = true;
@@ -268,11 +285,39 @@
             ? 'automated_browser'
             : isIgnoredDevice
               ? 'admin_self_excluded'
-              : isInternalAdminPath
-                ? 'internal_admin_route'
-                : 'non_production_host';
+              : isSuperAdminDevice
+                ? 'super_admin_session'
+                : isInternalAdminPath
+                  ? 'internal_admin_route'
+                  : 'non_production_host';
           return;
         }
+
+        var normalizedGaPath = (function() {
+          if (/(?:^|[?&])live=[^&]+/i.test(window.location.search || '')) return '/live/tournament';
+          var p = rawPath.split('#')[0].split('?')[0].replace(/\/{2,}/g, '/').toLowerCase();
+          if (!p.startsWith('/')) p = '/' + p;
+          if (p.length > 1) p = p.replace(/\/+$/, '');
+          if (/^\/live(?:\/[^/]+)*$/.test(p)) return '/live/tournament';
+          if (/^\/(?:merit-report|report)(?:\/|-|$)/.test(p)) return '/coaching-academy';
+          var aliases = {
+            '/home': '/',
+            '/index': '/',
+            '/index.html': '/',
+            '/dashboard': '/',
+            '/hpe-sewa': '/compliance',
+            '/cbse-practical-alt': '/cbse-practical',
+            '/coaching-assessment': '/coaching-academy',
+            '/privacy-policy': '/privacy',
+            '/terms': '/privacy'
+          };
+          return aliases[p] || p || '/';
+        })();
+        var normalizedGaOrigin = isProductionHost ? 'https://www.smartpeindia.app' : window.location.origin;
+        var normalizedGaLocation = normalizedGaOrigin + normalizedGaPath;
+        var normalizedGaTitle = normalizedGaPath === '/live/tournament'
+          ? 'Live Tournament Match Center | SmartPE India'
+          : document.title;
 
         if (trackingId !== defaultId) {
           var customScript = document.createElement('script');
@@ -283,8 +328,16 @@
           document.head.appendChild(customScript);
         }
 
+        gtag('set', {
+          page_path: normalizedGaPath,
+          page_location: normalizedGaLocation,
+          page_title: normalizedGaTitle
+        });
         gtag('config', trackingId, {
-          send_page_view: true,
+          send_page_view: false,
+          page_path: normalizedGaPath,
+          page_location: normalizedGaLocation,
+          page_title: normalizedGaTitle,
           transport_type: 'beacon'
         });
       })();

@@ -35,6 +35,9 @@ export interface UnifiedMatch {
   completed?: boolean;
   poolName?: string;
   roundNumber?: number;
+  slot1?: number;
+  slot2?: number;
+  customLabel?: string;
 }
 
 export interface KnockoutSlotNode {
@@ -66,6 +69,7 @@ export interface KnockoutDrawTree {
 
 export interface PoolStandingRow {
   pos: number;
+  slot?: number;
   team: string;
   played: number;
   won: number;
@@ -80,6 +84,7 @@ export interface PoolStandingRow {
 export interface PoolData {
   poolName: string;
   teams: string[];
+  slotTeams?: Array<{ slot: number; team: string }>;
   standings: PoolStandingRow[];
   matches: UnifiedMatch[];
   crossTable: Record<string, Record<string, string>>;
@@ -104,6 +109,22 @@ export interface TeamScheduleGroup {
 
 export type CombinationPoolSelection = 'auto' | 1 | 2 | 3 | 4 | 8;
 
+export interface MatchManualOverride {
+  matchCode?: string;
+  stage?: string;
+  roundNumber?: number;
+  team1?: string;
+  team2?: string;
+  slot1?: number;
+  slot2?: number;
+  date?: string;
+  time?: string;
+  court?: string;
+  score1?: number | null;
+  score2?: number | null;
+  completed?: boolean;
+}
+
 export interface TournamentPdfConfig {
   organizationName: string;
   tournamentName: string;
@@ -121,6 +142,7 @@ export interface TournamentPdfConfig {
   teamsList: string[];
   courtsCount?: number;
   courtPrefix?: string;
+  courtNames?: string[];
   matchDurationMins?: number;
   restGapMins?: number;
   thirdPlaceEnabled?: boolean;
@@ -130,6 +152,8 @@ export interface TournamentPdfConfig {
   tieBreakerRule?: string;
   directorName?: string;
   chiefRefereeName?: string;
+  slotRosters?: Record<string, string[]>;
+  matchOverrides?: Record<string, MatchManualOverride>;
   // Optional pre-existing matches/scores from interactive Round Robin / Combination / Knockout states
   existingMatches?: Array<{
     id?: number | string;
@@ -200,10 +224,17 @@ export const formatMinutesToTime = (totalMins: number): string => {
   return `${String(h12).padStart(2, '0')}:${String(m).padStart(2, '0')} ${ampm}`;
 };
 
-export const getCourtLabel = (matchIndexZeroBased: number, courtsCount = 2, prefix = 'Field'): string => {
+export const getCourtLabel = (
+  matchIndexZeroBased: number,
+  courtsCount = 2,
+  prefix = 'Field',
+  courtNames?: string[]
+): string => {
   const safeCourts = Math.max(1, Math.min(16, courtsCount || 2));
-  const num = (matchIndexZeroBased % safeCourts) + 1;
-  return `${prefix} ${num}`;
+  const slotIdx = matchIndexZeroBased % safeCourts;
+  const custom = courtNames?.[slotIdx]?.trim();
+  if (custom) return custom;
+  return `${prefix} ${slotIdx + 1}`;
 };
 
 export const inferCourtPrefix = (sport: string): string => {
@@ -377,7 +408,7 @@ export const buildSeededKnockoutDraw = (config: TournamentPdfConfig): KnockoutDr
         const mNum = matchCounter++;
         const code = `M${mNum}`;
         const wave = Math.floor(roundPlayableCounter / courtsCount);
-        const court = getCourtLabel(roundPlayableCounter, courtsCount, courtPrefix);
+        const court = getCourtLabel(roundPlayableCounter, courtsCount, courtPrefix, config.courtNames);
         const timeMins = baseStartMins + cumulativeWaveMins + wave * matchStep;
         roundPlayableCounter++;
 
@@ -456,7 +487,7 @@ export const buildSeededKnockoutDraw = (config: TournamentPdfConfig): KnockoutDr
       date: displayDate,
       time: formatMinutesToTime(tpTimeMins),
       timeMinutes: tpTimeMins,
-      court: getCourtLabel(1, courtsCount, courtPrefix)
+      court: getCourtLabel(1, courtsCount, courtPrefix, config.courtNames)
     };
     allPlayableMatches.push(thirdPlaceMatch);
   }
@@ -724,6 +755,18 @@ export const distributeTeamsIntoPools = (
     .filter((p) => p.teams.length > 0);
 };
 
+export const buildSlotRostersFromTeams = (
+  teamsList: string[],
+  numPools: number
+): Record<string, string[]> => {
+  const distributed = distributeTeamsIntoPools(teamsList, numPools);
+  const rosters: Record<string, string[]> = {};
+  distributed.forEach((p) => {
+    rosters[p.shortName] = [...p.teams];
+  });
+  return rosters;
+};
+
 /**
  * Builds Stage 2 Playoff KnockoutDrawTree matching exact pool count (1, 2, 3, 4, or 8 pools)
  * while strictly avoiding same-pool rematches prior to the Championship Final.
@@ -753,28 +796,41 @@ export const buildCombinationStage2Tree = (
     timeOffsetMins: number,
     courtIdx: number
   ): UnifiedMatch => {
+    const manual = config.matchOverrides?.[code] || config.matchOverrides?.[code.toUpperCase()];
     const existing = config.existingMatches?.find(
       (em) => (em.name || '').toUpperCase() === code.toUpperCase()
     );
     const tMins = startTimeMins + timeOffsetMins;
+    const resolvedTime = manual?.time || existing?.time || formatMinutesToTime(tMins);
+    const resolvedDate = manual?.date
+      ? formatDisplayDate(manual.date)
+      : existing?.date
+      ? formatDisplayDate(existing.date)
+      : displayDate;
+    const resolvedCourt =
+      manual?.court ||
+      existing?.court ||
+      getCourtLabel(courtIdx, courtsCount, courtPrefix, config.courtNames);
+
     return {
       id: idNum,
       matchCode: code,
-      stage,
+      stage: manual?.stage?.trim() ? manual.stage.trim() : stage,
+      customLabel: manual?.stage?.trim() || undefined,
       roundIndex,
       matchIndexInRound,
-      team1,
-      team2,
+      team1: manual?.team1?.trim() ? manual.team1.trim() : team1,
+      team2: manual?.team2?.trim() ? manual.team2.trim() : team2,
       seed1: null,
       seed2: null,
       isBye: false,
-      date: existing?.date ? formatDisplayDate(existing.date) : displayDate,
-      time: existing?.time || formatMinutesToTime(tMins),
-      timeMinutes: existing?.time ? parseTimeToMinutes(existing.time) : tMins,
-      court: existing?.court || getCourtLabel(courtIdx, courtsCount, courtPrefix),
-      score1: existing?.score1 ?? null,
-      score2: existing?.score2 ?? null,
-      completed: existing?.completed ?? false
+      date: resolvedDate,
+      time: resolvedTime,
+      timeMinutes: parseTimeToMinutes(resolvedTime),
+      court: resolvedCourt,
+      score1: manual?.score1 !== undefined ? manual.score1 : existing?.score1 ?? null,
+      score2: manual?.score2 !== undefined ? manual.score2 : existing?.score2 ?? null,
+      completed: manual?.completed !== undefined ? manual.completed : existing?.completed ?? false
     };
   };
 
@@ -903,17 +959,26 @@ export const buildCombinationStage2Tree = (
   let thirdPlaceMatch: UnifiedMatch | null = null;
   const sfRound = rounds.length >= 2 ? rounds[rounds.length - 2] : null;
   if (config.thirdPlaceEnabled !== false && sfRound && sfRound.matches.length === 2) {
+    const finalMatch = rounds[rounds.length - 1]?.matches[0];
+    const tpDefaultOffset = Math.max(0, waveMins - matchStep);
     thirdPlaceMatch = createMatch(
       idCounter++,
       'TP-1',
-      '3rd Place Playoff',
+      '3rd Place / Bronze',
       rounds.length - 1,
       1,
       `Loser ${sfRound.matches[0].matchCode}`,
       `Loser ${sfRound.matches[1].matchCode}`,
-      Math.max(0, waveMins - matchStep),
-      1
+      tpDefaultOffset,
+      courtsCount > 1 ? 1 : 0
     );
+    // If single pitch and no manual FINAL time override, schedule Final immediately after 3rd Place match
+    const finalOverride = config.matchOverrides?.['FINAL'];
+    if (finalMatch && courtsCount === 1 && !finalOverride?.time) {
+      const nextFinalMins = startTimeMins + tpDefaultOffset + matchStep;
+      finalMatch.time = formatMinutesToTime(nextFinalMins);
+      finalMatch.timeMinutes = nextFinalMins;
+    }
     allPlayableMatches.push(thirdPlaceMatch);
   }
 
@@ -954,15 +1019,41 @@ export const buildPoolsAndStandings = (config: TournamentPdfConfig): {
   const lossPts = config.lossPoints ?? 0;
 
   const poolGroups: Array<{ name: string; teams: string[] }> = [];
+  const poolLetters = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
 
   if (config.format === 'combination') {
-    const numPools = resolveCombinationPoolCount(cleanTeams.length, config.poolCount);
-    const distributed = distributeTeamsIntoPools(cleanTeams, numPools);
-    distributed.forEach((pg) => {
-      if (pg.teams.length >= 2) {
-        poolGroups.push({ name: pg.shortName, teams: pg.teams });
+    const slotRosterKeys = config.slotRosters
+      ? Object.keys(config.slotRosters).filter((k) => (config.slotRosters?.[k]?.length || 0) >= 2)
+      : [];
+    if (config.slotRosters && slotRosterKeys.length > 0) {
+      const requestedNum = resolveCombinationPoolCount(
+        cleanTeams.length,
+        config.poolCount
+      );
+      for (let i = 0; i < requestedNum; i++) {
+        const key = `Pool ${poolLetters[i]}`;
+        const explicit = config.slotRosters[key];
+        if (explicit && explicit.length >= 2) {
+          poolGroups.push({ name: key, teams: [...explicit] });
+        }
       }
-    });
+      if (poolGroups.length === 0) {
+        const distributed = distributeTeamsIntoPools(cleanTeams, requestedNum);
+        distributed.forEach((pg) => {
+          if (pg.teams.length >= 2) {
+            poolGroups.push({ name: pg.shortName, teams: pg.teams });
+          }
+        });
+      }
+    } else {
+      const numPools = resolveCombinationPoolCount(cleanTeams.length, config.poolCount);
+      const distributed = distributeTeamsIntoPools(cleanTeams, numPools);
+      distributed.forEach((pg) => {
+        if (pg.teams.length >= 2) {
+          poolGroups.push({ name: pg.shortName, teams: pg.teams });
+        }
+      });
+    }
   } else {
     poolGroups.push({ name: 'League Standings & Schedule', teams: cleanTeams });
   }
@@ -974,44 +1065,48 @@ export const buildPoolsAndStandings = (config: TournamentPdfConfig): {
     matchIndexInRound: number;
     team1: string;
     team2: string;
+    slot1: number;
+    slot2: number;
   }
 
   const perPoolRawMatches: TempPoolMatch[][] = poolGroups.map(() => []);
   let maxRoundAcrossPools = 0;
 
   poolGroups.forEach((pg, poolIdx) => {
-    const teams = [...pg.teams];
-    const odd = teams.length % 2 !== 0;
-    const rotTeams = odd ? [...teams, '__BYE__'] : [...teams];
-    const totalSlots = rotTeams.length;
+    const slotted = pg.teams.map((t, idx) => ({ team: t, slot: idx + 1 }));
+    const odd = slotted.length % 2 !== 0;
+    const rotSlots = odd ? [...slotted, { team: '__BYE__', slot: 0 }] : [...slotted];
+    const totalSlots = rotSlots.length;
     const numRounds = totalSlots - 1;
     const matchesPerRound = totalSlots / 2;
     const cycles = config.leagueType === 'double' ? 2 : 1;
     maxRoundAcrossPools = Math.max(maxRoundAcrossPools, numRounds * cycles);
 
     for (let c = 0; c < cycles; c++) {
-      let arr = [...rotTeams];
+      let arr = [...rotSlots];
       for (let r = 0; r < numRounds; r++) {
         const roundNo = c * numRounds + r + 1;
         let roundMatchIdx = 0;
         for (let i = 0; i < matchesPerRound; i++) {
-          const tA = arr[i];
-          const tB = arr[totalSlots - 1 - i];
-          if (tA === '__BYE__' || tB === '__BYE__') continue;
+          const itemA = arr[i];
+          const itemB = arr[totalSlots - 1 - i];
+          if (itemA.team === '__BYE__' || itemB.team === '__BYE__') continue;
 
-          const team1 = c === 1 ? tB : tA;
-          const team2 = c === 1 ? tA : tB;
+          const first = c === 1 ? itemB : itemA;
+          const second = c === 1 ? itemA : itemB;
           perPoolRawMatches[poolIdx].push({
             poolIdx,
             poolName: pg.name,
             roundNumber: roundNo,
             matchIndexInRound: roundMatchIdx++,
-            team1,
-            team2
+            team1: first.team,
+            team2: second.team,
+            slot1: first.slot,
+            slot2: second.slot
           });
         }
 
-        // Clockwise cyclic rotation keeping slot 0 fixed
+        // Clockwise cyclic rotation keeping Slot 1 (index 0) fixed
         const fixed = arr[0];
         const last = arr[arr.length - 1];
         const middle = arr.slice(1, arr.length - 1);
@@ -1036,35 +1131,73 @@ export const buildPoolsAndStandings = (config: TournamentPdfConfig): {
         const raw = roundBuckets[poolIdx][mSlot];
         if (!raw) continue;
 
-        const existing = config.existingMatches?.find(
-          (em) =>
-            ((em.team1 === raw.team1 && em.team2 === raw.team2) || (em.team1 === raw.team2 && em.team2 === raw.team1)) &&
-            (!em.poolName || em.poolName.includes(raw.poolName) || poolGroups.length === 1)
-        );
-
         const mNum = globalMatchNum++;
+        const code = `M${mNum}`;
+        const manual = config.matchOverrides?.[code] || config.matchOverrides?.[code.toUpperCase()];
+        const existingByCode = config.existingMatches?.find(
+          (em) => (em.name || '').toUpperCase() === code.toUpperCase()
+        );
+        const existingByTeams =
+          !manual && !existingByCode
+            ? config.existingMatches?.find(
+                (em) =>
+                  ((em.team1 === raw.team1 && em.team2 === raw.team2) ||
+                    (em.team1 === raw.team2 && em.team2 === raw.team1)) &&
+                  (!em.poolName || em.poolName.includes(raw.poolName) || poolGroups.length === 1)
+              )
+            : undefined;
+        const existing = existingByCode || existingByTeams;
+
         const courtIdx = globalWaveCounter % courtsCount;
         const wave = Math.floor(globalWaveCounter / courtsCount);
         const timeMins = baseStartMins + wave * matchStep;
         globalWaveCounter++;
 
+        const resolvedRoundNo = manual?.roundNumber ?? raw.roundNumber;
+        const resolvedTime = manual?.time || existing?.time || formatMinutesToTime(timeMins);
+        const resolvedCourt =
+          manual?.court ||
+          existing?.court ||
+          getCourtLabel(courtIdx, courtsCount, courtPrefix, config.courtNames);
+        const resolvedDate = manual?.date
+          ? formatDisplayDate(manual.date)
+          : existing?.date
+          ? formatDisplayDate(existing.date)
+          : displayDate;
+        const resolvedTeam1 = manual?.team1?.trim() ? manual.team1.trim() : raw.team1;
+        const resolvedTeam2 = manual?.team2?.trim() ? manual.team2.trim() : raw.team2;
+        const resolvedStage = manual?.stage?.trim()
+          ? manual.stage.trim()
+          : `${raw.poolName} • R${resolvedRoundNo}`;
+
+        const s1 = manual?.score1 !== undefined ? manual.score1 : existing?.score1 ?? null;
+        const s2 = manual?.score2 !== undefined ? manual.score2 : existing?.score2 ?? null;
+        const isComp =
+          manual?.completed !== undefined
+            ? manual.completed
+            : existing?.completed !== undefined
+            ? existing.completed
+            : s1 !== null && s2 !== null;
+
         perPoolMatches[poolIdx].push({
           id: mNum,
-          matchCode: `M${mNum}`,
-          stage: `${raw.poolName} • Round ${raw.roundNumber}`,
+          matchCode: code,
+          stage: resolvedStage,
           poolName: raw.poolName,
-          roundNumber: raw.roundNumber,
-          roundIndex: raw.roundNumber - 1,
+          roundNumber: resolvedRoundNo,
+          roundIndex: resolvedRoundNo - 1,
           matchIndexInRound: raw.matchIndexInRound,
-          team1: raw.team1,
-          team2: raw.team2,
-          date: existing?.date ? formatDisplayDate(existing.date) : displayDate,
-          time: existing?.time || formatMinutesToTime(timeMins),
-          timeMinutes: existing?.time ? parseTimeToMinutes(existing.time) : timeMins,
-          court: existing?.court || `${courtPrefix} ${courtIdx + 1}`,
-          score1: existing?.score1 ?? null,
-          score2: existing?.score2 ?? null,
-          completed: existing?.completed ?? false
+          team1: resolvedTeam1,
+          team2: resolvedTeam2,
+          slot1: manual?.slot1 ?? raw.slot1,
+          slot2: manual?.slot2 ?? raw.slot2,
+          date: resolvedDate,
+          time: resolvedTime,
+          timeMinutes: parseTimeToMinutes(resolvedTime),
+          court: resolvedCourt,
+          score1: s1,
+          score2: s2,
+          completed: isComp
         });
       }
     }
@@ -1082,6 +1215,7 @@ export const buildPoolsAndStandings = (config: TournamentPdfConfig): {
     teams.forEach((t, idx) => {
       statsMap[t] = {
         pos: idx + 1,
+        slot: idx + 1,
         team: t,
         played: 0,
         won: 0,
@@ -1144,19 +1278,25 @@ export const buildPoolsAndStandings = (config: TournamentPdfConfig): {
       }
     });
 
+    const anyCompleted = Object.values(statsMap).some((r) => r.played > 0);
     const standings = Object.values(statsMap)
-      .sort(
-        (a, b) =>
+      .sort((a, b) => {
+        if (!anyCompleted) {
+          return (a.slot ?? a.pos) - (b.slot ?? b.pos);
+        }
+        return (
           b.pts - a.pts ||
           b.gd - a.gd ||
           b.gf - a.gf ||
-          a.team.localeCompare(b.team, undefined, { numeric: true, sensitivity: 'base' })
-      )
+          (a.slot ?? a.pos) - (b.slot ?? b.pos)
+        );
+      })
       .map((row, idx) => ({ ...row, pos: idx + 1 }));
 
     pools.push({
       poolName: pg.name,
       teams,
+      slotTeams: teams.map((team, idx) => ({ slot: idx + 1, team })),
       standings,
       matches: poolMatches,
       crossTable
@@ -1215,7 +1355,7 @@ export const buildTeamSchedulesAndOrderOfPlay = (config: TournamentPdfConfig): {
     const { pools, playoffTree } = buildPoolsAndStandings(config);
     pools.forEach((pool) => {
       pool.teams.forEach((t, idx) => {
-        teamTagMap[t] = pools.length > 1 ? `${pool.poolName} • Seed ${idx + 1}` : `League • #${idx + 1}`;
+        teamTagMap[t] = pools.length > 1 ? `${pool.poolName} • Slot ${idx + 1}` : `League • #${idx + 1}`;
       });
       allMatches.push(...pool.matches);
     });
@@ -1229,8 +1369,13 @@ export const buildTeamSchedulesAndOrderOfPlay = (config: TournamentPdfConfig): {
     .filter((m) => !m.isBye)
     .sort((a, b) => a.timeMinutes - b.timeMinutes || a.id - b.id);
 
-  // Build per-team schedule groups in roster order
-  const teamSchedules: TeamScheduleGroup[] = cleanTeams.map((teamName, idx) => {
+  // Build per-team schedule groups in roster order (prefer explicit slotRosters when available)
+  const effectiveRosterTeams =
+    config.format === 'combination' && config.slotRosters && Object.keys(config.slotRosters).length > 0
+      ? Object.values(config.slotRosters).flat().filter(Boolean)
+      : cleanTeams;
+
+  const teamSchedules: TeamScheduleGroup[] = effectiveRosterTeams.map((teamName, idx) => {
     const matchesForTeam: TeamScheduleEntry[] = [];
     allMatches.forEach((m) => {
       if (m.team1 === teamName || m.team2 === teamName) {

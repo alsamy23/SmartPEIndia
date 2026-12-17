@@ -48,6 +48,26 @@ const getContentBounds = (doc: jsPDF) => {
   return { pageW, pageH, contentX, contentW, contentTop, contentBottom, contentH };
 };
 
+const fitFontText = (
+  doc: jsPDF,
+  text: string,
+  maxWidthMm: number,
+  x: number,
+  y: number,
+  baseSize: number,
+  minSize: number,
+  align: 'left' | 'center' | 'right' = 'left'
+) => {
+  const clean = (text || '').trim();
+  let size = baseSize;
+  doc.setFontSize(size);
+  while (size > minSize && doc.getTextWidth(clean) > maxWidthMm) {
+    size = Number((size - 0.3).toFixed(1));
+    doc.setFontSize(size);
+  }
+  doc.text(clean, x, y, { align, maxWidth: maxWidthMm });
+};
+
 /**
  * Stamps Official Header & Official Footer across all generated pages with exact "Page X of Y"
  */
@@ -58,9 +78,10 @@ const stampHeadersAndFooters = (
 ) => {
   const totalPages = doc.getNumberOfPages();
   const displayDate = formatDisplayDate(config.startDate);
-  const orgName = (config.organizationName || "SHRADDHA CHILDREN'S ACADEMY").toUpperCase();
+  const orgName = (config.organizationName || 'SMARTPE INDIA').toUpperCase();
   const tourneyName = (config.tournamentName || 'OFFICIAL SCHOOL CHAMPIONSHIP').toUpperCase();
-  const metaLine = `${(config.sport || 'Sports').toUpperCase()} • ${config.category || 'OPEN'}  |  VENUE: ${(config.venue || 'School Sports Complex').toUpperCase()}  |  DATE: ${displayDate}`;
+  const timingSummary = `${config.startTime || '08:30'} • ${config.matchDurationMins || 35}m+${config.restGapMins ?? 10}m`;
+  const metaLine = `${(config.sport || 'Sports').toUpperCase()} • ${config.category || 'OPEN'}  |  VENUE: ${(config.venue || 'School Sports Complex').toUpperCase()}  |  DATE: ${displayDate} (${timingSummary})`;
 
   for (let p = 1; p <= totalPages; p++) {
     doc.setPage(p);
@@ -83,20 +104,17 @@ const stampHeadersAndFooters = (
     // Organization Name
     doc.setTextColor(...GOLD);
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(7.5);
-    doc.text(truncateText(orgName, 64), MARGIN_X + 5.5, MARGIN_TOP + 5.2);
+    fitFontText(doc, orgName, boxW * 0.58, MARGIN_X + 5.5, MARGIN_TOP + 5.2, 7.5, 5.8);
 
     // Tournament Name
     doc.setTextColor(255, 255, 255);
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(12);
-    doc.text(truncateText(tourneyName, 54), MARGIN_X + 5.5, MARGIN_TOP + 11.8);
+    fitFontText(doc, tourneyName, boxW * 0.62, MARGIN_X + 5.5, MARGIN_TOP + 11.8, 12, 8.2);
 
     // Sport / Category / Venue / Date line
     doc.setTextColor(219, 234, 254);
     doc.setFont('helvetica', 'normal');
-    doc.setFontSize(7.5);
-    doc.text(metaLine, MARGIN_X + 5.5, MARGIN_TOP + 18.2);
+    fitFontText(doc, metaLine, boxW * 0.72, MARGIN_X + 5.5, MARGIN_TOP + 18.2, 7.3, 5.6);
 
     // Right Side Page Counter & Section Label Badge
     const rightX = pageW - MARGIN_X - 4;
@@ -107,8 +125,7 @@ const stampHeadersAndFooters = (
 
     doc.setTextColor(255, 255, 255);
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(7.5);
-    doc.text(truncateText(meta.sectionLabel.toUpperCase(), 48), rightX, MARGIN_TOP + 12.2, { align: 'right' });
+    fitFontText(doc, meta.sectionLabel.toUpperCase(), boxW * 0.34, rightX, MARGIN_TOP + 12.2, 7.5, 5.6, 'right');
 
     doc.setTextColor(148, 163, 184);
     doc.setFont('helvetica', 'normal');
@@ -126,46 +143,47 @@ const stampHeadersAndFooters = (
     doc.setLineWidth(0.3);
     doc.line(MARGIN_X, footerTop, pageW - MARGIN_X, footerTop);
 
-    // Signature Line 1: Tournament Director
-    const sig1X = MARGIN_X;
-    const sig2X = MARGIN_X + 58;
-    const sigY = footerTop + 7.2;
-
-    doc.setDrawColor(100, 116, 139);
-    doc.setLineWidth(0.25);
-    doc.line(sig1X, sigY, sig1X + 46, sigY);
-    doc.line(sig2X, sigY, sig2X + 46, sigY);
-
-    doc.setTextColor(...SLATE_DARK);
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(6.8);
-    doc.text(
-      config.directorName ? `Tournament Director: ${truncateText(config.directorName, 22)}` : 'Tournament Director (Sign)',
-      sig1X,
-      sigY + 3.4
-    );
-    doc.text(
-      config.chiefRefereeName ? `Chief Referee: ${truncateText(config.chiefRefereeName, 22)}` : 'Chief Referee (Sign)',
-      sig2X,
-      sigY + 3.4
-    );
-
-    // Tie-Breaker Note (Round Robin / Combination pages)
-    if (meta.isRoundRobinPage) {
+    // Tie-Breaker Note placed cleanly at top of footer strip so it never overlaps signatures
+    if (meta.isRoundRobinPage || config.format === 'combination') {
       const tieNote =
         config.tieBreakerRule ||
         'Tie-Breaker: 1. Points  2. Head-to-Head  3. Goal/Point Diff  4. Goals Scored';
       doc.setTextColor(...SLATE_MED);
       doc.setFont('helvetica', 'italic');
-      doc.setFontSize(6.3);
-      doc.text(truncateText(tieNote, 82), pageW / 2 + 12, sigY + 0.5, { align: 'center' });
+      fitFontText(doc, tieNote, boxW, MARGIN_X, footerTop + 3.4, 6.2, 5.0, 'left');
     }
+
+    // Signature Line 1: Tournament Director & Signature Line 2: Chief Referee
+    const sig1X = MARGIN_X;
+    const sig2X = MARGIN_X + 60;
+    const sigY = footerTop + 10.2;
+
+    doc.setDrawColor(100, 116, 139);
+    doc.setLineWidth(0.25);
+    doc.line(sig1X, sigY, sig1X + 48, sigY);
+    doc.line(sig2X, sigY, sig2X + 48, sigY);
+
+    doc.setTextColor(...SLATE_DARK);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(6.8);
+    doc.text(
+      config.directorName ? `Tournament Director: ${config.directorName}` : 'Tournament Director (Sign)',
+      sig1X,
+      sigY + 3.3,
+      { maxWidth: 56 }
+    );
+    doc.text(
+      config.chiefRefereeName ? `Chief Referee: ${config.chiefRefereeName}` : 'Chief Referee (Sign)',
+      sig2X,
+      sigY + 3.3,
+      { maxWidth: 56 }
+    );
 
     // Subtle SmartPE India Branding
     doc.setTextColor(...SLATE_MED);
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(6.5);
-    doc.text('Generated via SmartPE India (smartpeindia.app)', pageW - MARGIN_X, sigY + 3.4, {
+    doc.text('Generated via SmartPE India (smartpeindia.app)', pageW - MARGIN_X, sigY + 3.3, {
       align: 'right'
     });
   }
@@ -212,26 +230,34 @@ const drawVectorMatchCard = (
   }
   doc.rect(x + 0.2, y + 0.2, w - 0.4, headerStripH, 'F');
 
-  // Match Code Badge (e.g. M1 or BYE)
-  const badgeW = Math.min(10.5, Math.max(7.2, match.matchCode.length * 1.9 + 3));
+  // Match Code Badge (e.g. M1, SF-1, TP-1, FINAL, BYE)
+  const badgeW = Math.min(13.5, Math.max(7.2, match.matchCode.length * 1.9 + 3));
   doc.setFillColor(...(match.isBye ? ROSE_TXT : NAVY));
   doc.roundedRect(x + 0.8, y + 0.55, badgeW, headerStripH - 0.9, 0.7, 0.7, 'F');
   doc.setTextColor(255, 255, 255);
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(compact ? 5.2 : 5.8);
+  doc.setFontSize(compact ? 5.0 : 5.6);
   doc.text(match.matchCode, x + 0.8 + badgeW / 2, y + headerStripH - 0.95, { align: 'center' });
 
-  // Time & Court label on right of header strip
+  // Time & Court (+ optional custom label) on right of header strip
   const timeCourt = match.isBye
     ? 'BYE • Auto Advance'
-    : `${match.time} • ${match.court}`;
+    : `${match.customLabel ? `${match.customLabel} • ` : ''}${match.time} • ${match.court}`;
   doc.setTextColor(...(match.isBye ? ROSE_TXT : SLATE_MED));
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(compact ? 4.9 : 5.4);
-  doc.text(truncateText(timeCourt, 26), x + w - 1.2, y + headerStripH - 0.95, { align: 'right' });
+  fitFontText(
+    doc,
+    timeCourt,
+    Math.max(12, w - badgeW - 3.2),
+    x + w - 1.2,
+    y + headerStripH - 0.95,
+    compact ? 4.8 : 5.3,
+    4.0,
+    'right'
+  );
 
   // Score Box Dimensions
-  const scoreBoxW = compact ? 4.4 : 5.4;
+  const scoreBoxW = compact ? 4.4 : 5.6;
   const scoreBoxH = Math.max(2.6, rowH - 1.1);
   const scoreBoxX = x + w - scoreBoxW - 1.1;
 
@@ -271,13 +297,38 @@ const drawVectorMatchCard = (
       cursorX += doc.getTextWidth(seedStr) + 1.0;
     }
 
-    const maxChars = Math.max(12, Math.floor((scoreBoxX - cursorX - 1.2) / (compact ? 1.25 : 1.4)));
-    const label = row.isByeSide ? 'BYE' : truncateText(row.name, Math.min(24, maxChars));
+    const availW = Math.max(10, scoreBoxX - cursorX - 1.4);
+    const label = row.isByeSide ? 'BYE' : (row.name || '').trim();
 
     doc.setTextColor(...(row.isByeSide ? ROSE_TXT : SLATE_DARK));
     doc.setFont('helvetica', row.isByeSide ? 'italic' : 'bold');
-    doc.setFontSize(compact ? 5.8 : 6.6);
-    doc.text(label, cursorX, textY);
+
+    const baseSz = compact ? 5.7 : 6.5;
+    const minSingleSz = compact ? 4.4 : 4.8;
+    doc.setFontSize(baseSz);
+    if (doc.getTextWidth(label) <= availW) {
+      doc.text(label, cursorX, textY);
+    } else {
+      let fitSz = baseSz;
+      while (fitSz > minSingleSz && doc.getTextWidth(label) > availW) {
+        fitSz = Number((fitSz - 0.3).toFixed(1));
+        doc.setFontSize(fitSz);
+      }
+      if (doc.getTextWidth(label) <= availW || rowH < 5.5) {
+        doc.text(label, cursorX, textY, { maxWidth: availW });
+      } else {
+        doc.setFontSize(minSingleSz);
+        const lines: string[] = doc.splitTextToSize(label, availW);
+        const line1 = lines[0] || label;
+        const line2 = lines.slice(1).join(' ');
+        if (line2) {
+          doc.text(line1, cursorX, rowTop + rowH * 0.42);
+          doc.text(line2, cursorX, rowTop + rowH * 0.8, { maxWidth: availW });
+        } else {
+          doc.text(line1, cursorX, textY);
+        }
+      }
+    }
 
     // Writable Score Box
     if (!row.isByeSide && !match.isBye) {
@@ -427,18 +478,36 @@ const renderBracketArea = (
       // Champion Badge if Grand Final
       if (isFinalMatch && options?.reserveWinnerBadge) {
         const badgeX = colX + cardW + 4.5;
-        const badgeY = cardY + cardH / 2 - 6;
+        const badgeW = 24;
+        const badgeH = 16;
+        const badgeY = cardY + cardH / 2 - badgeH / 2;
         doc.setDrawColor(...GOLD);
         doc.setLineWidth(0.5);
         doc.line(colX + cardW, cardY + cardH / 2, badgeX, cardY + cardH / 2);
         doc.setFillColor(...GOLD_TINT);
-        doc.roundedRect(badgeX, badgeY, 23, 12, 1.2, 1.2, 'FD');
+        doc.roundedRect(badgeX, badgeY, badgeW, badgeH, 1.2, 1.2, 'FD');
         doc.setTextColor(...NAVY);
         doc.setFont('helvetica', 'bold');
         doc.setFontSize(6.5);
-        doc.text('CHAMPION', badgeX + 11.5, badgeY + 4.5, { align: 'center' });
-        doc.setDrawColor(...SLATE_BORDER);
-        doc.line(badgeX + 2, badgeY + 9.2, badgeX + 21, badgeY + 9.2);
+        doc.text('CHAMPION', badgeX + badgeW / 2, badgeY + 4.8, { align: 'center' });
+
+        const s1 = match.score1 !== null && match.score1 !== undefined && match.score1 !== '' ? Number(match.score1) : null;
+        const s2 = match.score2 !== null && match.score2 !== undefined && match.score2 !== '' ? Number(match.score2) : null;
+        const champName =
+          match.completed && s1 !== null && s2 !== null && !Number.isNaN(s1) && !Number.isNaN(s2) && s1 !== s2
+            ? s1 > s2
+              ? match.team1
+              : match.team2
+            : '';
+
+        if (champName) {
+          doc.setTextColor(...SLATE_DARK);
+          doc.setFont('helvetica', 'bold');
+          fitFontText(doc, champName, badgeW - 3, badgeX + badgeW / 2, badgeY + 11.2, 6.2, 4.6, 'center');
+        } else {
+          doc.setDrawColor(...SLATE_BORDER);
+          doc.line(badgeX + 2.5, badgeY + 12.2, badgeX + badgeW - 2.5, badgeY + 12.2);
+        }
       }
     }
   }
@@ -447,15 +516,20 @@ const renderBracketArea = (
   if (slice.includeThirdPlace && tree.thirdPlaceMatch && roundCount >= 2) {
     const lastCol = coords[roundCount - 1]?.[0];
     if (lastCol) {
-      const tpW = Math.min(cardW, 56);
-      const tpH = 14.5;
+      const tpW = Math.min(cardW, 60);
+      const tpH = 16.5;
       const tpX = lastCol.x;
-      const tpY = Math.min(areaY + areaH - tpH - 1, lastCol.y + lastCol.h + 12);
+      const tpY = Math.min(areaY + areaH - tpH - 1, lastCol.y + lastCol.h + 13);
       if (tpY > lastCol.y + lastCol.h + 4) {
         doc.setTextColor(...SLATE_MED);
         doc.setFont('helvetica', 'bold');
         doc.setFontSize(6);
-        doc.text('3RD PLACE PLAYOFF (BRONZE)', tpX, tpY - 1.5);
+        doc.text(
+          (tree.thirdPlaceMatch.stage || '3RD PLACE PLAYOFF (BRONZE)').toUpperCase(),
+          tpX,
+          tpY - 1.5,
+          { maxWidth: tpW }
+        );
         drawVectorMatchCard(doc, tpX, tpY, tpW, tpH, tree.thirdPlaceMatch);
       }
     }
@@ -740,22 +814,23 @@ const renderRoundRobinPoolsSection = (
     doc.text(`${pool.matches.length} SCHEDULED MATCHES`, x + w - 3, y + 4.2, { align: 'right' });
     y += 8;
 
-    // 1. Official Standings Table: Pos | Team/School | P | W | D | L | GF | GA | GD | Pts
+    // 1. Official Standings & Slot Table: Slot | Pos | Team/School | P | W | D | L | GF | GA | GD | Pts
     const standingsCols = [
-      { label: 'POS', w: 9, align: 'center' as const },
-      { label: 'TEAM / SCHOOL', w: 72, align: 'left' as const },
-      { label: 'P', w: 10, align: 'center' as const },
-      { label: 'W', w: 10, align: 'center' as const },
-      { label: 'D', w: 10, align: 'center' as const },
-      { label: 'L', w: 10, align: 'center' as const },
-      { label: 'GF', w: 12, align: 'center' as const },
-      { label: 'GA', w: 12, align: 'center' as const },
-      { label: 'GD', w: 13, align: 'center' as const },
-      { label: 'PTS', w: 18, align: 'center' as const }
+      { label: 'SLOT', w: 9, align: 'center' as const },
+      { label: 'POS', w: 8, align: 'center' as const },
+      { label: 'TEAM / SCHOOL', w: 66, align: 'left' as const },
+      { label: 'P', w: 9, align: 'center' as const },
+      { label: 'W', w: 9, align: 'center' as const },
+      { label: 'D', w: 9, align: 'center' as const },
+      { label: 'L', w: 9, align: 'center' as const },
+      { label: 'GF', w: 11, align: 'center' as const },
+      { label: 'GA', w: 11, align: 'center' as const },
+      { label: 'GD', w: 12, align: 'center' as const },
+      { label: 'PTS', w: 16, align: 'center' as const }
     ];
     // Adjust Team width dynamically to fill exact w (188mm)
-    const fixedW = standingsCols.reduce((a, c, idx) => (idx === 1 ? a : a + c.w), 0);
-    standingsCols[1].w = w - fixedW;
+    const fixedW = standingsCols.reduce((a, c, idx) => (idx === 2 ? a : a + c.w), 0);
+    standingsCols[2].w = w - fixedW;
 
     const drawTableHeader = (hdrY: number) => {
       doc.setFillColor(226, 232, 240);
@@ -765,7 +840,7 @@ const renderRoundRobinPoolsSection = (
       let cx = x;
       doc.setTextColor(...NAVY);
       doc.setFont('helvetica', 'bold');
-      doc.setFontSize(6.2);
+      doc.setFontSize(6.0);
       standingsCols.forEach((col) => {
         const tx = col.align === 'center' ? cx + col.w / 2 : cx + 2;
         doc.text(col.label, tx, hdrY + 3.6, { align: col.align });
@@ -776,7 +851,7 @@ const renderRoundRobinPoolsSection = (
     drawTableHeader(y);
     y += 5.2;
 
-    const rowH = 5.0;
+    const rowH = 5.2;
     pool.standings.forEach((row, idx) => {
       doc.setFillColor(...(idx % 2 === 1 ? ZEBRA_BG : ([255, 255, 255] as [number, number, number])));
       doc.setDrawColor(203, 213, 225);
@@ -784,9 +859,11 @@ const renderRoundRobinPoolsSection = (
       doc.rect(x, y, w, rowH, 'FD');
 
       let cx = x;
+      const slotVal = row.slot ? `S${row.slot}` : `S${idx + 1}`;
       const vals = [
+        slotVal,
         String(row.pos),
-        truncateText(row.team, 28),
+        row.team,
         String(row.played),
         String(row.won),
         String(row.drawn),
@@ -798,11 +875,24 @@ const renderRoundRobinPoolsSection = (
       ];
       standingsCols.forEach((col, cIdx) => {
         if (cIdx > 0) doc.line(cx, y, cx, y + rowH);
-        doc.setTextColor(...(cIdx === 9 ? NAVY : SLATE_DARK));
-        doc.setFont('helvetica', cIdx === 1 || cIdx === 9 ? 'bold' : 'normal');
-        doc.setFontSize(6.4);
-        const tx = col.align === 'center' ? cx + col.w / 2 : cx + 2;
-        doc.text(vals[cIdx], tx, y + 3.5, { align: col.align });
+        if (cIdx === 0) {
+          doc.setFillColor(...NAVY);
+          doc.roundedRect(cx + 1.4, y + 0.9, col.w - 2.8, rowH - 1.8, 0.7, 0.7, 'F');
+          doc.setTextColor(255, 255, 255);
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(5.6);
+          doc.text(slotVal, cx + col.w / 2, y + 3.55, { align: 'center' });
+        } else if (cIdx === 2) {
+          doc.setTextColor(...SLATE_DARK);
+          doc.setFont('helvetica', 'bold');
+          fitFontText(doc, row.team, col.w - 3, cx + 1.8, y + 3.55, 6.4, 4.8);
+        } else {
+          doc.setTextColor(...(cIdx === 10 ? NAVY : SLATE_DARK));
+          doc.setFont('helvetica', cIdx === 10 ? 'bold' : 'normal');
+          doc.setFontSize(6.3);
+          const tx = col.align === 'center' ? cx + col.w / 2 : cx + 2;
+          doc.text(vals[cIdx], tx, y + 3.55, { align: col.align });
+        }
         cx += col.w;
       });
       y += rowH;
@@ -819,7 +909,7 @@ const renderRoundRobinPoolsSection = (
       y += 3.5;
 
       const nT = pool.teams.length;
-      const nameColW = Math.min(54, Math.max(38, w * 0.28));
+      const nameColW = Math.min(60, Math.max(42, w * 0.31));
       const cellW = (w - nameColW) / nT;
       const mRowH = 4.6;
 
@@ -830,12 +920,12 @@ const renderRoundRobinPoolsSection = (
       doc.setTextColor(...NAVY);
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(5.5);
-      doc.text('TEAM', x + 2, y + 3.2);
+      doc.text('SLOT / TEAM', x + 2, y + 3.2);
       pool.teams.forEach((t, tIdx) => {
         const cx = x + nameColW + tIdx * cellW;
         doc.line(cx, y, cx, y + mRowH);
-        const shortTag = nT <= 5 ? truncateText(t, 9) : `T${tIdx + 1}`;
-        doc.text(shortTag, cx + cellW / 2, y + 3.2, { align: 'center' });
+        const shortTag = nT <= 4 ? truncateText(t, 12) : `S${tIdx + 1}`;
+        fitFontText(doc, shortTag, cellW - 2, cx + cellW / 2, y + 3.2, 5.5, 4.4, 'center');
       });
       y += mRowH;
 
@@ -846,8 +936,7 @@ const renderRoundRobinPoolsSection = (
 
         doc.setTextColor(...SLATE_DARK);
         doc.setFont('helvetica', 'bold');
-        doc.setFontSize(5.6);
-        doc.text(`${nT > 5 ? `T${rIdx + 1}. ` : ''}${truncateText(rowTeam, 18)}`, x + 1.8, y + 3.2);
+        fitFontText(doc, `[S${rIdx + 1}] ${rowTeam}`, nameColW - 3, x + 1.8, y + 3.2, 5.6, 4.4);
 
         pool.teams.forEach((colTeam, cIdx) => {
           const cx = x + nameColW + cIdx * cellW;
@@ -880,14 +969,14 @@ const renderRoundRobinPoolsSection = (
 
     // Columns: Match # | Round | Date & Time | Pitch/Court | Team A | Score Box [ ]-[ ] | Team B | Referee Sign
     const cols = [
-      { label: 'M#', w: 12, align: 'center' as const },
-      { label: 'RND', w: 13, align: 'center' as const },
-      { label: 'DATE & TIME', w: 30, align: 'left' as const },
-      { label: 'COURT', w: 18, align: 'center' as const },
-      { label: 'TEAM A', w: 36, align: 'left' as const },
-      { label: 'SCORE', w: 20, align: 'center' as const },
-      { label: 'TEAM B', w: 36, align: 'left' as const },
-      { label: 'REF SIGN', w: 23, align: 'center' as const }
+      { label: 'M#', w: 11, align: 'center' as const },
+      { label: 'RND', w: 11, align: 'center' as const },
+      { label: 'DATE & TIME', w: 28, align: 'left' as const },
+      { label: 'PITCH / COURT', w: 21, align: 'center' as const },
+      { label: 'TEAM A', w: 38, align: 'left' as const },
+      { label: 'SCORE', w: 19, align: 'center' as const },
+      { label: 'TEAM B', w: 38, align: 'left' as const },
+      { label: 'REF SIGN', w: 22, align: 'center' as const }
     ];
     const usedW = cols.reduce((acc, c) => acc + c.w, 0);
     cols[4].w += (w - usedW) / 2;
@@ -908,7 +997,7 @@ const renderRoundRobinPoolsSection = (
       let cx = x;
       doc.setTextColor(255, 255, 255);
       doc.setFont('helvetica', 'bold');
-      doc.setFontSize(5.6);
+      doc.setFontSize(5.5);
       cols.forEach((col) => {
         const tx = col.align === 'center' ? cx + col.w / 2 : cx + 1.8;
         doc.text(col.label, tx, hY + 3.6, { align: col.align });
@@ -925,8 +1014,16 @@ const renderRoundRobinPoolsSection = (
 
     y = drawSubHeadingAndCols(y, false);
 
-    const rowH = 5.4;
     pool.matches.forEach((m, idx) => {
+      const t1Display = m.slot1 ? `[S${m.slot1}] ${m.team1}` : m.team1;
+      const t2Display = m.slot2 ? `[S${m.slot2}] ${m.team2}` : m.team2;
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(5.6);
+      const lines1: string[] = doc.splitTextToSize(t1Display, cols[4].w - 3);
+      const lines2: string[] = doc.splitTextToSize(t2Display, cols[6].w - 3);
+      const needsTwoLines = lines1.length > 1 || lines2.length > 1;
+      const rowH = needsTwoLines ? 7.4 : 5.4;
+
       if (y + rowH > curBounds.contentBottom) {
         curBounds = ensurePortraitPage(`${pool.poolName.toUpperCase()} — MATCH ORDER (CONT.)`, false);
         y = drawSubHeadingAndCols(curBounds.contentTop, true);
@@ -942,10 +1039,10 @@ const renderRoundRobinPoolsSection = (
       cols.forEach((col, cIdx) => {
         if (cIdx > 0) doc.line(cx, y, cx, y + rowH);
         const tx = col.align === 'center' ? cx + col.w / 2 : cx + 1.8;
-        const ty = y + 3.7;
+        const ty = y + rowH / 2 + 1.0;
         doc.setTextColor(...SLATE_DARK);
         doc.setFont('helvetica', 'normal');
-        doc.setFontSize(5.9);
+        doc.setFontSize(5.8);
 
         if (cIdx === 0) {
           doc.setFont('helvetica', 'bold');
@@ -954,31 +1051,41 @@ const renderRoundRobinPoolsSection = (
         } else if (cIdx === 1) {
           doc.text(`R${m.roundNumber || 1}`, tx, ty, { align: 'center' });
         } else if (cIdx === 2) {
-          doc.text(`${m.date} ${m.time}`, tx, ty);
+          fitFontText(doc, `${m.date} ${m.time}`, col.w - 2.5, tx, ty, 5.7, 4.6);
         } else if (cIdx === 3) {
-          doc.text(truncateText(m.court, 10), tx, ty, { align: 'center' });
+          fitFontText(doc, m.court, col.w - 2.5, tx, ty, 5.7, 4.5, 'center');
         } else if (cIdx === 4) {
           doc.setFont('helvetica', 'bold');
-          doc.text(truncateText(m.team1, 18), tx, ty);
+          if (lines1.length > 1) {
+            doc.setFontSize(5.3);
+            doc.text(lines1.slice(0, 2), tx, y + 2.8);
+          } else {
+            fitFontText(doc, t1Display, col.w - 3, tx, ty, 5.8, 4.6);
+          }
         } else if (cIdx === 5) {
           // Score Box [  ] - [  ]
-          const bW = 6.2;
+          const bW = 5.8;
           const bH = 3.6;
           const bY = y + (rowH - bH) / 2;
           const midX = cx + col.w / 2;
           doc.setFillColor(255, 255, 255);
           doc.setDrawColor(...SLATE_BORDER);
-          doc.rect(midX - bW - 1.5, bY, bW, bH, 'FD');
-          doc.rect(midX + 1.5, bY, bW, bH, 'FD');
+          doc.rect(midX - bW - 1.4, bY, bW, bH, 'FD');
+          doc.rect(midX + 1.4, bY, bW, bH, 'FD');
           doc.text('-', midX, ty, { align: 'center' });
           if (m.completed && m.score1 !== null && m.score2 !== null) {
             doc.setFont('helvetica', 'bold');
-            doc.text(String(m.score1), midX - bW / 2 - 1.5, ty, { align: 'center' });
-            doc.text(String(m.score2), midX + bW / 2 + 1.5, ty, { align: 'center' });
+            doc.text(String(m.score1), midX - bW / 2 - 1.4, ty, { align: 'center' });
+            doc.text(String(m.score2), midX + bW / 2 + 1.4, ty, { align: 'center' });
           }
         } else if (cIdx === 6) {
           doc.setFont('helvetica', 'bold');
-          doc.text(truncateText(m.team2, 18), tx, ty);
+          if (lines2.length > 1) {
+            doc.setFontSize(5.3);
+            doc.text(lines2.slice(0, 2), tx, y + 2.8);
+          } else {
+            fitFontText(doc, t2Display, col.w - 3, tx, ty, 5.8, 4.6);
+          }
         }
         cx += col.w;
       });
@@ -990,8 +1097,8 @@ const renderRoundRobinPoolsSection = (
   };
 
   pools.forEach((pool, pIdx) => {
-    const estStandingsH = 12 + pool.standings.length * 5 + (pool.teams.length <= 10 ? 8 + (pool.teams.length + 1) * 4.6 : 0);
-    const estMatchOrderH = 10 + Math.min(pool.matches.length, 10) * 5.4;
+    const estStandingsH = 12 + pool.standings.length * 5.2 + (pool.teams.length <= 10 ? 8 + (pool.teams.length + 1) * 4.6 : 0);
+    const estMatchOrderH = 10 + Math.min(pool.matches.length, 10) * 6.0;
     const estTotalH = estStandingsH + estMatchOrderH;
 
     // Fit 1 or 2 pools per A4 portrait page cleanly
@@ -1254,12 +1361,12 @@ const renderMasterOrderOfPlaySection = (
         doc.setFont('helvetica', 'bold');
         doc.text(m.time, tx, ty, { align: 'center' });
       } else if (cIdx === 2) {
-        doc.text(truncateText(m.court, 13), tx, ty, { align: 'center' });
+        fitFontText(doc, m.court, col.w - 2.5, tx, ty, 5.8, 4.6, 'center');
       } else if (cIdx === 3) {
-        doc.text(truncateText(m.stage, 16), tx, ty);
+        fitFontText(doc, m.stage, col.w - 3, tx, ty, 5.8, 4.6);
       } else if (cIdx === 4) {
         doc.setFont('helvetica', 'bold');
-        doc.text(truncateText(m.team1, 18), tx, ty);
+        fitFontText(doc, m.team1, col.w - 3, tx, ty, 5.8, 4.5);
       } else if (cIdx === 5) {
         const bW = 6.0;
         const bH = 3.6;
@@ -1272,7 +1379,7 @@ const renderMasterOrderOfPlaySection = (
         doc.text('-', midX, ty, { align: 'center' });
       } else if (cIdx === 6) {
         doc.setFont('helvetica', 'bold');
-        doc.text(truncateText(m.team2, 18), tx, ty);
+        fitFontText(doc, m.team2, col.w - 3, tx, ty, 5.8, 4.5);
       }
       cx += col.w;
     });

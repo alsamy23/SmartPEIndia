@@ -108,9 +108,9 @@ export const ClassicSheetBracket: React.FC<ClassicSheetBracketProps> = ({
     () => ({
       organizationName: (() => {
         try {
-          return localStorage.getItem('smartpe_school_name') || "SHRADDHA CHILDREN'S ACADEMY";
+          return localStorage.getItem('smartpe_school_name') || 'SMARTPE INDIA';
         } catch {
-          return "SHRADDHA CHILDREN'S ACADEMY";
+          return 'SMARTPE INDIA';
         }
       })(),
       tournamentName,
@@ -297,6 +297,16 @@ Generated via SmartPE India (smartpeindia.app).`;
       const renderWidthPt = Math.max(220, Math.round(origW * scale));
       const renderHeightPt = Math.max(160, Math.round(origH * scale));
 
+      const escWordHtml = (v: string) =>
+        String(v || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      const orgHeaderName = (() => {
+        try {
+          return escWordHtml((localStorage.getItem('smartpe_school_name') || 'SMARTPE INDIA').toUpperCase());
+        } catch {
+          return 'SMARTPE INDIA';
+        }
+      })();
+
       const wordHtml = `
         <html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'>
         <head>
@@ -338,7 +348,7 @@ Generated via SmartPE India (smartpeindia.app).`;
             <!-- PAGE 1: 1-PAGE MASTER TOURNAMENT FIXTURE BRACKET -->
             <div style="text-align:center; margin:0 0 3pt 0;">
               <h1 style="color:#0D2B52; font-size:12.5pt; text-transform:uppercase; margin:0; line-height:1.2;">
-                SHRADDHA CHILDREN'S ACADEMY
+                ${orgHeaderName}
               </h1>
               <div style="color:#64748b; font-size:7.5pt; font-weight:bold; text-transform:uppercase; margin:1pt 0;">
                 DEPARTMENT OF PHYSICAL EDUCATION & SPORTS • OFFICIAL DRAW
@@ -384,7 +394,7 @@ Generated via SmartPE India (smartpeindia.app).`;
             <div style="margin-top:4pt;">
               <div style="text-align:center; margin-bottom:8pt;">
                 <h2 style="color:#0D2B52; font-size:13pt; text-transform:uppercase; margin:0 0 2pt 0;">
-                  SHRADDHA CHILDREN'S ACADEMY
+                  ${orgHeaderName}
                 </h2>
                 <div style="color:#64748b; font-size:8pt; font-weight:bold; text-transform:uppercase; margin:1pt 0;">
                   DEPARTMENT OF PHYSICAL EDUCATION & SPORTS

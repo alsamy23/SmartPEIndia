@@ -95,7 +95,7 @@ export const SiteTopNav: React.FC<SiteTopNavProps> = ({
                 key={item.id}
                 href={item.href}
                 onClick={(e) => handleLinkClick(e, item.id)}
-                className={`min-h-[40px] px-3 py-2 rounded-lg text-xs sm:text-[13px] font-bold whitespace-nowrap transition-colors flex items-center shrink-0 border-b-2 ${
+                className={`min-h-[44px] px-3 py-2 rounded-lg text-xs sm:text-[13px] font-bold whitespace-nowrap transition-colors flex items-center shrink-0 border-b-2 ${
                   isActive
                     ? 'bg-white text-[#0B192C] border-[#D4AF37]'
                     : 'text-white/90 hover:text-[#D4AF37] border-transparent hover:bg-white/10'

@@ -107,7 +107,13 @@ import { fitnessService } from './services/fitnessService.ts';
 import { offlineCacheService } from './services/offlineCacheService.ts';
 import { auth } from './services/firebase.ts';
 import { onAuthStateChanged, User as FirebaseUser, signOut } from 'firebase/auth';
-import { trackEvent, trackPageView, setAnalyticsUser } from './services/analytics.ts';
+import {
+  trackEvent,
+  trackPageView,
+  setAnalyticsUser,
+  normalizeAnalyticsPath,
+  buildCanonicalAnalyticsLocation
+} from './services/analytics.ts';
 import { toast, SHOW_TOAST_EVENT, SHOW_CONFIRM_EVENT, ToastConfig, ConfirmConfig } from './services/toast.ts';
 import { userActivityService } from './services/userActivityService.ts';
 import { isBrandSuperAdmin, SchoolMember } from './types.ts';
@@ -405,17 +411,18 @@ interface MobileHeaderProps {
 }
 const MobileHeader: React.FC<MobileHeaderProps> = React.memo(({ isSidebarOpen, setIsSidebarOpen, schoolName, schoolLogo }) => {
   return (
-    <header className="lg:hidden sticky top-0 bg-white/95 backdrop-blur-xl text-slate-900 px-3 sm:px-4 py-2.5 flex items-center justify-between gap-2 z-30 border-b border-slate-200 shadow-sm print:hidden">
-      <div className="flex items-center gap-2.5 min-w-0 flex-1">
+    <header className="lg:hidden sticky top-0 bg-white/95 backdrop-blur-xl text-slate-900 px-3 sm:px-4 py-2.5 flex items-center justify-between gap-2 z-30 border-b border-slate-200 shadow-sm overflow-hidden print:hidden">
+      <div className="flex items-center gap-2.5 min-w-0 flex-1 overflow-hidden">
         <button 
           type="button"
           onClick={() => setIsSidebarOpen(!isSidebarOpen)} 
-          className="min-w-[42px] min-h-[42px] p-2 bg-slate-50 border border-slate-200 rounded-xl active:scale-90 transition-all flex items-center justify-center hover:bg-slate-100 text-[#0B192C] shrink-0"
+          className="relative z-10 min-w-[44px] min-h-[44px] p-2 bg-slate-50 border border-slate-200 rounded-xl active:scale-90 transition-all flex items-center justify-center hover:bg-slate-100 text-[#0B192C] shrink-0 cursor-pointer"
           aria-label="Toggle Navigation Menu"
+          aria-expanded={isSidebarOpen}
         >
           {isSidebarOpen ? <X size={20} /> : <Menu size={20} />}
         </button>
-        <div className="min-w-0 flex items-center">
+        <div className="min-w-0 flex-1 overflow-hidden flex items-center">
           <Logo variant="color" size="md" customLogoUrl={schoolLogo} customSchoolName={schoolName} />
         </div>
       </div>
@@ -461,20 +468,20 @@ const Sidebar: React.FC<SidebarProps> = React.memo(({
   const accessMeta = getAccessLevelMeta(accessLevel);
   return (
     <aside className={`
-      fixed inset-y-0 left-0 z-50 w-80 bg-slate-950 text-white transform transition-transform duration-500 cubic-bezier(0.4, 0, 0.2, 1) lg:relative lg:translate-x-0
-      ${isSidebarOpen ? 'translate-x-0' : '-translate-x-full'}
+      fixed inset-y-0 left-0 z-50 w-80 max-w-[85vw] bg-slate-950 text-white flex flex-col h-[100dvh] lg:h-full overflow-hidden transform transition-[transform,visibility] duration-300 ease-out lg:relative lg:translate-x-0 lg:visible lg:pointer-events-auto
+      ${isSidebarOpen ? 'translate-x-0 visible pointer-events-auto' : '-translate-x-full invisible pointer-events-none'}
       border-r border-white/5
       print:hidden
     `}>
       {/* Sidebar Header with Logo and Close Button (Mobile & Tablet Only) */}
-      <div className="p-5 lg:p-10 flex items-center border-b border-white/5 lg:border-b-0">
-        <div className="flex-grow-0 flex-shrink-0">
-          <Logo variant="light" className="scale-95 origin-left" customLogoUrl={schoolLogo} customSchoolName={schoolName} />
+      <div className="p-5 lg:p-8 flex items-center gap-2 border-b border-white/5 lg:border-b-0 shrink-0">
+        <div className="min-w-0 flex-1 overflow-hidden">
+          <Logo variant="light" className="origin-left" customLogoUrl={schoolLogo} customSchoolName={schoolName} />
         </div>
         <button 
           type="button"
           onClick={() => setIsSidebarOpen(false)}
-          className="lg:hidden ml-auto flex-shrink-0 min-w-[44px] min-h-[44px] p-2.5 bg-white/5 border border-white/10 rounded-2xl active:scale-90 transition-all flex items-center justify-center hover:bg-white/10 text-slate-400 hover:text-white"
+          className="lg:hidden ml-auto flex-shrink-0 min-w-[44px] min-h-[44px] p-2.5 bg-white/5 border border-white/10 rounded-2xl active:scale-90 transition-all flex items-center justify-center hover:bg-white/10 text-slate-400 hover:text-white cursor-pointer"
           aria-label="Close Navigation Menu"
         >
           <X size={18} />
@@ -544,7 +551,7 @@ const Sidebar: React.FC<SidebarProps> = React.memo(({
         </button>
       </div>
 
-      <nav className="mt-2 px-4 space-y-1.5 overflow-y-auto max-h-[calc(100vh-470px)] custom-scrollbar">
+      <nav className="mt-2 px-4 space-y-1.5 flex-1 min-h-0 overflow-y-auto custom-scrollbar">
         {navigation.map((item, idx) => {
           if ('section' in item && item.items) {
             const visibleItems = item.items.filter(
@@ -596,7 +603,7 @@ const Sidebar: React.FC<SidebarProps> = React.memo(({
       </nav>
 
       {/* Profile Footer */}
-      <div className="absolute bottom-0 left-0 right-0 p-4 sm:p-5 bg-slate-950 border-t border-white/5 space-y-2.5">
+      <div className="shrink-0 p-4 sm:p-5 bg-slate-950 border-t border-white/5 space-y-2.5">
         <div className="grid grid-cols-2 gap-2">
           <button
             type="button"
@@ -692,7 +699,7 @@ const StickyHeader: React.FC<StickyHeaderProps> = React.memo(({
 }) => {
   const accessMeta = getAccessLevelMeta(accessLevel);
   return (
-    <div className="relative lg:sticky lg:top-0 z-20 bg-white/95 backdrop-blur-md border-b border-slate-200/80 px-4 py-3 lg:px-8 lg:py-3.5 print:hidden shadow-sm flex items-center justify-between gap-4">
+    <div className="relative lg:sticky lg:top-0 z-[25] bg-white/95 backdrop-blur-md border-b border-slate-200/80 px-4 py-3 lg:px-8 lg:py-3.5 print:hidden shadow-sm flex items-center justify-between gap-4">
       {/* Primary Header dedicated to SmartPE India / Custom School Logo */}
       <div className="hidden lg:flex items-center gap-4">
         <div className="cursor-pointer" onClick={() => handleTabChange('dashboard')}>
@@ -821,7 +828,7 @@ const MobileBottomNav: React.FC<MobileBottomNavProps> = React.memo(({
                 handleTabChange(item.id as Tab);
               }
             }}
-            className={`min-h-[44px] flex flex-col items-center justify-center py-1.5 px-3 rounded-2xl transition-all duration-200 active:scale-95 relative ${
+            className={`min-h-[44px] flex-1 min-w-0 flex flex-col items-center justify-center py-1.5 px-1 sm:px-3 rounded-2xl transition-all duration-200 active:scale-95 relative ${
               isActive 
                 ? 'text-[#0A1931] bg-[#0A1931]/10 font-extrabold' 
                 : 'text-slate-500 hover:text-[#0A1931]'
@@ -867,11 +874,9 @@ const App: React.FC = () => {
       }),
     [user, schoolMember, schoolAdminUid]
   );
-  const [schoolBranding, setSchoolBranding] = useState<{ schoolName: string | null; schoolLogo: string | null }>(() => {
-    return {
-      schoolName: localStorage.getItem('smartpe_school_name') || null,
-      schoolLogo: localStorage.getItem('smartpe_school_logo') || null
-    };
+  const [schoolBranding, setSchoolBranding] = useState<{ schoolName: string | null; schoolLogo: string | null }>({
+    schoolName: null,
+    schoolLogo: null
   });
   const [isAuthReady, setIsAuthReady] = useState(false);
   const [isAuthView, setIsAuthView] = useState<boolean>(() => {
@@ -955,37 +960,37 @@ const App: React.FC = () => {
     }
   }, [activeTab, isAuthView]);
 
-  // Emit standard GA4 page_view events for SPA route transitions (skipping initial load handled by index.html)
-  const initialGaRouteHandledRef = useRef(false);
-  const lastTrackedGaPathRef = useRef<string>(
-    typeof window !== 'undefined' ? window.location.pathname : '/'
-  );
+  // Emit a single normalized GA4 page_view once auth resolves (prevents Super Admin pre-auth leaks,
+  // duplicate initial views, and raw /live/trn_* IDs in GA4 "Pages and screens" reports)
+  const lastTrackedGaRouteKeyRef = useRef<string | null>(null);
   useEffect(() => {
-    if (typeof window === 'undefined') return;
-    if (!initialGaRouteHandledRef.current) {
-      initialGaRouteHandledRef.current = true;
-      lastTrackedGaPathRef.current = window.location.pathname || '/';
-      return;
-    }
+    if (typeof window === 'undefined' || !isAuthReady) return;
 
     const timer = setTimeout(() => {
-      const targetPath = liveTournamentId
+      const rawPath = liveTournamentId
         ? `/live/${liveTournamentId}`
         : isAuthView
           ? '/login'
           : (TAB_ROUTES[activeTab] || window.location.pathname || '/');
-      if (targetPath && targetPath !== lastTrackedGaPathRef.current) {
-        lastTrackedGaPathRef.current = targetPath;
+      const normalizedPath = normalizeAnalyticsPath(rawPath);
+      const routeKey = liveTournamentId ? `live:${liveTournamentId}` : normalizedPath;
+      if (normalizedPath && routeKey !== lastTrackedGaRouteKeyRef.current) {
+        lastTrackedGaRouteKeyRef.current = routeKey;
+        const resolvedTitle = liveTournamentId
+          ? 'Live Tournament Match Center | SmartPE India'
+          : isAuthView
+            ? 'Sign In | SmartPE India'
+            : document.title;
         trackPageView({
-          page_path: targetPath,
-          page_title: document.title,
-          page_location: `${window.location.origin}${targetPath}`
+          page_path: normalizedPath,
+          page_title: resolvedTitle,
+          page_location: buildCanonicalAnalyticsLocation(normalizedPath, window.location.origin)
         });
       }
     }, 150);
 
     return () => clearTimeout(timer);
-  }, [activeTab, liveTournamentId, isAuthView]);
+  }, [isAuthReady, activeTab, liveTournamentId, isAuthView]);
 
   // Normalize duplicate homepage aliases (/home, /index, /index.html, /dashboard) to /
   useEffect(() => {
@@ -1104,6 +1109,15 @@ const App: React.FC = () => {
         }
       } else {
         setAnalyticsUser(null);
+        setSchoolMember(null);
+        setSchoolAdminUid(null);
+        setSchoolBranding({ schoolName: null, schoolLogo: null });
+        try {
+          localStorage.removeItem('smartpe_school_name');
+          localStorage.removeItem('smartpe_school_logo');
+        } catch {
+          // ignore
+        }
       }
     }, (error) => {
       console.error("Auth state change error:", error);
@@ -1115,15 +1129,21 @@ const App: React.FC = () => {
     return () => unsubscribe();
   }, []);
 
-  // Listen to live school branding updates globally
+  // Listen to live school branding updates globally (authenticated users only)
   useEffect(() => {
     const handleBrandingUpdated = (e: Event) => {
+      if (!auth.currentUser) {
+        setSchoolBranding({ schoolName: null, schoolLogo: null });
+        return;
+      }
       const customEvent = e as CustomEvent<{ schoolName?: string; schoolLogo?: string }>;
       if (customEvent.detail) {
         const name = customEvent.detail.schoolName || null;
         const logo = customEvent.detail.schoolLogo || null;
         if (name) localStorage.setItem('smartpe_school_name', name);
+        else localStorage.removeItem('smartpe_school_name');
         if (logo) localStorage.setItem('smartpe_school_logo', logo);
+        else localStorage.removeItem('smartpe_school_logo');
         setSchoolBranding({
           schoolName: name,
           schoolLogo: logo
@@ -1142,6 +1162,7 @@ const App: React.FC = () => {
     if (!user?.uid) {
       setSchoolMember(null);
       setSchoolAdminUid(null);
+      setSchoolBranding({ schoolName: null, schoolLogo: null });
       return;
     }
 
@@ -1175,8 +1196,16 @@ const App: React.FC = () => {
           }
 
           if (name) localStorage.setItem('smartpe_school_name', name);
+          else localStorage.removeItem('smartpe_school_name');
           if (logo) localStorage.setItem('smartpe_school_logo', logo);
+          else localStorage.removeItem('smartpe_school_logo');
           setSchoolBranding({ schoolName: name, schoolLogo: logo });
+        } else if (isMounted) {
+          setSchoolMember(null);
+          setSchoolAdminUid(null);
+          localStorage.removeItem('smartpe_school_name');
+          localStorage.removeItem('smartpe_school_logo');
+          setSchoolBranding({ schoolName: null, schoolLogo: null });
         }
       } catch (err) {
         console.error("Error fetching school branding:", err);
@@ -1196,6 +1225,7 @@ const App: React.FC = () => {
         setSchoolBranding({ schoolName: null, schoolLogo: null });
         sessionStorage.removeItem('welcome_notified');
         sessionStorage.removeItem('smartpe_superadmin_landed');
+        localStorage.removeItem('smartpe_ga_superadmin');
       } catch (err) {
         console.error(err);
       }
@@ -1369,11 +1399,7 @@ const App: React.FC = () => {
     setIsAuthView(false);
     setActiveTab(tabId);
     setHighlightStudentId(null);
-    if (window.history.state?.sidebarOpen) {
-      window.history.back();
-    } else {
-      setIsSidebarOpen(false);
-    }
+    setIsSidebarOpen(false);
   }, [activeTab]);
 
   const renderContent = () => {
@@ -1522,16 +1548,20 @@ const App: React.FC = () => {
 
   if (!user && isAuthView) {
     return (
-      <ErrorBoundary>
-        <Auth onBack={handleCloseAuth} />
-        <UserSupportModal />
-      </ErrorBoundary>
+      <HelmetProvider>
+        <SEOHead activeTab="login" customTitle="Sign In | SmartPE India" />
+        <ErrorBoundary>
+          <Auth onBack={handleCloseAuth} />
+          <UserSupportModal />
+        </ErrorBoundary>
+      </HelmetProvider>
     );
   }
 
   if (liveTournamentId) {
     return (
       <HelmetProvider>
+        <SEOHead activeTab="live-tournament" customTitle="Live Tournament Match Center | SmartPE India" />
         <ErrorBoundary>
           <div className="font-sans">
             <div className="fixed top-20 right-4 sm:right-6 z-[200] space-y-3 max-w-sm w-[calc(100%-2rem)] sm:w-full pointer-events-none">
@@ -1579,7 +1609,7 @@ const App: React.FC = () => {
     <HelmetProvider>
       <SEOHead activeTab={activeTab} />
       <ErrorBoundary>
-        <div className="min-h-[100dvh] lg:h-dvh lg:overflow-hidden bg-slate-50 flex flex-col lg:flex-row print:h-auto print:overflow-visible font-sans">
+        <div className="min-h-[100dvh] lg:h-dvh lg:overflow-hidden overflow-x-clip bg-slate-50 flex flex-col lg:flex-row print:h-auto print:overflow-visible font-sans">
         {/* Toast Notification Container */}
         <div className="fixed top-20 right-4 sm:right-6 z-[200] space-y-3 max-w-sm w-[calc(100%-2rem)] sm:w-full pointer-events-none">
           {toasts.map(t => (
@@ -1642,8 +1672,8 @@ const App: React.FC = () => {
         <MobileHeader 
           isSidebarOpen={isSidebarOpen} 
           setIsSidebarOpen={setIsSidebarOpen} 
-          schoolName={schoolBranding.schoolName}
-          schoolLogo={schoolBranding.schoolLogo}
+          schoolName={user ? schoolBranding.schoolName : null}
+          schoolLogo={user ? schoolBranding.schoolLogo : null}
         />
 
         {/* Mobile & Tablet Sidebar Backdrop */}
@@ -1665,8 +1695,8 @@ const App: React.FC = () => {
           handleLogout={handleLogout} 
           setIsAuthView={(open) => (open ? openAuth() : handleCloseAuth())} 
           setIsSidebarOpen={setIsSidebarOpen} 
-          schoolName={schoolBranding.schoolName}
-          schoolLogo={schoolBranding.schoolLogo}
+          schoolName={user ? schoolBranding.schoolName : null}
+          schoolLogo={user ? schoolBranding.schoolLogo : null}
           activeWorkspace={activeWorkspace}
           setActiveWorkspace={setActiveWorkspace}
           onOpenFeedback={() => setIsFeedbackModalOpen(true)}
@@ -1682,8 +1712,8 @@ const App: React.FC = () => {
             activeTab={activeTab} 
             handleTabChange={handleTabChange} 
             setHighlightStudentId={setHighlightStudentId} 
-            schoolName={schoolBranding.schoolName}
-            schoolLogo={schoolBranding.schoolLogo}
+            schoolName={user ? schoolBranding.schoolName : null}
+            schoolLogo={user ? schoolBranding.schoolLogo : null}
             activeWorkspace={activeWorkspace}
             setActiveWorkspace={setActiveWorkspace}
             user={user}

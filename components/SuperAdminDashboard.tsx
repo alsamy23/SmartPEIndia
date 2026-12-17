@@ -721,6 +721,7 @@ export const SuperAdminDashboard: React.FC<SuperAdminDashboardProps> = ({ onNavi
           </div>
           <div className="pt-3 border-t border-sky-200 text-[11px] text-slate-700 font-medium flex flex-wrap gap-x-6 gap-y-1">
             <span><strong>Recommended GA4 Key Events:</strong> Keep only <code>sign_up</code>, <code>lesson_planner_click</code>, <code>fitness_assessment_click</code>, and <code>resource_downloaded</code> starred in GA4 Admin &rarr; Events.</span>
+            <span><strong>Clean Page Paths:</strong> Dynamic live links (<code>/live/trn_*</code>) are grouped under <code>/live/tournament</code>. In GA4 Admin &rarr; Data Streams &rarr; Enhanced measurement &rarr; Page views, turn off <em>Page changes based on browser history events</em> to avoid double-counting or raw IDs.</span>
             <span><strong>Completed weeks:</strong> Exclude partial current-day windows in GA4 for accurate week-over-week comparisons.</span>
           </div>
         </div>

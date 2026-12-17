@@ -18,7 +18,11 @@ import {
   RecentLiveTournamentEntry
 } from '../../services/tournamentLiveService.ts';
 import { LiveTournament } from './liveBracketResolver.ts';
-import { CombinationPoolSelection } from './tournamentDrawEngine.ts';
+import {
+  CombinationPoolSelection,
+  MatchManualOverride,
+  inferCourtPrefix
+} from './tournamentDrawEngine.ts';
 
 export type FixtureMode = 'knockout' | 'roundrobin' | 'combination';
 
@@ -72,10 +76,39 @@ export const TournamentFixtures: React.FC<TournamentFixturesProps> = ({
   const [startDate, setStartDate] = useState(new Date().toISOString().split('T')[0]);
   const [startTime, setStartTime] = useState('08:30');
   const [courtsCount, setCourtsCount] = useState<number>(2);
+  const [courtNames, setCourtNames] = useState<string[]>(['Pitch 1', 'Pitch 2']);
+  const [matchDurationMins, setMatchDurationMins] = useState<number>(35);
+  const [restGapMins, setRestGapMins] = useState<number>(10);
+  const [thirdPlaceEnabled, setThirdPlaceEnabled] = useState<boolean>(true);
+  const [tieBreakerRule, setTieBreakerRule] = useState<string>(
+    'Tie-Breaker: 1. Points  2. Head-to-Head  3. Goal/Point Diff  4. Goals Scored'
+  );
+  const [directorName, setDirectorName] = useState<string>('');
+  const [chiefRefereeName, setChiefRefereeName] = useState<string>('');
+  const [organizationName, setOrganizationName] = useState<string>(() => {
+    try {
+      return localStorage.getItem('smartpe_school_name') || 'SMARTPE INDIA';
+    } catch {
+      return 'SMARTPE INDIA';
+    }
+  });
   const [numTeams, setNumTeams] = useState<number>(16);
   const [teamsList, setTeamsList] = useState<string[]>(() => {
     return Array.from({ length: 16 }, (_, i) => `Team ${i + 1}`);
   });
+  const [slotRosters, setSlotRosters] = useState<Record<string, string[]>>({});
+  const [matchOverrides, setMatchOverrides] = useState<Record<string, MatchManualOverride>>({});
+
+  useEffect(() => {
+    const prefix = inferCourtPrefix(sport);
+    setCourtNames((prev) => {
+      const next = [...prev];
+      while (next.length < courtsCount) {
+        next.push(`${prefix} ${next.length + 1}`);
+      }
+      return next.slice(0, Math.max(1, courtsCount));
+    });
+  }, [courtsCount, sport]);
 
   // Global Print Preview Modal state
   const [isPrintModalOpen, setIsPrintModalOpen] = useState(false);
@@ -322,6 +355,8 @@ https://smartpeindia.app/tournament-fixtures`;
           setCategory={setCategory}
           startDate={startDate}
           setStartDate={setStartDate}
+          startTime={startTime}
+          setStartTime={setStartTime}
           numTeams={numTeams}
           setNumTeams={setNumTeams}
           teamsList={teamsList}
@@ -329,7 +364,29 @@ https://smartpeindia.app/tournament-fixtures`;
           sport={sport}
           setSport={setSport}
           venue={venue}
+          setVenue={setVenue}
           courtsCount={courtsCount}
+          setCourtsCount={setCourtsCount}
+          courtNames={courtNames}
+          setCourtNames={setCourtNames}
+          matchDurationMins={matchDurationMins}
+          setMatchDurationMins={setMatchDurationMins}
+          restGapMins={restGapMins}
+          setRestGapMins={setRestGapMins}
+          thirdPlaceEnabled={thirdPlaceEnabled}
+          setThirdPlaceEnabled={setThirdPlaceEnabled}
+          tieBreakerRule={tieBreakerRule}
+          setTieBreakerRule={setTieBreakerRule}
+          directorName={directorName}
+          setDirectorName={setDirectorName}
+          chiefRefereeName={chiefRefereeName}
+          setChiefRefereeName={setChiefRefereeName}
+          organizationName={organizationName}
+          setOrganizationName={setOrganizationName}
+          slotRosters={slotRosters}
+          setSlotRosters={setSlotRosters}
+          matchOverrides={matchOverrides}
+          setMatchOverrides={setMatchOverrides}
           poolCountMode={combinationPoolCount}
           setPoolCountMode={setCombinationPoolCount}
         />
@@ -339,6 +396,7 @@ https://smartpeindia.app/tournament-fixtures`;
       <TournamentPrintPreviewModal
         isOpen={isPrintModalOpen}
         onClose={() => setIsPrintModalOpen(false)}
+        organizationName={organizationName}
         tournamentName={tournamentName}
         subTitle={subTitle}
         category={category}
@@ -347,6 +405,15 @@ https://smartpeindia.app/tournament-fixtures`;
         startDate={startDate}
         startTime={startTime}
         courtsCount={courtsCount}
+        courtNames={courtNames}
+        matchDurationMins={matchDurationMins}
+        restGapMins={restGapMins}
+        thirdPlaceEnabled={thirdPlaceEnabled}
+        tieBreakerRule={tieBreakerRule}
+        directorName={directorName}
+        chiefRefereeName={chiefRefereeName}
+        slotRosters={fixtureMode === 'combination' ? slotRosters : undefined}
+        matchOverrides={fixtureMode === 'combination' ? matchOverrides : undefined}
         format={fixtureMode}
         poolCount={combinationPoolCount}
         teamsList={teamsList}

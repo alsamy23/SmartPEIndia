@@ -74,6 +74,7 @@ export interface ResolvedLiveMatch extends LiveTournamentMatch {
 
 export interface LiveStandingRow {
   pos: number;
+  slot?: number;
   team: string;
   played: number;
   won: number;
@@ -313,6 +314,7 @@ export const computeLiveRoundRobinStandings = (
     if (!clean) return;
     tableMap[clean] = {
       pos: idx + 1,
+      slot: idx + 1,
       team: clean,
       played: 0,
       won: 0,
@@ -370,14 +372,19 @@ export const computeLiveRoundRobinStandings = (
     r2.gd = r2.gf - r2.ga;
   });
 
+  const anyPlayed = Object.values(tableMap).some((r) => r.played > 0);
   return Object.values(tableMap)
-    .sort(
-      (a, b) =>
+    .sort((a, b) => {
+      if (!anyPlayed) {
+        return (a.slot ?? a.pos) - (b.slot ?? b.pos);
+      }
+      return (
         b.pts - a.pts ||
         b.gd - a.gd ||
         b.gf - a.gf ||
         a.team.localeCompare(b.team, undefined, { numeric: true, sensitivity: 'base' })
-    )
+      );
+    })
     .map((row, idx) => ({ ...row, pos: idx + 1 }));
 };
 

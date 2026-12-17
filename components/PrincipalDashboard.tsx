@@ -1028,9 +1028,13 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
     localStorage.setItem('smartpe_principal_compliance_status', status);
   };
 
-  // School display variables (strictly scoped to current school metadata)
-  const displaySchoolName = schoolData?.name || userProfile?.schoolName || localStorage.getItem('smartpe_school_name') || 'School PE Workspace';
-  const displaySchoolLogo = schoolData?.logoUrl || userProfile?.schoolLogo || localStorage.getItem('smartpe_school_logo') || null;
+  // School display variables (strictly scoped to authenticated user's school metadata)
+  const displaySchoolName = auth.currentUser
+    ? (schoolData?.name || userProfile?.schoolName || localStorage.getItem('smartpe_school_name') || 'School PE Workspace')
+    : 'SmartPE India';
+  const displaySchoolLogo = auth.currentUser
+    ? (schoolData?.logoUrl || userProfile?.schoolLogo || localStorage.getItem('smartpe_school_logo') || null)
+    : null;
   const displayPrincipalName = userProfile?.displayName || auth.currentUser?.displayName || 'Principal / PE Director';
   const affNo = (schoolData as any)?.affiliationNo || (schoolData as any)?.cbseAffiliationNo;
   const schCode = (schoolData as any)?.schoolCode;

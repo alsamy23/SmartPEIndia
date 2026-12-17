@@ -141,19 +141,19 @@ const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
                   'Hello SmartPE India, I would like a Free 1-Term Pilot / CBSE PE walkthrough for our school.'
                 )
               }
-              className="min-h-[46px] sm:min-h-[48px] px-2 sm:px-5 py-3 bg-[#D4AF37] hover:bg-[#c5a02e] text-[#0B192C] font-extrabold text-[11.5px] sm:text-sm rounded-xl inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-colors shadow-sm cursor-pointer whitespace-nowrap"
+              className="min-h-[46px] sm:min-h-[48px] px-2 sm:px-5 py-3 bg-[#D4AF37] hover:bg-[#c5a02e] text-[#0B192C] font-extrabold text-[11px] sm:text-sm rounded-xl inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-colors shadow-sm cursor-pointer min-w-0"
             >
               <MessageCircle size={15} className="shrink-0" />
-              <span>Contact on WhatsApp</span>
+              <span className="truncate">Contact on WhatsApp</span>
             </button>
 
             <a
               href="/tools"
               onClick={(e) => handleLinkClick(e, 'tools')}
-              className="min-h-[46px] sm:min-h-[48px] px-2 sm:px-5 py-3 bg-white hover:bg-slate-50 text-[#0B192C] font-extrabold text-[11.5px] sm:text-sm rounded-xl border border-slate-200 hover:border-slate-300 inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-colors shadow-sm whitespace-nowrap"
+              className="min-h-[46px] sm:min-h-[48px] px-2 sm:px-5 py-3 bg-white hover:bg-slate-50 text-[#0B192C] font-extrabold text-[11px] sm:text-sm rounded-xl border border-slate-200 hover:border-slate-300 inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-colors shadow-sm min-w-0"
             >
               <Wrench size={15} className="shrink-0 text-[#0B192C]" />
-              <span>Explore Tools</span>
+              <span className="truncate">Explore Tools</span>
             </a>
           </div>
         </div>
@@ -178,13 +178,13 @@ const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
             return (
               <article
                 key={card.id}
-                className="h-full bg-white border border-slate-200 hover:border-[#D4AF37] rounded-2xl p-3.5 sm:p-5 flex flex-col justify-between gap-3.5 sm:gap-5 shadow-sm hover:shadow-md transition-all"
+                className="min-w-0 h-full bg-white border border-slate-200 hover:border-[#D4AF37] rounded-2xl p-3 sm:p-5 flex flex-col justify-between gap-3.5 sm:gap-5 shadow-sm hover:shadow-md transition-all"
               >
-                <div className="space-y-2">
+                <div className="space-y-2 min-w-0">
                   <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl bg-[#0B192C] text-[#D4AF37] flex items-center justify-center shrink-0">
                     <Icon size={19} className="sm:w-[22px] sm:h-[22px]" />
                   </div>
-                  <h3 className="text-[11.5px] sm:text-base lg:text-lg font-black text-[#0B192C] font-display leading-snug tracking-[-0.02em] sm:tracking-tight whitespace-nowrap">
+                  <h3 className="text-[11.5px] sm:text-base lg:text-lg font-black text-[#0B192C] font-display leading-snug tracking-[-0.02em] sm:tracking-tight truncate">
                     {card.title}
                   </h3>
                   <p className="text-[11px] sm:text-sm font-medium text-slate-600 leading-snug">
@@ -195,9 +195,9 @@ const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
                 <a
                   href={card.href}
                   onClick={(e) => handleLinkClick(e, card.id)}
-                  className="min-h-[40px] sm:min-h-[46px] px-3 sm:px-4 py-2.5 bg-[#0B192C] hover:bg-[#13294d] text-white font-extrabold text-xs sm:text-sm rounded-xl inline-flex items-center justify-between gap-1.5 transition-colors"
+                  className="min-h-[44px] sm:min-h-[46px] px-2.5 sm:px-4 py-2.5 bg-[#0B192C] hover:bg-[#13294d] text-white font-extrabold text-xs sm:text-sm rounded-xl inline-flex items-center justify-between gap-1.5 transition-colors"
                 >
-                  <span className="whitespace-nowrap">{card.buttonText}</span>
+                  <span className="truncate">{card.buttonText}</span>
                   <ArrowRight size={15} className="text-[#D4AF37] shrink-0" />
                 </a>
               </article>

@@ -5,7 +5,9 @@ import path from 'node:path';
 import {
   sanitizeAnalyticsParams,
   isProductionAnalyticsHost,
-  evaluateAnalyticsEligibility
+  evaluateAnalyticsEligibility,
+  normalizeAnalyticsPath,
+  buildCanonicalAnalyticsLocation
 } from '../services/analytics.ts';
 import { reconcileRegisteredUsers } from '../utils/userReconciliation.ts';
 
@@ -133,7 +135,55 @@ describe('GA4 Privacy Sanitizer & Configuration Checks', () => {
     assert.match(indexHtml, /window\.gtag\s*=\s*gtag/);
     assert.match(indexHtml, /isProductionHost/);
     assert.match(indexHtml, /ga-disable-/);
-    assert.match(robotsTxt, /Sitemap:\s*https:\/\/smartpeindia\.app\/sitemap\.xml/);
+    assert.match(indexHtml, /smartpe_ga_superadmin/);
+    assert.match(indexHtml, /send_page_view:\s*false/);
+    assert.match(indexHtml, /\/live\/tournament/);
+    assert.match(indexHtml, /noindex,\s*nofollow/);
+    assert.match(robotsTxt, /Disallow:\s*\/live\//);
+    assert.match(robotsTxt, /Disallow:\s*\/login/);
+    assert.match(robotsTxt, /Sitemap:\s*https:\/\/www\.smartpeindia\.app\/sitemap\.xml/);
+  });
+
+  it('normalizes dynamic live tournament IDs, aliases, casing, and trailing slashes', () => {
+    assert.equal(normalizeAnalyticsPath('/live/trn_D7wvkKctYw'), '/live/tournament');
+    assert.equal(normalizeAnalyticsPath('/live/trn_D7wvkKctYw/'), '/live/tournament');
+    assert.equal(normalizeAnalyticsPath('/live'), '/live/tournament');
+    assert.equal(normalizeAnalyticsPath('/', '?live=trn_123'), '/live/tournament');
+    assert.equal(normalizeAnalyticsPath('/?live=trn_123'), '/live/tournament');
+    assert.equal(normalizeAnalyticsPath('/merit-report-abc'), '/coaching-academy');
+    assert.equal(normalizeAnalyticsPath('/report/xyz'), '/coaching-academy');
+    assert.equal(normalizeAnalyticsPath('/home'), '/');
+    assert.equal(normalizeAnalyticsPath('/dashboard'), '/');
+    assert.equal(normalizeAnalyticsPath('/index.html'), '/');
+    assert.equal(normalizeAnalyticsPath('/hpe-sewa'), '/compliance');
+    assert.equal(normalizeAnalyticsPath('/TOURNAMENT-FIXTURES/'), '/tournament-fixtures');
+    assert.equal(normalizeAnalyticsPath('/coaching-assessment'), '/coaching-academy');
+  });
+
+  it('unifies apex and www origins, strips query/hash, masks live IDs in sanitizer, and blocks /super-admin-dashboard', () => {
+    assert.equal(
+      buildCanonicalAnalyticsLocation('https://smartpeindia.app/live/trn_D7wvkKctYw?foo=1#bar'),
+      'https://www.smartpeindia.app/live/tournament'
+    );
+    assert.equal(
+      buildCanonicalAnalyticsLocation('https://www.smartpeindia.app/HOME/?ref=whatsapp'),
+      'https://www.smartpeindia.app/'
+    );
+
+    const sanitized = sanitizeAnalyticsParams({
+      page_path: '/live/trn_D7wvkKctYw?tab=standings',
+      page_location: 'https://smartpeindia.app/live/trn_D7wvkKctYw#final'
+    });
+    assert.equal(sanitized.page_path, '/live/tournament');
+    assert.equal(sanitized.page_location, 'https://www.smartpeindia.app/live/tournament');
+
+    assert.deepEqual(
+      evaluateAnalyticsEligibility({
+        hostname: 'www.smartpeindia.app',
+        pathname: '/super-admin-dashboard'
+      }),
+      { eligible: false, skipReason: 'internal_admin_route' }
+    );
   });
 });
 

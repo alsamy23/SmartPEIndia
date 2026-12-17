@@ -12,6 +12,7 @@ import {
   TournamentFormat,
   EliminationType,
   CombinationPoolSelection,
+  MatchManualOverride,
   TournamentPdfConfig,
   KnockoutDrawTree,
   BracketPageSlice,
@@ -44,6 +45,7 @@ export interface TournamentPrintPreviewModalProps {
   eliminationType?: EliminationType;
   poolCount?: CombinationPoolSelection;
   courtsCount?: number;
+  courtNames?: string[];
   matchDurationMins?: number;
   restGapMins?: number;
   thirdPlaceEnabled?: boolean;
@@ -51,6 +53,12 @@ export interface TournamentPrintPreviewModalProps {
   drawPoints?: number;
   lossPoints?: number;
   leagueType?: 'single' | 'double';
+  tieBreakerRule?: string;
+  directorName?: string;
+  chiefRefereeName?: string;
+  organizationName?: string;
+  slotRosters?: Record<string, string[]>;
+  matchOverrides?: Record<string, MatchManualOverride>;
   teamsList: string[];
   rounds?: any[];
   matches?: any[];
@@ -86,9 +94,9 @@ interface PreviewPageDescriptor {
 
 const getDefaultSchoolName = () => {
   try {
-    return localStorage.getItem('smartpe_school_name') || "SHRADDHA CHILDREN'S ACADEMY";
+    return localStorage.getItem('smartpe_school_name') || 'SMARTPE INDIA';
   } catch {
-    return "SHRADDHA CHILDREN'S ACADEMY";
+    return 'SMARTPE INDIA';
   }
 };
 
@@ -106,6 +114,7 @@ export const TournamentPrintPreviewModal: React.FC<TournamentPrintPreviewModalPr
   eliminationType = 'single',
   poolCount = 'auto',
   courtsCount: initialCourts,
+  courtNames,
   matchDurationMins = 35,
   restGapMins = 10,
   thirdPlaceEnabled = true,
@@ -113,6 +122,12 @@ export const TournamentPrintPreviewModal: React.FC<TournamentPrintPreviewModalPr
   drawPoints = 1,
   lossPoints = 0,
   leagueType = 'single',
+  tieBreakerRule: initialTieBreaker = 'Tie-Breaker: 1. Points  2. Head-to-Head  3. Goal/Point Diff  4. Goals Scored',
+  directorName: initialDirectorName = '',
+  chiefRefereeName: initialRefereeName = '',
+  organizationName: initialOrgName,
+  slotRosters,
+  matchOverrides,
   teamsList,
   matches = [],
   standings = [],
@@ -124,11 +139,12 @@ export const TournamentPrintPreviewModal: React.FC<TournamentPrintPreviewModalPr
 
   const [paperSize, setPaperSize] = useState<PaperSize>('A4');
   const [viewMode, setViewMode] = useState<ExportViewMode>(defaultViewMode);
-  const [schoolName, setSchoolName] = useState<string>(getDefaultSchoolName);
+  const [schoolName, setSchoolName] = useState<string>(() => initialOrgName || getDefaultSchoolName());
   const [venue, setVenue] = useState<string>(initialVenue);
   const [courtsCount, setCourtsCount] = useState<number>(initialCourts || (numTeams > 16 ? 4 : 2));
-  const [directorName, setDirectorName] = useState<string>('');
-  const [chiefRefereeName, setChiefRefereeName] = useState<string>('');
+  const [directorName, setDirectorName] = useState<string>(initialDirectorName);
+  const [chiefRefereeName, setChiefRefereeName] = useState<string>(initialRefereeName);
+  const [tieBreakerRule, setTieBreakerRule] = useState<string>(initialTieBreaker);
   const [isExporting, setIsExporting] = useState(false);
 
   useEffect(() => {
@@ -138,6 +154,26 @@ export const TournamentPrintPreviewModal: React.FC<TournamentPrintPreviewModalPr
   useEffect(() => {
     if (initialVenue) setVenue(initialVenue);
   }, [initialVenue]);
+
+  useEffect(() => {
+    if (initialOrgName !== undefined && initialOrgName !== '') setSchoolName(initialOrgName);
+  }, [initialOrgName]);
+
+  useEffect(() => {
+    if (initialCourts) setCourtsCount(initialCourts);
+  }, [initialCourts]);
+
+  useEffect(() => {
+    setDirectorName(initialDirectorName);
+  }, [initialDirectorName]);
+
+  useEffect(() => {
+    setChiefRefereeName(initialRefereeName);
+  }, [initialRefereeName]);
+
+  useEffect(() => {
+    if (initialTieBreaker) setTieBreakerRule(initialTieBreaker);
+  }, [initialTieBreaker]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -165,6 +201,7 @@ export const TournamentPrintPreviewModal: React.FC<TournamentPrintPreviewModalPr
       viewMode,
       teamsList,
       courtsCount,
+      courtNames,
       matchDurationMins,
       restGapMins,
       thirdPlaceEnabled,
@@ -172,8 +209,11 @@ export const TournamentPrintPreviewModal: React.FC<TournamentPrintPreviewModalPr
       drawPoints,
       lossPoints,
       leagueType,
+      tieBreakerRule,
       directorName: directorName.trim() || undefined,
       chiefRefereeName: chiefRefereeName.trim() || undefined,
+      slotRosters,
+      matchOverrides,
       existingMatches: matches,
       existingStandings: standings,
       matchTimeOverrides
@@ -194,6 +234,7 @@ export const TournamentPrintPreviewModal: React.FC<TournamentPrintPreviewModalPr
       viewMode,
       teamsList,
       courtsCount,
+      courtNames,
       matchDurationMins,
       restGapMins,
       thirdPlaceEnabled,
@@ -201,8 +242,11 @@ export const TournamentPrintPreviewModal: React.FC<TournamentPrintPreviewModalPr
       drawPoints,
       lossPoints,
       leagueType,
+      tieBreakerRule,
       directorName,
       chiefRefereeName,
+      slotRosters,
+      matchOverrides,
       matches,
       standings,
       matchTimeOverrides
@@ -678,13 +722,13 @@ export const TournamentPrintPreviewModal: React.FC<TournamentPrintPreviewModalPr
                     <div className="bg-[#0D2B52] text-white rounded-lg border-l-4 border-[#D4A017] px-4 py-3 flex flex-wrap items-center justify-between gap-3">
                       <div>
                         <div className="text-[10px] font-black uppercase tracking-[0.2em] text-[#D4A017]">
-                          {schoolName || "SHRADDHA CHILDREN'S ACADEMY"}
+                          {schoolName || 'SMARTPE INDIA'}
                         </div>
                         <h2 className="text-base sm:text-lg font-black uppercase tracking-tight leading-tight mt-0.5">
                           {tournamentName || 'OFFICIAL SCHOOL CHAMPIONSHIP'}
                         </h2>
                         <div className="text-[11px] text-blue-100 font-semibold mt-0.5">
-                          {sport.toUpperCase()} • {category} &nbsp;|&nbsp; VENUE: {venue.toUpperCase()} &nbsp;|&nbsp; DATE: {formattedDate}
+                          {sport.toUpperCase()} • {category} &nbsp;|&nbsp; VENUE: {venue.toUpperCase()} &nbsp;|&nbsp; DATE: {formattedDate} ({startTime} • {matchDurationMins}m+{restGapMins}m)
                         </div>
                       </div>
                       <div className="text-right">
@@ -794,9 +838,9 @@ export const TournamentPrintPreviewModal: React.FC<TournamentPrintPreviewModalPr
                                 <td className="p-2 text-center font-bold text-slate-800">{m.time}</td>
                                 <td className="p-2 text-center text-slate-700">{m.court}</td>
                                 <td className="p-2 text-slate-600">{m.stage}</td>
-                                <td className="p-2 font-bold text-slate-900">{truncateText(m.team1, 24)}</td>
+                                <td className="p-2 font-bold text-slate-900 break-words">{m.team1}</td>
                                 <td className="p-2 text-center font-mono text-slate-500">[ &nbsp; ] - [ &nbsp; ]</td>
-                                <td className="p-2 font-bold text-slate-900">{truncateText(m.team2, 24)}</td>
+                                <td className="p-2 font-bold text-slate-900 break-words">{m.team2}</td>
                                 <td className="p-2 text-center text-slate-300">______</td>
                               </tr>
                             ))}
@@ -807,30 +851,31 @@ export const TournamentPrintPreviewModal: React.FC<TournamentPrintPreviewModalPr
                   </div>
 
                   {/* Official Page Footer */}
-                  <div className="mt-6 pt-3 border-t border-slate-300 flex flex-wrap items-end justify-between gap-4 text-[10px] text-slate-600">
-                    <div className="flex items-center gap-8">
-                      <div>
-                        <div className="w-40 border-b border-slate-400 h-5 mb-1"></div>
-                        <div className="font-black text-slate-900 uppercase">
-                          {directorName ? `Tournament Director: ${directorName}` : 'Tournament Director (Sign)'}
-                        </div>
-                      </div>
-                      <div>
-                        <div className="w-40 border-b border-slate-400 h-5 mb-1"></div>
-                        <div className="font-black text-slate-900 uppercase">
-                          {chiefRefereeName ? `Chief Referee: ${chiefRefereeName}` : 'Chief Referee (Sign)'}
-                        </div>
-                      </div>
-                    </div>
-
-                    {page.isRoundRobin && (
-                      <div className="text-[9px] italic text-slate-500 font-semibold">
-                        Tie-Breaker: 1. Points • 2. Head-to-Head • 3. Goal/Point Diff • 4. Goals Scored
+                  <div className="mt-6 pt-3 border-t border-slate-300 space-y-2 text-[10px] text-slate-600">
+                    {(page.isRoundRobin || format === 'combination') && (
+                      <div className="text-[9.5px] italic text-slate-600 font-semibold">
+                        {tieBreakerRule}
                       </div>
                     )}
+                    <div className="flex flex-wrap items-end justify-between gap-4">
+                      <div className="flex items-center gap-8">
+                        <div>
+                          <div className="w-40 border-b border-slate-400 h-5 mb-1"></div>
+                          <div className="font-black text-slate-900 uppercase">
+                            {directorName ? `Tournament Director: ${directorName}` : 'Tournament Director (Sign)'}
+                          </div>
+                        </div>
+                        <div>
+                          <div className="w-40 border-b border-slate-400 h-5 mb-1"></div>
+                          <div className="font-black text-slate-900 uppercase">
+                            {chiefRefereeName ? `Chief Referee: ${chiefRefereeName}` : 'Chief Referee (Sign)'}
+                          </div>
+                        </div>
+                      </div>
 
-                    <div className="text-[10px] font-bold text-slate-500 ml-auto">
-                      Generated via SmartPE India (smartpeindia.app)
+                      <div className="text-[10px] font-bold text-slate-500 ml-auto">
+                        Generated via SmartPE India (smartpeindia.app)
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -937,8 +982,10 @@ const MatchCardSvgPreview: React.FC<{ match: UnifiedMatch; highlightGold?: boole
       >
         {match.matchCode}
       </span>
-      <span className="truncate ml-1">
-        {match.isBye ? 'BYE • Auto Advance' : `${match.time} • ${match.court}`}
+      <span className="ml-1 text-right leading-tight">
+        {match.isBye
+          ? 'BYE • Auto Advance'
+          : `${match.customLabel ? `${match.customLabel} • ` : ''}${match.time} • ${match.court}`}
       </span>
     </div>
 
@@ -957,11 +1004,11 @@ const MatchCardSvgPreview: React.FC<{ match: UnifiedMatch; highlightGold?: boole
             <span className="text-[8.5px] font-black text-slate-500 shrink-0">[{row.seed}]</span>
           )}
           <span
-            className={`truncate font-bold ${
+            className={`break-words leading-tight font-bold ${
               row.bye ? 'italic text-rose-600' : 'text-slate-900'
             }`}
           >
-            {row.bye ? 'BYE' : truncateText(row.name, 24)}
+            {row.bye ? 'BYE' : row.name}
           </span>
         </div>
         {!row.bye && !match.isBye && (
@@ -1007,6 +1054,16 @@ const PaginatedKnockoutPreview: React.FC<{
     });
   }
 
+  const finalMatch = tree.rounds[tree.totalRounds - 1]?.matches[0];
+  const s1 = finalMatch?.score1 !== null && finalMatch?.score1 !== undefined && finalMatch?.score1 !== '' ? Number(finalMatch.score1) : null;
+  const s2 = finalMatch?.score2 !== null && finalMatch?.score2 !== undefined && finalMatch?.score2 !== '' ? Number(finalMatch.score2) : null;
+  const championName =
+    finalMatch?.completed && s1 !== null && s2 !== null && !Number.isNaN(s1) && !Number.isNaN(s2) && s1 !== s2
+      ? s1 > s2
+        ? finalMatch.team1
+        : finalMatch.team2
+      : null;
+
   return (
     <div className={`grid gap-4 ${slice.mode === 'full-with-schedule' ? 'grid-cols-12' : 'grid-cols-1'}`}>
       <div className={slice.mode === 'full-with-schedule' ? 'col-span-8' : 'col-span-1'}>
@@ -1024,10 +1081,18 @@ const PaginatedKnockoutPreview: React.FC<{
                   <MatchCardSvgPreview key={m.id} match={m} highlightGold={col.isFinalRound} />
                 ))}
               </div>
+              {col.isFinalRound && (
+                <div className="mt-2.5 p-2 rounded-lg bg-amber-50 border-2 border-[#D4A017] text-center">
+                  <div className="text-[9px] font-black text-[#0D2B52] uppercase tracking-wider">Champion</div>
+                  <div className="text-[11px] font-black text-slate-900 mt-0.5 break-words">
+                    {championName || '____________________'}
+                  </div>
+                </div>
+              )}
               {col.isFinalRound && slice.includeThirdPlace && tree.thirdPlaceMatch && (
                 <div className="mt-3 pt-2 border-t border-dashed border-slate-300">
-                  <div className="text-[9px] font-black text-slate-500 uppercase mb-1">
-                    3rd Place Playoff
+                  <div className="text-[9px] font-black text-slate-600 uppercase mb-1">
+                    {tree.thirdPlaceMatch.stage || '3rd Place / Bronze'}
                   </div>
                   <MatchCardSvgPreview match={tree.thirdPlaceMatch} />
                 </div>
@@ -1141,11 +1206,12 @@ const PoolSheetPreview: React.FC<{ pool: PoolData }> = ({ pool }) => (
       <span className="text-[10px] font-bold">{pool.matches.length} Matches</span>
     </div>
 
-    {/* Standings Table */}
+    {/* Standings & Slot Table */}
     <table className="w-full text-left border-collapse text-[10px] border border-slate-300">
       <thead>
         <tr className="bg-slate-200 text-[#0D2B52] font-black uppercase text-[9px]">
-          <th className="p-1.5 text-center border border-slate-300">Pos</th>
+          <th className="p-1.5 text-center border border-slate-300 w-10">Slot</th>
+          <th className="p-1.5 text-center border border-slate-300 w-9">Pos</th>
           <th className="p-1.5 border border-slate-300">Team / School</th>
           <th className="p-1.5 text-center border border-slate-300">P</th>
           <th className="p-1.5 text-center border border-slate-300">W</th>
@@ -1159,9 +1225,14 @@ const PoolSheetPreview: React.FC<{ pool: PoolData }> = ({ pool }) => (
       </thead>
       <tbody>
         {pool.standings.map((row, idx) => (
-          <tr key={row.team} className={idx % 2 === 1 ? 'bg-slate-50' : 'bg-white'}>
+          <tr key={row.team + idx} className={idx % 2 === 1 ? 'bg-slate-50' : 'bg-white'}>
+            <td className="p-1 text-center border border-slate-300">
+              <span className="inline-block px-1.5 py-0.5 rounded bg-[#0D2B52] text-white text-[8.5px] font-black">
+                S{row.slot || idx + 1}
+              </span>
+            </td>
             <td className="p-1 text-center font-bold border border-slate-300">{row.pos}</td>
-            <td className="p-1 font-bold text-slate-900 border border-slate-300">{truncateText(row.team, 28)}</td>
+            <td className="p-1 font-bold text-slate-900 border border-slate-300 break-words">{row.team}</td>
             <td className="p-1 text-center border border-slate-300">{row.played}</td>
             <td className="p-1 text-center border border-slate-300">{row.won}</td>
             <td className="p-1 text-center border border-slate-300">{row.drawn}</td>
@@ -1184,24 +1255,23 @@ const PoolSheetPreview: React.FC<{ pool: PoolData }> = ({ pool }) => (
         <table className="w-full text-center border-collapse text-[9.5px] border border-slate-300">
           <thead>
             <tr className="bg-slate-100 text-[#0D2B52] font-black">
-              <th className="p-1 text-left border border-slate-300">Team</th>
+              <th className="p-1 text-left border border-slate-300">Slot / Team</th>
               {pool.teams.map((t, i) => (
-                <th key={t} className="p-1 border border-slate-300">
-                  {pool.teams.length <= 5 ? truncateText(t, 9) : `T${i + 1}`}
+                <th key={t + i} className="p-1 border border-slate-300">
+                  {pool.teams.length <= 4 ? truncateText(t, 12) : `S${i + 1}`}
                 </th>
               ))}
             </tr>
           </thead>
           <tbody>
             {pool.teams.map((rt, rIdx) => (
-              <tr key={rt}>
-                <td className="p-1 text-left font-bold border border-slate-300">
-                  {pool.teams.length > 5 ? `T${rIdx + 1}. ` : ''}
-                  {truncateText(rt, 18)}
+              <tr key={rt + rIdx}>
+                <td className="p-1 text-left font-bold border border-slate-300 break-words">
+                  [S{rIdx + 1}] {rt}
                 </td>
                 {pool.teams.map((ct, cIdx) => (
                   <td
-                    key={ct}
+                    key={ct + cIdx}
                     className={`p-1 border border-slate-300 font-bold ${
                       rIdx === cIdx ? 'bg-slate-300' : 'bg-white text-[#0D2B52]'
                     }`}
@@ -1227,7 +1297,7 @@ const PoolSheetPreview: React.FC<{ pool: PoolData }> = ({ pool }) => (
             <th className="p-1 text-center">M#</th>
             <th className="p-1 text-center">Rnd</th>
             <th className="p-1">Date & Time</th>
-            <th className="p-1 text-center">Court</th>
+            <th className="p-1 text-center">Pitch / Court</th>
             <th className="p-1">Team A</th>
             <th className="p-1 text-center">Score</th>
             <th className="p-1">Team B</th>
@@ -1239,15 +1309,21 @@ const PoolSheetPreview: React.FC<{ pool: PoolData }> = ({ pool }) => (
             <tr key={m.id} className={idx % 2 === 1 ? 'bg-slate-50' : 'bg-white'}>
               <td className="p-1 text-center font-black text-[#0D2B52] border border-slate-200">{m.matchCode}</td>
               <td className="p-1 text-center border border-slate-200">R{m.roundNumber || 1}</td>
-              <td className="p-1 border border-slate-200">{m.date} {m.time}</td>
+              <td className="p-1 border border-slate-200 whitespace-nowrap">{m.date} {m.time}</td>
               <td className="p-1 text-center border border-slate-200">{m.court}</td>
-              <td className="p-1 font-bold border border-slate-200">{truncateText(m.team1, 18)}</td>
-              <td className="p-1 text-center font-mono border border-slate-200">
+              <td className="p-1 font-bold border border-slate-200 break-words">
+                {m.slot1 ? <span className="text-slate-500 font-black mr-1">[S{m.slot1}]</span> : null}
+                {m.team1}
+              </td>
+              <td className="p-1 text-center font-mono border border-slate-200 whitespace-nowrap">
                 {m.completed && m.score1 !== null && m.score2 !== null
                   ? `${m.score1} - ${m.score2}`
                   : '[  ] - [  ]'}
               </td>
-              <td className="p-1 font-bold border border-slate-200">{truncateText(m.team2, 18)}</td>
+              <td className="p-1 font-bold border border-slate-200 break-words">
+                {m.slot2 ? <span className="text-slate-500 font-black mr-1">[S{m.slot2}]</span> : null}
+                {m.team2}
+              </td>
               <td className="p-1 text-center text-slate-400 border border-slate-200">____</td>
             </tr>
           ))}

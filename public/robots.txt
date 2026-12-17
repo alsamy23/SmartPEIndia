@@ -2,6 +2,8 @@
 User-agent: *
 Allow: /
 Disallow: /api/
+Disallow: /live/
+Disallow: /login
 Disallow: /super-admin
 Disallow: /logs
 Disallow: /brand-welcome

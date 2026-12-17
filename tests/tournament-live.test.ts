@@ -2,7 +2,12 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { buildSeededKnockoutDraw } from '../components/tournament/tournamentDrawEngine.ts';
+import {
+  buildPoolsAndStandings,
+  buildSeededKnockoutDraw,
+  buildSlotRostersFromTeams
+} from '../components/tournament/tournamentDrawEngine.ts';
+import { buildTournamentVectorPdf } from '../components/tournament/TournamentVectorPdf.ts';
 import {
   LiveTournamentMatch,
   computeLiveRoundRobinStandings,
@@ -370,5 +375,136 @@ describe('Live Tournament Phase 1 & Phase 3 Logic', () => {
     assert.ok(blueprint.firestore['/tournaments/{tournamentId}']);
     assert.ok(blueprint.firestore['/tournaments/{tournamentId}/matches/{matchId}']);
     assert.ok(blueprint.firestore['/tournaments/{tournamentId}/scorekeepers/{scorekeeperEmail}']);
+  });
+
+  it('maintains fixed slot-based match order M1-M12 across team renames, supports overrides/reset, and exports matching Vector PDF', () => {
+    const initialRosters: Record<string, string[]> = {
+      'Pool A': ['Alpha A1', 'Alpha A2', 'Alpha A3', 'Alpha A4'],
+      'Pool B': ['Beta B1', 'Beta B2', 'Beta B3', 'Beta B4']
+    };
+    const renamedRosters: Record<string, string[]> = {
+      'Pool A': [
+        'Zebra International Public School',
+        'Aarav Memorial Sports Academy',
+        'Maverick Kids Football Club',
+        'Beacon Heritage High School'
+      ],
+      'Pool B': [
+        'St. Xavier Convent Ground Zero',
+        'Deccan United Junior Strikers',
+        'Chinmaya Vidyalaya Senior Wing',
+        'Apex Champions Sports Foundation'
+      ]
+    };
+
+    const baseConfig = {
+      organizationName: 'SmartPE India',
+      tournamentName: 'Interschool Champions League 2026',
+      subTitle: 'Football U-8 Championship',
+      sport: 'Football',
+      category: 'U-8',
+      venue: 'Main Turf Arena',
+      startDate: '2026-12-13',
+      startTime: '08:30',
+      format: 'combination' as const,
+      paperSize: 'A4' as const,
+      viewMode: 'round-robin-pools' as const,
+      teamsList: [...initialRosters['Pool A'], ...initialRosters['Pool B']],
+      courtsCount: 2,
+      courtNames: ['Pitch North', 'Pitch South'],
+      poolCount: 2 as const,
+      matchDurationMins: 25,
+      restGapMins: 5,
+      thirdPlaceEnabled: true,
+      tieBreakerRule: 'Tie-Breaker: 1. Pts  2. Head-to-Head  3. GD  4. GF',
+      directorName: 'Coach Vikram',
+      chiefRefereeName: 'Referee Priya',
+      slotRosters: initialRosters
+    };
+
+    const initialDraw = buildPoolsAndStandings(baseConfig);
+    const renamedDraw = buildPoolsAndStandings({
+      ...baseConfig,
+      teamsList: [...renamedRosters['Pool A'], ...renamedRosters['Pool B']],
+      slotRosters: renamedRosters
+    });
+
+    assert.equal(initialDraw.pools.length, 2);
+    assert.equal(renamedDraw.pools.length, 2);
+
+    // Unplayed standings stay locked to Slot 1..4 order (never alphabetically re-sorted)
+    assert.deepEqual(
+      renamedDraw.pools[0].standings.map((s) => s.team),
+      renamedRosters['Pool A']
+    );
+    assert.deepEqual(
+      renamedDraw.pools[0].standings.map((s) => s.slot),
+      [1, 2, 3, 4]
+    );
+
+    // Every pool match keeps exact same matchCode, roundNumber, slots, time, and custom pitch name after renaming
+    const initialFlat = initialDraw.pools.flatMap((p) => p.matches).sort((a, b) => a.id - b.id);
+    const renamedFlat = renamedDraw.pools.flatMap((p) => p.matches).sort((a, b) => a.id - b.id);
+    assert.equal(initialFlat.length, 12);
+    assert.equal(renamedFlat.length, 12);
+
+    initialFlat.forEach((m, idx) => {
+      const rm = renamedFlat[idx];
+      assert.equal(rm.matchCode, m.matchCode);
+      assert.equal(rm.roundNumber, m.roundNumber);
+      assert.equal(rm.slot1, m.slot1);
+      assert.equal(rm.slot2, m.slot2);
+      assert.equal(rm.time, m.time);
+      assert.equal(rm.court, m.court);
+      assert.ok(rm.court === 'Pitch North' || rm.court === 'Pitch South');
+    });
+
+    // Verify manual matchOverrides (including TP-1 3rd Place / Bronze & FINAL) and reset behavior
+    const overriddenDraw = buildPoolsAndStandings({
+      ...baseConfig,
+      teamsList: [...renamedRosters['Pool A'], ...renamedRosters['Pool B']],
+      slotRosters: renamedRosters,
+      matchOverrides: {
+        M1: { time: '09:15', court: 'Pitch South' },
+        'TP-1': { stage: 'Bronze Medal Match', time: '14:30', court: 'Pitch South' },
+        FINAL: { stage: 'Grand Finale U-8', time: '15:15', court: 'Pitch North' }
+      }
+    });
+
+    const m1 = overriddenDraw.pools[0].matches.find((m) => m.matchCode === 'M1')!;
+    assert.equal(m1.time, '09:15');
+    assert.equal(m1.court, 'Pitch South');
+    assert.equal(overriddenDraw.playoffTree?.thirdPlaceMatch?.stage, 'Bronze Medal Match');
+    assert.equal(overriddenDraw.playoffTree?.thirdPlaceMatch?.time, '14:30');
+    assert.equal(overriddenDraw.playoffTree?.rounds[1].matches[0].stage, 'Grand Finale U-8');
+    assert.equal(overriddenDraw.playoffTree?.rounds[1].matches[0].time, '15:15');
+
+    // Resetting overrides restores default schedule
+    const resetDraw = buildPoolsAndStandings({
+      ...baseConfig,
+      teamsList: [...renamedRosters['Pool A'], ...renamedRosters['Pool B']],
+      slotRosters: renamedRosters,
+      matchOverrides: {}
+    });
+    assert.equal(resetDraw.pools[0].matches.find((m) => m.matchCode === 'M1')!.time, initialFlat[0].time);
+    assert.equal(resetDraw.playoffTree?.thirdPlaceMatch?.stage, '3rd Place / Bronze');
+
+    // buildSlotRostersFromTeams splits 8 teams into 2 explicit pools cleanly
+    const builtRosters = buildSlotRostersFromTeams(renamedRosters['Pool A'].concat(renamedRosters['Pool B']), 2);
+    assert.equal(Object.keys(builtRosters).length, 2);
+    assert.equal(builtRosters['Pool A'].length, 4);
+    assert.equal(builtRosters['Pool B'].length, 4);
+
+    // Pure Vector PDF builds cleanly from live state without throwing
+    const pdfResult = buildTournamentVectorPdf({
+      ...baseConfig,
+      teamsList: [...renamedRosters['Pool A'], ...renamedRosters['Pool B']],
+      slotRosters: renamedRosters,
+      matchOverrides: {
+        'TP-1': { stage: '3rd Place / Bronze', time: '14:30', court: 'Pitch South' }
+      }
+    });
+    assert.ok(pdfResult.pageCount >= 2);
+    assert.ok(pdfResult.fileName.endsWith('.pdf'));
   });
 });

@@ -47,7 +47,7 @@ const Logo: React.FC<LogoProps> = ({
   const displayName = customSchoolName || 'SmartPE India';
 
   return (
-    <div className={`inline-flex items-center gap-2.5 select-none min-w-0 ${className}`}>
+    <div className={`inline-flex items-center gap-2.5 select-none min-w-0 max-w-full overflow-hidden ${className}`}>
       <div
         className={`relative flex items-center justify-center flex-shrink-0 rounded-xl bg-white p-0.5 border-2 border-[#D4AF37] shadow-[0_0_14px_rgba(212,175,55,0.38)] overflow-hidden ${emblemSizes[size]}`}
       >
@@ -72,15 +72,15 @@ const Logo: React.FC<LogoProps> = ({
       </div>
 
       {showText && (
-        <div className="flex flex-col justify-center leading-tight min-w-0">
-          <div className={`font-black tracking-tight whitespace-nowrap ${textSizes[size]} ${isLight ? 'text-white' : 'text-[#0B192C]'}`}>
+        <div className="flex flex-col justify-center leading-tight min-w-0 flex-1 overflow-hidden">
+          <div className={`font-black tracking-tight truncate ${textSizes[size]} ${isLight ? 'text-white' : 'text-[#0B192C]'}`}>
             {displayName}
           </div>
-          <p className={`font-extrabold uppercase tracking-[0.04em] sm:tracking-wider mt-0.5 leading-snug whitespace-nowrap ${taglineSizes[size]} ${isLight ? 'text-[#D4AF37]' : 'text-[#0B192C]'}`}>
+          <p className={`font-extrabold uppercase tracking-[0.04em] sm:tracking-wider mt-0.5 leading-snug truncate ${taglineSizes[size]} ${isLight ? 'text-[#D4AF37]' : 'text-[#0B192C]'}`}>
             {customSchoolName ? 'Your Digital PE Department' : 'PLAN SMARTER. TEACH BETTER.'}
           </p>
           {showDescriptor && !customSchoolName && (
-            <p className={`text-[10px] font-semibold mt-0.5 leading-snug ${isLight ? 'text-white/90' : 'text-[#0B192C]/80'}`}>
+            <p className={`text-[10px] font-semibold mt-0.5 leading-snug truncate ${isLight ? 'text-white/90' : 'text-[#0B192C]/80'}`}>
               Your Digital PE Department
             </p>
           )}

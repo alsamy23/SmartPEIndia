@@ -115,9 +115,11 @@ export function sanitizePageUrl(rawUrl?: unknown): string | undefined {
   const trimmed = rawUrl.trim();
   try {
     const parsed = new URL(trimmed, 'https://smartpeindia.app');
-    return `${parsed.origin}${parsed.pathname}`.slice(0, 200);
+    const safePath = parsed.pathname.replace(/^\/live\/[^/]+(?:\/.*)?$/i, '/live/tournament');
+    return `${parsed.origin}${safePath}`.slice(0, 200);
   } catch {
-    return trimmed.split(/[?#]/)[0].slice(0, 200) || undefined;
+    const base = trimmed.split(/[?#]/)[0].replace(/\/live\/[^/]+(?:\/.*)?$/i, '/live/tournament');
+    return base.slice(0, 200) || undefined;
   }
 }
 
