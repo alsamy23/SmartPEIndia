@@ -1,6 +1,7 @@
 
 import React, { useState, useEffect, useCallback, useMemo, useRef, useTransition, Suspense, lazy } from 'react';
 import { HelmetProvider } from 'react-helmet-async';
+import { Analytics } from '@vercel/analytics/react';
 import { SEOHead } from './components/SEOHead.tsx';
 import { OfflineBanner } from './components/OfflineBanner.tsx';
 import { SiteTopNav, SiteFooter } from './components/SiteNavigation.tsx';
@@ -2133,6 +2134,7 @@ const App: React.FC = () => {
         </main>
     </div>
   </ErrorBoundary>
+  <Analytics />
 </HelmetProvider>
 );
 };
