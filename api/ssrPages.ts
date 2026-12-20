@@ -7,7 +7,7 @@ import {
   getRelatedSeoToolLinks
 } from "../components/seo/seoToolPagesData.js";
 
-const CANONICAL_ORIGIN = "https://www.smartpeindia.app";
+const CANONICAL_ORIGIN = "https://smartpeindia.app";
 
 export interface SsrRouteMetadata {
   canonicalPath: string;
@@ -25,7 +25,7 @@ const TOP_MENU_LINKS = [
   { href: "/", label: "Home" },
   { href: "/cbse-pe-lesson-planner", label: "Lesson Planner" },
   { href: "/khelo-india-fitness-test-calculator", label: "Khelo India Calculator" },
-  { href: "/cbse-class-12-pe-practical", label: "Class 12 Practical" },
+  { href: "/cbse-class-12-pe-practical", label: "Class 11-12 Practical" },
   { href: "/compliance", label: "HPE + SEWA" },
   { href: "/principal-dashboard", label: "Principal Dashboard" },
   { href: "/pricing", label: "Pricing / Pilot" },
@@ -45,7 +45,15 @@ const CANONICAL_REDIRECTS: Record<string, string> = {
   "/index.html": "/",
   "/dashboard": "/",
   "/hpe-sewa": "/compliance",
-  "/cbse-practical-alt": "/cbse-class-12-pe-practical"
+  "/lesson-planner": "/cbse-pe-lesson-planner",
+  "/ai-pe-lesson-planner": "/cbse-pe-lesson-planner",
+  "/khelo-india": "/khelo-india-fitness-test-calculator",
+  "/khelo-india-fitness-assessment": "/khelo-india-fitness-test-calculator",
+  "/cbse-practical": "/cbse-class-12-pe-practical",
+  "/cbse-practical-alt": "/cbse-class-12-pe-practical",
+  "/tournament-fixtures": "/school-tournament-fixture-generator",
+  "/coaching-assessment": "/coaching-academy",
+  "/privacy-policy": "/privacy"
 };
 
 const SEO_TOOL_SSR_ROUTES: Record<string, SsrRouteMetadata> = SEO_TOOL_PAGES.reduce(
@@ -68,9 +76,9 @@ const SSR_ROUTE_MAP: Record<string, SsrRouteMetadata> = {
   "/": {
     canonicalPath: "/",
     isHome: true,
-    title: "SmartPE India - Your Digital PE Department | PLAN SMARTER. TEACH BETTER.",
+    title: "SmartPE India: CBSE PE Lesson Planner, Khelo India & Practical 30M Tools",
     description:
-      "SmartPE India is Your Digital PE Department for CBSE schools. Free PE lesson plans in 60s, Khelo India calculator & inspection-ready reports for PE teachers.",
+      "SmartPE India is a Physical Education platform for CBSE schools, not a payment or wallet app. Free PE lesson planner, Khelo India calculator & practical tools.",
     keywords:
       "SmartPE India, Digital PE Department, CBSE PE lesson planner, Khelo India calculator, Class 11-12 PE practical 30 marks, CBSE HPE Strands 1-4, SEWA guide, Principal Dashboard"
   },
@@ -155,20 +163,22 @@ const SSR_ROUTE_MAP: Record<string, SsrRouteMetadata> = {
     keywords: "CBSE physical education platform, CBSE PE department software, SmartPE India"
   },
   "/khelo-india-fitness-assessment": {
-    canonicalPath: "/khelo-india-fitness-assessment",
-    guideKey: "khelo-india-fitness-assessment",
-    title: "Khelo India Fitness Assessment Battery Portal | SmartPE India",
-    description:
-      "Conduct free Khelo India fitness assessments across Ages 5-18 with SmartPE India. Record battery test scores, compute SAI norms, and print student report cards.",
-    keywords: "Khelo India fitness assessment, student fitness portal India, SmartPE India"
+    canonicalPath: "/khelo-india-fitness-test-calculator",
+    title: SEO_TOOL_PAGES_BY_SLUG["khelo-india-fitness-test-calculator"].title,
+    description: SEO_TOOL_PAGES_BY_SLUG["khelo-india-fitness-test-calculator"].description,
+    keywords: SEO_TOOL_PAGES_BY_SLUG["khelo-india-fitness-test-calculator"].keywords,
+    seoToolPage: SEO_TOOL_PAGES_BY_SLUG["khelo-india-fitness-test-calculator"],
+    shareImage: SEO_TOOL_PAGES_BY_SLUG["khelo-india-fitness-test-calculator"].shareImage,
+    shareImageAlt: SEO_TOOL_PAGES_BY_SLUG["khelo-india-fitness-test-calculator"].shareImageAlt
   },
   "/ai-pe-lesson-planner": {
-    canonicalPath: "/ai-pe-lesson-planner",
-    guideKey: "ai-pe-lesson-planner",
-    title: "CBSE PE Lesson Planner for Class 6 to 12 | SmartPE India",
-    description:
-      "Plan structured Class 1 to 12 PE periods in 60 seconds using SmartPE India. Get free equipment checklists, safety rules, warm-ups, and lead-up games fast.",
-    keywords: "CBSE PE lesson planner for class 6 to 12, AI PE lesson planner, SmartPE India"
+    canonicalPath: "/cbse-pe-lesson-planner",
+    title: SEO_TOOL_PAGES_BY_SLUG["cbse-pe-lesson-planner"].title,
+    description: SEO_TOOL_PAGES_BY_SLUG["cbse-pe-lesson-planner"].description,
+    keywords: SEO_TOOL_PAGES_BY_SLUG["cbse-pe-lesson-planner"].keywords,
+    seoToolPage: SEO_TOOL_PAGES_BY_SLUG["cbse-pe-lesson-planner"],
+    shareImage: SEO_TOOL_PAGES_BY_SLUG["cbse-pe-lesson-planner"].shareImage,
+    shareImageAlt: SEO_TOOL_PAGES_BY_SLUG["cbse-pe-lesson-planner"].shareImageAlt
   },
   "/physical-education-assessment": {
     canonicalPath: "/physical-education-assessment",
@@ -212,19 +222,24 @@ const SSR_ROUTE_MAP: Record<string, SsrRouteMetadata> = {
   },
   "/about": {
     canonicalPath: "/about",
-    guideKey: "contact",
-    title: "About SmartPE India & Founder L Samy | PLAN SMARTER. TEACH BETTER.",
+    title: "About SmartPE India & Founder L. Samy | PLAN SMARTER. TEACH BETTER.",
     description:
-      "Meet L Samy, PE Teacher with 15+ years experience and Founder of SmartPE India — building free digital PE department tools for CBSE schools across India.",
-    keywords: "About SmartPE India, L Samy PE teacher, founder SmartPE India"
+      "Meet L. Samy, PE Teacher with 15+ years experience and Founder of SmartPE India — building free digital PE department tools for CBSE schools across India.",
+    keywords: "About SmartPE India, L. Samy PE teacher, founder SmartPE India"
   },
   "/privacy": {
     canonicalPath: "/privacy",
-    guideKey: "contact",
     title: "Data Privacy Policy & Student Protection | SmartPE India",
     description:
       "Read the SmartPE India DPDP student data protection policy, offline browser storage notice, and terms of service for CBSE schools in India.",
     keywords: "SmartPE India privacy policy, school student data protection"
+  },
+  "/terms": {
+    canonicalPath: "/terms",
+    title: "Terms of Service | SmartPE India",
+    description:
+      "Review the SmartPE India Terms of Service covering school data ownership, educator usage guidelines, independent educational notices, and institutional responsibilities.",
+    keywords: "SmartPE India terms of service, school software terms, CBSE PE platform terms"
   }
 };
 
@@ -264,11 +279,20 @@ function renderTopNavHtml(currentPath: string): string {
 function renderFooterHtml(): string {
   const footerLinks = [
     ...SEO_TOOL_PAGES.map((p) => ({ href: p.path, label: p.navLabel })),
-    { href: "/compliance", label: "HPE + SEWA" },
+    { href: "/compliance", label: "HPE + SEWA Compliance" },
     { href: "/principal-dashboard", label: "Principal Dashboard" },
-    { href: "/pricing", label: "Pricing" }
+    { href: "/pricing", label: "Pricing / Pilot" }
   ];
   const quickLinks = footerLinks
+    .map((l) => `<a href="${escapeHtml(l.href)}">${escapeHtml(l.label)}</a>`)
+    .join(' <span aria-hidden="true">|</span> ');
+
+  const legalLinks = [
+    { href: "/about", label: "About SmartPE India" },
+    { href: "/privacy", label: "Privacy Policy" },
+    { href: "/terms", label: "Terms of Service" },
+    { href: "/contact", label: "Contact" }
+  ]
     .map((l) => `<a href="${escapeHtml(l.href)}">${escapeHtml(l.label)}</a>`)
     .join(' <span aria-hidden="true">|</span> ');
 
@@ -280,6 +304,7 @@ function renderFooterHtml(): string {
           <p class="ssr-footer-sub">Your Digital PE Department</p>
         </div>
         <div class="ssr-footer-links"><strong>Quick Links:</strong> ${quickLinks}</div>
+        <div class="ssr-footer-links"><strong>About &amp; Legal:</strong> ${legalLinks}</div>
         <div class="ssr-footer-meta">
           <p><strong>SmartPE India is a Physical Education platform for schools. Not a payment, recharge or wallet app.</strong></p>
           <p>Founder: L Samy, PE Teacher, 15+ years, Founder and Physical Education Lead</p>
@@ -394,7 +419,23 @@ function renderGuideBodyHtml(meta: SsrRouteMetadata, guide: PageEditorialGuideDa
           <h1>${escapeHtml(guide.h1)}</h1>
           <p class="ssr-hero-copy">${escapeHtml(guide.subtitle)}</p>
           <div class="ssr-cta-row">
-            <a href="/lesson-planner" class="ssr-btn-gold">Try 1 Free Lesson Plan</a>
+            <a href="${escapeHtml(
+              meta.canonicalPath === "/contact"
+                ? "/contact#contact-form"
+                : meta.canonicalPath === "/about"
+                  ? "/tools"
+                  : meta.canonicalPath === "/pricing"
+                    ? "/pricing"
+                    : "/cbse-pe-lesson-planner"
+            )}" class="ssr-btn-gold">${escapeHtml(
+              meta.canonicalPath === "/contact"
+                ? "Send a Message"
+                : meta.canonicalPath === "/about"
+                  ? "Explore Tools"
+                  : meta.canonicalPath === "/pricing"
+                    ? "View School Plans"
+                    : "Try 1 Free Lesson Plan"
+            )}</a>
             <a href="/contact" class="ssr-btn-white">WhatsApp Us</a>
           </div>
         </header>
@@ -442,6 +483,127 @@ function renderGuideBodyHtml(meta: SsrRouteMetadata, guide: PageEditorialGuideDa
         <section class="ssr-box">
           <h2>Explore Related SmartPE India Tools for Your School</h2>
           <div class="ssr-grid-3">${internalLinksHtml}</div>
+        </section>
+      </main>
+      ${renderFooterHtml()}
+    </div>`;
+}
+
+function renderAboutBodyHtml(): string {
+  return `
+    <div class="smartpe-ssr-shell">
+      ${renderTopNavHtml("/about")}
+      <main class="ssr-wrap ssr-main">
+        <header class="ssr-hero">
+          <p class="ssr-hero-brand">SmartPE India</p>
+          <p class="ssr-hero-tagline">PLAN SMARTER. TEACH BETTER.</p>
+          <p class="ssr-hero-descriptor">Your Digital PE Department</p>
+          <h1>Built by an educator. For CBSE PE teachers.</h1>
+          <p class="ssr-hero-copy">
+            SmartPE India is Your Digital PE Department &mdash; lesson plans, Khelo India fitness data, 30-mark practical registers, HPE + SEWA Compliance records, and inspection reports in one platform.
+          </p>
+          <div class="ssr-cta-row">
+            <a href="/cbse-pe-lesson-planner" class="ssr-btn-gold">Explore Tools</a>
+            <a href="/pricing" class="ssr-btn-white">Pricing / Pilot</a>
+          </div>
+        </header>
+
+        <section class="ssr-grid-2">
+          <article class="ssr-box">
+            <p class="ssr-kicker">01. Our Founder</p>
+            <h2>Built by L. Samy &mdash; for every PE teacher in India.</h2>
+            <p>
+              SmartPE India is built by <strong>L. Samy, Founder &amp; Physical Education Lead</strong> (15+ years PE teaching experience), holding B.P.E.S, M.P.Ed, M.Phil, and a Post-Graduate Diploma in Yoga.
+            </p>
+            <p>
+              SmartPE India gives PE teachers, HODs, and Principals a clean digital PE department for CBSE lesson planning, Khelo India fitness assessments, Class 11&ndash;12 30-mark practicals, and HPE + SEWA Compliance documentation.
+            </p>
+          </article>
+          <article class="ssr-box">
+            <p class="ssr-kicker">02. Core Platform Pillars</p>
+            <h2>Give every Indian PE teacher their evenings back.</h2>
+            <ul class="ssr-list">
+              <li><strong>Academic depth:</strong> Built with B.P.E.S, M.P.Ed, M.Phil, and PG Diploma in Yoga expertise.</li>
+              <li><strong>Curriculum-first:</strong> Aligned with CBSE Physical Education, HPE + SEWA Compliance, NEP 2020, and Khelo India protocols.</li>
+              <li><strong>Free for teachers:</strong> Core PE planning and assessment tools are free, supported by transparent Pricing / Pilot school plans.</li>
+            </ul>
+          </article>
+        </section>
+
+        <section class="ssr-box">
+          <h2>Explore SmartPE India Modules</h2>
+          <div class="ssr-grid-3">
+            <a href="/cbse-pe-lesson-planner" class="ssr-link-card"><h3>Lesson Planner &rarr;</h3><p>Generate 40-minute CBSE PE lesson plans in 60 seconds.</p></a>
+            <a href="/khelo-india-fitness-test-calculator" class="ssr-link-card"><h3>Khelo India Calculator &rarr;</h3><p>Compute fitness percentiles for ages 5 to 18.</p></a>
+            <a href="/cbse-class-12-pe-practical" class="ssr-link-card"><h3>Class 11-12 Practical &rarr;</h3><p>30-mark CBSE Code 048 format and award sheets.</p></a>
+            <a href="/compliance" class="ssr-link-card"><h3>HPE + SEWA Compliance &rarr;</h3><p>Track Strands 1 to 4, SEWA hours, and Health Cards.</p></a>
+            <a href="/principal-dashboard" class="ssr-link-card"><h3>Principal Dashboard &rarr;</h3><p>Generate inspection-ready school PE reports in 1 click.</p></a>
+            <a href="/pricing" class="ssr-link-card"><h3>Pricing / Pilot &rarr;</h3><p>Compare free teacher access and whole-school term pilots.</p></a>
+          </div>
+        </section>
+      </main>
+      ${renderFooterHtml()}
+    </div>`;
+}
+
+function renderPrivacyBodyHtml(): string {
+  return `
+    <div class="smartpe-ssr-shell">
+      ${renderTopNavHtml("/privacy")}
+      <main class="ssr-wrap ssr-main">
+        <header class="ssr-hero">
+          <p class="ssr-hero-brand">SmartPE India</p>
+          <p class="ssr-hero-tagline">PLAN SMARTER. TEACH BETTER.</p>
+          <p class="ssr-hero-descriptor">Your Digital PE Department</p>
+          <h1>Privacy Policy</h1>
+          <p class="ssr-hero-copy">
+            SmartPE India is a Physical Education digital platform built for educators. Schools and academies retain full ownership of all student records, fitness assessments, and uploaded institutional branding.
+          </p>
+          <div class="ssr-cta-row">
+            <a href="/terms" class="ssr-btn-gold">Terms of Service</a>
+            <a href="/contact" class="ssr-btn-white">Contact Support</a>
+          </div>
+        </header>
+        <section class="ssr-box">
+          <h2>India DPDP Act, 2023 &amp; School Data Protection</h2>
+          <ul class="ssr-list">
+            <li><strong>School Isolation:</strong> Database security rules isolate student and assessment data strictly within your assigned school or academy.</li>
+            <li><strong>Zero Student PII to AI:</strong> Curriculum generators receive only grade and sport prompts&mdash;never student names or scores.</li>
+            <li><strong>Zero Advertising or Sale:</strong> SmartPE India never sells student data or serves targeted advertisements.</li>
+            <li><strong>Export &amp; Delete Anytime:</strong> Schools can export records and delete workspace data anytime, or write to contact@smartpeindia.app.</li>
+          </ul>
+        </section>
+      </main>
+      ${renderFooterHtml()}
+    </div>`;
+}
+
+function renderTermsBodyHtml(): string {
+  return `
+    <div class="smartpe-ssr-shell">
+      ${renderTopNavHtml("/terms")}
+      <main class="ssr-wrap ssr-main">
+        <header class="ssr-hero">
+          <p class="ssr-hero-brand">SmartPE India</p>
+          <p class="ssr-hero-tagline">PLAN SMARTER. TEACH BETTER.</p>
+          <p class="ssr-hero-descriptor">Your Digital PE Department</p>
+          <h1>Terms of Service</h1>
+          <p class="ssr-hero-copy">
+            Terms governing school data ownership, educator usage guidelines, independent educational notices, and institutional responsibilities on SmartPE India.
+          </p>
+          <div class="ssr-cta-row">
+            <a href="/privacy" class="ssr-btn-gold">Privacy Policy</a>
+            <a href="/contact" class="ssr-btn-white">Contact Support</a>
+          </div>
+        </header>
+        <section class="ssr-box">
+          <h2>Key Terms &amp; Platform Notice</h2>
+          <ul class="ssr-list">
+            <li><strong>Independent Platform Notice:</strong> SmartPE India is an independent educational platform built for Physical Education and is not endorsed by CBSE, SAI, or Khelo India.</li>
+            <li><strong>Data Ownership:</strong> Schools and academies retain 100% ownership of their student records, assessment histories, and branding assets.</li>
+            <li><strong>Educator Responsibility:</strong> Authorized school educators and administrators manage consent and account credentials responsibly.</li>
+            <li><strong>Support Contact:</strong> General support and data deletion requests can be sent to contact@smartpeindia.app.</li>
+          </ul>
         </section>
       </main>
       ${renderFooterHtml()}
@@ -697,9 +859,15 @@ export function renderSsrPageHtml(templateHtml: string, rawPath: string): string
 
   const bodyContent = meta.seoToolPage
     ? renderSeoToolPageBodyHtml(meta.seoToolPage)
-    : meta.isHome || !guide
-      ? renderHomeBodyHtml()
-      : renderGuideBodyHtml(meta, guide);
+    : meta.canonicalPath === "/about"
+      ? renderAboutBodyHtml()
+      : meta.canonicalPath === "/privacy"
+        ? renderPrivacyBodyHtml()
+        : meta.canonicalPath === "/terms"
+          ? renderTermsBodyHtml()
+          : meta.isHome || !guide
+            ? renderHomeBodyHtml()
+            : renderGuideBodyHtml(meta, guide);
 
   let html = templateHtml;
 
@@ -776,6 +944,14 @@ export function renderSsrPageHtml(templateHtml: string, rawPath: string): string
     ""
   );
 
+  // Keep homepage SoftwareApplication schema strictly on "/"
+  if (!meta.isHome) {
+    html = html.replace(
+      /<!--\s*Schema\.org SoftwareApplication\s*-->\s*<script\s+type="application\/ld\+json">[\s\S]*?<\/script>\s*/i,
+      ""
+    );
+  }
+
   if (meta.seoToolPage) {
     const jsonLd = buildSeoToolPageJsonLd(meta.seoToolPage, canonicalUrl);
     const schemaTag = `<script type="application/ld+json" id="smartpe-ssr-page-schema">${jsonLd}</script>`;
@@ -785,6 +961,42 @@ export function renderSsrPageHtml(templateHtml: string, rawPath: string): string
     } else {
       html = html.replace("</head>", () => `${schemaTag}\n</head>`);
     }
+  } else if (guide) {
+    const guideSchema = JSON.stringify({
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "FAQPage",
+          mainEntity: guide.faqs.map((faq) => ({
+            "@type": "Question",
+            name: faq.question,
+            acceptedAnswer: {
+              "@type": "Answer",
+              text: faq.answer
+            }
+          }))
+        },
+        {
+          "@type": "BreadcrumbList",
+          itemListElement: [
+            { "@type": "ListItem", position: 1, name: "Home", item: `${CANONICAL_ORIGIN}/` },
+            { "@type": "ListItem", position: 2, name: guide.h1, item: canonicalUrl }
+          ]
+        }
+      ]
+    }).replace(/<\/script/gi, "<\\/script");
+    const schemaTag = `<script type="application/ld+json" id="smartpe-ssr-page-schema">${guideSchema}</script>`;
+    const homeFaqPattern = /<!--\s*Schema\.org FAQPage\s*-->\s*<script\s+type="application\/ld\+json">[\s\S]*?<\/script>/i;
+    if (homeFaqPattern.test(html)) {
+      html = replaceTag(html, homeFaqPattern, schemaTag);
+    } else {
+      html = html.replace("</head>", () => `${schemaTag}\n</head>`);
+    }
+  } else if (!meta.isHome) {
+    html = html.replace(
+      /<!--\s*Schema\.org FAQPage\s*-->\s*<script\s+type="application\/ld\+json">[\s\S]*?<\/script>\s*/i,
+      ""
+    );
   }
 
   if (!html.includes('id="smartpe-ssr-style"')) {

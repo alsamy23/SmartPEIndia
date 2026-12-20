@@ -379,7 +379,7 @@ export const BrandWelcomeHub: React.FC<BrandWelcomeHubProps> = ({
               </p>
               <div className="pt-2 flex justify-center gap-3">
                 <a
-                  href="https://www.smartpeindia.app"
+                  href="https://smartpeindia.app"
                   target="_blank"
                   rel="noopener noreferrer"
                   className="px-6 py-3 bg-white text-slate-900 font-black text-xs uppercase tracking-wider rounded-xl hover:bg-slate-100 transition-all flex items-center space-x-2"

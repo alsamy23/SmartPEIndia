@@ -48,6 +48,7 @@ import {
   SKILL_PRESETS_META 
 } from '../../services/coachingSkillsDatabase';
 import { SkillSelectionModal } from './SkillSelectionModal';
+import { StudentPrivacyNotice, validateUnitMeasurement } from '../common/ToolUsabilityBar';
 import {
   MultiSportVideoAssessmentModal,
   CapturedVideoAssessmentResult
@@ -887,6 +888,8 @@ export const AssessmentEntry: React.FC<AssessmentEntryProps> = ({
         </div>
       </div>
 
+      <StudentPrivacyNotice />
+
       {/* Configuration Cards: Player, Sport, Position, Cycle */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         {/* 1. Player Selection */}
@@ -935,8 +938,11 @@ export const AssessmentEntry: React.FC<AssessmentEntryProps> = ({
 
           {players.length === 0 && (
             <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2">
-              <p className="text-xs font-bold text-slate-600">
-                No players yet. Add an athlete to start recording assessments.
+              <p className="text-xs font-bold text-slate-700">
+                No players yet. Add an athlete to start recording scores.
+              </p>
+              <p className="text-xs font-semibold text-slate-500">
+                Start in 3 steps: 1. Add Athlete 2. Enter Scores 3. Preview Report
               </p>
               {onAddAthlete && (
                 <button
@@ -1460,34 +1466,45 @@ export const AssessmentEntry: React.FC<AssessmentEntryProps> = ({
               <label className="text-[10px] font-bold uppercase text-slate-300 block mb-1">Measured Score</label>
               <input
                 type="number"
+                inputMode="decimal"
                 step="0.01"
                 value={stdTestScore}
                 onChange={(e) => setStdTestScore(e.target.value)}
                 placeholder="e.g. 14.2"
-                className="w-full bg-[#0D2B52] border border-white/20 rounded-xl px-3 min-h-[40px] text-xs text-white focus:border-[#D4A017] outline-none tabular-nums"
+                className="w-full bg-[#0D2B52] border-2 border-white/25 rounded-xl px-3 min-h-[48px] text-base text-white focus:border-[#D4A017] outline-none tabular-nums"
               />
+              {(() => {
+                const scoreErr = validateUnitMeasurement(stdTestScore, stdTestUnit, stdTestName);
+                return scoreErr ? (
+                  <p className="text-xs font-bold text-amber-300 mt-1">{scoreErr}</p>
+                ) : null;
+              })()}
             </div>
             <div>
-              <label className="text-[10px] font-bold uppercase text-slate-300 block mb-1">Unit</label>
+              <label className="text-[10px] font-bold uppercase text-slate-300 block mb-1">Unit (cm, kg, seconds, repetitions)</label>
               <input
                 type="text"
                 value={stdTestUnit}
                 onChange={(e) => setStdTestUnit(e.target.value)}
-                placeholder="seconds / pts"
-                className="w-full bg-[#0D2B52] border border-white/20 rounded-xl px-3 min-h-[40px] text-xs text-white focus:border-[#D4A017] outline-none"
+                placeholder="cm, kg, seconds, repetitions"
+                className="w-full bg-[#0D2B52] border-2 border-white/25 rounded-xl px-3 min-h-[48px] text-base text-white focus:border-[#D4A017] outline-none"
               />
             </div>
             <div>
               <label className="text-[10px] font-bold uppercase text-slate-300 block mb-1">Form / Head-Up %</label>
               <input
                 type="number"
+                inputMode="numeric"
                 min={0}
                 max={100}
                 value={mobileAiFormScore}
                 onChange={(e) => setMobileAiFormScore(e.target.value)}
-                placeholder="0–100 stability"
-                className="w-full bg-[#0D2B52] border border-white/20 rounded-xl px-3 min-h-[40px] text-xs text-white focus:border-[#D4A017] outline-none tabular-nums"
+                placeholder="0–100"
+                className="w-full bg-[#0D2B52] border-2 border-white/25 rounded-xl px-3 min-h-[48px] text-base text-white focus:border-[#D4A017] outline-none tabular-nums"
               />
+              {mobileAiFormScore !== '' && (Number(mobileAiFormScore) < 0 || Number(mobileAiFormScore) > 100) && (
+                <p className="text-xs font-bold text-amber-300 mt-1">Score must be between 0 and 100. Please check.</p>
+              )}
             </div>
           </div>
 

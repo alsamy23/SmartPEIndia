@@ -1977,7 +1977,7 @@ Friday Period 3: Grade 7B - Fitness`;
                           value={seoConfig.canonicalUrl}
                           onChange={e => setSeoConfig({ ...seoConfig, canonicalUrl: e.target.value })}
                           className="w-full px-4 py-3 bg-slate-50 border-2 border-slate-200 rounded-xl font-bold text-sm outline-none focus:border-[#0D2B52] focus:bg-white transition-all font-mono"
-                          placeholder="https://www.smartpeindia.app/"
+                          placeholder="https://smartpeindia.app/"
                         />
                       </div>
                     </div>
@@ -2074,7 +2074,7 @@ Friday Period 3: Grade 7B - Fitness`;
                         Per-Route Dynamic Meta Tag Customizer
                       </h4>
                       <p className="text-xs text-slate-500 font-semibold leading-relaxed">
-                        Customize route-specific titles, meta descriptions, and canonical sub-paths so each tab on <strong className="text-[#0D2B52]">www.smartpeindia.app</strong> has unique search metadata.
+                        Customize route-specific titles, meta descriptions, and canonical sub-paths so each tab on <strong className="text-[#0D2B52]">smartpeindia.app</strong> has unique search metadata.
                       </p>
                     </div>
 
@@ -2087,11 +2087,11 @@ Friday Period 3: Grade 7B - Fitness`;
                         className="w-full p-4 bg-slate-50 border-2 border-slate-900 rounded-2xl font-black text-sm uppercase tracking-wider text-[#0D2B52] outline-none focus:bg-white shadow-sm"
                       >
                         <option value="dashboard">Dashboard & Overview (/)</option>
-                        <option value="planner">Lesson Planner (/lesson-planner)</option>
+                        <option value="planner">Lesson Planner (/cbse-pe-lesson-planner)</option>
                         <option value="yearly">Yearly Curriculum Planner (/yearly-planner)</option>
                         <option value="weekly-planner">Academic Weekly Planner (/weekly-planner)</option>
                         <option value="fitness">Khelo India Fitness Tests (/fitness-tests)</option>
-                        <option value="khelo">Khelo India Calculator (/khelo-india)</option>
+                        <option value="khelo">Khelo India Calculator (/khelo-india-fitness-test-calculator)</option>
                         <option value="school-admin">School Admin Center (/school-admin)</option>
                         <option value="subscription-plans">Pricing & Pilot (/pricing)</option>
                         <option value="about">About SmartPE India (/about)</option>
@@ -2380,7 +2380,7 @@ Friday Period 3: Grade 7B - Fitness`;
                             {seoConfig.siteName || 'SmartPE India'}
                           </span>
                           <span className="text-[11px] text-slate-500 font-mono leading-tight truncate">
-                            {(seoConfig.canonicalUrl || 'https://www.smartpeindia.app/').replace(/\/$/, '')}{selectedSeoSubTab === 'routes' ? (seoConfig.routeOverrides?.[selectedRouteKey]?.canonicalPath || `/${selectedRouteKey}`) : ''}
+                            {(seoConfig.canonicalUrl || 'https://smartpeindia.app/').replace(/\/$/, '')}{selectedSeoSubTab === 'routes' ? (seoConfig.routeOverrides?.[selectedRouteKey]?.canonicalPath || `/${selectedRouteKey}`) : ''}
                           </span>
                         </div>
                       </div>
@@ -2444,7 +2444,7 @@ Friday Period 3: Grade 7B - Fitness`;
                           </p>
                           <div className="text-[9px] text-slate-400 font-bold flex items-center gap-1 pt-1.5 border-t border-slate-100 uppercase tracking-widest font-mono">
                             <Link size={8} />
-                            <span>{(seoConfig.canonicalUrl || 'https://www.smartpeindia.app/').replace('https://', '').replace(/\/$/, '')}</span>
+                            <span>{(seoConfig.canonicalUrl || 'https://smartpeindia.app/').replace('https://', '').replace(/\/$/, '')}</span>
                           </div>
                         </div>
                       </div>
@@ -2460,7 +2460,7 @@ Friday Period 3: Grade 7B - Fitness`;
                       <button
                         type="button"
                         onClick={() => {
-                          const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url>\n    <loc>${seoConfig.canonicalUrl || 'https://www.smartpeindia.app/'}</loc>\n    <priority>1.0</priority>\n  </url>\n</urlset>`;
+                          const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url>\n    <loc>${seoConfig.canonicalUrl || 'https://smartpeindia.app/'}</loc>\n    <priority>1.0</priority>\n  </url>\n</urlset>`;
                           safeCopyToClipboard(xml, "XML Sitemap copied to clipboard!");
                           setCopiedText('xml');
                           setTimeout(() => isMountedRef.current && setCopiedText(null), 2000);
@@ -2475,15 +2475,15 @@ Friday Period 3: Grade 7B - Fitness`;
                     <div className="bg-slate-900 border-2 border-slate-950 p-4 rounded-2xl font-mono text-[9px] text-emerald-400 space-y-1 overflow-x-auto max-h-[220px] select-all scrollbar-thin">
                       <div>&lt;?xml version="1.0" encoding="UTF-8"?&gt;</div>
                       <div>&lt;urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"&gt;</div>
-                      <div className="pl-4 text-slate-500">&lt;!-- Target Domain: www.smartpeindia.app --&gt;</div>
+                      <div className="pl-4 text-slate-500">&lt;!-- Target Domain: smartpeindia.app --&gt;</div>
                       <div className="pl-4">&lt;url&gt;</div>
-                      <div className="pl-8">&lt;loc&gt;{seoConfig.canonicalUrl || 'https://www.smartpeindia.app/'}&lt;/loc&gt;</div>
+                      <div className="pl-8">&lt;loc&gt;{seoConfig.canonicalUrl || 'https://smartpeindia.app/'}&lt;/loc&gt;</div>
                       <div className="pl-8">&lt;priority&gt;1.0&lt;/priority&gt;</div>
                       <div className="pl-4">&lt;/url&gt;</div>
-                      {['lesson-planner', 'khelo-india', 'cbse-practical', 'compliance', 'principal-dashboard', 'pricing', 'contact', 'about'].map(rKey => (
+                      {['cbse-pe-lesson-planner', 'khelo-india-fitness-test-calculator', 'cbse-class-12-pe-practical', 'cbse-pe-record-file', 'school-tournament-fixture-generator', 'coaching-academy', 'compliance', 'principal-dashboard', 'pricing', 'contact', 'about'].map(rKey => (
                         <React.Fragment key={rKey}>
                           <div className="pl-4">&lt;url&gt;</div>
-                          <div className="pl-8">&lt;loc&gt;{(seoConfig.canonicalUrl || 'https://www.smartpeindia.app/').replace(/\/$/, '')}/{rKey}&lt;/loc&gt;</div>
+                          <div className="pl-8">&lt;loc&gt;{(seoConfig.canonicalUrl || 'https://smartpeindia.app/').replace(/\/$/, '')}/{rKey}&lt;/loc&gt;</div>
                           <div className="pl-8">&lt;priority&gt;0.8&lt;/priority&gt;</div>
                           <div className="pl-4">&lt;/url&gt;</div>
                         </React.Fragment>
@@ -2501,7 +2501,7 @@ Friday Period 3: Grade 7B - Fitness`;
                       <button
                         type="button"
                         onClick={() => {
-                          const txt = `User-agent: *\n${seoConfig.allowCrawling ? 'Allow: /' : 'Disallow: /'}\nSitemap: ${(seoConfig.canonicalUrl || 'https://www.smartpeindia.app/').replace(/\/$/, '')}/sitemap.xml`;
+                          const txt = `User-agent: *\n${seoConfig.allowCrawling ? 'Allow: /' : 'Disallow: /'}\nSitemap: ${(seoConfig.canonicalUrl || 'https://smartpeindia.app/').replace(/\/$/, '')}/sitemap.xml`;
                           safeCopyToClipboard(txt, "robots.txt copied to clipboard!");
                           setCopiedText('robots');
                           setTimeout(() => isMountedRef.current && setCopiedText(null), 2000);
@@ -2519,7 +2519,7 @@ Friday Period 3: Grade 7B - Fitness`;
                         {seoConfig.allowCrawling ? 'Allow: /' : 'Disallow: /'}
                       </div>
                       <div className="text-slate-400 pt-1">
-                        Sitemap: {(seoConfig.canonicalUrl || 'https://www.smartpeindia.app/').replace(/\/$/, '')}/sitemap.xml
+                        Sitemap: {(seoConfig.canonicalUrl || 'https://smartpeindia.app/').replace(/\/$/, '')}/sitemap.xml
                       </div>
                     </div>
                   </div>

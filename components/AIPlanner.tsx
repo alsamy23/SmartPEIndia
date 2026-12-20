@@ -1,5 +1,5 @@
 
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Sparkles, Loader2, Download, Printer, RotateCcw, Image as ImageIcon, Clock, GraduationCap, AlertCircle, PlayCircle, Layers, ClipboardList, Target, User, CalendarDays, BookOpen, PenTool, Languages, FileText, Save, CheckCircle2, ShieldCheck, WifiOff, ZapOff, KeyRound, X, ChevronRight, Share2 } from 'lucide-react';
 import { LessonPlan, Language, BoardType } from '../types.ts';
@@ -12,6 +12,27 @@ import { safeOpenExternal } from '../utils/safeBrowser.ts';
 import { PageEditorialGuide } from './seo/PageEditorialGuide.tsx';
 import { PAGE_EDITORIAL_GUIDES } from './seo/pageGuidesData.ts';
 import { DualActionButtons } from './SiteNavigation.tsx';
+import {
+  StudentPrivacyNotice,
+  ToolEmptyState,
+  ToolFinalActionsBar,
+  ToolUsabilityBar,
+  clearToolDraft,
+  loadToolDraft,
+  saveToolDraft
+} from './common/ToolUsabilityBar.tsx';
+
+interface LessonPlannerDraft {
+  teacherName: string;
+  date: string;
+  board: BoardType;
+  grade: string;
+  sport: string;
+  topic: string;
+  duration: string;
+  language: Language;
+  equipment: string[];
+}
 
 declare var html2pdf: any;
 
@@ -27,15 +48,16 @@ const AIPlanner: React.FC<AIPlannerProps> = ({ onNavigate, onOpenAuth, hideEdito
   const [error, setError] = useState<{ message: string; type: 'auth' | 'network' | 'quota' | 'key' | 'blocked' | 'generic' } | null>(null);
   const contentRef = useRef<HTMLDivElement>(null);
 
-  const [teacherName, setTeacherName] = useState('Mr. Coach');
-  const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
-  const [board, setBoard] = useState<BoardType>(BoardType.CBSE);
-  const [grade, setGrade] = useState('6');
-  const [sport, setSport] = useState('Football');
-  const [topic, setTopic] = useState('Dribbling and Passing');
-  const [duration, setDuration] = useState('40 min');
-  const [language, setLanguage] = useState<Language>('English');
-  const [equipment, setEquipment] = useState<string[]>(['Cones', 'Footballs']);
+  const [initialDraft] = useState(() => loadToolDraft<LessonPlannerDraft>('lesson_planner'));
+  const [teacherName, setTeacherName] = useState(initialDraft?.teacherName ?? 'Mr. Coach');
+  const [date, setDate] = useState(initialDraft?.date ?? new Date().toISOString().split('T')[0]);
+  const [board, setBoard] = useState<BoardType>(initialDraft?.board ?? BoardType.CBSE);
+  const [grade, setGrade] = useState(initialDraft?.grade ?? '6');
+  const [sport, setSport] = useState(initialDraft?.sport ?? 'Football');
+  const [topic, setTopic] = useState(initialDraft?.topic ?? 'Dribbling and Passing');
+  const [duration, setDuration] = useState(initialDraft?.duration ?? '40 min');
+  const [language, setLanguage] = useState<Language>(initialDraft?.language ?? 'English');
+  const [equipment, setEquipment] = useState<string[]>(initialDraft?.equipment ?? ['Cones', 'Footballs']);
   
   const EQUIPMENT_OPTIONS = [
     "Cones", "Bibs / Pinnies", "Footballs", "Basketballs", 
@@ -46,6 +68,124 @@ const AIPlanner: React.FC<AIPlannerProps> = ({ onNavigate, onOpenAuth, hideEdito
   const [plan, setPlan] = useState<LessonPlan | null>(null);
   const [isSaved, setIsSaved] = useState(false);
   const [showOfflineModal, setShowOfflineModal] = useState(false);
+  const [isExample, setIsExample] = useState(false);
+  const [draftSaved, setDraftSaved] = useState(Boolean(initialDraft));
+  const isFirstRenderRef = useRef(true);
+  const savedUserStateRef = useRef<(LessonPlannerDraft & { plan: LessonPlan | null; isSaved: boolean }) | null>(null);
+
+  useEffect(() => {
+    if (isFirstRenderRef.current) {
+      isFirstRenderRef.current = false;
+      return;
+    }
+    if (isExample) return;
+    const saved = saveToolDraft<LessonPlannerDraft>('lesson_planner', {
+      teacherName,
+      date,
+      board,
+      grade,
+      sport,
+      topic,
+      duration,
+      language,
+      equipment
+    });
+    if (saved) setDraftSaved(true);
+  }, [teacherName, date, board, grade, sport, topic, duration, language, equipment, isExample]);
+
+  const handleClearDraft = () => {
+    clearToolDraft('lesson_planner');
+    setTeacherName('Mr. Coach');
+    setDate(new Date().toISOString().split('T')[0]);
+    setBoard(BoardType.CBSE);
+    setGrade('6');
+    setSport('Football');
+    setTopic('Dribbling and Passing');
+    setDuration('40 min');
+    setLanguage('English');
+    setEquipment(['Cones', 'Footballs']);
+    setPlan(null);
+    setIsSaved(false);
+    setIsExample(false);
+    setDraftSaved(false);
+    setError(null);
+  };
+
+  const handleToggleExample = () => {
+    setError(null);
+    if (isExample) {
+      const prev = savedUserStateRef.current;
+      savedUserStateRef.current = null;
+      if (prev) {
+        setTeacherName(prev.teacherName);
+        setDate(prev.date);
+        setBoard(prev.board);
+        setGrade(prev.grade);
+        setSport(prev.sport);
+        setTopic(prev.topic);
+        setDuration(prev.duration);
+        setLanguage(prev.language);
+        setEquipment(prev.equipment);
+        setPlan(prev.plan);
+        setIsSaved(prev.isSaved);
+      } else {
+        setPlan(null);
+      }
+      setIsExample(false);
+      return;
+    }
+
+    savedUserStateRef.current = {
+      teacherName,
+      date,
+      board,
+      grade,
+      sport,
+      topic,
+      duration,
+      language,
+      equipment,
+      plan,
+      isSaved
+    };
+    const sample = PRELOADED_OFFLINE_LESSON_PLANS[0];
+    const today = new Date().toISOString().split('T')[0];
+    const sampleSport = sample?.metadata?.sport || 'Football';
+    const sampleTopic = sample?.metadata?.topic || 'Dribbling & Ball Control';
+    const normalized = normalizeLessonPlan(sample?.content || {}, {
+      topic: sampleTopic,
+      subject: sampleSport,
+      grade: '6',
+      date: today,
+      teacher: 'Sample PE Teacher',
+      duration: '40 min',
+      period: '1'
+    });
+    setIsExample(true);
+    setTeacherName('Sample PE Teacher');
+    setDate(today);
+    setBoard(BoardType.CBSE);
+    setGrade('6');
+    setSport(sampleSport);
+    setTopic(sampleTopic);
+    setDuration('40 min');
+    setLanguage('English');
+    setEquipment(['Cones', 'Footballs', 'Whistle']);
+    setPlan({ ...normalized, teacher: 'Sample PE Teacher', date: today, duration: '40 min' });
+    setIsSaved(false);
+    setShowOfflineModal(false);
+  };
+
+  const missingItems = useMemo(() => {
+    if (!plan) return [];
+    const items: string[] = [];
+    if (!teacherName.trim() || teacherName.trim() === 'Mr. Coach') items.push('Teacher name');
+    if (!date.trim()) items.push('Lesson date');
+    if (!sport.trim()) items.push('Sport or activity');
+    if (!(plan.topic || topic).trim()) items.push('Lesson topic');
+    if (isExample) items.push('Example data is currently shown (tap Exit Example to make your own)');
+    return items;
+  }, [plan, teacherName, date, sport, topic, isExample]);
 
   const handleLoadOfflineTemplate = (item: typeof PRELOADED_OFFLINE_LESSON_PLANS[0]) => {
     const normalized = normalizeLessonPlan(item.content, {
@@ -54,14 +194,17 @@ const AIPlanner: React.FC<AIPlannerProps> = ({ onNavigate, onOpenAuth, hideEdito
       grade: item.metadata?.grade || '6-8',
       date: new Date().toISOString().split('T')[0]
     });
+    setIsExample(false);
+    savedUserStateRef.current = null;
     setPlan(normalized);
     setSport(item.metadata?.sport || 'PE Activity');
     setTopic(item.metadata?.topic || 'Field Skills');
+    setIsSaved(false);
     setShowOfflineModal(false);
   };
 
   const handleSaveToHistory = () => {
-    if (!plan) return;
+    if (!plan || isExample) return;
     storageService.saveItem({
       type: 'Lesson Plan',
       title: `${sport} - ${topic} (Grade ${grade})`,
@@ -73,8 +216,16 @@ const AIPlanner: React.FC<AIPlannerProps> = ({ onNavigate, onOpenAuth, hideEdito
   };
 
   const handleGenerate = async () => {
+    if (!sport.trim() || !topic.trim()) {
+      setError({ message: 'Please enter a sport and topic first.', type: 'generic' });
+      return;
+    }
+    if (isExample) {
+      setIsExample(false);
+      savedUserStateRef.current = null;
+    }
     setLoading(true);
-    setLoadingStep(`Generating in ${language}...`);
+    setLoadingStep(`Creating plan in ${language}...`);
     setError(null);
     try {
       const generated = await generateLessonPlan(
@@ -125,19 +276,25 @@ const AIPlanner: React.FC<AIPlannerProps> = ({ onNavigate, onOpenAuth, hideEdito
       const message = err?.message || "An unexpected error occurred.";
       let type: 'auth' | 'network' | 'quota' | 'key' | 'blocked' | 'generic' = 'generic';
 
+      let friendlyMessage = message;
       if (err?.code === 'AUTH_REQUIRED' || err?.status === 401 || /authentication required|please sign in/i.test(message)) {
         type = 'auth';
+        friendlyMessage = 'Please login to create a custom plan, or tap See Example to preview a ready plan.';
       } else if (err?.isNetworkError || /unable to reach the ai service|internet|network/i.test(message)) {
         type = 'network';
+        friendlyMessage = 'Could not connect right now. Check your internet or tap See Example.';
       } else if (err?.status === 429 || /quota|resource_exhausted/i.test(message)) {
         type = 'quota';
+        friendlyMessage = 'The planner is busy right now. Please try again in a minute.';
       } else if (/api_key_invalid|api key not valid/i.test(message)) {
         type = 'key';
+        friendlyMessage = 'The planner service is temporarily unavailable. Please try again later.';
       } else if (/blocked|safety/i.test(message)) {
         type = 'blocked';
+        friendlyMessage = 'Please use a standard school sport or PE topic and try again.';
       }
 
-      setError({ message, type });
+      setError({ message: friendlyMessage, type });
     } finally {
       setLoading(false);
       setLoadingStep('');
@@ -226,7 +383,7 @@ const AIPlanner: React.FC<AIPlannerProps> = ({ onNavigate, onOpenAuth, hideEdito
         <p><b>Differentiation:</b> ${plan.differentiation || 'N/A'}</p>
         <p><b>Assessment:</b> ${plan.criticalThinking || 'N/A'}</p>
         <p style="margin-top:24px; border-top:1px solid #e5e7eb; padding-top:8px; font-size:10px; color:#6b7280; text-align:center;">
-          Generated via SmartPE India (https://smartpeindia.app/lesson-planner)
+          Generated via SmartPE India (https://smartpeindia.app/cbse-pe-lesson-planner)
         </p>
       </body>
       </html>
@@ -245,7 +402,7 @@ const AIPlanner: React.FC<AIPlannerProps> = ({ onNavigate, onOpenAuth, hideEdito
 🎒 *Equipment:* ${eqList}
 
 Create free CBSE/ICSE PE lesson plans in 60 seconds:
-https://www.smartpeindia.app/lesson-planner`;
+https://smartpeindia.app/cbse-pe-lesson-planner`;
     trackEvent('resource_shared', {
       resource_type: 'Lesson Plan',
       channel: 'WhatsApp'
@@ -263,27 +420,57 @@ https://www.smartpeindia.app/lesson-planner`;
         <p className="text-xs font-extrabold uppercase tracking-wider text-[#D4A017]">
           SmartPE India · PLAN SMARTER. TEACH BETTER. · Your Digital PE Department
         </p>
-        <h1 className="text-2xl sm:text-3xl lg:text-4xl font-black font-display tracking-tight text-white">
-          CBSE PE Lesson Planner - Make Plan in 60 Seconds
-        </h1>
+        {hideEditorialGuide ? (
+          <h2 className="text-2xl sm:text-3xl lg:text-4xl font-black font-display tracking-tight text-white">
+            CBSE PE Lesson Planner - Make Plan in 60 Seconds
+          </h2>
+        ) : (
+          <h1 className="text-2xl sm:text-3xl lg:text-4xl font-black font-display tracking-tight text-white">
+            CBSE PE Lesson Planner - Make Plan in 60 Seconds
+          </h1>
+        )}
         <p className="text-sm sm:text-base text-slate-200 max-w-3xl leading-relaxed">
           Generate structured Class 1 to 12 CBSE Physical Education lesson plans with dynamic warm-ups, progressive skill drills, equipment checklists, safety cues, and Strands 1–4 mapping in under 60 seconds.
         </p>
-        <DualActionButtons onNavigate={navigateSafe} className="pt-1" />
+        <DualActionButtons
+          onNavigate={navigateSafe}
+          primaryLabel="Build a Lesson Plan"
+          primaryHref="#lesson-planner-form"
+          primaryTabId="cbse-pe-lesson-planner"
+          className="pt-1"
+        />
       </header>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-10">
-      <div className="lg:col-span-5 xl:col-span-4 space-y-8 animate-slide-up print:hidden min-w-0">
+      <ToolUsabilityBar
+        steps={['Choose class & sport', 'Build or check plan', 'Print or share']}
+        currentStep={plan ? 3 : loading || showOfflineModal ? 2 : 1}
+        onStepClick={(step) => {
+          if (step === 1 || step === 2) {
+            document.getElementById('lesson-planner-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          } else if (step === 3 && plan) {
+            document.getElementById('print-area')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }
+        }}
+        isExample={isExample}
+        onToggleExample={handleToggleExample}
+        draftSaved={draftSaved}
+        onClearDraft={handleClearDraft}
+      />
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+      <div id="lesson-planner-form" className="lg:col-span-5 space-y-8 animate-slide-up print:hidden min-w-0 scroll-mt-24">
         <div className="bg-white p-6 xl:p-7 rounded-[2rem] shadow-xl shadow-indigo-100/50 border border-slate-100 sticky top-8">
-          <div className="flex items-center space-x-4 mb-8">
+          <div className="flex items-center space-x-4 mb-5">
             <div className="p-3 bg-indigo-600 rounded-2xl text-white shadow-lg shadow-indigo-200 rotate-2">
               <Sparkles size={24} />
             </div>
             <div>
               <h3 className="font-black text-xl text-slate-800 tracking-tighter uppercase leading-none">PE Lesson Plan</h3>
-              <p className="text-[10px] text-slate-400 font-black uppercase tracking-widest mt-1">Curriculum Design Studio</p>
+              <p className="text-[10px] text-slate-500 font-black uppercase tracking-widest mt-1">Quick Lesson Builder</p>
             </div>
           </div>
+
+          <StudentPrivacyNotice className="mb-5" />
           
           <div className="space-y-5">
              {/* Language Selector */}
@@ -292,7 +479,7 @@ https://www.smartpeindia.app/lesson-planner`;
                     <Languages size={12} className="mr-1" /> Output Language
                 </label>
                 <select 
-                    className="w-full bg-white border border-indigo-200 rounded-lg px-3 py-2 outline-none focus:ring-2 focus:ring-indigo-500 font-bold text-indigo-900 text-sm"
+                    className="w-full min-h-[48px] bg-white border-2 border-indigo-200 rounded-xl px-3.5 py-2.5 outline-none focus:ring-2 focus:ring-indigo-500 font-bold text-indigo-900 text-base"
                     value={language}
                     onChange={e => setLanguage(e.target.value as Language)}
                 >
@@ -304,22 +491,22 @@ https://www.smartpeindia.app/lesson-planner`;
                 </select>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2 gap-3.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-3.5">
                <div className="group min-w-0">
-                <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2 px-1">Teacher</label>
-                <input type="text" className="w-full min-w-0 bg-slate-50 border border-slate-100 rounded-xl px-3.5 py-3 outline-none focus:ring-2 focus:ring-indigo-100 font-bold text-slate-700 text-sm" value={teacherName} onChange={e => setTeacherName(e.target.value)} />
+                <label className="block text-[10px] font-black text-slate-500 uppercase tracking-widest mb-2 px-1">Teacher Name</label>
+                <input type="text" className="w-full min-w-0 min-h-[48px] bg-slate-50 border-2 border-slate-300 rounded-xl px-3.5 py-3 outline-none focus:border-[#0D2B52] font-bold text-slate-800 text-base" value={teacherName} onChange={e => setTeacherName(e.target.value)} />
                </div>
                <div className="group min-w-0">
-                <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2 px-1">Date</label>
-                <input type="date" className="w-full min-w-0 bg-slate-50 border border-slate-100 rounded-xl px-3 py-3 outline-none focus:ring-2 focus:ring-indigo-100 font-bold text-slate-700 text-sm" value={date} onChange={e => setDate(e.target.value)} />
+                <label className="block text-[10px] font-black text-slate-500 uppercase tracking-widest mb-2 px-1">Date</label>
+                <input type="date" className="w-full min-w-0 min-h-[48px] bg-slate-50 border-2 border-slate-300 rounded-xl px-3.5 py-3 outline-none focus:border-[#0D2B52] font-bold text-slate-800 text-base tabular-nums" value={date} onChange={e => setDate(e.target.value)} />
                </div>
             </div>
 
             <div className="grid grid-cols-2 gap-3.5">
               <div className="group min-w-0">
-                <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2 px-1">Board</label>
+                <label className="block text-[10px] font-black text-slate-500 uppercase tracking-widest mb-2 px-1">Board</label>
                 <select 
-                  className="w-full min-w-0 bg-slate-50 border border-slate-100 rounded-xl px-3.5 py-3 outline-none focus:ring-2 focus:ring-indigo-100 font-bold text-slate-700 text-sm"
+                  className="w-full min-w-0 min-h-[48px] bg-slate-50 border-2 border-slate-300 rounded-xl px-3.5 py-3 outline-none focus:border-[#0D2B52] font-bold text-slate-800 text-base"
                   value={board}
                   onChange={e => setBoard(e.target.value as BoardType)}
                 >
@@ -327,9 +514,9 @@ https://www.smartpeindia.app/lesson-planner`;
                 </select>
               </div>
               <div className="group min-w-0">
-                <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2 px-1">Grade</label>
+                <label className="block text-[10px] font-black text-slate-500 uppercase tracking-widest mb-2 px-1">Class</label>
                 <select 
-                  className="w-full min-w-0 bg-slate-50 border border-slate-100 rounded-xl px-3.5 py-3 outline-none focus:ring-2 focus:ring-indigo-100 font-bold text-slate-700 text-sm"
+                  className="w-full min-w-0 min-h-[48px] bg-slate-50 border-2 border-slate-300 rounded-xl px-3.5 py-3 outline-none focus:border-[#0D2B52] font-bold text-slate-800 text-base"
                   value={grade}
                   onChange={e => setGrade(e.target.value)}
                 >
@@ -339,19 +526,19 @@ https://www.smartpeindia.app/lesson-planner`;
             </div>
 
             <div className="group min-w-0">
-              <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2 px-1">Sport / Activity</label>
-              <input type="text" className="w-full min-w-0 bg-slate-50 border border-slate-100 rounded-xl px-3.5 py-3 outline-none focus:ring-2 focus:ring-indigo-100 font-bold text-slate-700 text-sm" value={sport} onChange={e => setSport(e.target.value)} />
+              <label className="block text-[10px] font-black text-slate-500 uppercase tracking-widest mb-2 px-1">Sport / Activity</label>
+              <input type="text" className="w-full min-w-0 min-h-[48px] bg-slate-50 border-2 border-slate-300 rounded-xl px-3.5 py-3 outline-none focus:border-[#0D2B52] font-bold text-slate-800 text-base" value={sport} onChange={e => setSport(e.target.value)} />
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2 gap-3.5">
               <div className="group min-w-0">
-                <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2 px-1">Specific Topic</label>
-                <input type="text" className="w-full min-w-0 bg-slate-50 border border-slate-100 rounded-xl px-3.5 py-3 outline-none focus:ring-2 focus:ring-indigo-100 font-bold text-slate-700 text-sm" value={topic} onChange={e => setTopic(e.target.value)} />
+                <label className="block text-[10px] font-black text-slate-500 uppercase tracking-widest mb-2 px-1">Topic / Skill</label>
+                <input type="text" className="w-full min-w-0 min-h-[48px] bg-slate-50 border-2 border-slate-300 rounded-xl px-3.5 py-3 outline-none focus:border-[#0D2B52] font-bold text-slate-800 text-base" value={topic} onChange={e => setTopic(e.target.value)} />
               </div>
               <div className="group min-w-0">
-                <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2 px-1">Duration</label>
+                <label className="block text-[10px] font-black text-slate-500 uppercase tracking-widest mb-2 px-1">Period Time</label>
                 <select 
-                  className="w-full min-w-0 bg-slate-50 border border-slate-100 rounded-xl px-3.5 py-3 outline-none focus:ring-2 focus:ring-indigo-100 font-bold text-slate-700 text-sm"
+                  className="w-full min-w-0 min-h-[48px] bg-slate-50 border-2 border-slate-300 rounded-xl px-3.5 py-3 outline-none focus:border-[#0D2B52] font-bold text-slate-800 text-base"
                   value={duration}
                   onChange={e => setDuration(e.target.value)}
                 >
@@ -431,11 +618,11 @@ https://www.smartpeindia.app/lesson-planner`;
                   </div>
                   <div>
                     <h5 className={`font-black text-[10px] uppercase tracking-widest mb-1 ${error.type === 'auth' ? 'text-[#D4A017]' : ''}`}>
-                      {error.type === 'auth' ? 'Sign In Required for Live AI' :
-                       error.type === 'network' ? 'Connection Error' :
-                       error.type === 'quota' ? 'System Busy / Quota' :
-                       error.type === 'key' ? 'License / API Issue' :
-                       error.type === 'blocked' ? 'Content Blocked' : 'Intelligence Error'}
+                      {error.type === 'auth' ? 'Login needed for custom plan' :
+                       error.type === 'network' ? 'Connection problem' :
+                       error.type === 'quota' ? 'Planner is busy' :
+                       error.type === 'key' ? 'Service unavailable' :
+                       error.type === 'blocked' ? 'Please change topic' : 'Something went wrong'}
                     </h5>
                     <p className="text-xs font-bold leading-relaxed">{error.message}</p>
                     
@@ -469,52 +656,35 @@ https://www.smartpeindia.app/lesson-planner`;
               </motion.div>
             )}
 
-            {/* Security Note */}
+            {/* Privacy Note */}
             <div className="pt-4 border-t border-slate-100">
-               <div className="flex items-center space-x-2 text-[9px] font-black text-slate-400 uppercase tracking-widest">
-                  <ShieldCheck size={12} className="text-emerald-500" />
-                  <span>Privacy & Security Audit Pass</span>
+                <div className="flex items-center space-x-2 text-[10px] font-black text-slate-600 uppercase tracking-widest">
+                  <ShieldCheck size={13} className="text-emerald-500" />
+                  <span>No student names sent</span>
                </div>
-               <p className="text-[9px] text-slate-400 mt-1 leading-tight font-medium">
-                  We collect NO personally identifiable information (PII) beyond what you provide for your lesson records. API keys are strictly server-side (zero exposure).
+               <p className="text-xs text-slate-500 mt-1 leading-relaxed font-medium">
+                  Only class, board, sport, and time are used to draft your plan.
                </p>
             </div>
           </div>
         </div>
       </div>
 
-      <div className="lg:col-span-8">
+      <div className="lg:col-span-7 min-w-0">
            {!plan ? (
-             <div className="bg-white border-4 border-dashed border-slate-100 rounded-[2.5rem] h-full min-h-[600px] flex flex-col items-center justify-center p-12 text-center relative overflow-hidden">
-               {/* Architect Blueprint Background Elements */}
-               <div className="absolute inset-0 opacity-[0.03] pointer-events-none" style={{ backgroundImage: 'linear-gradient(#000 1px, transparent 1px), linear-gradient(90deg, #000 1px, transparent 1px)', backgroundSize: '40px 40px' }}></div>
-               
-               <motion.div 
-                 initial={{ scale: 0.9, opacity: 0 }}
-                 animate={{ scale: 1, opacity: 1 }}
-                 className="relative z-10"
-               >
-                 <div className="w-32 h-32 bg-slate-50 rounded-[2rem] flex items-center justify-center mb-8 shadow-inner border border-slate-100 mx-auto">
-                   <PenTool size={48} className="text-indigo-400" />
-                 </div>
-                 <h3 className="text-4xl font-black text-slate-900 mb-4 uppercase tracking-tighter">Architect's Canvas</h3>
-                 <p className="text-slate-400 font-medium max-w-sm mx-auto text-lg leading-relaxed">
-                   Configure your parameters on the left to begin designing your professional PE curriculum.
-                 </p>
-                 
-                 {/* Animated Decorative Elements */}
-                 <div className="mt-12 flex justify-center space-x-4">
-                   {[1,2,3].map(i => (
-                     <motion.div 
-                       key={i}
-                       animate={{ y: [0, -10, 0] }}
-                       transition={{ duration: 2, repeat: Infinity, delay: i * 0.2 }}
-                       className="w-3 h-3 rounded-full bg-indigo-200"
-                     />
-                   ))}
-                 </div>
-               </motion.div>
-             </div>
+             <ToolEmptyState
+               icon={<PenTool size={28} />}
+               title="Your lesson plan will appear here"
+               description="Follow 3 simple steps to build a ready-to-teach PE period sheet."
+               steps={[
+                 'Choose class, board, sport, and topic on the left.',
+                 'Tap Generate Plan or pick a ready offline template.',
+                 'Check the plan, then Print, Download PDF, or Share on WhatsApp.'
+               ]}
+               actionLabel="See Example"
+               onAction={handleToggleExample}
+               className="h-full min-h-[540px] rounded-[2rem]"
+             />
            ) : (
              <div className="bg-white rounded-[2.5rem] p-6 sm:p-10 lg:p-12 shadow-sm border border-slate-100 animate-in fade-in slide-in-from-bottom-8 duration-700">
                {plan.isFallbackPreview && (
@@ -537,30 +707,50 @@ https://www.smartpeindia.app/lesson-planner`;
                    )}
                  </div>
                )}
-               <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center mb-10 pb-6 border-b border-slate-100 print:hidden gap-4">
+               <div className="space-y-4 mb-8 print:hidden">
                  <h2 className="text-2xl md:text-3xl font-black text-slate-800 uppercase tracking-tighter">Plan Preview</h2>
-                 <div className="flex flex-wrap gap-2 md:gap-3">
-                    <button 
-                      onClick={handleSaveToHistory}
-                      disabled={isSaved}
-                      className={`px-4 md:px-6 py-2.5 md:py-3 rounded-xl font-bold flex items-center space-x-2 transition-all shadow-lg text-xs md:text-sm ${isSaved ? 'bg-emerald-50 text-emerald-600 border border-emerald-200' : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-50'}`}
-                    >
-                      {isSaved ? <CheckCircle2 size={18} /> : <Save size={18} />}
-                      <span>{isSaved ? 'Saved' : 'Save'}</span>
-                    </button>
-                    <button onClick={() => {setPlan(null); setLanguage('English');}} className="p-2.5 md:p-3 text-slate-400 hover:text-indigo-600 font-bold flex items-center space-x-2 text-xs md:text-sm">
-                       <RotateCcw size={14} /> <span>Reset</span>
-                    </button>
-                    <button onClick={handleShareWhatsApp} className="bg-[#25D366] text-white px-4 md:px-5 py-2.5 md:py-3 rounded-xl font-bold flex items-center space-x-2 hover:bg-[#20bd5a] transition-all shadow-md text-xs md:text-sm">
-                       <Share2 size={16} /> <span>Share on WhatsApp</span>
-                     </button>
-                    <button onClick={handleExportWord} className="bg-blue-50 text-blue-700 px-4 md:px-6 py-2.5 md:py-3 rounded-xl font-bold flex items-center space-x-2 hover:bg-blue-100 transition-all text-xs md:text-sm">
-                       <FileText size={16} /> <span>Word</span>
-                     </button>
-                     <button onClick={handleExportPdf} className="bg-indigo-600 text-white px-4 md:px-6 py-2.5 md:py-3 rounded-xl font-bold flex items-center space-x-2 shadow-lg hover:bg-indigo-700 transition-all text-xs md:text-sm">
-                        <Download size={16} /> <span>PDF</span>
-                    </button>
-                 </div>
+                 <ToolFinalActionsBar
+                   title="Plan ready"
+                   subtitle="Review the plan below, then print, download, or share it."
+                   onPrint={() => window.print()}
+                   onDownloadPdf={handleExportPdf}
+                   onShareWhatsApp={handleShareWhatsApp}
+                   missingItems={missingItems}
+                   isExample={isExample}
+                   extraActions={
+                     <>
+                       <button
+                         type="button"
+                         onClick={handleExportWord}
+                         className="min-h-[48px] bg-blue-50 text-blue-700 border border-blue-200 px-4 py-2.5 rounded-xl font-bold inline-flex items-center gap-2 hover:bg-blue-100 transition-all text-sm cursor-pointer"
+                       >
+                         <FileText size={16} /> <span>Word</span>
+                       </button>
+                       <button
+                         type="button"
+                         onClick={handleSaveToHistory}
+                         disabled={isSaved || isExample}
+                         title={isExample ? 'Exit Example to save your own plan' : 'Save to My school records'}
+                         className={`min-h-[48px] px-4 py-2.5 rounded-xl font-bold inline-flex items-center gap-2 transition-all text-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${isSaved ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-white text-slate-700 border border-slate-300 hover:bg-slate-50'}`}
+                       >
+                         {isSaved ? <CheckCircle2 size={16} /> : <Save size={16} />}
+                         <span>{isSaved ? 'Saved' : 'Save to My school records'}</span>
+                       </button>
+                       <button
+                         type="button"
+                         onClick={() => {
+                           setPlan(null);
+                           setLanguage('English');
+                           setIsExample(false);
+                           savedUserStateRef.current = null;
+                         }}
+                         className="min-h-[48px] px-3 py-2.5 text-slate-500 hover:text-indigo-600 font-bold inline-flex items-center gap-1.5 text-sm cursor-pointer"
+                       >
+                         <RotateCcw size={15} /> <span>Reset</span>
+                       </button>
+                     </>
+                   }
+                 />
                </div>
 
                {/* Printable Area */}
@@ -649,7 +839,7 @@ https://www.smartpeindia.app/lesson-planner`;
                         </div>
                      </div>
                      <div className="space-y-4">
-                        <h4 className="font-black text-emerald-600 uppercase tracking-widest text-sm border-b pb-2">Success Criteria</h4>
+                        <h4 className="font-black text-emerald-600 uppercase tracking-widest text-sm border-b pb-2">Marking guide (What to look for)</h4>
                         <div className="space-y-3">
                            <div className="flex items-start">
                              <Target size={14} className="mt-1 mr-3 text-emerald-500 flex-shrink-0" />
@@ -732,7 +922,7 @@ https://www.smartpeindia.app/lesson-planner`;
                     {/* Plenary */}
                     <div className="border-l-4 border-emerald-500 pl-6 py-2">
                        <div className="flex justify-between items-center mb-2">
-                          <h4 className="font-black text-slate-800 text-lg">3. Plenary & Cooling Down</h4>
+                          <h4 className="font-black text-slate-800 text-lg">3. Cool Down &amp; Review</h4>
                           <span className="px-3 py-1 bg-emerald-50 text-emerald-700 text-xs font-black rounded-full uppercase">{typeof plan.plenary?.time === 'object' ? JSON.stringify(plan.plenary?.time) : plan.plenary?.time}</span>
                        </div>
                        <p className="font-bold text-slate-700 mb-1">{typeof plan.plenary?.title === 'object' ? JSON.stringify(plan.plenary?.title) : plan.plenary?.title}</p>
@@ -743,16 +933,16 @@ https://www.smartpeindia.app/lesson-planner`;
                   {/* Footer */}
                   <div className="grid grid-cols-2 gap-8 pt-8 border-t border-slate-200 mt-8">
                      <div>
-                       <h5 className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2">Differentiation (SEN/High Ability)</h5>
+                       <h5 className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-2">Support for All Students</h5>
                        <p className="text-xs text-slate-600 leading-relaxed bg-slate-50 p-3 rounded-lg">{typeof plan.differentiation === 'object' ? JSON.stringify(plan.differentiation) : plan.differentiation}</p>
                      </div>
                      <div>
-                       <h5 className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2">Assessment Opportunities</h5>
+                       <h5 className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-2">Marking guide &amp; quick check</h5>
                        <p className="text-xs text-slate-600 leading-relaxed bg-slate-50 p-3 rounded-lg">{typeof plan.criticalThinking === 'object' ? JSON.stringify(plan.criticalThinking) : plan.criticalThinking}</p>
                      </div>
                   </div>
                   <div className="pt-4 border-t border-slate-100 text-center text-[10px] font-bold text-slate-400">
-                    Prepared with SmartPE India • smartpeindia.app/lesson-planner
+                    Prepared with SmartPE India • smartpeindia.app/cbse-pe-lesson-planner
                   </div>
                </div>
              </div>

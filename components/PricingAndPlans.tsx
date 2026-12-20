@@ -153,10 +153,16 @@ export const PricingAndPlans: React.FC<PricingAndPlansProps> = ({
         <p className="text-slate-200 font-medium text-sm sm:text-base leading-relaxed max-w-3xl mx-auto">
           Every PE educator gets free core access and every school can book a 1-Term Free Pilot with SmartPE India. Upgrade anytime for unlimited CBSE question papers, school logo headers, and official purchase order invoices.
         </p>
-        <DualActionButtons onNavigate={navigateSafe} className="justify-center pt-2" />
+        <DualActionButtons
+          onNavigate={navigateSafe}
+          primaryLabel="View School Plans"
+          primaryHref="#pricing-plans-toggle"
+          primaryTabId="subscription-plans"
+          className="justify-center pt-2 max-w-xl mx-auto"
+        />
 
         {/* Billing Toggle */}
-        <div className="pt-4 flex items-center justify-center space-x-4">
+        <div id="pricing-plans-toggle" className="pt-4 flex items-center justify-center space-x-4 scroll-mt-24">
           <span className={`text-xs font-black uppercase tracking-wider ${billingCycle === 'annual' ? 'text-[#D4A017]' : 'text-slate-300'}`}>
             Annual Billing (Save 60%)
           </span>

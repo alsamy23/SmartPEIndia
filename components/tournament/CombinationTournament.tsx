@@ -461,7 +461,7 @@ export const CombinationTournament: React.FC<CombinationTournamentProps> = ({
   const handleResetDefaultSchedule = () => {
     setMatchOverrides({});
     setEditingMatchCode(null);
-    toast.success('Schedule reset to default fixed slot order (team names preserved).');
+    toast.success('Schedule reset to default fixed match order (team names kept).');
   };
 
   const activeOverridesCount = Object.keys(matchOverrides).length;
@@ -1556,12 +1556,16 @@ CBSE-aligned PE Unit 1 format.${liveShareLine}`;
                   <input
                     id="comb-duration-input"
                     type="number"
+                    inputMode="numeric"
                     min={5}
                     max={120}
                     value={matchDurationMins}
                     onChange={(e) => setMatchDurationMins(Math.max(5, parseInt(e.target.value, 10) || 20))}
-                    className="w-full px-2.5 py-2 bg-white border border-slate-300 rounded-xl text-xs font-bold text-slate-900 outline-none focus:border-[#0D2B52]"
+                    className="w-full min-h-[48px] px-3 py-2 bg-white border-2 border-slate-300 rounded-xl text-base font-bold text-slate-900 outline-none focus:border-[#0D2B52]"
                   />
+                  {matchDurationMins > 120 && (
+                    <p className="text-xs font-bold text-rose-700">Match time looks too long. Please check.</p>
+                  )}
                 </div>
 
                 <div className="space-y-1">
@@ -1571,11 +1575,12 @@ CBSE-aligned PE Unit 1 format.${liveShareLine}`;
                   <input
                     id="comb-interval-input"
                     type="number"
+                    inputMode="numeric"
                     min={0}
                     max={60}
                     value={restGapMins}
                     onChange={(e) => setRestGapMins(Math.max(0, parseInt(e.target.value, 10) || 0))}
-                    className="w-full px-2.5 py-2 bg-white border border-slate-300 rounded-xl text-xs font-bold text-slate-900 outline-none focus:border-[#0D2B52]"
+                    className="w-full min-h-[48px] px-3 py-2 bg-white border-2 border-slate-300 rounded-xl text-base font-bold text-slate-900 outline-none focus:border-[#0D2B52]"
                   />
                 </div>
 
@@ -1672,12 +1677,16 @@ CBSE-aligned PE Unit 1 format.${liveShareLine}`;
                 <input
                   id="comb-team-count"
                   type="number"
+                  inputMode="numeric"
                   min={2}
                   max={64}
                   value={numTeams}
                   onChange={(e) => handleNumTeamsChange(parseInt(e.target.value, 10) || 2)}
-                  className="w-16 h-9 px-2 bg-white border border-slate-300 rounded-xl text-center font-black text-sm text-[#0D2B52] outline-none focus:border-[#0D2B52]"
+                  className="w-20 min-h-[48px] px-2 bg-white border-2 border-slate-300 rounded-xl text-center font-black text-base text-[#0D2B52] outline-none focus:border-[#0D2B52]"
                 />
+                {numTeams < 2 && (
+                  <p className="text-xs font-bold text-rose-700">Please add at least 2 teams.</p>
+                )}
               </div>
 
               <div className="flex items-center gap-1.5 flex-wrap">

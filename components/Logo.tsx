@@ -55,6 +55,20 @@ const Logo: React.FC<LogoProps> = ({
     xl: 'text-xs'
   };
 
+  const emblemPixels = {
+    sm: 32,
+    md: 40,
+    lg: 48,
+    xl: 64
+  };
+
+  const stackedPixels = {
+    sm: 96,
+    md: 128,
+    lg: 160,
+    xl: 192
+  };
+
   const hasCustomLogo = Boolean(customLogoUrl);
   const displayName = customSchoolName || 'SmartPE India';
 
@@ -68,6 +82,11 @@ const Logo: React.FC<LogoProps> = ({
         <img
           src={fullLogoImg}
           alt="SmartPE India Logo - Plan Smarter. Teach Better."
+          width={stackedPixels[size]}
+          height={stackedPixels[size]}
+          loading="eager"
+          decoding="sync"
+          fetchPriority="high"
           className="w-full h-full object-contain"
         />
       </div>
@@ -75,13 +94,18 @@ const Logo: React.FC<LogoProps> = ({
   }
 
   return (
-    <div className={`inline-flex items-center gap-2.5 select-none min-w-0 max-w-full overflow-hidden ${className}`}>
+    <div className={`inline-flex items-center gap-2.5 select-none min-w-0 max-w-full ${className}`}>
       <div
         className={`relative flex items-center justify-center flex-shrink-0 rounded-xl bg-white p-0.5 border-2 border-[#D4A017] shadow-[0_0_12px_rgba(212,160,23,0.28)] overflow-hidden ${emblemSizes[size]}`}
       >
         <img
           src={hasCustomLogo ? customLogoUrl! : emblemImg}
           alt={hasCustomLogo ? `${displayName} - SmartPE India Logo` : 'SmartPE India Logo - Plan Smarter. Teach Better.'}
+          width={emblemPixels[size]}
+          height={emblemPixels[size]}
+          loading="eager"
+          decoding="sync"
+          fetchPriority="high"
           className="w-full h-full object-contain rounded-lg"
         />
       </div>

@@ -298,16 +298,16 @@ export const PageEditorialGuide: React.FC<PageEditorialGuideProps> = ({
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-white/15">
           <a
-            href="/lesson-planner"
-            onClick={(e) => handleLinkClick(e, 'planner')}
+            href="/cbse-pe-lesson-planner"
+            onClick={(e) => handleLinkClick(e, 'cbse-pe-lesson-planner')}
             className="min-h-[44px] px-4 py-3 bg-white/10 hover:bg-white/20 text-white rounded-xl font-bold text-sm flex items-center justify-between transition-colors"
           >
             <span>Try Lesson Planner</span>
             <ArrowRight size={16} className="text-[#D4A017]" />
           </a>
           <a
-            href="/khelo-india"
-            onClick={(e) => handleLinkClick(e, 'khelo')}
+            href="/khelo-india-fitness-test-calculator"
+            onClick={(e) => handleLinkClick(e, 'khelo-india-fitness-test-calculator')}
             className="min-h-[44px] px-4 py-3 bg-white/10 hover:bg-white/20 text-white rounded-xl font-bold text-sm flex items-center justify-between transition-colors"
           >
             <span>Try Khelo India Calculator</span>

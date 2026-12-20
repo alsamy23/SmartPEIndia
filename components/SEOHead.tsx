@@ -64,7 +64,7 @@ export const SEOHead: React.FC<SEOHeadProps> = ({
   const pageTitlePart = customTitle || seoToolPage?.title || routeOverride.title;
   let fullTitle: string;
   if (!pageTitlePart) {
-    fullTitle = 'SmartPE India - Your Digital PE Department | PLAN SMARTER. TEACH BETTER.';
+    fullTitle = 'SmartPE India: CBSE PE Lesson Planner, Khelo India & Practical 30M Tools';
   } else if (pageTitlePart.includes('SmartPE India')) {
     fullTitle = pageTitlePart;
   } else {
@@ -168,30 +168,97 @@ export const SEOHead: React.FC<SEOHeadProps> = ({
         '@id': `${CANONICAL_ORIGIN}/#organization`,
         name: 'SmartPE India',
         slogan: 'PLAN SMARTER. TEACH BETTER.',
-        url: `${CANONICAL_ORIGIN}/`,
-        logo: {
-          '@type': 'ImageObject',
-          url: `${CANONICAL_ORIGIN}/logo.png`,
-          caption: 'SmartPE India Logo - Plan Smarter Teach Better'
-        },
+        url: CANONICAL_ORIGIN,
+        logo: `${CANONICAL_ORIGIN}/logo.png`,
+        image: `${CANONICAL_ORIGIN}/logo.png`,
         founder: {
-          '@type': 'Person',
-          name: 'L Samy',
-          jobTitle: 'PE Teacher, 15+ years, Founder and Physical Education Lead'
+          '@id': `${CANONICAL_ORIGIN}/#founder`
         },
         description:
-          'SmartPE India is Your Digital PE Department for CBSE schools in India. SmartPE India is a Physical Education platform for schools. Not a payment, recharge or wallet app.'
+          'SmartPE India is a Physical Education platform for CBSE schools, not a payment or wallet app. Free PE lesson planner, Khelo India calculator & practical tools.'
+      },
+      {
+        '@type': 'Person',
+        '@id': `${CANONICAL_ORIGIN}/#founder`,
+        name: 'L. Samy',
+        jobTitle: 'Founder & Physical Education Lead',
+        worksFor: {
+          '@id': `${CANONICAL_ORIGIN}/#organization`
+        },
+        hasCredential: [
+          { '@type': 'EducationalOccupationalCredential', name: 'B.P.E.S' },
+          { '@type': 'EducationalOccupationalCredential', name: 'M.P.Ed' },
+          { '@type': 'EducationalOccupationalCredential', name: 'M.Phil' },
+          { '@type': 'EducationalOccupationalCredential', name: 'PG Diploma in Yoga' }
+        ],
+        description:
+          'PE Teacher with 15+ years experience, holding B.P.E.S, M.P.Ed, M.Phil, and PG Diploma in Yoga.'
       },
       {
         '@type': 'WebSite',
         '@id': `${CANONICAL_ORIGIN}/#website`,
         url: `${CANONICAL_ORIGIN}/`,
         name: 'SmartPE India',
-        description: 'Your Digital PE Department — PLAN SMARTER. TEACH BETTER.',
+        description:
+          'SmartPE India is a Physical Education platform for CBSE schools, not a payment or wallet app.',
         publisher: {
           '@id': `${CANONICAL_ORIGIN}/#organization`
         }
       },
+      ...(normalizedSubPath === '/'
+        ? [
+            {
+              '@type': 'SoftwareApplication',
+              name: 'SmartPE India',
+              applicationCategory: 'EducationalApplication',
+              operatingSystem: 'Web, Android, iOS',
+              url: CANONICAL_ORIGIN,
+              image: `${CANONICAL_ORIGIN}/logo.png`,
+              description:
+                'SmartPE India is a Physical Education platform for CBSE schools, not a payment or wallet app. Free PE lesson planner, Khelo India calculator & practical tools.',
+              publisher: {
+                '@id': `${CANONICAL_ORIGIN}/#organization`
+              },
+              offers: [
+                {
+                  '@type': 'Offer',
+                  name: 'Founding Educator Pass',
+                  price: '0',
+                  priceCurrency: 'INR',
+                  description: '1-Year Complimentary Full Access for Indian PE Teachers'
+                },
+                {
+                  '@type': 'Offer',
+                  name: 'PE Teacher Pro (Annual)',
+                  price: '299',
+                  priceCurrency: 'INR',
+                  description: 'Annual individual pass for PE professionals and coaches'
+                },
+                {
+                  '@type': 'Offer',
+                  name: 'PE Teacher Pro (Monthly)',
+                  price: '49',
+                  priceCurrency: 'INR',
+                  description: 'Monthly individual pass for PE professionals and coaches'
+                },
+                {
+                  '@type': 'Offer',
+                  name: 'School / Institution Pass (Annual)',
+                  price: '1999',
+                  priceCurrency: 'INR',
+                  description: 'Annual whole-school PE department suite with unlimited teacher accounts'
+                },
+                {
+                  '@type': 'Offer',
+                  name: 'School / Institution Pass (Monthly)',
+                  price: '249',
+                  priceCurrency: 'INR',
+                  description: 'Monthly whole-school PE department suite with unlimited teacher accounts'
+                }
+              ]
+            }
+          ]
+        : []),
       ...(seoToolPage
         ? [
             {
@@ -247,7 +314,7 @@ export const SEOHead: React.FC<SEOHeadProps> = ({
       <title>{fullTitle}</title>
       <meta name="description" content={metaDescription} />
       <meta name="keywords" content={keywords} />
-      <meta name="author" content="L Samy, Founder and Physical Education Lead, SmartPE India" />
+      <meta name="author" content="L. Samy, Founder & Physical Education Lead, SmartPE India" />
       <meta name="robots" content={robotsSetting} />
       <meta name="googlebot" content={robotsSetting} />
 

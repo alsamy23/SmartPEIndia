@@ -9,7 +9,11 @@ import {
 } from '../../services/academyService';
 import { showToast } from '../../services/toast';
 
-export const TrainingGoalsView: React.FC = () => {
+interface TrainingGoalsViewProps {
+  onStartAssessment?: () => void;
+}
+
+export const TrainingGoalsView: React.FC<TrainingGoalsViewProps> = ({ onStartAssessment }) => {
   const [players, setPlayers] = useState<PlayerProfileData[]>(() => academyService.getPlayers());
   const [assessments, setAssessments] = useState<PlayerAssessmentRecord[]>(() => academyService.getAssessments());
 
@@ -133,9 +137,23 @@ export const TrainingGoalsView: React.FC = () => {
           <div className="col-span-full text-center py-12 bg-white border-2 border-[#0D2B52] rounded-2xl p-6">
             <Target size={36} className="mx-auto text-slate-300 mb-2" />
             {players.length === 0 ? (
-              <p className="text-sm font-black text-[#0D2B52]">
-                No training goals yet. Add an athlete and complete an assessment to set goals.
-              </p>
+              <div className="space-y-3">
+                <p className="text-sm font-black text-[#0D2B52]">
+                  No training goals yet. Add an athlete and complete an assessment to set goals.
+                </p>
+                <p className="text-xs sm:text-sm font-semibold text-slate-600">
+                  Start in 3 steps: 1. Add Athlete 2. Enter Scores 3. Track Goals Here
+                </p>
+                {onStartAssessment && (
+                  <button
+                    type="button"
+                    onClick={onStartAssessment}
+                    className="px-5 min-h-[44px] bg-[#0D2B52] hover:bg-[#13294B] text-white text-xs font-black uppercase tracking-wider rounded-xl shadow-sm cursor-pointer"
+                  >
+                    Start Assessment
+                  </button>
+                )}
+              </div>
             ) : (
               <>
                 <p className="text-sm font-black text-[#0D2B52]">No active goals match the filter.</p>

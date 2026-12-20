@@ -36,6 +36,7 @@ import {
   academyService, 
   PlayerProfileData, 
   PlayerAssessmentRecord,
+  SPORT_TEMPLATES,
   createPlayerFromAssessment 
 } from '../../services/academyService';
 import { 
@@ -44,6 +45,99 @@ import {
 } from '../../services/academicCoachingCloudService';
 import { auth } from '../../services/firebase';
 import { toast } from '../../services/toast';
+import { ToolUsabilityBar } from '../common/ToolUsabilityBar';
+
+function buildExampleAcademyReport(): {
+  player: PlayerProfileData;
+  assessment: PlayerAssessmentRecord;
+} {
+  const today = new Date().toISOString().split('T')[0];
+  const footballTemplate = SPORT_TEMPLATES.football;
+  const positionName = footballTemplate.positions[0]?.name || 'Midfielder';
+  const sampleSkills = footballTemplate.skills.slice(0, 6);
+  const sampleScores = [4, 4, 3, 4, 3, 4];
+  const skillRatings: Record<string, number> = {};
+  const skillObservations: Record<string, string> = {};
+  const skillTargets: Record<string, string> = {};
+
+  sampleSkills.forEach((skill, idx) => {
+    skillRatings[skill.id] = sampleScores[idx % sampleScores.length];
+    skillObservations[skill.id] =
+      idx < 2 ? 'Consistent control during drills.' : 'Keep head up and follow through.';
+    skillTargets[skill.id] = idx < 2 ? 'Keep steady in small games.' : 'Practice 10 minutes each session.';
+  });
+
+  const player: PlayerProfileData = {
+    id: 'example_player_only',
+    name: 'Sample Player 1 (Example)',
+    dob: '',
+    age: 12,
+    gender: 'Male',
+    sport: 'football',
+    position: positionName,
+    gradeOrClass: 'Class 7',
+    ageCategory: 'U-12',
+    batchOrTeam: 'Sample Batch (U-12)',
+    coachName: 'Sample Coach',
+    joiningDate: today,
+    parentName: 'Sample Parent',
+    parentContact: '',
+    dominantSide: 'Right Foot',
+    previousExperience: 'School team practice',
+    playerGoals: 'Improve passing accuracy and stamina',
+    selectedSkillIds: sampleSkills.map((s) => s.id),
+    skillPlanPreset: 'core',
+    createdAt: new Date().toISOString(),
+    active: true
+  };
+
+  const assessment: PlayerAssessmentRecord = {
+    id: 'example_assessment_only',
+    playerId: player.id,
+    playerName: player.name,
+    sport: 'football',
+    position: positionName,
+    ageCategory: 'U-12',
+    gradeOrClass: 'Class 7',
+    ageAtAssessment: 12,
+    assessmentType: 'Baseline Assessment',
+    assessmentDate: today,
+    coachName: 'Sample Coach',
+    skillRatings,
+    skillObservations,
+    skillTargets,
+    includedPositionSkills: [],
+    assessedSkillIds: sampleSkills.map((s) => s.id),
+    domainScores: {
+      technical: 76,
+      tactical: 72,
+      physical: 78,
+      gameBehaviour: 84
+    },
+    overallScore: 78,
+    developmentLevel: 'Proficient',
+    strengths: sampleSkills.slice(0, 2).map((s) => s.name),
+    developmentPriorities: sampleSkills.slice(2, 4).map((s) => s.name),
+    coachObservation: 'Good effort in practice drills and clear communication with teammates.',
+    coachRecommendation: 'Practice 10 minutes of weak-foot passing and light stretching three times a week.',
+    nextGoals: [
+      {
+        id: 'example_goal_1',
+        playerId: player.id,
+        goal: 'Complete 8 out of 10 short passes cleanly with both feet.',
+        skill: sampleSkills[0]?.name || 'Passing',
+        target: '8 / 10 accurate passes',
+        startDate: today,
+        reviewDate: today,
+        status: 'In Progress'
+      }
+    ],
+    nextAssessmentDate: today,
+    createdAt: new Date().toISOString()
+  };
+
+  return { player, assessment };
+}
 
 interface CoachingAcademyHubProps {
   onSwitchToSchoolPe?: () => void;
@@ -97,7 +191,7 @@ export const CoachingAcademyHub: React.FC<CoachingAcademyHubProps> = ({
       }
     } catch (err) {
       console.warn('Sync cloud error:', err);
-      if (notify) toast.error('Cloud synchronization error.');
+      if (notify) toast.error('Could not sync My school records right now. Please check your internet.');
     } finally {
       setSyncing(false);
     }
@@ -111,11 +205,21 @@ export const CoachingAcademyHub: React.FC<CoachingAcademyHubProps> = ({
     handleSyncCloud(false);
   }, [isDatabaseModalOpen]);
 
-  // Active Parent Report Modal state
+  // Active Parent Report Modal state (isExample is strictly in-memory and never saved)
   const [reportData, setReportData] = useState<{
     player: PlayerProfileData;
     assessment: PlayerAssessmentRecord;
+    isExample?: boolean;
   } | null>(null);
+
+  const handleToggleExample = () => {
+    if (reportData?.isExample) {
+      setReportData(null);
+      return;
+    }
+    const sample = buildExampleAcademyReport();
+    setReportData({ ...sample, isExample: true });
+  };
 
   // Link-Sharing & URL Hash Resolver: automatically opens shared merit reports
   useEffect(() => {
@@ -178,6 +282,26 @@ export const CoachingAcademyHub: React.FC<CoachingAcademyHubProps> = ({
 
   return (
     <div className="space-y-6 pb-10">
+      <ToolUsabilityBar
+        steps={['Add player', 'Check fitness & skills', 'Print or share report']}
+        currentStep={
+          reportData
+            ? 3
+            : activeTab === 'assessments' || activeTab === 'skill-progress' || activeTab === 'training-plans'
+            ? 2
+            : activeTab === 'reports'
+            ? 3
+            : 1
+        }
+        onStepClick={(step) => {
+          if (step === 1) setActiveTab('players');
+          else if (step === 2) setActiveTab('assessments');
+          else setActiveTab('reports');
+        }}
+        isExample={Boolean(reportData?.isExample)}
+        onToggleExample={handleToggleExample}
+      />
+
       {/* Clean Workspace Action Toolbar aligned with School PE styling */}
       <div className="bg-white border-2 border-[#0D2B52] rounded-2xl p-3.5 sm:p-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 shadow-sm">
         <div className="flex items-center gap-3 min-w-0">
@@ -193,7 +317,7 @@ export const CoachingAcademyHub: React.FC<CoachingAcademyHubProps> = ({
               <span className="break-words">{coachDisplayName}</span>
             </div>
             <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">
-              12 Sports Frameworks &middot; Skill Progress &middot; Parent Merit Reports
+              12 Sports &middot; Fitness level &amp; Skill Progress &middot; Parent Reports
             </p>
           </div>
         </div>
@@ -203,7 +327,7 @@ export const CoachingAcademyHub: React.FC<CoachingAcademyHubProps> = ({
             type="button"
             onClick={() => handleSyncCloud(true)}
             disabled={syncing}
-            title="Sync players and assessments from Firebase Cloud"
+            title="Sync My school records"
             className="min-h-[44px] px-3.5 py-2 bg-slate-50 hover:bg-slate-100 text-[#0D2B52] border border-slate-200 hover:border-slate-300 rounded-xl text-xs font-bold transition flex items-center gap-1.5 disabled:opacity-50 cursor-pointer whitespace-nowrap"
           >
             <RefreshCw size={14} className={syncing ? 'animate-spin' : ''} />
@@ -213,7 +337,7 @@ export const CoachingAcademyHub: React.FC<CoachingAcademyHubProps> = ({
           <button
             type="button"
             onClick={() => setIsManagementExcelModalOpen(true)}
-            title="Download Management Excel Report (.xlsx) for entire athlete cohort"
+            title="Download Management Excel Report (.xlsx) for your players"
             className="min-h-[44px] px-3.5 py-2 bg-white hover:bg-slate-50 text-[#0D2B52] border border-slate-200 hover:border-slate-300 rounded-xl text-xs font-extrabold transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
           >
             <FileSpreadsheet size={15} className="text-emerald-700" />
@@ -223,6 +347,7 @@ export const CoachingAcademyHub: React.FC<CoachingAcademyHubProps> = ({
           <button
             type="button"
             onClick={() => setIsDatabaseModalOpen(true)}
+            title="Open My school records and academy settings"
             className="min-h-[44px] px-4 py-2 bg-[#D4A017] hover:bg-[#BE8E14] text-[#0D2B52] border border-[#D4A017] font-extrabold rounded-xl text-xs transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
           >
             <Database size={15} />
@@ -302,7 +427,7 @@ export const CoachingAcademyHub: React.FC<CoachingAcademyHubProps> = ({
         )}
 
         {activeTab === 'training-plans' && (
-          <TrainingGoalsView />
+          <TrainingGoalsView onStartAssessment={() => setActiveTab('assessments')} />
         )}
 
         {activeTab === 'skill-progress' && (
@@ -322,6 +447,7 @@ export const CoachingAcademyHub: React.FC<CoachingAcademyHubProps> = ({
         <ParentReportModal
           player={reportData.player}
           assessment={reportData.assessment}
+          isExample={reportData.isExample}
           onClose={() => setReportData(null)}
         />
       )}

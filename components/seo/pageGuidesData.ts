@@ -46,14 +46,14 @@ const SAMPLE_DOC_FOOTER = `
     SmartPE India - PLAN SMARTER. TEACH BETTER. | Your Digital PE Department
   </p>
   <p style="font-size:11px;color:#475569;">
-    SmartPE India is a Physical Education platform for schools. Not a payment, recharge or wallet app. | https://www.smartpeindia.app/
+    SmartPE India is a Physical Education platform for schools. Not a payment, recharge or wallet app. | https://smartpeindia.app/
   </p>
 `;
 
 export const PAGE_EDITORIAL_GUIDES: Record<string, PageEditorialGuideData> = {
   planner: {
     key: 'planner',
-    path: '/lesson-planner',
+    path: '/cbse-pe-lesson-planner',
     h1: 'CBSE PE Lesson Planner - Make Plan in 60 Seconds',
     subtitle:
       'Built for PE Teachers, HODs, and Principals of CBSE schools in India to replace manual registers with structured 40-minute ground-ready lesson plans.',
@@ -156,7 +156,7 @@ export const PAGE_EDITORIAL_GUIDES: Record<string, PageEditorialGuideData> = {
     internalLinks: [
       {
         tabId: 'khelo',
-        href: '/khelo-india',
+        href: '/khelo-india-fitness-test-calculator',
         label: 'Khelo India Calculator',
         summary: 'Compute BMI, 50m dash, and 600m run percentiles in one click.'
       },
@@ -177,7 +177,7 @@ export const PAGE_EDITORIAL_GUIDES: Record<string, PageEditorialGuideData> = {
 
   khelo: {
     key: 'khelo',
-    path: '/khelo-india',
+    path: '/khelo-india-fitness-test-calculator',
     h1: 'Khelo India Fitness Calculator - BMI, 50m, 600m',
     subtitle:
       'Instant SAI-aligned Khelo India battery calculator for Indian CBSE schools — verify Age 5–8 and Age 9–18 percentiles, fitness levels, and student report summaries in one click.',
@@ -281,13 +281,13 @@ export const PAGE_EDITORIAL_GUIDES: Record<string, PageEditorialGuideData> = {
     internalLinks: [
       {
         tabId: 'cbse-practical',
-        href: '/cbse-practical',
+        href: '/cbse-class-12-pe-practical',
         label: 'Class 11-12 Practical 30 Marks',
         summary: 'Use recorded SAI fitness scores directly in CBSE Class 12 practical marksheets.'
       },
       {
         tabId: 'planner',
-        href: '/lesson-planner',
+        href: '/cbse-pe-lesson-planner',
         label: 'CBSE PE Lesson Planner',
         summary: 'Build corrective speed, flexibility, and endurance lesson plans in 60 seconds.'
       },
@@ -302,7 +302,7 @@ export const PAGE_EDITORIAL_GUIDES: Record<string, PageEditorialGuideData> = {
 
   'cbse-practical': {
     key: 'cbse-practical',
-    path: '/cbse-practical',
+    path: '/cbse-class-12-pe-practical',
     h1: 'Class 11-12 PE Practical 30 Marks - Full Format + Award Sheet',
     subtitle:
       'Complete CBSE Subject Code 048 Practical Exam workspace for Senior Secondary PE teachers — auto-calculate Physical Fitness (6M), Proficiency in Games (7M), Yogic Practices (7M), Record File (5M), and Viva (5M).',
@@ -406,7 +406,7 @@ export const PAGE_EDITORIAL_GUIDES: Record<string, PageEditorialGuideData> = {
     internalLinks: [
       {
         tabId: 'khelo',
-        href: '/khelo-india',
+        href: '/khelo-india-fitness-test-calculator',
         label: 'Khelo India Calculator',
         summary: 'Compute the 6-mark SAI Physical Fitness battery component quickly.'
       },
@@ -528,13 +528,13 @@ export const PAGE_EDITORIAL_GUIDES: Record<string, PageEditorialGuideData> = {
     internalLinks: [
       {
         tabId: 'planner',
-        href: '/lesson-planner',
+        href: '/cbse-pe-lesson-planner',
         label: 'CBSE PE Lesson Planner',
         summary: 'Generate Strand 1 & Strand 2 daily lesson plans in 60 seconds.'
       },
       {
         tabId: 'cbse-practical',
-        href: '/cbse-practical',
+        href: '/cbse-class-12-pe-practical',
         label: 'Class 11-12 Practical 30 Marks',
         summary: 'Download formatted 30-mark CBSE Code 048 award sheets.'
       },
@@ -665,7 +665,7 @@ export const PAGE_EDITORIAL_GUIDES: Record<string, PageEditorialGuideData> = {
       },
       {
         tabId: 'planner',
-        href: '/lesson-planner',
+        href: '/cbse-pe-lesson-planner',
         label: 'CBSE PE Lesson Planner',
         summary: 'Equip every PE teacher with 60-second lesson plan creation.'
       }
@@ -776,13 +776,13 @@ export const PAGE_EDITORIAL_GUIDES: Record<string, PageEditorialGuideData> = {
     internalLinks: [
       {
         tabId: 'planner',
-        href: '/lesson-planner',
+        href: '/cbse-pe-lesson-planner',
         label: 'CBSE PE Lesson Planner',
         summary: 'Try generating 1 free 60-second CBSE PE lesson plan immediately.'
       },
       {
         tabId: 'khelo',
-        href: '/khelo-india',
+        href: '/khelo-india-fitness-test-calculator',
         label: 'Khelo India Calculator',
         summary: 'Test BMI, 50m dash, and 600m run percentile scoring for free.'
       },
@@ -810,7 +810,7 @@ export const PAGE_EDITORIAL_GUIDES: Record<string, PageEditorialGuideData> = {
     solutionTitle: 'How SmartPE India Gives Schools Direct Educator-to-Educator Support',
     solutionParagraphs: [
       'At SmartPE India, support goes directly to practicing educators and our founding team led by L Samy (PE Teacher, 15+ years, Founder and Physical Education Lead). Whether you need a 15-minute live walkthrough for your school Principal, a custom pilot setup link, or quick help troubleshooting a school account, you can reach us immediately via WhatsApp or the direct form below.',
-      'Most school onboarding requests and technical questions are answered within 12 working hours so your PE department never loses valuable ground coaching time during busy examination or annual sports weeks.',
+      'Most school onboarding requests and technical questions are answered within 12–24 working hours (and privacy/DPA requests within 72 hours) so your PE department never loses valuable ground coaching time during busy examination or annual sports weeks.',
       'We also help partner schools format initial Excel or CSV student rosters, configure their school crest logo on Student Health Cards, align annual HPE Strand 1–4 calendars, and invite multiple PE teachers under secure school-isolated login access—all included cleanly as part of your Free 1-Term CBSE School Pilot.',
       'Because SmartPE India is built solely as Your Digital PE Department for Indian schools (never a wallet or recharge product), every onboarding call focuses strictly on curriculum readiness, faster Khelo India testing, and inspection-ready documentation.',
       'From helping multi-campus CBSE chains configure standardized term templates to walking individual teachers through Class 11–12 Viva rubrics and mobile track entry on WhatsApp, our team makes digital transition calm, practical, and zero-pressure before your school commits to any annual pass.'
@@ -852,7 +852,7 @@ export const PAGE_EDITORIAL_GUIDES: Record<string, PageEditorialGuideData> = {
       { label: 'Direct WhatsApp Helpdesk', value: 'Click "WhatsApp Us" anytime for immediate educator chat' },
       { label: 'Official Support Email', value: 'support@smartpeindia.app & admin@smartpeindia.app' },
       { label: 'Founder & Lead Educator', value: 'L Samy, PE Teacher (15+ years), Founder & Physical Education Lead' },
-      { label: 'Typical Response Window', value: 'Within 12 working hours (Priority for School Pilots)' },
+      { label: 'Typical Response Window', value: 'Within 12–24 working hours (privacy & DPA requests within 72 hours)' },
       { label: 'Items Needed for School Setup', value: 'School Name, Logo Image (Optional), & PE Teacher Emails' }
     ],
     sampleDownloadFilename: 'SmartPE_India_School_Onboarding_Checklist.html',
@@ -882,7 +882,7 @@ export const PAGE_EDITORIAL_GUIDES: Record<string, PageEditorialGuideData> = {
       {
         question: 'How fast do you respond to school pilot requests?',
         answer:
-          'School onboarding and teacher support requests are typically answered within 12 working hours.'
+          'School onboarding and teacher support requests are typically answered within 12–24 working hours, while privacy, DPA, and data-deletion requests are answered within 72 hours.'
       },
       {
         question: 'Can SmartPE India help import our existing student list from Excel?',
@@ -898,13 +898,13 @@ export const PAGE_EDITORIAL_GUIDES: Record<string, PageEditorialGuideData> = {
     internalLinks: [
       {
         tabId: 'planner',
-        href: '/lesson-planner',
+        href: '/cbse-pe-lesson-planner',
         label: 'CBSE PE Lesson Planner',
         summary: 'Build your first structured CBSE PE lesson plan in 60 seconds.'
       },
       {
         tabId: 'khelo',
-        href: '/khelo-india',
+        href: '/khelo-india-fitness-test-calculator',
         label: 'Khelo India Calculator',
         summary: 'Compute BMI, 50m dash, and 600m run percentiles instantly.'
       },
@@ -1008,8 +1008,8 @@ export const PAGE_EDITORIAL_GUIDES: Record<string, PageEditorialGuideData> = {
       }
     ],
     internalLinks: [
-      { tabId: 'planner', href: '/lesson-planner', label: 'CBSE PE Lesson Planner', summary: 'Create daily CBSE plans in 60 seconds.' },
-      { tabId: 'cbse-practical', href: '/cbse-practical', label: 'Class 11-12 Practical 30 Marks', summary: 'Score Code 048 practicals and download Award Sheets.' },
+      { tabId: 'planner', href: '/cbse-pe-lesson-planner', label: 'CBSE PE Lesson Planner', summary: 'Create daily CBSE plans in 60 seconds.' },
+      { tabId: 'cbse-practical', href: '/cbse-class-12-pe-practical', label: 'Class 11-12 Practical 30 Marks', summary: 'Score Code 048 practicals and download Award Sheets.' },
       { tabId: 'compliance', href: '/compliance', label: 'HPE + SEWA Guide', summary: 'Explore Strands 1 to 4 & Health Card rules.' }
     ]
   },
@@ -1107,8 +1107,8 @@ export const PAGE_EDITORIAL_GUIDES: Record<string, PageEditorialGuideData> = {
       }
     ],
     internalLinks: [
-      { tabId: 'khelo', href: '/khelo-india', label: 'Open Khelo India Calculator', summary: 'Calculate student percentiles live in 1 click.' },
-      { tabId: 'planner', href: '/lesson-planner', label: 'CBSE PE Lesson Planner', summary: 'Create targeted fitness conditioning lessons.' },
+      { tabId: 'khelo', href: '/khelo-india-fitness-test-calculator', label: 'Open Khelo India Calculator', summary: 'Calculate student percentiles live in 1 click.' },
+      { tabId: 'planner', href: '/cbse-pe-lesson-planner', label: 'CBSE PE Lesson Planner', summary: 'Create targeted fitness conditioning lessons.' },
       { tabId: 'principal-dashboard', href: '/principal-dashboard', label: 'Principal Dashboard', summary: 'Review grade-wide fitness completion.' }
     ]
   },
@@ -1207,8 +1207,8 @@ export const PAGE_EDITORIAL_GUIDES: Record<string, PageEditorialGuideData> = {
       }
     ],
     internalLinks: [
-      { tabId: 'planner', href: '/lesson-planner', label: 'Open Live Lesson Planner', summary: 'Create your custom CBSE plan right now.' },
-      { tabId: 'khelo', href: '/khelo-india', label: 'Khelo India Calculator', summary: 'Check student battery fitness scores.' },
+      { tabId: 'planner', href: '/cbse-pe-lesson-planner', label: 'Open Live Lesson Planner', summary: 'Create your custom CBSE plan right now.' },
+      { tabId: 'khelo', href: '/khelo-india-fitness-test-calculator', label: 'Khelo India Calculator', summary: 'Check student battery fitness scores.' },
       { tabId: 'subscription-plans', href: '/pricing', label: 'See School Pilot Plans', summary: 'Try SmartPE India free for 1 full term.' }
     ]
   },
@@ -1273,8 +1273,8 @@ export const PAGE_EDITORIAL_GUIDES: Record<string, PageEditorialGuideData> = {
       { question: 'Can PE teachers start testing assessment tools for free right away?', answer: 'Yes. Use the Khelo India Calculator, Class 11–12 Practical scorer, and CBSE PE Lesson Planner free anytime with zero upfront payment.' }
     ],
     internalLinks: [
-      { tabId: 'cbse-practical', href: '/cbse-practical', label: 'Class 11-12 Practical 30M', summary: 'Open the full 30-mark CBSE practical scorer.' },
-      { tabId: 'khelo', href: '/khelo-india', label: 'Khelo India Calculator', summary: 'Evaluate BMI, 50m, and 600m fitness scores.' },
+      { tabId: 'cbse-practical', href: '/cbse-class-12-pe-practical', label: 'Class 11-12 Practical 30M', summary: 'Open the full 30-mark CBSE practical scorer.' },
+      { tabId: 'khelo', href: '/khelo-india-fitness-test-calculator', label: 'Khelo India Calculator', summary: 'Evaluate BMI, 50m, and 600m fitness scores.' },
       { tabId: 'principal-dashboard', href: '/principal-dashboard', label: 'Principal Dashboard', summary: 'View whole-school assessment coverage.' }
     ]
   }

@@ -86,7 +86,13 @@ export const KheloIndiaFitnessPage: React.FC<KheloIndiaFitnessPageProps> = ({
           {guide.subtitle}
         </p>
 
-        <DualActionButtons onNavigate={onNavigate} className="pt-1" />
+        <DualActionButtons
+          onNavigate={onNavigate}
+          primaryLabel="Calculate Fitness Percentiles"
+          primaryHref="/khelo-india-fitness-test-calculator"
+          primaryTabId="khelo-india-fitness-test-calculator"
+          className="pt-1"
+        />
       </header>
 
       {/* Battery Protocols */}

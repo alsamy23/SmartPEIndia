@@ -33,15 +33,26 @@ import { motion, AnimatePresence } from 'motion/react';
 import { fitnessService, Student, School, SchoolMember } from '../services/fitnessService.ts';
 import { PracticalAssessment } from '../types.ts';
 import { auth } from '../services/firebase.ts';
+import { onAuthStateChanged } from 'firebase/auth';
 import { toast } from '../services/toast.ts';
 import { PracticalVivaAssistantModal } from './practical/PracticalVivaAssistantModal.tsx';
+import { RecordFileWhatToWrite } from './practical/RecordFileWhatToWrite.tsx';
 import { generateCbsePracticalAwardSheetPdf } from './practical/CbseAwardSheetPdf.ts';
-import { downloadCsvFile } from '../utils/safeBrowser.ts';
+import { downloadCsvFile, safeOpenExternal } from '../utils/safeBrowser.ts';
 import { PageEditorialGuide } from './seo/PageEditorialGuide.tsx';
 import { PAGE_EDITORIAL_GUIDES } from './seo/pageGuidesData.ts';
 import { DualActionButtons } from './SiteNavigation.tsx';
+import {
+  StudentPrivacyNotice,
+  ToolEmptyState,
+  ToolFinalActionsBar,
+  ToolUsabilityBar,
+  clearToolDraft,
+  loadToolDraft,
+  saveToolDraft
+} from './common/ToolUsabilityBar.tsx';
 
-const CBSE_GAMES_LIST = [
+export const CBSE_GAMES_LIST = [
   'Basketball',
   'Football',
   'Volleyball',
@@ -56,7 +67,7 @@ const CBSE_GAMES_LIST = [
   'Yoga & Gymnastics'
 ];
 
-const CBSE_YOGA_ASANAS = [
+export const CBSE_YOGA_ASANAS = [
   { name: 'Bhujangasana (Cobra Pose)', category: 'Diabetes / Asthma' },
   { name: 'Paschimottanasana (Seated Forward Bend)', category: 'Diabetes / Obesity' },
   { name: 'Trikonasana (Triangle Pose)', category: 'Obesity / Posture' },
@@ -104,26 +115,148 @@ export const isGradeMatching = (studentGrade: string | number | undefined, targe
   return normS === normT;
 };
 
+const EXAMPLE_PRACTICAL_STUDENTS: Student[] = [
+  { id: 'example_std_1', rollNumber: '1201', name: 'Sample Student 1 (Example)', grade: '12', section: 'A', gender: 'Male', age: 17, schoolId: 'example_only', teacherId: 'example_only', attendance: 96, performance: 'Excellent' },
+  { id: 'example_std_2', rollNumber: '1202', name: 'Sample Student 2 (Example)', grade: '12', section: 'A', gender: 'Female', age: 17, schoolId: 'example_only', teacherId: 'example_only', attendance: 94, performance: 'Good' },
+  { id: 'example_std_3', rollNumber: '1203', name: 'Sample Student 3 (Example)', grade: '12', section: 'A', gender: 'Male', age: 18, schoolId: 'example_only', teacherId: 'example_only', attendance: 91, performance: 'Good' },
+  { id: 'example_std_4', rollNumber: '1204', name: 'Sample Student 4 (Example)', grade: '12', section: 'A', gender: 'Female', age: 17, schoolId: 'example_only', teacherId: 'example_only', attendance: 89, performance: 'Average' }
+];
+
+const buildExamplePracticalAssessments = (
+  academicYear: string,
+  examType: PracticalAssessment['examType']
+): Record<string, PracticalAssessment> => {
+  const today = new Date().toISOString().split('T')[0];
+  return {
+    example_std_1: {
+      id: 'example_prac_1',
+      studentId: 'example_std_1',
+      studentName: 'Sample Student 1 (Example)',
+      rollNumber: '1201',
+      grade: '12',
+      section: 'A',
+      gender: 'Male',
+      academicYear,
+      examType,
+      schoolId: 'example_only',
+      teacherId: 'example_only',
+      date: today,
+      fitnessTestScore: 6,
+      yogicPracticesScore: 7,
+      gameProficiencyScore: 7,
+      gameSelected: 'Basketball',
+      yogaAsanasSelected: ['Bhujangasana (Cobra Pose)', 'Trikonasana (Triangle Pose)'],
+      recordFileScore: 5,
+      vivaVoceScore: 5,
+      totalMarks: 30,
+      status: 'completed'
+    },
+    example_std_2: {
+      id: 'example_prac_2',
+      studentId: 'example_std_2',
+      studentName: 'Sample Student 2 (Example)',
+      rollNumber: '1202',
+      grade: '12',
+      section: 'A',
+      gender: 'Female',
+      academicYear,
+      examType,
+      schoolId: 'example_only',
+      teacherId: 'example_only',
+      date: today,
+      fitnessTestScore: 5,
+      yogicPracticesScore: 6,
+      gameProficiencyScore: 6,
+      gameSelected: 'Badminton',
+      yogaAsanasSelected: ['Vajrasana (Diamond Pose)', 'Tadasana (Mountain Pose)'],
+      recordFileScore: 5,
+      vivaVoceScore: 4,
+      totalMarks: 26,
+      status: 'completed'
+    },
+    example_std_3: {
+      id: 'example_prac_3',
+      studentId: 'example_std_3',
+      studentName: 'Sample Student 3 (Example)',
+      rollNumber: '1203',
+      grade: '12',
+      section: 'A',
+      gender: 'Male',
+      academicYear,
+      examType,
+      schoolId: 'example_only',
+      teacherId: 'example_only',
+      date: today,
+      fitnessTestScore: 5,
+      yogicPracticesScore: 5,
+      gameProficiencyScore: 6,
+      gameSelected: 'Football',
+      yogaAsanasSelected: ['Bhujangasana (Cobra Pose)', 'Shavasana (Corpse Pose)'],
+      recordFileScore: 4,
+      vivaVoceScore: 4,
+      totalMarks: 24,
+      status: 'completed'
+    }
+  };
+};
+
+interface PracticalDraftData {
+  selectedGrade?: string;
+  selectedSection?: string;
+  academicYear?: string;
+  internalExaminer?: string;
+  externalExaminer?: string;
+  centerCode?: string;
+  unsavedMarks?: Record<string, PracticalAssessment>;
+}
+
+const SCORE_FIELD_LIMITS: Record<string, { max: number; label: string }> = {
+  fitnessTestScore: { max: 6, label: 'Fitness' },
+  yogicPracticesScore: { max: 7, label: 'Yoga' },
+  gameProficiencyScore: { max: 7, label: 'Game / Sport' },
+  recordFileScore: { max: 5, label: 'Record File' },
+  vivaVoceScore: { max: 5, label: 'Viva' }
+};
+
 interface PracticalAssessmentHubProps {
   onNavigate?: (tab: any) => void;
   hideEditorialGuide?: boolean;
+  mode?: 'practical' | 'record-file';
 }
 
-export const PracticalAssessmentHub: React.FC<PracticalAssessmentHubProps> = ({ onNavigate, hideEditorialGuide = false }) => {
+export const PracticalAssessmentHub: React.FC<PracticalAssessmentHubProps> = ({
+  onNavigate,
+  hideEditorialGuide = false,
+  mode = 'practical'
+}) => {
+  const isRecordFileMode = mode === 'record-file';
+  const draftKey = isRecordFileMode ? 'cbse_record_file' : 'cbse_practical';
+  const initialDraft = useMemo(() => loadToolDraft<PracticalDraftData>(draftKey), [draftKey]);
+
   const [students, setStudents] = useState<Student[]>([]);
-  const [assessments, setAssessments] = useState<Record<string, PracticalAssessment>>({});
+  const [assessments, setAssessments] = useState<Record<string, PracticalAssessment>>(
+    () => initialDraft?.unsavedMarks || {}
+  );
+  const [unsavedMarks, setUnsavedMarks] = useState<Record<string, PracticalAssessment>>(
+    () => initialDraft?.unsavedMarks || {}
+  );
   const [school, setSchool] = useState<School | null>(null);
   const [userProfile, setUserProfile] = useState<SchoolMember | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [saving, setSaving] = useState<boolean>(false);
   const [isSaved, setIsSaved] = useState<boolean>(false);
-  const [seedingGrade12, setSeedingGrade12] = useState<boolean>(false);
+  const [isExample, setIsExample] = useState<boolean>(false);
+  const [exampleAssessments, setExampleAssessments] = useState<Record<string, PracticalAssessment>>({});
+  const [fieldWarning, setFieldWarning] = useState<string | null>(null);
+  const [draftSaved, setDraftSaved] = useState<boolean>(() =>
+    Boolean(initialDraft && Object.keys(initialDraft.unsavedMarks || {}).length > 0)
+  );
 
   // Filters & State
-  const [selectedGrade, setSelectedGrade] = useState<string>('12');
-  const [selectedSection, setSelectedSection] = useState<string>('ALL');
+  const [selectedGrade, setSelectedGrade] = useState<string>(initialDraft?.selectedGrade || '12');
+  const [selectedSection, setSelectedSection] = useState<string>(initialDraft?.selectedSection || 'ALL');
   const [selectedExamType, setSelectedExamType] = useState<'CBSE Board Practical Final' | 'Pre-Board Practical' | 'Term 1 Internal Practical' | 'Term 2 Internal Practical' | 'Mid-Term Evaluation'>('CBSE Board Practical Final');
-  const [academicYear, setAcademicYear] = useState<string>('2025-2026');
+  const [academicYear, setAcademicYear] = useState<string>(initialDraft?.academicYear || '2025-2026');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [viewMode, setViewMode] = useState<'table' | 'cards'>('table');
   const [activeStudentId, setActiveStudentId] = useState<string | null>(null);
@@ -131,9 +264,19 @@ export const PracticalAssessmentHub: React.FC<PracticalAssessmentHubProps> = ({ 
   const [vivaStudentTarget, setVivaStudentTarget] = useState<Student | null>(null);
 
   // Examiner Metadata for PDF
-  const [internalExaminer, setInternalExaminer] = useState<string>('');
-  const [externalExaminer, setExternalExaminer] = useState<string>('');
-  const [centerCode, setCenterCode] = useState<string>('');
+  const [internalExaminer, setInternalExaminer] = useState<string>(initialDraft?.internalExaminer || '');
+  const [externalExaminer, setExternalExaminer] = useState<string>(initialDraft?.externalExaminer || '');
+  const [centerCode, setCenterCode] = useState<string>(initialDraft?.centerCode || '');
+  const [showExtraPracticals, setShowExtraPracticals] = useState<boolean>(false);
+  const [recordFileTab, setRecordFileTab] = useState<'write' | 'marks'>('write');
+  const [currentUserUid, setCurrentUserUid] = useState<string | null>(() => auth.currentUser?.uid || null);
+
+  useEffect(() => {
+    const unsub = onAuthStateChanged(auth, (user) => {
+      setCurrentUserUid(user?.uid || null);
+    });
+    return () => unsub();
+  }, []);
 
   // Initial load and real-time subscriptions
   useEffect(() => {
@@ -177,7 +320,10 @@ export const PracticalAssessmentHub: React.FC<PracticalAssessmentHubProps> = ({ 
           list.forEach(a => {
             map[a.studentId] = a;
           });
-          setAssessments(map);
+          setAssessments(prev => {
+            const draft = loadToolDraft<PracticalDraftData>(draftKey);
+            return { ...map, ...prev, ...(draft?.unsavedMarks || {}) };
+          });
         });
       } catch (err) {
         console.error("Failed to load practical assessments:", err);
@@ -193,43 +339,64 @@ export const PracticalAssessmentHub: React.FC<PracticalAssessmentHubProps> = ({ 
     };
   }, [auth.currentUser?.uid]);
 
-  // Seed sample Grade 12 students if empty
-  const handleSeedGrade12 = async () => {
-    setSeedingGrade12(true);
-    try {
-      const authenticatedUid = auth.currentUser?.uid || null;
-      const currentTeacherId = authenticatedUid || 'guest_teacher';
-      const schoolMember = authenticatedUid ? await fitnessService.getSchoolMember(authenticatedUid) : null;
-      const schoolId = schoolMember?.schoolId || (authenticatedUid ? `personal_${authenticatedUid}` : 'personal_guest');
+  // Auto-save unsaved edits to session draft (never saves example preview)
+  useEffect(() => {
+    if (isExample) return;
+    const hasEdits =
+      Object.keys(unsavedMarks).length > 0 ||
+      Boolean(externalExaminer.trim()) ||
+      Boolean(centerCode.trim());
+    if (hasEdits) {
+      const ok = saveToolDraft<PracticalDraftData>(draftKey, {
+        selectedGrade,
+        selectedSection,
+        academicYear,
+        internalExaminer,
+        externalExaminer,
+        centerCode,
+        unsavedMarks
+      });
+      setDraftSaved(ok);
+    }
+  }, [
+    draftKey,
+    isExample,
+    selectedGrade,
+    selectedSection,
+    academicYear,
+    internalExaminer,
+    externalExaminer,
+    centerCode,
+    unsavedMarks
+  ]);
 
-      const sampleGrade12: Student[] = [
-        { id: `std_1201_${Date.now()}`, rollNumber: '1201', name: 'Aarav Sharma', grade: '12', section: 'A', gender: 'Male', age: 17, schoolId, teacherId: currentTeacherId, attendance: 95, performance: 'Excellent' },
-        { id: `std_1202_${Date.now()}`, rollNumber: '1202', name: 'Diya Patel', grade: '12', section: 'A', gender: 'Female', age: 17, schoolId, teacherId: currentTeacherId, attendance: 92, performance: 'Good' },
-        { id: `std_1203_${Date.now()}`, rollNumber: '1203', name: 'Rohan Verma', grade: '12', section: 'A', gender: 'Male', age: 18, schoolId, teacherId: currentTeacherId, attendance: 88, performance: 'Good' },
-        { id: `std_1204_${Date.now()}`, rollNumber: '1204', name: 'Ananya Iyer', grade: '12', section: 'A', gender: 'Female', age: 17, schoolId, teacherId: currentTeacherId, attendance: 96, performance: 'Excellent' },
-        { id: `std_1205_${Date.now()}`, rollNumber: '1205', name: 'Kabir Singh', grade: '12', section: 'A', gender: 'Male', age: 18, schoolId, teacherId: currentTeacherId, attendance: 85, performance: 'Average' },
-        { id: `std_1206_${Date.now()}`, rollNumber: '1206', name: 'Ishita Kapoor', grade: '12', section: 'A', gender: 'Female', age: 17, schoolId, teacherId: currentTeacherId, attendance: 94, performance: 'Excellent' },
-        { id: `std_1207_${Date.now()}`, rollNumber: '1207', name: 'Mohammed Farhan', grade: '12', section: 'A', gender: 'Male', age: 17, schoolId, teacherId: currentTeacherId, attendance: 90, performance: 'Good' },
-        { id: `std_1208_${Date.now()}`, rollNumber: '1208', name: 'Sneha Reddy', grade: '12', section: 'A', gender: 'Female', age: 17, schoolId, teacherId: currentTeacherId, attendance: 93, performance: 'Good' },
-        { id: `std_1209_${Date.now()}`, rollNumber: '1209', name: 'Vikram Joshi', grade: '12', section: 'A', gender: 'Male', age: 18, schoolId, teacherId: currentTeacherId, attendance: 89, performance: 'Good' },
-        { id: `std_1210_${Date.now()}`, rollNumber: '1210', name: 'Tanvi Nair', grade: '12', section: 'A', gender: 'Female', age: 17, schoolId, teacherId: currentTeacherId, attendance: 97, performance: 'Excellent' },
-      ];
-
-      await fitnessService.bulkSaveStudents(sampleGrade12);
-      setStudents(prev => [...sampleGrade12, ...prev.filter(p => !sampleGrade12.some(s => s.rollNumber === p.rollNumber && s.grade === p.grade))]);
+  const handleToggleExample = () => {
+    setFieldWarning(null);
+    if (!isExample) {
+      setExampleAssessments(buildExamplePracticalAssessments(academicYear, selectedExamType));
       setSelectedGrade('12');
-      toast.success(authenticatedUid ? 'Successfully linked and created 10 CBSE Grade 12 students in the database!' : 'Loaded 10 sample CBSE Grade 12 students locally for preview!');
-    } catch (e) {
-      console.error(e);
-      toast.error('Failed to seed Grade 12 students');
-    } finally {
-      setSeedingGrade12(false);
+      setSelectedSection('ALL');
+      setSearchQuery('');
+      setIsExample(true);
+    } else {
+      setIsExample(false);
+      setExampleAssessments({});
     }
   };
 
+  const handleClearDraft = () => {
+    clearToolDraft(draftKey);
+    setUnsavedMarks({});
+    setDraftSaved(false);
+    toast.info('Unsaved draft cleared.');
+  };
+
+  const activeStudents = isExample ? EXAMPLE_PRACTICAL_STUDENTS : students;
+  const activeAssessments = isExample ? exampleAssessments : assessments;
+
   // Filtered Students List with robust Grade Matching
   const filteredStudents = useMemo(() => {
-    return students.filter(s => {
+    return activeStudents.filter(s => {
       if (selectedGrade !== 'ALL') {
         if (!isGradeMatching(s.grade, selectedGrade)) return false;
       }
@@ -247,7 +414,7 @@ export const PracticalAssessmentHub: React.FC<PracticalAssessmentHubProps> = ({ 
       if (rA && rB) return rA - rB;
       return a.name.localeCompare(b.name);
     });
-  }, [students, selectedGrade, selectedSection, searchQuery]);
+  }, [activeStudents, selectedGrade, selectedSection, searchQuery]);
 
   // Handle Score Updates
   const updateScoreField = (
@@ -256,7 +423,9 @@ export const PracticalAssessmentHub: React.FC<PracticalAssessmentHubProps> = ({ 
     value: any
   ) => {
     setIsSaved(false);
-    const existing = assessments[student.id] || {
+    setActiveStudentId(student.id);
+    const sourceMap = isExample ? exampleAssessments : assessments;
+    const existing = sourceMap[student.id] || {
       id: `prac_${student.id}_${selectedExamType.replace(/\s+/g, '_')}`,
       studentId: student.id,
       studentName: student.name,
@@ -280,6 +449,22 @@ export const PracticalAssessmentHub: React.FC<PracticalAssessmentHubProps> = ({ 
       status: 'completed'
     };
 
+    const limit = SCORE_FIELD_LIMITS[field];
+    if (limit) {
+      const rawNum = Number(value);
+      if (value !== '' && !Number.isNaN(rawNum)) {
+        if (rawNum > limit.max) {
+          setFieldWarning(`${limit.label} marks cannot be more than ${limit.max}. Please check.`);
+        } else if (rawNum < 0) {
+          setFieldWarning(`${limit.label} marks cannot be below 0. Please check.`);
+        } else {
+          setFieldWarning(null);
+        }
+      } else {
+        setFieldWarning(null);
+      }
+    }
+
     let updated = { ...existing, [field]: value };
 
     // Clamping limits (6 + 7 + 7 + 5 + 5 = 30)
@@ -302,10 +487,12 @@ export const PracticalAssessmentHub: React.FC<PracticalAssessmentHubProps> = ({ 
       );
     }
 
-    setAssessments(prev => ({
-      ...prev,
-      [student.id]: updated
-    }));
+    if (isExample) {
+      setExampleAssessments(prev => ({ ...prev, [student.id]: updated }));
+    } else {
+      setAssessments(prev => ({ ...prev, [student.id]: updated }));
+      setUnsavedMarks(prev => ({ ...prev, [student.id]: updated }));
+    }
   };
 
   // Quick Preset Scoring (e.g. Full Marks, Good Marks)
@@ -336,23 +523,30 @@ export const PracticalAssessmentHub: React.FC<PracticalAssessmentHubProps> = ({ 
       fitnessTestScore: fit,
       yogicPracticesScore: yoga,
       gameProficiencyScore: game,
-      gameSelected: assessments[student.id]?.gameSelected || 'Basketball',
-      yogaAsanasSelected: assessments[student.id]?.yogaAsanasSelected || ['Bhujangasana (Cobra Pose)', 'Trikonasana (Triangle Pose)'],
+      gameSelected: activeAssessments[student.id]?.gameSelected || 'Basketball',
+      yogaAsanasSelected: activeAssessments[student.id]?.yogaAsanasSelected || ['Bhujangasana (Cobra Pose)', 'Trikonasana (Triangle Pose)'],
       recordFileScore: rec,
       vivaVoceScore: viva,
       totalMarks: fit + yoga + game + rec + viva,
       status: 'completed'
     };
 
-    setAssessments(prev => ({
-      ...prev,
-      [student.id]: updated
-    }));
+    if (isExample) {
+      setExampleAssessments(prev => ({ ...prev, [student.id]: updated }));
+    } else {
+      setAssessments(prev => ({ ...prev, [student.id]: updated }));
+      setUnsavedMarks(prev => ({ ...prev, [student.id]: updated }));
+    }
+    setFieldWarning(null);
     setIsSaved(false);
   };
 
-  // Save All Assessments to DB & LocalStorage
+  // Save All Assessments to My school records (never saves example preview)
   const handleSaveAll = async () => {
+    if (isExample) {
+      toast.info('Example data is for preview only and is not saved to My school records.');
+      return;
+    }
     setSaving(true);
     try {
       const itemsToSave = filteredStudents.map(s => {
@@ -382,11 +576,14 @@ export const PracticalAssessmentHub: React.FC<PracticalAssessmentHubProps> = ({ 
       });
 
       await fitnessService.bulkSavePracticalAssessments(itemsToSave);
+      clearToolDraft(draftKey);
+      setUnsavedMarks({});
+      setDraftSaved(false);
       setIsSaved(true);
-      toast.success(`Successfully saved practical marks for ${itemsToSave.length} students!`);
+      toast.success(`Saved marks for ${itemsToSave.length} students in My school records.`);
     } catch (e) {
       console.error(e);
-      toast.error("Failed to save practical marks");
+      toast.error('Could not save marks right now. Please login and try again.');
     } finally {
       setSaving(false);
     }
@@ -395,7 +592,7 @@ export const PracticalAssessmentHub: React.FC<PracticalAssessmentHubProps> = ({ 
   // Export PDF Award List
   const handleExportPdf = () => {
     const listToExport = filteredStudents.map(s => {
-      return assessments[s.id] || {
+      return activeAssessments[s.id] || {
         id: `prac_${s.id}`,
         studentId: s.id,
         studentName: s.name,
@@ -452,7 +649,7 @@ export const PracticalAssessmentHub: React.FC<PracticalAssessmentHubProps> = ({ 
     ];
 
     const rows = filteredStudents.map((s, idx) => {
-      const a = assessments[s.id];
+      const a = activeAssessments[s.id];
       const isAbsent = a?.status === 'absent';
       const tot = isAbsent ? 0 : (a?.totalMarks || 0);
       const grade = isAbsent ? 'AB' : getCbseGradeBand(tot).grade;
@@ -492,7 +689,7 @@ export const PracticalAssessmentHub: React.FC<PracticalAssessmentHubProps> = ({ 
     let absentCount = 0;
 
     filteredStudents.forEach(s => {
-      const a = assessments[s.id];
+      const a = activeAssessments[s.id];
       if (a) {
         if (a.status === 'absent') {
           absentCount++;
@@ -514,82 +711,201 @@ export const PracticalAssessmentHub: React.FC<PracticalAssessmentHubProps> = ({ 
       avgScore,
       absentCount
     };
-  }, [filteredStudents, assessments]);
+  }, [filteredStudents, activeAssessments]);
+
+  const missingItems = useMemo(() => {
+    const items: string[] = [];
+    if (filteredStudents.length === 0) {
+      items.push('No students are in this class list yet');
+      return items;
+    }
+    if (metrics.pending > 0) {
+      items.push(`${metrics.pending} student${metrics.pending === 1 ? '' : 's'} still missing marks`);
+    }
+    if (!internalExaminer.trim()) items.push('Internal examiner name is blank');
+    if (!externalExaminer.trim()) items.push('External examiner name is blank');
+    if (!centerCode.trim()) items.push('School / center code is blank');
+    return items;
+  }, [filteredStudents.length, metrics.pending, internalExaminer, externalExaminer, centerCode]);
+
+  const currentStep: 1 | 2 | 3 =
+    filteredStudents.length > 0 && isSaved && metrics.pending === 0
+      ? 3
+      : filteredStudents.length > 0 && (metrics.evaluated > 0 || Boolean(activeStudentId))
+      ? 2
+      : 1;
+
+  const handleShareWhatsApp = () => {
+    const url = isRecordFileMode
+      ? 'https://smartpeindia.app/cbse-pe-record-file'
+      : 'https://smartpeindia.app/cbse-class-12-pe-practical';
+    const label = isRecordFileMode ? 'CBSE PE Record File & Practical' : 'CBSE PE Practical (30 Marks)';
+    const text = `${label}${isExample ? ' (Example)' : ''}\nClass: ${selectedGrade === 'ALL' ? '11 & 12' : selectedGrade}${selectedSection !== 'ALL' ? `-${selectedSection}` : ''} (${academicYear})\nStudents checked: ${metrics.evaluated} of ${metrics.total}\nClass average: ${metrics.avgScore} / 30\n(No student names shared)\n\nOpen free on SmartPE India:\n${url}`;
+    safeOpenExternal(`https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`, 'Opening WhatsApp to share summary!');
+  };
 
   const navigateSafe = onNavigate || (() => {});
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto pb-12 animate-fade-in">
       {/* Top Header Card */}
-      <header className="bg-[#0D2B52] text-white p-6 sm:p-8 rounded-2xl border-2 border-[#D4A017] relative overflow-hidden">
+      <header className="bg-[#0D2B52] text-white p-6 sm:p-8 rounded-2xl border-2 border-[#D4A017] relative overflow-hidden print:hidden">
         <div className="relative z-10 flex flex-wrap items-center justify-between gap-6">
           <div className="space-y-2 max-w-3xl">
             <p className="text-xs font-extrabold uppercase tracking-wider text-[#D4A017]">
-              SmartPE India · Subject Code 048 · 30 Marks CBSE Practical Format
+              SmartPE India · Subject Code 048 · {isRecordFileMode ? 'Record File (5 Marks) & Practical' : '30 Marks CBSE Practical Marking Guide'}
             </p>
-            <h1 className="text-2xl sm:text-3xl lg:text-4xl font-black tracking-tight text-white font-display">
-              Class 11-12 PE Practical 30 Marks - Full Format + Award Sheet
-            </h1>
+            {hideEditorialGuide ? (
+              <h2 className="text-2xl sm:text-3xl lg:text-4xl font-black tracking-tight text-white font-display">
+                {isRecordFileMode
+                  ? 'CBSE PE Record File & Practical Marks Sheet'
+                  : 'Class 11-12 PE Practical 30 Marks - Full Format + Award Sheet'}
+              </h2>
+            ) : (
+              <h1 className="text-2xl sm:text-3xl lg:text-4xl font-black tracking-tight text-white font-display">
+                {isRecordFileMode
+                  ? 'CBSE PE Record File & Practical Marks Sheet'
+                  : 'Class 11-12 PE Practical 30 Marks - Full Format + Award Sheet'}
+              </h1>
+            )}
             <p className="text-sm text-slate-200 max-w-2xl font-medium">
-              Grade 11 &amp; 12 standardized practical scoring portal: 5 Criteria (Fitness 6M + Yoga 7M + Game 7M + Record 5M + Viva 5M) with official award sheet generation.
+              {isRecordFileMode
+                ? 'Check each student’s 5-mark PE Record File alongside Fitness (6), Yoga (7), Game (7), and Viva (5) with a print-ready award sheet.'
+                : 'Simple Class 11 & 12 marking guide: Fitness (6) + Yoga (7) + Game (7) + Record File (5) + Viva (5) = 30 marks, with a print-ready award sheet.'}
             </p>
-            <DualActionButtons onNavigate={navigateSafe} className="pt-2" />
+            <DualActionButtons
+              onNavigate={navigateSafe}
+              primaryLabel={isRecordFileMode ? 'Open Record File Sheet' : 'Open 30-Mark Scorer'}
+              primaryHref="#interactive-tool"
+              primaryTabId={isRecordFileMode ? 'cbse-pe-record-file' : 'cbse-class-12-pe-practical'}
+              className="pt-2"
+            />
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
             <button
+              type="button"
               onClick={handleExportCsv}
-              className="min-h-[44px] px-4 py-2.5 bg-white/10 hover:bg-white/20 text-white rounded-xl text-xs font-black uppercase tracking-wider transition-all flex items-center gap-2 cursor-pointer border border-white/20"
-              title="Export CSV for CBSE OASIS Portal"
+              className="min-h-[48px] px-4 py-2.5 bg-white/10 hover:bg-white/20 text-white rounded-xl text-xs sm:text-sm font-black transition-all flex items-center gap-2 cursor-pointer border border-white/20"
+              title="Download CSV file"
             >
-              <FileSpreadsheet size={15} className="text-[#D4A017]" />
+              <FileSpreadsheet size={16} className="text-[#D4A017]" />
               <span>Export CSV</span>
             </button>
 
             <button
+              type="button"
               onClick={handleExportPdf}
-              className="min-h-[44px] px-4 py-2.5 bg-[#D4A017] hover:bg-[#BE8E14] text-[#0D2B52] rounded-xl text-xs font-black uppercase tracking-wider transition-all flex items-center gap-2 shadow-md cursor-pointer"
-              title="Download Print-Ready CBSE Marks Award Sheet PDF with Signature Blocks"
+              className="min-h-[48px] px-4 py-2.5 bg-[#D4A017] hover:bg-[#BE8E14] text-[#0D2B52] rounded-xl text-xs sm:text-sm font-black transition-all flex items-center gap-2 shadow-md cursor-pointer"
+              title="Download print-ready CBSE award sheet PDF"
             >
-              <Download size={15} />
-              <span>CBSE Award Sheet (PDF)</span>
+              <Download size={16} />
+              <span>Download PDF</span>
             </button>
           </div>
         </div>
 
-        {/* 30-Mark Criterion Architecture Visual Pill Row */}
-        <div className="mt-6 pt-6 border-t border-white/10 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+        {/* 30-Mark Marking Guide Breakdown */}
+        <p className="mt-6 pt-4 border-t border-white/10 text-xs font-extrabold uppercase tracking-wider text-[#D4A017]">
+          Marking guide (Total 30 Marks)
+        </p>
+        <div className="mt-3 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
           <div className="bg-white/5 p-3 rounded-2xl border border-white/10">
-            <span className="text-[10px] font-black text-amber-400 uppercase tracking-widest block">Criterion 1</span>
-            <p className="text-xs font-black text-white">Physical Fitness (SAI/KIFT)</p>
+            <span className="text-[10px] font-black text-amber-400 uppercase tracking-widest block">Part 1</span>
+            <p className="text-xs font-black text-white">Physical Fitness</p>
             <span className="text-[11px] font-bold text-indigo-200">Max 6 Marks</span>
           </div>
 
           <div className="bg-white/5 p-3 rounded-2xl border border-white/10">
-            <span className="text-[10px] font-black text-amber-400 uppercase tracking-widest block">Criterion 2</span>
+            <span className="text-[10px] font-black text-amber-400 uppercase tracking-widest block">Part 2</span>
             <p className="text-xs font-black text-white">Yogic Practices (Asanas)</p>
             <span className="text-[11px] font-bold text-indigo-200">Max 7 Marks</span>
           </div>
 
           <div className="bg-white/5 p-3 rounded-2xl border border-white/10">
-            <span className="text-[10px] font-black text-amber-400 uppercase tracking-widest block">Criterion 3</span>
-            <p className="text-xs font-black text-white">Game Proficiency Skill</p>
+            <span className="text-[10px] font-black text-amber-400 uppercase tracking-widest block">Part 3</span>
+            <p className="text-xs font-black text-white">Game / Sport Skill</p>
             <span className="text-[11px] font-bold text-indigo-200">Max 7 Marks</span>
           </div>
 
-          <div className="bg-white/5 p-3 rounded-2xl border border-white/10">
-            <span className="text-[10px] font-black text-amber-400 uppercase tracking-widest block">Criterion 4</span>
-            <p className="text-xs font-black text-white">Practical Record File</p>
+          <div className={`p-3 rounded-2xl border ${isRecordFileMode ? 'bg-[#D4A017]/20 border-[#D4A017]' : 'bg-white/5 border-white/10'}`}>
+            <span className="text-[10px] font-black text-amber-400 uppercase tracking-widest block">Part 4</span>
+            <p className="text-xs font-black text-white">Record File</p>
             <span className="text-[11px] font-bold text-indigo-200">Max 5 Marks</span>
           </div>
 
           <div className="bg-white/5 p-3 rounded-2xl border border-white/10">
-            <span className="text-[10px] font-black text-amber-400 uppercase tracking-widest block">Criterion 5</span>
-            <p className="text-xs font-black text-white">Viva Voce (Oral Exam)</p>
+            <span className="text-[10px] font-black text-amber-400 uppercase tracking-widest block">Part 5</span>
+            <p className="text-xs font-black text-white">Viva (Oral Questions)</p>
             <span className="text-[11px] font-bold text-indigo-200">Max 5 Marks</span>
           </div>
         </div>
       </header>
+
+      {/* Record File 2-Tab Switch: What to Write vs Marks Sheet */}
+      {isRecordFileMode && (
+        <div
+          id="record-file-tabs"
+          role="tablist"
+          aria-label="Record File workspace tabs"
+          className="bg-white border-2 border-[#0D2B52] rounded-2xl p-1.5 grid grid-cols-2 gap-2 shadow-xs print:hidden"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={recordFileTab === 'write'}
+            onClick={() => setRecordFileTab('write')}
+            className={`min-h-[48px] px-4 py-2.5 rounded-xl text-xs sm:text-sm font-black transition-colors cursor-pointer inline-flex items-center justify-center gap-2 ${
+              recordFileTab === 'write'
+                ? 'bg-[#0D2B52] text-white border-2 border-[#D4A017]'
+                : 'bg-[#F5F7FA] text-[#0D2B52] border-2 border-transparent hover:border-slate-300'
+            }`}
+          >
+            <FileText size={16} className={recordFileTab === 'write' ? 'text-[#D4A017]' : 'text-[#0D2B52]'} />
+            <span>What to Write</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={recordFileTab === 'marks'}
+            onClick={() => setRecordFileTab('marks')}
+            className={`min-h-[48px] px-4 py-2.5 rounded-xl text-xs sm:text-sm font-black transition-colors cursor-pointer inline-flex items-center justify-center gap-2 ${
+              recordFileTab === 'marks'
+                ? 'bg-[#0D2B52] text-white border-2 border-[#D4A017]'
+                : 'bg-[#F5F7FA] text-[#0D2B52] border-2 border-transparent hover:border-slate-300'
+            }`}
+          >
+            <ClipboardCheck size={16} className={recordFileTab === 'marks' ? 'text-[#D4A017]' : 'text-[#0D2B52]'} />
+            <span>Marks Sheet (30 Marks)</span>
+          </button>
+        </div>
+      )}
+
+      {/* Record File: What to Write Complete Spreads (One side writing, other side image) */}
+      {isRecordFileMode && recordFileTab === 'write' && (
+        <RecordFileWhatToWrite
+          showExtraPracticals={showExtraPracticals}
+          onToggleExtraPracticals={() => setShowExtraPracticals((v) => !v)}
+          currentUserUid={currentUserUid}
+          gamesList={CBSE_GAMES_LIST}
+        />
+      )}
+
+      {/* Step 1, Step 2, Step 3 Progress + Existing Marks Sheet (untouched) */}
+      {(!isRecordFileMode || recordFileTab === 'marks') && (
+        <>
+      <ToolUsabilityBar
+        steps={
+          isRecordFileMode
+            ? ['Pick class & file guide', 'Enter record & practical marks', 'Print or share']
+            : ['Pick class & exam', 'Enter marks (out of 30)', 'Print or share']
+        }
+        currentStep={currentStep}
+        isExample={isExample}
+        onToggleExample={handleToggleExample}
+        draftSaved={draftSaved}
+        onClearDraft={handleClearDraft}
+      />
 
       {/* KPI Stats Bar */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
@@ -644,20 +960,20 @@ export const PracticalAssessmentHub: React.FC<PracticalAssessmentHubProps> = ({ 
               <select
                 value={selectedGrade}
                 onChange={e => setSelectedGrade(e.target.value)}
-                className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-black text-slate-800 outline-none focus:ring-2 focus:ring-indigo-500"
+                className="min-h-[48px] px-3 py-2 bg-[#F5F7FA] border-2 border-slate-300 rounded-xl text-base font-bold text-[#0D2B52] outline-none focus:border-[#0D2B52]"
               >
-                <option value="12">Class 12 (Senior Board)</option>
-                <option value="11">Class 11 (Senior Secondary)</option>
+                <option value="12">Class 12</option>
+                <option value="11">Class 11</option>
                 <option value="ALL">All Senior Classes</option>
               </select>
             </div>
 
             <div>
-              <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-1">Section</label>
+              <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest block mb-1">Section</label>
               <select
                 value={selectedSection}
                 onChange={e => setSelectedSection(e.target.value)}
-                className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-black text-slate-800 outline-none focus:ring-2 focus:ring-indigo-500"
+                className="min-h-[48px] px-3 py-2 bg-[#F5F7FA] border-2 border-slate-300 rounded-xl text-base font-bold text-[#0D2B52] outline-none focus:border-[#0D2B52]"
               >
                 <option value="ALL">All Sections</option>
                 <option value="A">Section A</option>
@@ -668,11 +984,11 @@ export const PracticalAssessmentHub: React.FC<PracticalAssessmentHubProps> = ({ 
             </div>
 
             <div>
-              <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-1">Exam Session</label>
+              <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest block mb-1">Exam Session</label>
               <select
                 value={selectedExamType}
                 onChange={e => setSelectedExamType(e.target.value as any)}
-                className="px-3 py-2 bg-indigo-50 border border-indigo-200 rounded-xl text-xs font-black text-indigo-950 outline-none focus:ring-2 focus:ring-indigo-500"
+                className="min-h-[48px] px-3 py-2 bg-[#F5F7FA] border-2 border-slate-300 rounded-xl text-base font-bold text-[#0D2B52] outline-none focus:border-[#0D2B52]"
               >
                 <option value="CBSE Board Practical Final">CBSE Board Practical Final</option>
                 <option value="Pre-Board Practical">Pre-Board Practical Exam</option>
@@ -683,12 +999,12 @@ export const PracticalAssessmentHub: React.FC<PracticalAssessmentHubProps> = ({ 
             </div>
 
             <div>
-              <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-1">Session Year</label>
+              <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest block mb-1">Session Year</label>
               <input
                 type="text"
                 value={academicYear}
                 onChange={e => setAcademicYear(e.target.value)}
-                className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-black text-slate-800 outline-none focus:ring-2 focus:ring-indigo-500 w-28"
+                className="min-h-[48px] px-3 py-2 bg-[#F5F7FA] border-2 border-slate-300 rounded-xl text-base font-bold text-[#0D2B52] outline-none focus:border-[#0D2B52] w-32"
               />
             </div>
           </div>
@@ -719,18 +1035,20 @@ export const PracticalAssessmentHub: React.FC<PracticalAssessmentHubProps> = ({ 
 
             {/* Save All Button */}
             <button
+              type="button"
               onClick={handleSaveAll}
-              disabled={saving || filteredStudents.length === 0}
-              className="px-5 py-2.5 bg-[#0D2B52] hover:bg-[#164077] text-white border-2 border-slate-900 rounded-xl font-black text-xs uppercase tracking-wider shadow-sm transition-all flex items-center gap-2 cursor-pointer disabled:opacity-50"
+              disabled={saving || filteredStudents.length === 0 || isExample}
+              title={isExample ? 'Example data is not saved' : 'Save marks to My school records'}
+              className="min-h-[48px] px-5 py-2.5 bg-[#0D2B52] hover:bg-[#164077] text-white border-2 border-[#0D2B52] rounded-xl font-black text-xs sm:text-sm shadow-sm transition-all flex items-center gap-2 cursor-pointer disabled:opacity-50"
             >
               {saving ? (
-                <Loader2 size={15} className="animate-spin text-[#D4A017]" />
+                <Loader2 size={16} className="animate-spin text-[#D4A017]" />
               ) : isSaved ? (
-                <CheckCircle2 size={15} className="text-emerald-400" />
+                <CheckCircle2 size={16} className="text-emerald-400" />
               ) : (
-                <Save size={15} className="text-[#D4A017]" />
+                <Save size={16} className="text-[#D4A017]" />
               )}
-              <span>{saving ? 'Saving...' : isSaved ? 'Marks Saved!' : 'Save All Marks'}</span>
+              <span>{saving ? 'Saving...' : isSaved ? 'Saved!' : 'Save All Marks'}</span>
             </button>
           </div>
         </div>
@@ -738,63 +1056,69 @@ export const PracticalAssessmentHub: React.FC<PracticalAssessmentHubProps> = ({ 
         {/* Search Input Bar */}
         <div className="pt-2">
           <div className="relative">
-            <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+            <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
             <input
               type="text"
-              placeholder="Search candidate by name or CBSE roll number..."
+              placeholder="Search student by name or roll number..."
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
-              className="w-full pl-10 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold outline-none focus:ring-2 focus:ring-indigo-500"
+              className="w-full min-h-[48px] pl-10 pr-4 py-2.5 bg-[#F5F7FA] border-2 border-slate-300 rounded-xl text-base font-bold text-[#0D2B52] outline-none focus:border-[#0D2B52]"
             />
           </div>
         </div>
       </div>
 
-      {/* Database Isolation Architecture Banner */}
-      <div className="bg-gradient-to-r from-slate-900 to-indigo-950 text-white px-5 py-3 rounded-2xl border border-indigo-500/30 flex flex-wrap items-center justify-between gap-3 text-xs shadow-xs">
-        <div className="flex items-center gap-2.5">
-          <div className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse" />
-          <span className="font-bold text-slate-200">
-            Database Architecture: <strong className="text-white">Strict Collection Separation Enforced</strong>
-          </span>
+      {/* Privacy Notice before Student Data Entry */}
+      <StudentPrivacyNotice />
+      <p className="text-xs font-semibold text-slate-600 px-1 print:hidden">
+        Saved students and marks stay private in <strong className="text-[#0D2B52]">My school records</strong>. Unsaved edits auto-save as a draft in this tab.
+      </p>
+
+      {fieldWarning && (
+        <div role="alert" className="bg-rose-50 border-2 border-rose-300 text-rose-800 rounded-xl px-4 py-3 text-sm font-bold flex items-center gap-2 print:hidden">
+          <AlertCircle size={18} className="shrink-0" />
+          <span>{fieldWarning}</span>
         </div>
-        <div className="flex flex-wrap items-center gap-3 text-[11px] font-medium text-indigo-200">
-          <span className="bg-white/10 px-2.5 py-1 rounded-lg">👤 Student Roster: <code className="text-amber-300 font-mono">students</code></span>
-          <span className="bg-white/10 px-2.5 py-1 rounded-lg">🏃 Fitness Battery: <code className="text-amber-300 font-mono">results</code></span>
-          <span className="bg-white/10 px-2.5 py-1 rounded-lg">📝 30M Practical Exam: <code className="text-emerald-300 font-mono">practical_assessments</code></span>
-        </div>
-      </div>
+      )}
 
       {/* Main Scoring Roster Area */}
       {filteredStudents.length === 0 ? (
-        <div className="bg-white p-12 text-center rounded-[2.5rem] border border-dashed border-slate-200 text-slate-400 space-y-4">
-          <Users size={40} className="mx-auto text-slate-300" />
-          <div className="space-y-1 max-w-md mx-auto">
-            <p className="font-black text-base uppercase text-slate-800">
-              No students found in {selectedGrade === 'ALL' ? 'Senior Classes' : `Grade ${selectedGrade}`}
-            </p>
-            <p className="text-xs text-slate-500">
-              Click below to automatically create and link 10 realistic CBSE Grade 12 students to your database roster, or add them via the Student Directory.
-            </p>
-          </div>
-
-          <div className="pt-2 flex flex-wrap items-center justify-center gap-3">
-            <button
-              onClick={handleSeedGrade12}
-              disabled={seedingGrade12}
-              className="px-5 py-3 bg-[#0D2B52] hover:bg-[#164077] text-[#D4A017] border-2 border-slate-900 rounded-2xl font-black text-xs uppercase tracking-wider shadow-md transition-all flex items-center gap-2 cursor-pointer disabled:opacity-50"
-            >
-              {seedingGrade12 ? <Loader2 size={16} className="animate-spin" /> : <Sparkles size={16} />}
-              <span>⚡ Generate & Link 10 CBSE Grade 12 Students</span>
-            </button>
-            <button
-              onClick={() => setSelectedGrade('ALL')}
-              className="px-4 py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-2xl font-black text-xs uppercase tracking-wider transition-all cursor-pointer"
-            >
-              View All Classes ({students.length})
-            </button>
-          </div>
-        </div>
+        <ToolEmptyState
+          icon={<Users size={30} />}
+          title={
+            activeStudents.length > 0
+              ? `No students in ${selectedGrade === 'ALL' ? 'these classes' : `Class ${selectedGrade}`}`
+              : 'No students added yet'
+          }
+          description={
+            activeStudents.length > 0
+              ? 'Change your class or section filter to see your saved students.'
+              : 'Try the marking sheet with sample data first, or login to load your class from My school records.'
+          }
+          steps={
+            activeStudents.length > 0
+              ? [
+                  'Tap Show All Classes below to clear filters.',
+                  'Enter marks for each student out of 30.',
+                  'Tap Save All Marks, then Print or Download PDF.'
+                ]
+              : [
+                  'Tap See Example below to test the 30-mark sheet (nothing is saved).',
+                  'Login and add your Class 11 or 12 students in My school records.',
+                  'Enter marks using the marking guide, then Print or Download PDF.'
+                ]
+          }
+          actionLabel={activeStudents.length > 0 ? 'Show All Classes' : 'See Example'}
+          onAction={() => {
+            if (activeStudents.length > 0) {
+              setSelectedGrade('ALL');
+              setSelectedSection('ALL');
+              setSearchQuery('');
+            } else {
+              handleToggleExample();
+            }
+          }}
+        />
       ) : viewMode === 'table' ? (
         /* TABLE SPREADSHEET GRID MODE */
         <div className="bg-white rounded-[2.5rem] border border-slate-200 shadow-sm overflow-hidden">
@@ -836,7 +1160,7 @@ export const PracticalAssessmentHub: React.FC<PracticalAssessmentHubProps> = ({ 
               </thead>
               <tbody className="divide-y divide-slate-100 font-medium text-slate-800">
                 {filteredStudents.map((student, idx) => {
-                  const assessment = assessments[student.id] || {
+                  const assessment = activeAssessments[student.id] || {
                     fitnessTestScore: 0,
                     yogicPracticesScore: 0,
                     gameProficiencyScore: 0,
@@ -878,13 +1202,14 @@ export const PracticalAssessmentHub: React.FC<PracticalAssessmentHubProps> = ({ 
                       <td className="p-2 text-center bg-indigo-50/20">
                         <input
                           type="number"
+                          inputMode="decimal"
                           min="0"
                           max="6"
                           disabled={isAbsent}
                           value={isAbsent ? '' : (assessment.fitnessTestScore || '')}
                           placeholder="0-6"
                           onChange={e => updateScoreField(student, 'fitnessTestScore', e.target.value)}
-                          className="w-16 p-1.5 text-center font-black text-xs bg-white border border-slate-200 rounded-lg outline-none focus:ring-2 focus:ring-indigo-500 disabled:bg-slate-100"
+                          className="w-20 min-h-[44px] p-2 text-center font-black text-base bg-white border-2 border-slate-300 rounded-xl outline-none focus:border-[#0D2B52] disabled:bg-slate-100"
                         />
                       </td>
 
@@ -892,13 +1217,14 @@ export const PracticalAssessmentHub: React.FC<PracticalAssessmentHubProps> = ({ 
                       <td className="p-2 text-center bg-indigo-50/10">
                         <input
                           type="number"
+                          inputMode="decimal"
                           min="0"
                           max="7"
                           disabled={isAbsent}
                           value={isAbsent ? '' : (assessment.yogicPracticesScore || '')}
                           placeholder="0-7"
                           onChange={e => updateScoreField(student, 'yogicPracticesScore', e.target.value)}
-                          className="w-16 p-1.5 text-center font-black text-xs bg-white border border-slate-200 rounded-lg outline-none focus:ring-2 focus:ring-indigo-500 disabled:bg-slate-100"
+                          className="w-20 min-h-[44px] p-2 text-center font-black text-base bg-white border-2 border-slate-300 rounded-xl outline-none focus:border-[#0D2B52] disabled:bg-slate-100"
                         />
                       </td>
 
@@ -906,13 +1232,14 @@ export const PracticalAssessmentHub: React.FC<PracticalAssessmentHubProps> = ({ 
                       <td className="p-2 text-center bg-indigo-50/20">
                         <input
                           type="number"
+                          inputMode="decimal"
                           min="0"
                           max="7"
                           disabled={isAbsent}
                           value={isAbsent ? '' : (assessment.gameProficiencyScore || '')}
                           placeholder="0-7"
                           onChange={e => updateScoreField(student, 'gameProficiencyScore', e.target.value)}
-                          className="w-16 p-1.5 text-center font-black text-xs bg-white border border-slate-200 rounded-lg outline-none focus:ring-2 focus:ring-indigo-500 disabled:bg-slate-100"
+                          className="w-20 min-h-[44px] p-2 text-center font-black text-base bg-white border-2 border-slate-300 rounded-xl outline-none focus:border-[#0D2B52] disabled:bg-slate-100"
                         />
                       </td>
 
@@ -920,13 +1247,14 @@ export const PracticalAssessmentHub: React.FC<PracticalAssessmentHubProps> = ({ 
                       <td className="p-2 text-center bg-indigo-50/10">
                         <input
                           type="number"
+                          inputMode="decimal"
                           min="0"
                           max="5"
                           disabled={isAbsent}
                           value={isAbsent ? '' : (assessment.recordFileScore || '')}
                           placeholder="0-5"
                           onChange={e => updateScoreField(student, 'recordFileScore', e.target.value)}
-                          className="w-16 p-1.5 text-center font-black text-xs bg-white border border-slate-200 rounded-lg outline-none focus:ring-2 focus:ring-indigo-500 disabled:bg-slate-100"
+                          className="w-20 min-h-[44px] p-2 text-center font-black text-base bg-white border-2 border-slate-300 rounded-xl outline-none focus:border-[#0D2B52] disabled:bg-slate-100"
                         />
                       </td>
 
@@ -935,13 +1263,14 @@ export const PracticalAssessmentHub: React.FC<PracticalAssessmentHubProps> = ({ 
                         <div className="flex items-center justify-center gap-1">
                           <input
                             type="number"
+                            inputMode="decimal"
                             min="0"
                             max="5"
                             disabled={isAbsent}
                             value={isAbsent ? '' : (assessment.vivaVoceScore || '')}
                             placeholder="0-5"
                             onChange={e => updateScoreField(student, 'vivaVoceScore', e.target.value)}
-                            className="w-14 p-1.5 text-center font-black text-xs bg-white border border-slate-200 rounded-lg outline-none focus:ring-2 focus:ring-indigo-500 disabled:bg-slate-100"
+                            className="w-16 min-h-[44px] p-2 text-center font-black text-base bg-white border-2 border-slate-300 rounded-xl outline-none focus:border-[#0D2B52] disabled:bg-slate-100"
                           />
                           <button
                             type="button"
@@ -1005,7 +1334,7 @@ export const PracticalAssessmentHub: React.FC<PracticalAssessmentHubProps> = ({ 
         /* FIELD CARDS TOUCH MODE */
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {filteredStudents.map((student, idx) => {
-            const assessment = assessments[student.id] || {
+            const assessment = activeAssessments[student.id] || {
               fitnessTestScore: 0,
               yogicPracticesScore: 0,
               gameProficiencyScore: 0,
@@ -1062,7 +1391,7 @@ export const PracticalAssessmentHub: React.FC<PracticalAssessmentHubProps> = ({ 
                         <button
                           type="button"
                           onClick={() => updateScoreField(student, 'fitnessTestScore', Math.max(0, (assessment.fitnessTestScore || 0) - 1))}
-                          className="w-7 h-7 bg-white hover:bg-slate-200 text-slate-700 rounded-lg flex items-center justify-center font-bold border border-slate-300 cursor-pointer"
+                          className="w-11 h-11 bg-white hover:bg-slate-200 text-slate-700 rounded-xl flex items-center justify-center font-bold border-2 border-slate-300 cursor-pointer"
                         >
                           <Minus size={12} />
                         </button>
@@ -1070,7 +1399,7 @@ export const PracticalAssessmentHub: React.FC<PracticalAssessmentHubProps> = ({ 
                         <button
                           type="button"
                           onClick={() => updateScoreField(student, 'fitnessTestScore', Math.min(6, (assessment.fitnessTestScore || 0) + 1))}
-                          className="w-7 h-7 bg-white hover:bg-slate-200 text-slate-700 rounded-lg flex items-center justify-center font-bold border border-slate-300 cursor-pointer"
+                          className="w-11 h-11 bg-white hover:bg-slate-200 text-slate-700 rounded-xl flex items-center justify-center font-bold border-2 border-slate-300 cursor-pointer"
                         >
                           <Plus size={12} />
                         </button>
@@ -1087,7 +1416,7 @@ export const PracticalAssessmentHub: React.FC<PracticalAssessmentHubProps> = ({ 
                         <button
                           type="button"
                           onClick={() => updateScoreField(student, 'yogicPracticesScore', Math.max(0, (assessment.yogicPracticesScore || 0) - 1))}
-                          className="w-7 h-7 bg-white hover:bg-slate-200 text-slate-700 rounded-lg flex items-center justify-center font-bold border border-slate-300 cursor-pointer"
+                          className="w-11 h-11 bg-white hover:bg-slate-200 text-slate-700 rounded-xl flex items-center justify-center font-bold border-2 border-slate-300 cursor-pointer"
                         >
                           <Minus size={12} />
                         </button>
@@ -1095,7 +1424,7 @@ export const PracticalAssessmentHub: React.FC<PracticalAssessmentHubProps> = ({ 
                         <button
                           type="button"
                           onClick={() => updateScoreField(student, 'yogicPracticesScore', Math.min(7, (assessment.yogicPracticesScore || 0) + 1))}
-                          className="w-7 h-7 bg-white hover:bg-slate-200 text-slate-700 rounded-lg flex items-center justify-center font-bold border border-slate-300 cursor-pointer"
+                          className="w-11 h-11 bg-white hover:bg-slate-200 text-slate-700 rounded-xl flex items-center justify-center font-bold border-2 border-slate-300 cursor-pointer"
                         >
                           <Plus size={12} />
                         </button>
@@ -1113,7 +1442,7 @@ export const PracticalAssessmentHub: React.FC<PracticalAssessmentHubProps> = ({ 
                           <button
                             type="button"
                             onClick={() => updateScoreField(student, 'gameProficiencyScore', Math.max(0, (assessment.gameProficiencyScore || 0) - 1))}
-                            className="w-7 h-7 bg-white hover:bg-slate-200 text-slate-700 rounded-lg flex items-center justify-center font-bold border border-slate-300 cursor-pointer"
+                            className="w-11 h-11 bg-white hover:bg-slate-200 text-slate-700 rounded-xl flex items-center justify-center font-bold border-2 border-slate-300 cursor-pointer"
                           >
                             <Minus size={12} />
                           </button>
@@ -1121,7 +1450,7 @@ export const PracticalAssessmentHub: React.FC<PracticalAssessmentHubProps> = ({ 
                           <button
                             type="button"
                             onClick={() => updateScoreField(student, 'gameProficiencyScore', Math.min(7, (assessment.gameProficiencyScore || 0) + 1))}
-                            className="w-7 h-7 bg-white hover:bg-slate-200 text-slate-700 rounded-lg flex items-center justify-center font-bold border border-slate-300 cursor-pointer"
+                            className="w-11 h-11 bg-white hover:bg-slate-200 text-slate-700 rounded-xl flex items-center justify-center font-bold border-2 border-slate-300 cursor-pointer"
                           >
                             <Plus size={12} />
                           </button>
@@ -1150,7 +1479,7 @@ export const PracticalAssessmentHub: React.FC<PracticalAssessmentHubProps> = ({ 
                         <button
                           type="button"
                           onClick={() => updateScoreField(student, 'recordFileScore', Math.max(0, (assessment.recordFileScore || 0) - 1))}
-                          className="w-7 h-7 bg-white hover:bg-slate-200 text-slate-700 rounded-lg flex items-center justify-center font-bold border border-slate-300 cursor-pointer"
+                          className="w-11 h-11 bg-white hover:bg-slate-200 text-slate-700 rounded-xl flex items-center justify-center font-bold border-2 border-slate-300 cursor-pointer"
                         >
                           <Minus size={12} />
                         </button>
@@ -1158,7 +1487,7 @@ export const PracticalAssessmentHub: React.FC<PracticalAssessmentHubProps> = ({ 
                         <button
                           type="button"
                           onClick={() => updateScoreField(student, 'recordFileScore', Math.min(5, (assessment.recordFileScore || 0) + 1))}
-                          className="w-7 h-7 bg-white hover:bg-slate-200 text-slate-700 rounded-lg flex items-center justify-center font-bold border border-slate-300 cursor-pointer"
+                          className="w-11 h-11 bg-white hover:bg-slate-200 text-slate-700 rounded-xl flex items-center justify-center font-bold border-2 border-slate-300 cursor-pointer"
                         >
                           <Plus size={12} />
                         </button>
@@ -1187,7 +1516,7 @@ export const PracticalAssessmentHub: React.FC<PracticalAssessmentHubProps> = ({ 
                         <button
                           type="button"
                           onClick={() => updateScoreField(student, 'vivaVoceScore', Math.max(0, (assessment.vivaVoceScore || 0) - 1))}
-                          className="w-7 h-7 bg-white hover:bg-slate-200 text-slate-700 rounded-lg flex items-center justify-center font-bold border border-slate-300 cursor-pointer"
+                          className="w-11 h-11 bg-white hover:bg-slate-200 text-slate-700 rounded-xl flex items-center justify-center font-bold border-2 border-slate-300 cursor-pointer"
                         >
                           <Minus size={12} />
                         </button>
@@ -1195,7 +1524,7 @@ export const PracticalAssessmentHub: React.FC<PracticalAssessmentHubProps> = ({ 
                         <button
                           type="button"
                           onClick={() => updateScoreField(student, 'vivaVoceScore', Math.min(5, (assessment.vivaVoceScore || 0) + 1))}
-                          className="w-7 h-7 bg-white hover:bg-slate-200 text-slate-700 rounded-lg flex items-center justify-center font-bold border border-slate-300 cursor-pointer"
+                          className="w-11 h-11 bg-white hover:bg-slate-200 text-slate-700 rounded-xl flex items-center justify-center font-bold border-2 border-slate-300 cursor-pointer"
                         >
                           <Plus size={12} />
                         </button>
@@ -1216,11 +1545,11 @@ export const PracticalAssessmentHub: React.FC<PracticalAssessmentHubProps> = ({ 
                     onClick={() => applyPresetForStudent(student, 'good')}
                     className="flex-1 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 font-black text-[10px] uppercase rounded-lg transition-all cursor-pointer text-center"
                   >
-                    Good 26M
+                    Good 25M
                   </button>
                   <button
                     onClick={() => updateScoreField(student, 'status', isAbsent ? 'completed' : 'absent')}
-                    className={`px-2.5 py-1.5 font-black text-[10px] uppercase rounded-lg transition-all cursor-pointer ${
+                    className={`px-2.5 min-h-[40px] py-1.5 font-black text-xs uppercase rounded-lg transition-all cursor-pointer ${
                       isAbsent ? 'bg-rose-600 text-white' : 'bg-slate-100 hover:bg-slate-200 text-slate-600'
                     }`}
                   >
@@ -1233,12 +1562,83 @@ export const PracticalAssessmentHub: React.FC<PracticalAssessmentHubProps> = ({ 
         </div>
       )}
 
+      {/* Examiner Details & Final Actions Bar */}
+      <div className="bg-white border border-slate-200 rounded-2xl p-5 space-y-4 print:hidden">
+        <h3 className="text-sm font-black text-[#0D2B52]">Examiner &amp; School Code (shown on PDF sheet)</h3>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+          <div>
+            <label htmlFor="prac-internal-examiner" className="block text-xs font-extrabold text-slate-600 mb-1">
+              Internal Examiner Name
+            </label>
+            <input
+              id="prac-internal-examiner"
+              type="text"
+              value={internalExaminer}
+              onChange={e => setInternalExaminer(e.target.value)}
+              placeholder="PE Teacher name"
+              className="w-full min-h-[48px] px-3.5 py-2.5 bg-[#F5F7FA] border-2 border-slate-300 rounded-xl text-base font-bold text-[#0D2B52] outline-none focus:border-[#0D2B52]"
+            />
+          </div>
+          <div>
+            <label htmlFor="prac-external-examiner" className="block text-xs font-extrabold text-slate-600 mb-1">
+              External Examiner Name
+            </label>
+            <input
+              id="prac-external-examiner"
+              type="text"
+              value={externalExaminer}
+              onChange={e => setExternalExaminer(e.target.value)}
+              placeholder="Visiting examiner name"
+              className="w-full min-h-[48px] px-3.5 py-2.5 bg-[#F5F7FA] border-2 border-slate-300 rounded-xl text-base font-bold text-[#0D2B52] outline-none focus:border-[#0D2B52]"
+            />
+          </div>
+          <div>
+            <label htmlFor="prac-center-code" className="block text-xs font-extrabold text-slate-600 mb-1">
+              School / Center Code
+            </label>
+            <input
+              id="prac-center-code"
+              type="text"
+              inputMode="numeric"
+              value={centerCode}
+              onChange={e => setCenterCode(e.target.value)}
+              placeholder="e.g. 65432"
+              className="w-full min-h-[48px] px-3.5 py-2.5 bg-[#F5F7FA] border-2 border-slate-300 rounded-xl text-base font-bold text-[#0D2B52] outline-none focus:border-[#0D2B52]"
+            />
+          </div>
+        </div>
+      </div>
+
+      <ToolFinalActionsBar
+        title="Step 3: Print, Download PDF, or Share"
+        subtitle="We will warn you if any student marks or examiner names are still missing."
+        onPrint={() => window.print()}
+        onDownloadPdf={handleExportPdf}
+        onShareWhatsApp={handleShareWhatsApp}
+        missingItems={missingItems}
+        isExample={isExample}
+        extraActions={
+          <>
+            <button
+              type="button"
+              onClick={handleExportCsv}
+              className="min-h-[48px] px-4 py-2.5 bg-white hover:bg-slate-100 text-[#0D2B52] border-2 border-slate-300 rounded-xl text-sm font-extrabold inline-flex items-center gap-2 cursor-pointer"
+            >
+              <FileSpreadsheet size={16} />
+              <span>Export CSV</span>
+            </button>
+          </>
+        }
+      />
+        </>
+      )}
+
       {/* Oral Viva Assistant Modal */}
       {showVivaModal && (
         <PracticalVivaAssistantModal
           student={vivaStudentTarget}
-          selectedGame={vivaStudentTarget ? assessments[vivaStudentTarget.id]?.gameSelected : undefined}
-          selectedAsanas={vivaStudentTarget ? assessments[vivaStudentTarget.id]?.yogaAsanasSelected : undefined}
+          selectedGame={vivaStudentTarget ? activeAssessments[vivaStudentTarget.id]?.gameSelected : undefined}
+          selectedAsanas={vivaStudentTarget ? activeAssessments[vivaStudentTarget.id]?.yogaAsanasSelected : undefined}
           onClose={() => {
             setShowVivaModal(false);
             setVivaStudentTarget(null);
@@ -1247,15 +1647,13 @@ export const PracticalAssessmentHub: React.FC<PracticalAssessmentHubProps> = ({ 
             if (vivaStudentTarget) {
               updateScoreField(vivaStudentTarget, 'vivaVoceScore', score);
               if (notes) {
-                const existing = assessments[vivaStudentTarget.id];
+                const existing = activeAssessments[vivaStudentTarget.id];
                 if (existing) {
-                  setAssessments(prev => ({
-                    ...prev,
-                    [vivaStudentTarget.id]: {
-                      ...existing,
-                      vivaNotes: notes
-                    }
-                  }));
+                  if (isExample) {
+                    setExampleAssessments(prev => ({ ...prev, [vivaStudentTarget.id]: { ...existing, vivaNotes: notes } }));
+                  } else {
+                    setAssessments(prev => ({ ...prev, [vivaStudentTarget.id]: { ...existing, vivaNotes: notes } }));
+                  }
                 }
               }
             }

@@ -839,12 +839,16 @@ Generated via SmartPE India Official Tournament Studio.`;
             <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 block mb-2">Number of Teams</label>
             <input 
               type="number" 
+              inputMode="numeric"
               min={3}
               max={20}
               value={numTeams}
               onChange={(e) => handleNumTeamsChange(parseInt(e.target.value) || 3)}
-              className="w-full min-h-[44px] px-4 py-3 bg-slate-50 border-2 border-slate-200 rounded-2xl font-bold text-slate-900 outline-none focus:border-indigo-600 transition-all text-sm"
+              className="w-full min-h-[48px] px-4 py-3 bg-slate-50 border-2 border-slate-300 rounded-2xl font-bold text-slate-900 outline-none focus:border-[#0D2B52] transition-all text-base"
             />
+            {numTeams < 3 && (
+              <p className="text-xs font-bold text-rose-700 mt-1">Please add at least 3 teams for a league.</p>
+            )}
           </div>
 
           <div>

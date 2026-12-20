@@ -19,7 +19,8 @@ import {
   FileSpreadsheet,
   FileCode,
   Check,
-  AlertCircle
+  AlertCircle,
+  Clock
 } from 'lucide-react';
 import { auth } from '../../services/firebase';
 import { toast } from '../../services/toast';
@@ -29,6 +30,7 @@ import {
   DPA_VERSION, 
   DeletionRequest 
 } from '../../services/privacyAuditService';
+import { offlineCacheService, type IdleTimeoutMinutes } from '../../services/offlineCacheService';
 import { SchoolDPAModal } from './SchoolDPAModal';
 import { PrivacyNoticeModal } from './PrivacyNoticeModal';
 import { downloadBlobFile } from '../../utils/safeBrowser';
@@ -60,10 +62,19 @@ export const DataPrivacyTab: React.FC<DataPrivacyTabProps> = ({
   const [deletionConfirmText, setDeletionConfirmText] = useState('');
   const [deletionReason, setDeletionReason] = useState('');
   const [submittingDeletion, setSubmittingDeletion] = useState(false);
+  const [idleTimeoutMinutes, setIdleTimeoutMinutes] = useState<IdleTimeoutMinutes>(() =>
+    offlineCacheService.getIdleTimeoutMinutes()
+  );
 
   useEffect(() => {
     loadPrivacyStatus();
   }, [schoolId]);
+
+  useEffect(() => {
+    const syncTimeout = () => setIdleTimeoutMinutes(offlineCacheService.getIdleTimeoutMinutes());
+    window.addEventListener('smartpe:idle_timeout_changed', syncTimeout);
+    return () => window.removeEventListener('smartpe:idle_timeout_changed', syncTimeout);
+  }, []);
 
   const loadPrivacyStatus = async () => {
     setLoading(true);
@@ -240,6 +251,65 @@ export const DataPrivacyTab: React.FC<DataPrivacyTabProps> = ({
               <p className="text-[11px] text-slate-300 mt-1 font-medium">Student data is cryptographically and server-side isolated to your school.</p>
             </div>
           </div>
+        </div>
+      </div>
+
+      {/* Shared School Device & Session Safety Card */}
+      <div className="bg-white border-2 border-[#0D2B52] rounded-[2rem] p-6 sm:p-7 shadow-[4px_4px_0px_0px_rgba(13,43,82,1)] flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+        <div className="space-y-1.5 max-w-2xl">
+          <div className="inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest text-[#D4A017]">
+            <Clock size={14} />
+            <span>Shared School Device &amp; Session Safety</span>
+          </div>
+          <h4 className="text-base sm:text-lg font-black uppercase tracking-tight text-[#0D2B52]">
+            Automatic Idle Sign-Out &amp; Local Cache Control
+          </h4>
+          <p className="text-xs text-slate-600 font-medium leading-relaxed">
+            Active-session student rosters, fitness results, and member profiles are kept in browser <code className="font-bold">sessionStorage</code> and cleared automatically when you close the tab/browser or sign out. Choose how quickly idle sessions sign out automatically, or wipe local browser caches right now.
+          </p>
+        </div>
+
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 shrink-0">
+          <div className="flex flex-col gap-1">
+            <label
+              htmlFor="idle-timeout-select"
+              className="text-[10px] font-black uppercase tracking-widest text-slate-500 px-1"
+            >
+              Auto Sign-Out
+            </label>
+            <select
+              id="idle-timeout-select"
+              value={idleTimeoutMinutes}
+              onChange={(e) => {
+                const next = Number(e.target.value) as IdleTimeoutMinutes;
+                setIdleTimeoutMinutes(next);
+                offlineCacheService.setIdleTimeoutMinutes(next);
+                toast.success(
+                  next === 0
+                    ? 'Automatic idle sign-out disabled.'
+                    : `Automatic idle sign-out set to ${next} minutes.`
+                );
+              }}
+              className="px-3.5 py-2.5 bg-slate-50 border-2 border-[#0D2B52] rounded-xl text-xs font-black text-[#0D2B52] outline-none cursor-pointer"
+            >
+              <option value={15}>15 min (Shared PC)</option>
+              <option value={30}>30 min (Default)</option>
+              <option value={60}>60 min</option>
+              <option value={0}>Off</option>
+            </select>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              offlineCacheService.clearSensitiveCacheOnLogout();
+              toast.success('Local cached student, assessment, and school records cleared from this browser.');
+            }}
+            className="sm:mt-4 px-4 py-2.5 bg-[#0D2B52] hover:bg-[#164077] text-white rounded-xl text-xs font-black uppercase tracking-wider transition-colors flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap"
+          >
+            <Trash2 size={14} className="text-[#D4A017]" />
+            <span>Clear Local Cache Now</span>
+          </button>
         </div>
       </div>
 

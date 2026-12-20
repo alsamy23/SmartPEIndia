@@ -102,10 +102,11 @@ export const CbsePhysicalEducationPage: React.FC<CbsePhysicalEducationPageProps>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
           <a
-            href="/lesson-planner"
+            href="/cbse-pe-lesson-planner"
             onClick={(e) => {
+              if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
               e.preventDefault();
-              onNavigate('planner');
+              onNavigate('cbse-pe-lesson-planner');
             }}
             className="bg-white p-6 rounded-2xl border border-slate-200 hover:border-[#0D2B52] transition-colors space-y-3 block"
           >
@@ -119,10 +120,11 @@ export const CbsePhysicalEducationPage: React.FC<CbsePhysicalEducationPageProps>
           </a>
 
           <a
-            href="/cbse-practical"
+            href="/cbse-class-12-pe-practical"
             onClick={(e) => {
+              if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
               e.preventDefault();
-              onNavigate('cbse-practical');
+              onNavigate('cbse-class-12-pe-practical');
             }}
             className="bg-white p-6 rounded-2xl border border-slate-200 hover:border-[#0D2B52] transition-colors space-y-3 block"
           >
@@ -136,10 +138,11 @@ export const CbsePhysicalEducationPage: React.FC<CbsePhysicalEducationPageProps>
           </a>
 
           <a
-            href="/khelo-india"
+            href="/khelo-india-fitness-test-calculator"
             onClick={(e) => {
+              if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
               e.preventDefault();
-              onNavigate('khelo');
+              onNavigate('khelo-india-fitness-test-calculator');
             }}
             className="bg-white p-6 rounded-2xl border border-slate-200 hover:border-[#0D2B52] transition-colors space-y-3 block"
           >

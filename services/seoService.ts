@@ -29,30 +29,30 @@ export interface SEOConfig {
   routeOverrides: Record<string, RouteSEOOverride>;
 }
 
-export const CANONICAL_ORIGIN = 'https://www.smartpeindia.app';
+export const CANONICAL_ORIGIN = 'https://smartpeindia.app';
 
 export const DEFAULT_SEO_CONFIG: SEOConfig = {
-  canonicalUrl: 'https://www.smartpeindia.app/',
+  canonicalUrl: 'https://smartpeindia.app/',
   allowCrawling: true,
   metaTitlePrefix: 'SmartPE India',
   metaDescription:
-    'SmartPE India is Your Digital PE Department for CBSE schools. Free PE lesson plans in 60s, Khelo India calculator & inspection-ready reports for PE teachers.',
-  socialTitle: 'SmartPE India - Your Digital PE Department | PLAN SMARTER. TEACH BETTER.',
+    'SmartPE India is a Physical Education platform for CBSE schools, not a payment or wallet app. Free PE lesson planner, Khelo India calculator & practical tools.',
+  socialTitle: 'SmartPE India: CBSE PE Lesson Planner, Khelo India & Practical 30M Tools',
   socialDescription:
-    'SmartPE India is Your Digital PE Department for CBSE schools. Free PE lesson plans in 60s, Khelo India calculator & inspection-ready reports for PE teachers.',
-  socialImageUrl: 'https://www.smartpeindia.app/logo.png',
+    'SmartPE India is a Physical Education platform for CBSE schools, not a payment or wallet app. Free PE lesson planner, Khelo India calculator & practical tools.',
+  socialImageUrl: 'https://smartpeindia.app/logo.png',
   shareUrlFormat: 'domain_only',
   sitemapActive: true,
   keywords:
     'SmartPE India, Digital PE Department, CBSE PE lesson planner, Khelo India fitness calculator, Class 11-12 PE practical 30 marks, CBSE HPE Strands 1-4, SEWA guide, Principal PE Dashboard, smartpeindia.app',
-  author: 'L Samy, Founder and Physical Education Lead, SmartPE India',
+  author: 'L. Samy, Founder & Physical Education Lead, SmartPE India',
   siteName: 'SmartPE India',
   twitterHandle: '@smartpeindia',
   routeOverrides: {
     dashboard: {
-      title: 'SmartPE India - Your Digital PE Department | PLAN SMARTER. TEACH BETTER.',
+      title: 'SmartPE India: CBSE PE Lesson Planner, Khelo India & Practical 30M Tools',
       description:
-        'SmartPE India is Your Digital PE Department for CBSE schools. Free PE lesson plans in 60s, Khelo India calculator & inspection-ready reports for PE teachers.',
+        'SmartPE India is a Physical Education platform for CBSE schools, not a payment or wallet app. Free PE lesson planner, Khelo India calculator & practical tools.',
       keywords:
         'SmartPE India, Digital PE Department, CBSE PE lesson planner, Khelo India calculator, PE teacher tools India',
       canonicalPath: '/'
@@ -132,20 +132,20 @@ export const DEFAULT_SEO_CONFIG: SEOConfig = {
       canonicalPath: '/cbse-physical-education'
     },
     'khelo-india-fitness-assessment': {
-      title: 'Khelo India Fitness Assessment Battery Portal | SmartPE India',
+      title: 'Khelo India Fitness Test Calculator Free | SmartPE India',
       description:
-        'Conduct free Khelo India fitness assessments across Ages 5-18 with SmartPE India. Record battery test scores, compute SAI norms, and print student report cards.',
+        'Free Khelo India fitness test calculator for ages 5 to 18. Check BMI, 50m dash, 600m run, sit and reach, and push-up norms with instant score cards.',
       keywords:
-        'Khelo India fitness assessment, student fitness tracker India, SmartPE India',
-      canonicalPath: '/khelo-india-fitness-assessment'
+        'Khelo India fitness test calculator, BMI 50m 600m calculator, SAI fitness battery norms, SmartPE India',
+      canonicalPath: '/khelo-india-fitness-test-calculator'
     },
     'ai-pe-lesson-planner': {
-      title: 'CBSE PE Lesson Planner for Class 6 to 12 | SmartPE India',
+      title: 'CBSE PE Lesson Planner in 60 Seconds | SmartPE India',
       description:
-        'Plan structured Class 1 to 12 PE periods in 60 seconds using SmartPE India. Get free equipment checklists, safety rules, warm-ups, and lead-up games fast.',
+        'Create structured CBSE PE lesson plans in 60 seconds for Classes 1 to 12. Includes warm-ups, skill drills, safety notes, HPE strand mapping, and PDF.',
       keywords:
-        'CBSE PE lesson planner for class 6 to 12, AI PE lesson planner, SmartPE India',
-      canonicalPath: '/ai-pe-lesson-planner'
+        'CBSE PE lesson planner, PE lesson plan in 60 seconds, physical education lesson plan India, SmartPE India',
+      canonicalPath: '/cbse-pe-lesson-planner'
     },
     'physical-education-assessment': {
       title: 'Physical Education Assessment & Report Cards | SmartPE India',
@@ -342,6 +342,13 @@ export const DEFAULT_SEO_CONFIG: SEOConfig = {
         'Read the SmartPE India DPDP student data protection policy, offline browser storage notice, and terms of service for CBSE schools in India.',
       keywords: 'SmartPE India privacy policy, school student data protection',
       canonicalPath: '/privacy'
+    },
+    terms: {
+      title: 'Terms of Service | SmartPE India',
+      description:
+        'Review the SmartPE India Terms of Service covering school data ownership, educator usage guidelines, independent educational notices, and institutional responsibilities.',
+      keywords: 'SmartPE India terms of service, school software terms, CBSE PE platform terms',
+      canonicalPath: '/terms'
     }
   }
 };

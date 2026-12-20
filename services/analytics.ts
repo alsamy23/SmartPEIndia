@@ -23,7 +23,7 @@ export const PRODUCTION_ANALYTICS_HOSTS = new Set([
   'www.smartpeindia.app'
 ]);
 
-export const CANONICAL_ANALYTICS_ORIGIN = 'https://www.smartpeindia.app';
+export const CANONICAL_ANALYTICS_ORIGIN = 'https://smartpeindia.app';
 
 const INTERNAL_ADMIN_PATH_PATTERN = /^\/(super-admin(?:-dashboard)?|logs|brand-welcome)(\/|$)/i;
 const GA_SELF_EXCLUDE_STORAGE_KEY = 'smartpe_ga_ignore';
@@ -35,10 +35,15 @@ const ANALYTICS_PATH_ALIASES: Record<string, string> = {
   '/index.html': '/',
   '/dashboard': '/',
   '/hpe-sewa': '/compliance',
-  '/cbse-practical-alt': '/cbse-practical',
+  '/lesson-planner': '/cbse-pe-lesson-planner',
+  '/ai-pe-lesson-planner': '/cbse-pe-lesson-planner',
+  '/khelo-india': '/khelo-india-fitness-test-calculator',
+  '/khelo-india-fitness-assessment': '/khelo-india-fitness-test-calculator',
+  '/cbse-practical': '/cbse-class-12-pe-practical',
+  '/cbse-practical-alt': '/cbse-class-12-pe-practical',
+  '/tournament-fixtures': '/school-tournament-fixture-generator',
   '/coaching-assessment': '/coaching-academy',
-  '/privacy-policy': '/privacy',
-  '/terms': '/privacy'
+  '/privacy-policy': '/privacy'
 };
 
 /**

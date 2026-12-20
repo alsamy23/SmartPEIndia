@@ -111,7 +111,13 @@ const Contact: React.FC<ContactProps> = ({ onNavigate }) => {
             Whether you are a PE teacher with a question, a Principal looking to launch a 1-Term Free Pilot across a CBSE school, or a colleague requesting a feature — your message goes directly to L Samy, PE Teacher, 15+ years, Founder and Physical Education Lead.
           </p>
 
-          <DualActionButtons onNavigate={navigateSafe} className="pt-1" />
+          <DualActionButtons
+            onNavigate={navigateSafe}
+            primaryLabel="Send a Message"
+            primaryHref="#contact-form"
+            primaryTabId="contact"
+            className="pt-1"
+          />
 
           <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 pt-2">
             <a 
@@ -122,7 +128,7 @@ const Contact: React.FC<ContactProps> = ({ onNavigate }) => {
               <span>{BRAND_EMAILS.contact}</span>
             </a>
             <span className="text-xs font-bold uppercase tracking-wider text-[#D4A017]">
-              Typical response within 12 working hours
+              Typical response within 12–24 working hours (privacy requests within 72 hours)
             </span>
           </div>
         </div>
@@ -132,7 +138,7 @@ const Contact: React.FC<ContactProps> = ({ onNavigate }) => {
       <section className="space-y-8">
         <div className="text-center md:text-left space-y-2">
           <span className="text-[10px] font-black uppercase tracking-[0.3em] text-[#0D2B52]">Channels</span>
-          <h2 className="text-2xl md:text-3xl font-black uppercase tracking-tight">One inbox. Four reasons to write.</h2>
+          <h2 className="text-2xl md:text-3xl font-black uppercase tracking-tight">Dedicated emails. Four ways to reach us.</h2>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
@@ -189,9 +195,9 @@ const Contact: React.FC<ContactProps> = ({ onNavigate }) => {
       {/* Form & Disclaimer row */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-stretch">
         {/* Left Form */}
-        <div className="lg:col-span-7 bg-[#0D2B52] text-white p-8 md:p-12 rounded-[2.5rem] border-4 border-slate-900 shadow-[8px_8px_0px_0px_rgba(15,23,42,1)] space-y-6">
+        <div id="contact-form" className="lg:col-span-7 bg-[#0D2B52] text-white p-8 md:p-12 rounded-[2.5rem] border-4 border-slate-900 shadow-[8px_8px_0px_0px_rgba(15,23,42,1)] space-y-6 scroll-mt-24">
           <div className="space-y-2">
-            <span className="text-[10px] font-black uppercase text-[#FF6B00] tracking-widest">FEEDBACK & ACCIDENT REPORTS</span>
+            <span className="text-[10px] font-black uppercase text-[#D4A017] tracking-widest">Feedback &amp; Bug Reports</span>
             <h3 className="text-2xl md:text-3xl font-black uppercase tracking-tight">Found a glitch? Tell us — we fix fast.</h3>
             <p className="text-slate-300 text-xs font-medium max-w-xl">
               SmartPE India is built and maintained by a senior educator who ships product daily. There is no support ticket queue, no third-party contractor handover — your report goes right to the creator.
@@ -301,7 +307,7 @@ const Contact: React.FC<ContactProps> = ({ onNavigate }) => {
               </li>
               <li className="flex items-start gap-2.5">
                 <CheckCircle2 size={16} className="text-[#FF6B00] flex-shrink-0 mt-0.5" />
-                <span>No trackers. No advertisements. No targeted profiling of teachers or children.</span>
+                <span>No ad trackers. No advertisements. No targeted profiling of teachers or children; sanitized, aggregated usage analytics only (as described in our Privacy Policy).</span>
               </li>
               <li className="flex items-start gap-2.5">
                 <CheckCircle2 size={16} className="text-[#FF6B00] flex-shrink-0 mt-0.5" />
@@ -330,7 +336,7 @@ const Contact: React.FC<ContactProps> = ({ onNavigate }) => {
             },
             {
               q: "How fast will I get a reply?",
-              a: `Emails sent to ${BRAND_EMAILS.contact} or ${BRAND_EMAILS.info} are usually answered within 12-24 working hours. Standard suggestions are triaged weekly, while critical bug reports on live features are resolved with top priority.`
+              a: `General and support emails sent to ${BRAND_EMAILS.contact} or ${BRAND_EMAILS.info} are typically answered within 12–24 working hours. Privacy, DPA, and data-deletion requests are answered within 72 hours. Standard suggestions are triaged weekly, while critical bug reports on live features are prioritized.`
             },
             {
               q: "Who handles support?",
@@ -343,7 +349,7 @@ const Contact: React.FC<ContactProps> = ({ onNavigate }) => {
           ].map((faq, idx) => (
             <div 
               key={idx} 
-              className="bg-white p-6 rounded-2xl border-2 border-slate-205 hover:border-slate-800 transition-colors"
+              className="bg-white p-6 rounded-2xl border-2 border-slate-200 hover:border-slate-800 transition-colors"
             >
               <h4 className="font-black text-slate-900 uppercase tracking-wide text-sm flex items-center gap-2 mb-2">
                 <HelpCircle size={16} className="text-[#FF6B00]" />

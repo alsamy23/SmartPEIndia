@@ -380,10 +380,10 @@ export function generateWelcomeEmailHtml(recipientName?: string, schoolName?: st
                 SmartPE India is a Physical Education platform for schools. Not a payment, recharge or wallet app.
               </p>
               <div class="footer-links">
-                <a href="https://www.smartpeindia.app/">Portal Home</a> •
-                <a href="https://www.smartpeindia.app/lesson-planner">Lesson Planner</a> •
-                <a href="https://www.smartpeindia.app/khelo-india">Khelo India</a> •
-                <a href="https://www.smartpeindia.app/privacy-policy">Privacy Policy</a> •
+                <a href="https://smartpeindia.app/">Portal Home</a> •
+                <a href="https://smartpeindia.app/cbse-pe-lesson-planner">Lesson Planner</a> •
+                <a href="https://smartpeindia.app/khelo-india-fitness-test-calculator">Khelo India</a> •
+                <a href="https://smartpeindia.app/privacy">Privacy Policy</a> •
                 <a href="mailto:contact@smartpeindia.app">Contact Support</a>
               </div>
               <p style="margin: 0; font-size: 11px; color: #64748b;">
@@ -411,14 +411,14 @@ Welcome to SmartPE India! Your 1-Year Free Founding Educator Pass has been activ
 5. 🏅 Tournament & Sports Day Manager — Knockout brackets with structured bye calculations and round-robin league schedules.
 6. 🏃 AI Sports Biomechanics Lab — Movement analysis and coaching cues for athletics, football, and cricket.
 
-Launch your PE portal anytime at: https://www.smartpeindia.app/
+Launch your PE portal anytime at: https://smartpeindia.app/
 
 Need help or custom school onboarding? Contact Founder L Samy directly at contact@smartpeindia.app.
 
 Best regards,
 L Samy
 PE Teacher, 15+ years, Founder and Physical Education Lead
-SmartPE India (https://www.smartpeindia.app/)
+SmartPE India (https://smartpeindia.app/)
 SmartPE India is a Physical Education platform for schools. Not a payment, recharge or wallet app.
   `;
 

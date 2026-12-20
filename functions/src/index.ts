@@ -277,8 +277,8 @@ function buildPersonalizedWelcomeEmail(
               <div class="footer-links">
                 <a href="${htmlAppUrl}">Portal Home</a> •
                 <a href="${htmlAppUrl}/cbse-physical-education">CBSE PE</a> •
-                <a href="${htmlAppUrl}/khelo-india-fitness-assessment">Khelo India</a> •
-                <a href="${htmlAppUrl}/ai-pe-lesson-planner">AI Lesson Planner</a> •
+                <a href="${htmlAppUrl}/khelo-india-fitness-test-calculator">Khelo India</a> •
+                <a href="${htmlAppUrl}/cbse-pe-lesson-planner">PE Lesson Planner</a> •
                 <a href="${htmlAppUrl}/#privacy">Privacy Policy</a> •
                 <a href="mailto:contact@smartpeindia.app">Contact Support</a>
               </div>

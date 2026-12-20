@@ -94,10 +94,16 @@ const ComplianceAdvisor: React.FC<ComplianceAdvisorProps> = ({ onNavigate }) => 
         <p className="text-sm sm:text-base text-slate-200 max-w-3xl leading-relaxed">
           Complete CBSE Mainstreaming Health and Physical Education compliance advisor covering Strand 1 Games, Strand 2 Health &amp; Fitness, Strand 3 SEWA, and Strand 4 Health &amp; Activity Cards.
         </p>
-        <DualActionButtons onNavigate={navigateSafe} className="pt-1" />
+        <DualActionButtons
+          onNavigate={navigateSafe}
+          primaryLabel="Explore HPE + SEWA Guide"
+          primaryHref="#hpe-compliance-content"
+          primaryTabId="compliance"
+          className="pt-1"
+        />
       </header>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+      <div id="hpe-compliance-content" className="grid grid-cols-1 lg:grid-cols-3 gap-8 scroll-mt-24">
         <div className="lg:col-span-1 space-y-6">
           <div className="bg-white p-8 rounded-[2.5rem] shadow-sm border border-slate-100">
             <h3 className="text-xl font-black text-slate-800 mb-6 flex items-center">

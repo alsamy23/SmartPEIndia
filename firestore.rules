@@ -139,7 +139,7 @@ service cloud.firestore {
     match /schoolMembers/{uid} {
       allow read: if isAuthenticated() && (
         isOwner(uid) || 
-        (resource != null && request.auth.token.email != null && resource.data.email is string && resource.data.email.lower() == request.auth.token.email.lower()) ||
+        (resource != null && request.auth.token.email != null && request.auth.token.email_verified == true && resource.data.email is string && resource.data.email.lower() == request.auth.token.email.lower()) ||
         (resource != null && resource.data.schoolId != null && isSchoolMember(resource.data.schoolId))
       );
       allow create: if isAuthenticated() &&
@@ -185,7 +185,7 @@ service cloud.firestore {
       allow delete: if isAuthenticated() && (
         isOwner(uid) || 
         (resource != null && isSchoolAdmin(resource.data.schoolId)) ||
-        (resource != null && request.auth.token.email != null && resource.data.email is string && resource.data.email.lower() == request.auth.token.email.lower())
+        (resource != null && uid.matches('^pending_.*') && request.auth.token.email != null && request.auth.token.email_verified == true && resource.data.email is string && resource.data.email.lower() == request.auth.token.email.lower())
       );
     }
 
@@ -212,6 +212,7 @@ service cloud.firestore {
         incomingData.schoolId is string &&
         incomingData.schoolId.size() > 0 &&
         incomingData.schoolId.size() <= 160 &&
+        (existingData.schoolId == null || existingData.schoolId == '' || incomingData.schoolId == existingData.schoolId) &&
         isSchoolMember(incomingData.schoolId);
     }
 
@@ -330,7 +331,7 @@ service cloud.firestore {
         isAcademyMember(request.resource.data.programId) ||
         (
           (request.resource.data.createdByCoachId == request.auth.uid || request.resource.data.coachId == request.auth.uid) &&
-          (request.resource.data.programId == null || request.resource.data.programId == '' || request.resource.data.programId.matches('^solo_.*'))
+          (request.resource.data.programId == null || request.resource.data.programId == '' || request.resource.data.programId == 'solo_' + request.auth.uid)
         )
       );
       allow update: if isAuthenticated() && (
@@ -359,7 +360,7 @@ service cloud.firestore {
         isAcademyMember(request.resource.data.programId) ||
         (
           (request.resource.data.createdByCoachId == request.auth.uid || request.resource.data.coachId == request.auth.uid || request.resource.data.examinerUid == request.auth.uid) &&
-          (request.resource.data.programId == null || request.resource.data.programId == '' || request.resource.data.programId.matches('^solo_.*'))
+          (request.resource.data.programId == null || request.resource.data.programId == '' || request.resource.data.programId == 'solo_' + request.auth.uid)
         )
       );
       allow update: if isAuthenticated() && (

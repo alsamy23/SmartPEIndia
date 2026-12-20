@@ -4,7 +4,7 @@
  * and build-time static prerendering (scripts/prerenderSeo.ts).
  */
 
-export const SEO_CANONICAL_ORIGIN = 'https://www.smartpeindia.app';
+export const SEO_CANONICAL_ORIGIN = 'https://smartpeindia.app';
 export const SEO_SHARE_IMAGE_URL = `${SEO_CANONICAL_ORIGIN}/logo.png`;
 export const SEO_SHARE_IMAGE_WIDTH = 512;
 export const SEO_SHARE_IMAGE_HEIGHT = 512;

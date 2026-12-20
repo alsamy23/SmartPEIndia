@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { 
   Trophy, RefreshCw, Sparkles, Layers, Printer, Share2, 
   FileText, Shield, CheckCircle2, ChevronRight, HelpCircle,
@@ -23,6 +23,39 @@ import {
   MatchManualOverride,
   inferCourtPrefix
 } from './tournamentDrawEngine.ts';
+import {
+  StudentPrivacyNotice,
+  ToolFinalActionsBar,
+  ToolUsabilityBar,
+  clearToolDraft,
+  loadToolDraft,
+  saveToolDraft
+} from '../common/ToolUsabilityBar.tsx';
+
+interface TournamentDraft {
+  fixtureMode: FixtureMode;
+  sport: string;
+  tournamentName: string;
+  subTitle: string;
+  category: string;
+  venue: string;
+  startDate: string;
+  startTime: string;
+  courtsCount: number;
+  courtNames: string[];
+  matchDurationMins: number;
+  restGapMins: number;
+  thirdPlaceEnabled: boolean;
+  tieBreakerRule: string;
+  directorName: string;
+  chiefRefereeName: string;
+  organizationName: string;
+  numTeams: number;
+  teamsList: string[];
+  slotRosters: Record<string, string[]>;
+  matchOverrides: Record<string, MatchManualOverride>;
+  combinationPoolCount: CombinationPoolSelection;
+}
 
 export type FixtureMode = 'knockout' | 'roundrobin' | 'combination';
 
@@ -39,7 +72,8 @@ export const TournamentFixtures: React.FC<TournamentFixturesProps> = ({
   onOpenAuth,
   onOpenLiveView
 }) => {
-  const [fixtureMode, setFixtureMode] = useState<FixtureMode>(initialMode);
+  const [initialDraft] = useState(() => loadToolDraft<TournamentDraft>('tournament_fixtures'));
+  const [fixtureMode, setFixtureMode] = useState<FixtureMode>(initialDraft?.fixtureMode ?? initialMode);
   const [myLiveTournaments, setMyLiveTournaments] = useState<LiveTournament[]>([]);
   const [recentScorekeeperTournaments, setRecentScorekeeperTournaments] = useState<RecentLiveTournamentEntry[]>([]);
 
@@ -68,36 +102,43 @@ export const TournamentFixtures: React.FC<TournamentFixturesProps> = ({
   }, [user?.uid]);
 
   // Shared Tournament State across formats
-  const [sport, setSport] = useState<string>('Football');
-  const [tournamentName, setTournamentName] = useState('Football U-11 Championship');
-  const [subTitle, setSubTitle] = useState('Official 16-Team Knockout Fixture');
-  const [category, setCategory] = useState('U - 11');
-  const [venue, setVenue] = useState('School Main Sports Ground');
-  const [startDate, setStartDate] = useState(new Date().toISOString().split('T')[0]);
-  const [startTime, setStartTime] = useState('08:30');
-  const [courtsCount, setCourtsCount] = useState<number>(2);
-  const [courtNames, setCourtNames] = useState<string[]>(['Pitch 1', 'Pitch 2']);
-  const [matchDurationMins, setMatchDurationMins] = useState<number>(35);
-  const [restGapMins, setRestGapMins] = useState<number>(10);
-  const [thirdPlaceEnabled, setThirdPlaceEnabled] = useState<boolean>(true);
+  const [sport, setSport] = useState<string>(initialDraft?.sport ?? 'Football');
+  const [tournamentName, setTournamentName] = useState(initialDraft?.tournamentName ?? 'Football U-11 Championship');
+  const [subTitle, setSubTitle] = useState(initialDraft?.subTitle ?? '16-Team Knockout Fixture');
+  const [category, setCategory] = useState(initialDraft?.category ?? 'U - 11');
+  const [venue, setVenue] = useState(initialDraft?.venue ?? 'School Main Sports Ground');
+  const [startDate, setStartDate] = useState(initialDraft?.startDate ?? new Date().toISOString().split('T')[0]);
+  const [startTime, setStartTime] = useState(initialDraft?.startTime ?? '08:30');
+  const [courtsCount, setCourtsCount] = useState<number>(initialDraft?.courtsCount ?? 2);
+  const [courtNames, setCourtNames] = useState<string[]>(initialDraft?.courtNames ?? ['Pitch 1', 'Pitch 2']);
+  const [matchDurationMins, setMatchDurationMins] = useState<number>(initialDraft?.matchDurationMins ?? 35);
+  const [restGapMins, setRestGapMins] = useState<number>(initialDraft?.restGapMins ?? 10);
+  const [thirdPlaceEnabled, setThirdPlaceEnabled] = useState<boolean>(initialDraft?.thirdPlaceEnabled ?? true);
   const [tieBreakerRule, setTieBreakerRule] = useState<string>(
-    'Tie-Breaker: 1. Points  2. Head-to-Head  3. Goal/Point Diff  4. Goals Scored'
+    initialDraft?.tieBreakerRule ??
+      'Tie-Breaker: 1. Points  2. Head-to-Head  3. Goal/Point Diff  4. Goals Scored'
   );
-  const [directorName, setDirectorName] = useState<string>('');
-  const [chiefRefereeName, setChiefRefereeName] = useState<string>('');
+  const [directorName, setDirectorName] = useState<string>(initialDraft?.directorName ?? '');
+  const [chiefRefereeName, setChiefRefereeName] = useState<string>(initialDraft?.chiefRefereeName ?? '');
   const [organizationName, setOrganizationName] = useState<string>(() => {
+    if (initialDraft?.organizationName) return initialDraft.organizationName;
     try {
       return localStorage.getItem('smartpe_school_name') || 'SMARTPE INDIA';
     } catch {
       return 'SMARTPE INDIA';
     }
   });
-  const [numTeams, setNumTeams] = useState<number>(16);
+  const [numTeams, setNumTeams] = useState<number>(initialDraft?.numTeams ?? 16);
   const [teamsList, setTeamsList] = useState<string[]>(() => {
+    if (Array.isArray(initialDraft?.teamsList) && initialDraft.teamsList.length >= 2) {
+      return initialDraft.teamsList;
+    }
     return Array.from({ length: 16 }, (_, i) => `Team ${i + 1}`);
   });
-  const [slotRosters, setSlotRosters] = useState<Record<string, string[]>>({});
-  const [matchOverrides, setMatchOverrides] = useState<Record<string, MatchManualOverride>>({});
+  const [slotRosters, setSlotRosters] = useState<Record<string, string[]>>(initialDraft?.slotRosters ?? {});
+  const [matchOverrides, setMatchOverrides] = useState<Record<string, MatchManualOverride>>(
+    initialDraft?.matchOverrides ?? {}
+  );
 
   useEffect(() => {
     const prefix = inferCourtPrefix(sport);
@@ -112,7 +153,200 @@ export const TournamentFixtures: React.FC<TournamentFixturesProps> = ({
 
   // Global Print Preview Modal state
   const [isPrintModalOpen, setIsPrintModalOpen] = useState(false);
-  const [combinationPoolCount, setCombinationPoolCount] = useState<CombinationPoolSelection>('auto');
+  const [combinationPoolCount, setCombinationPoolCount] = useState<CombinationPoolSelection>(
+    initialDraft?.combinationPoolCount ?? 'auto'
+  );
+  const [isExample, setIsExample] = useState(false);
+  const [draftSaved, setDraftSaved] = useState(Boolean(initialDraft));
+  const isFirstRenderRef = useRef(true);
+  const savedUserStateRef = useRef<TournamentDraft | null>(null);
+
+  useEffect(() => {
+    if (isFirstRenderRef.current) {
+      isFirstRenderRef.current = false;
+      return;
+    }
+    if (isExample) return;
+    const saved = saveToolDraft<TournamentDraft>('tournament_fixtures', {
+      fixtureMode,
+      sport,
+      tournamentName,
+      subTitle,
+      category,
+      venue,
+      startDate,
+      startTime,
+      courtsCount,
+      courtNames,
+      matchDurationMins,
+      restGapMins,
+      thirdPlaceEnabled,
+      tieBreakerRule,
+      directorName,
+      chiefRefereeName,
+      organizationName,
+      numTeams,
+      teamsList,
+      slotRosters,
+      matchOverrides,
+      combinationPoolCount
+    });
+    if (saved) setDraftSaved(true);
+  }, [
+    fixtureMode,
+    sport,
+    tournamentName,
+    subTitle,
+    category,
+    venue,
+    startDate,
+    startTime,
+    courtsCount,
+    courtNames,
+    matchDurationMins,
+    restGapMins,
+    thirdPlaceEnabled,
+    tieBreakerRule,
+    directorName,
+    chiefRefereeName,
+    organizationName,
+    numTeams,
+    teamsList,
+    slotRosters,
+    matchOverrides,
+    combinationPoolCount,
+    isExample
+  ]);
+
+  const applyDraftSnapshot = (snap: TournamentDraft) => {
+    setFixtureMode(snap.fixtureMode);
+    setSport(snap.sport);
+    setTournamentName(snap.tournamentName);
+    setSubTitle(snap.subTitle);
+    setCategory(snap.category);
+    setVenue(snap.venue);
+    setStartDate(snap.startDate);
+    setStartTime(snap.startTime);
+    setCourtsCount(snap.courtsCount);
+    setCourtNames(snap.courtNames);
+    setMatchDurationMins(snap.matchDurationMins);
+    setRestGapMins(snap.restGapMins);
+    setThirdPlaceEnabled(snap.thirdPlaceEnabled);
+    setTieBreakerRule(snap.tieBreakerRule);
+    setDirectorName(snap.directorName);
+    setChiefRefereeName(snap.chiefRefereeName);
+    setOrganizationName(snap.organizationName);
+    setNumTeams(snap.numTeams);
+    setTeamsList(snap.teamsList);
+    setSlotRosters(snap.slotRosters);
+    setMatchOverrides(snap.matchOverrides);
+    setCombinationPoolCount(snap.combinationPoolCount);
+  };
+
+  const handleClearDraft = () => {
+    clearToolDraft('tournament_fixtures');
+    savedUserStateRef.current = null;
+    setIsExample(false);
+    setFixtureMode(initialMode);
+    setSport('Football');
+    setTournamentName('Football U-11 Championship');
+    setSubTitle('16-Team Knockout Fixture');
+    setCategory('U - 11');
+    setVenue('School Main Sports Ground');
+    setStartDate(new Date().toISOString().split('T')[0]);
+    setStartTime('08:30');
+    setCourtsCount(2);
+    setCourtNames(['Pitch 1', 'Pitch 2']);
+    setMatchDurationMins(35);
+    setRestGapMins(10);
+    setThirdPlaceEnabled(true);
+    setTieBreakerRule('Tie-Breaker: 1. Points  2. Head-to-Head  3. Goal/Point Diff  4. Goals Scored');
+    setDirectorName('');
+    setChiefRefereeName('');
+    setNumTeams(16);
+    setTeamsList(Array.from({ length: 16 }, (_, i) => `Team ${i + 1}`));
+    setSlotRosters({});
+    setMatchOverrides({});
+    setCombinationPoolCount('auto');
+    setDraftSaved(false);
+  };
+
+  const handleToggleExample = () => {
+    if (isExample) {
+      const prev = savedUserStateRef.current;
+      savedUserStateRef.current = null;
+      if (prev) applyDraftSnapshot(prev);
+      setIsExample(false);
+      return;
+    }
+
+    savedUserStateRef.current = {
+      fixtureMode,
+      sport,
+      tournamentName,
+      subTitle,
+      category,
+      venue,
+      startDate,
+      startTime,
+      courtsCount,
+      courtNames,
+      matchDurationMins,
+      restGapMins,
+      thirdPlaceEnabled,
+      tieBreakerRule,
+      directorName,
+      chiefRefereeName,
+      organizationName,
+      numTeams,
+      teamsList,
+      slotRosters,
+      matchOverrides,
+      combinationPoolCount
+    };
+    setIsExample(true);
+    setFixtureMode('combination');
+    setSport('Football');
+    setTournamentName('Sample U-12 Football Cup (Example)');
+    setSubTitle('Sample 8-Team Pool & Knockout Schedule');
+    setCategory('U - 12');
+    setVenue('Main School Ground');
+    setStartDate(new Date().toISOString().split('T')[0]);
+    setStartTime('08:30');
+    setCourtsCount(2);
+    setCourtNames(['Pitch 1', 'Pitch 2']);
+    setMatchDurationMins(20);
+    setRestGapMins(5);
+    setNumTeams(8);
+    setTeamsList([
+      'Sample School A',
+      'Sample School B',
+      'Sample School C',
+      'Sample School D',
+      'Sample School E',
+      'Sample School F',
+      'Sample School G',
+      'Sample School H'
+    ]);
+    setSlotRosters({});
+    setMatchOverrides({});
+    setCombinationPoolCount(2);
+  };
+
+  const missingItems = useMemo(() => {
+    const items: string[] = [];
+    if (!tournamentName.trim()) items.push('Tournament title');
+    if (!venue.trim()) items.push('Venue or ground name');
+    if (!startDate.trim()) items.push('Tournament date');
+    const filled = teamsList.filter((t) => t.trim());
+    if (filled.length < 2) items.push('At least 2 team names');
+    if (teamsList.some((t) => !t.trim())) items.push('One or more team slots are blank');
+    if (!isExample && teamsList.length > 0 && teamsList.every((t) => /^Team \d+$/i.test(t.trim()))) {
+      items.push('Default team names (Team 1, Team 2...) are still used');
+    }
+    if (isExample) items.push('Example teams are currently shown (tap Exit Example to enter your own)');
+    return items;
+  }, [tournamentName, venue, startDate, teamsList, isExample]);
 
   // Quick WhatsApp bulletin trigger
   const handleQuickWhatsApp = () => {
@@ -123,15 +357,14 @@ export const TournamentFixtures: React.FC<TournamentFixturesProps> = ({
         ? 'Round Robin League'
         : 'Combination Tournament';
     const text =
-`🏆 *OFFICIAL TOURNAMENT FIXTURES*
+`🏆 *TOURNAMENT FIXTURES*
 📌 *Tournament:* ${tournamentName} (${category})
 ⚽ *Sport:* ${sport} | 📍 *Venue:* ${venue}
 📅 *Date:* ${startDate} | 👥 *Teams:* ${teamsList.length} Teams
 🏅 *Format:* ${formatLabel}
-CBSE-aligned PE (Code 048) fixture draw.
 
 Create free fixtures for your school:
-https://smartpeindia.app/tournament-fixtures`;
+https://smartpeindia.app/school-tournament-fixture-generator`;
     trackEvent('resource_shared', {
       resource_type: 'Tournament Fixtures',
       channel: 'WhatsApp'
@@ -166,17 +399,17 @@ https://smartpeindia.app/tournament-fixtures`;
                 title="Share quick tournament summary to WhatsApp"
               >
                 <Share2 size={14} />
-                <span>Share WhatsApp</span>
+                <span>Share on WhatsApp</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => setIsPrintModalOpen(true)}
                 className="flex-1 sm:flex-initial min-h-[44px] px-4 py-2 bg-[#D4A017] hover:bg-[#b88b14] text-[#0D2B52] rounded-xl text-xs font-black uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-md transition-all active:scale-95"
-                title="Open Vector PDF & Multi-Page Print Studio (A4/A3)"
+                title="Open Print and Download PDF Preview (A4/A3)"
               >
                 <Printer size={14} />
-                <span>Vector PDF & Print</span>
+                <span>Print &amp; Download PDF</span>
               </button>
             </div>
           </div>
@@ -234,6 +467,30 @@ https://smartpeindia.app/tournament-fixtures`;
             </div>
           </div>
         </div>
+      </div>
+
+      <div className="space-y-3 print:hidden">
+        <ToolUsabilityBar
+          steps={['Event & teams', 'Check fixed match order', 'Print or share']}
+          currentStep={
+            isPrintModalOpen
+              ? 3
+              : teamsList.some((t) => t.trim() && !/^Team \d+$/i.test(t.trim()))
+              ? 2
+              : 1
+          }
+          onStepClick={(step) => {
+            if (step === 3) setIsPrintModalOpen(true);
+          }}
+          isExample={isExample}
+          onToggleExample={handleToggleExample}
+          draftSaved={draftSaved}
+          onClearDraft={handleClearDraft}
+        />
+        <StudentPrivacyNotice />
+        <p className="text-xs sm:text-sm font-semibold text-slate-600 px-1">
+          Matches use a <strong className="text-[#0D2B52]">Fixed match order</strong> so typing team names never scrambles times or pitches.
+        </p>
       </div>
 
       {/* QUICK ACCESS: PUBLISHED LIVE TOURNAMENTS & SCOREKEEPER SESSIONS */}
@@ -391,6 +648,16 @@ https://smartpeindia.app/tournament-fixtures`;
           setPoolCountMode={setCombinationPoolCount}
         />
       )}
+
+      <ToolFinalActionsBar
+        title="Print or share your schedule"
+        subtitle="Check your fixture sheet before printing or sending to coaches."
+        missingItems={missingItems}
+        isExample={isExample}
+        onPrint={() => setIsPrintModalOpen(true)}
+        onDownloadPdf={() => setIsPrintModalOpen(true)}
+        onShareWhatsApp={handleQuickWhatsApp}
+      />
 
       {/* Vector Print & PDF Preview Studio */}
       <TournamentPrintPreviewModal

@@ -87,7 +87,13 @@ export const PeAssessmentPage: React.FC<PeAssessmentPageProps> = ({
           {guide.subtitle}
         </p>
 
-        <DualActionButtons onNavigate={onNavigate} className="pt-1" />
+        <DualActionButtons
+          onNavigate={onNavigate}
+          primaryLabel="Open Practical Assessment"
+          primaryHref="/cbse-class-12-pe-practical"
+          primaryTabId="cbse-class-12-pe-practical"
+          className="pt-1"
+        />
       </header>
 
       {/* Assessment Modules Grid */}

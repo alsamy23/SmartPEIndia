@@ -141,7 +141,7 @@ describe('GA4 Privacy Sanitizer & Configuration Checks', () => {
     assert.match(indexHtml, /noindex,\s*nofollow/);
     assert.match(robotsTxt, /Disallow:\s*\/live\//);
     assert.match(robotsTxt, /Disallow:\s*\/login/);
-    assert.match(robotsTxt, /Sitemap:\s*https:\/\/www\.smartpeindia\.app\/sitemap\.xml/);
+    assert.match(robotsTxt, /Sitemap:\s*https:\/\/smartpeindia\.app\/sitemap\.xml/);
   });
 
   it('normalizes dynamic live tournament IDs, aliases, casing, and trailing slashes', () => {
@@ -156,26 +156,32 @@ describe('GA4 Privacy Sanitizer & Configuration Checks', () => {
     assert.equal(normalizeAnalyticsPath('/dashboard'), '/');
     assert.equal(normalizeAnalyticsPath('/index.html'), '/');
     assert.equal(normalizeAnalyticsPath('/hpe-sewa'), '/compliance');
-    assert.equal(normalizeAnalyticsPath('/TOURNAMENT-FIXTURES/'), '/tournament-fixtures');
+    assert.equal(normalizeAnalyticsPath('/TOURNAMENT-FIXTURES/'), '/school-tournament-fixture-generator');
+    assert.equal(normalizeAnalyticsPath('/lesson-planner'), '/cbse-pe-lesson-planner');
+    assert.equal(normalizeAnalyticsPath('/ai-pe-lesson-planner'), '/cbse-pe-lesson-planner');
+    assert.equal(normalizeAnalyticsPath('/khelo-india/'), '/khelo-india-fitness-test-calculator');
+    assert.equal(normalizeAnalyticsPath('/khelo-india-fitness-assessment'), '/khelo-india-fitness-test-calculator');
+    assert.equal(normalizeAnalyticsPath('/cbse-practical'), '/cbse-class-12-pe-practical');
+    assert.equal(normalizeAnalyticsPath('/terms'), '/terms');
     assert.equal(normalizeAnalyticsPath('/coaching-assessment'), '/coaching-academy');
   });
 
   it('unifies apex and www origins, strips query/hash, masks live IDs in sanitizer, and blocks /super-admin-dashboard', () => {
     assert.equal(
-      buildCanonicalAnalyticsLocation('https://smartpeindia.app/live/trn_D7wvkKctYw?foo=1#bar'),
-      'https://www.smartpeindia.app/live/tournament'
+      buildCanonicalAnalyticsLocation('https://www.smartpeindia.app/live/trn_D7wvkKctYw?foo=1#bar'),
+      'https://smartpeindia.app/live/tournament'
     );
     assert.equal(
       buildCanonicalAnalyticsLocation('https://www.smartpeindia.app/HOME/?ref=whatsapp'),
-      'https://www.smartpeindia.app/'
+      'https://smartpeindia.app/'
     );
 
     const sanitized = sanitizeAnalyticsParams({
       page_path: '/live/trn_D7wvkKctYw?tab=standings',
-      page_location: 'https://smartpeindia.app/live/trn_D7wvkKctYw#final'
+      page_location: 'https://www.smartpeindia.app/live/trn_D7wvkKctYw#final'
     });
     assert.equal(sanitized.page_path, '/live/tournament');
-    assert.equal(sanitized.page_location, 'https://www.smartpeindia.app/live/tournament');
+    assert.equal(sanitized.page_location, 'https://smartpeindia.app/live/tournament');
 
     assert.deepEqual(
       evaluateAnalyticsEligibility({

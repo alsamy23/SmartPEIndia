@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { jsPDF } from 'jspdf';
 import { toJpeg } from 'html-to-image';
 import { safeOpenExternal, safeCopyToClipboard } from '../../utils/safeBrowser';
@@ -42,11 +42,13 @@ import {
 import { academicCoachingCloudService } from '../../services/academicCoachingCloudService';
 import { coachingExcelReportService } from '../../services/coachingExcelReportService';
 import { showToast } from '../../services/toast';
+import { ToolFinalActionsBar } from '../common/ToolUsabilityBar';
 
 interface ParentReportModalProps {
   player: PlayerProfileData;
   assessment: PlayerAssessmentRecord;
   history?: PlayerAssessmentRecord[];
+  isExample?: boolean;
   onClose: () => void;
 }
 
@@ -54,6 +56,7 @@ export const ParentReportModal: React.FC<ParentReportModalProps> = ({
   player,
   assessment,
   history = [],
+  isExample = false,
   onClose
 }) => {
   const printRef = useRef<HTMLDivElement>(null);
@@ -79,6 +82,16 @@ export const ParentReportModal: React.FC<ParentReportModalProps> = ({
   const ageCategoryStyle = getAgeCategoryColor(ageCategory);
   const benchmarkNorm = AGE_CATEGORY_BENCHMARKS[ageCategory];
   const normData = assessment.ageBenchmarkNorm;
+
+  const missingItems = useMemo(() => {
+    const items: string[] = [];
+    if (!player.name?.trim()) items.push('Player name');
+    if (!assessment.assessmentDate?.trim()) items.push('Assessment date');
+    if (!assessment.coachName?.trim()) items.push('Coach name');
+    if (!assessment.coachObservation?.trim()) items.push('Coach observation note');
+    if (isExample) items.push('Example report preview (not saved as a real player)');
+    return items;
+  }, [player.name, assessment.assessmentDate, assessment.coachName, assessment.coachObservation, isExample]);
 
   // High-reliability Print Generator that uses a hidden iframe (prevents iframe sandbox popup blockers)
   const handlePrint = () => {
@@ -385,7 +398,7 @@ ${assessment.developmentPriorities.map(p => `• ${p}`).join('\n')}
 ${assessment.coachRecommendation ? `🏋️ *Recommended Home Practice:*\n${assessment.coachRecommendation}\n` : ''}
 ${assessment.nextGoals?.length ? `🚀 *Next 90-Day Goals:*\n${assessment.nextGoals.map(g => `• ${g.goal} (${g.skill})`).join('\n')}\n` : ''}
 👨‍🏫 *Evaluated by:* Coach ${assessment.coachName} (${academyName})
-🔗 *Digital Merit Report Link:* ${window.location.origin}${window.location.pathname}#merit-report-${assessment.id}`;
+${isExample ? '_(Example preview — not saved as a real player)_' : `🔗 *Digital Merit Report Link:* ${window.location.origin}${window.location.pathname}#merit-report-${assessment.id}`}`;
   };
 
   const getShareUrl = () => {
@@ -497,36 +510,15 @@ ${assessment.nextGoals?.length ? `🚀 *Next 90-Day Goals:*\n${assessment.nextGo
               </button>
             </div>
 
-            {/* Share Button */}
+            {/* More Share Options Button */}
             <button
               type="button"
               onClick={() => setIsShareModalOpen(true)}
               className="px-3.5 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 hover:border-slate-600 rounded-xl text-xs font-black uppercase tracking-wider transition flex items-center space-x-1.5 active:scale-95 cursor-pointer"
-              title="Share report link or WhatsApp"
+              title="Copy report link or formatted text"
             >
               <Share2 size={15} className="text-amber-400" />
-              <span className="hidden sm:inline">Share</span>
-            </button>
-
-            {/* Download PDF Button */}
-            <button
-              type="button"
-              disabled={isExportingPDF}
-              onClick={handleDownloadPDF}
-              className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-black rounded-xl text-xs uppercase tracking-wider transition shadow-sm flex items-center space-x-1.5 active:scale-95 cursor-pointer disabled:opacity-50"
-              title="Download high-resolution A4 PDF"
-            >
-              {isExportingPDF ? (
-                <>
-                  <Loader2 size={15} className="animate-spin" />
-                  <span>Exporting...</span>
-                </>
-              ) : (
-                <>
-                  <Download size={15} />
-                  <span>PDF</span>
-                </>
-              )}
+              <span className="hidden sm:inline">Share Link</span>
             </button>
 
             {/* Export Student Excel Report Button */}
@@ -539,21 +531,10 @@ ${assessment.nextGoals?.length ? `🚀 *Next 90-Day Goals:*\n${assessment.nextGo
                 }
               }}
               className="px-3.5 py-2 bg-emerald-700 hover:bg-emerald-600 text-white font-black rounded-xl text-xs uppercase tracking-wider transition shadow-sm flex items-center space-x-1.5 active:scale-95 cursor-pointer border border-emerald-500"
-              title="Download official Student Excel Report Card (.xlsx)"
+              title="Download Student Excel Report Card (.xlsx)"
             >
               <FileSpreadsheet size={15} />
               <span>Excel</span>
-            </button>
-
-            {/* Print Button */}
-            <button
-              type="button"
-              onClick={handlePrint}
-              className="px-3.5 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black rounded-xl text-xs uppercase tracking-wider transition shadow-sm flex items-center space-x-1.5 active:scale-95 cursor-pointer"
-              title="Print official document"
-            >
-              <Printer size={15} />
-              <span className="hidden sm:inline">Print</span>
             </button>
 
             {/* Close Button */}
@@ -567,6 +548,22 @@ ${assessment.nextGoals?.length ? `🚀 *Next 90-Day Goals:*\n${assessment.nextGo
             </button>
           </div>
         </div>
+
+        {isExample && (
+          <div
+            role="status"
+            className="shrink-0 bg-[#FFF9E6] border-b-2 border-[#D4A017] text-[#0D2B52] px-4 py-2.5 text-xs sm:text-sm font-extrabold flex flex-wrap items-center justify-between gap-2 print:hidden"
+          >
+            <span>Example report preview only — not saved as a real player.</span>
+            <button
+              type="button"
+              onClick={onClose}
+              className="underline font-black text-[#0D2B52] cursor-pointer"
+            >
+              Exit Example
+            </button>
+          </div>
+        )}
 
         {/* Share Modal Dialog Overlay */}
         {isShareModalOpen && (
@@ -629,6 +626,11 @@ ${assessment.nextGoals?.length ? `🚀 *Next 90-Day Goals:*\n${assessment.nextGo
                 </div>
 
                 {/* 2. Direct Web Link */}
+                {isExample ? (
+                  <div className="bg-[#FFF9E6] border border-[#D4A017] rounded-2xl p-4 text-xs font-bold text-[#0D2B52]">
+                    Direct web links are only created after you save a real player assessment.
+                  </div>
+                ) : (
                 <div className="bg-slate-50 border-2 border-slate-200 rounded-2xl p-4 space-y-2.5">
                   <div className="flex items-center justify-between text-slate-900 font-black text-xs uppercase tracking-wider">
                     <div className="flex items-center space-x-2">
@@ -654,6 +656,7 @@ ${assessment.nextGoals?.length ? `🚀 *Next 90-Day Goals:*\n${assessment.nextGo
                     </button>
                   </div>
                 </div>
+                )}
 
                 {/* 3. Native Share on Mobile Devices */}
                 {typeof navigator !== 'undefined' && typeof navigator.share === 'function' && (
@@ -722,7 +725,7 @@ ${assessment.nextGoals?.length ? `🚀 *Next 90-Day Goals:*\n${assessment.nextGo
                         Player Development & Merit Report
                       </h1>
                       <p className="text-xs text-slate-500 font-semibold mt-1">
-                        Comprehensive technical rubric, match intelligence, physical conditioning, and developmental coaching trajectory.
+                        Complete skill marking guide, game sense, fitness level, and next practice steps.
                       </p>
                     </div>
                   </div>
@@ -794,10 +797,10 @@ ${assessment.nextGoals?.length ? `🚀 *Next 90-Day Goals:*\n${assessment.nextGo
                     </span>
                     <div>
                       <h4 className="text-xs font-black text-slate-900 uppercase tracking-wide">
-                        Age-Calibrated Athletic Rubric ({normData?.categoryTitle || benchmarkNorm?.name || `${ageCategory} Coaching Stage`})
+                        Age-Group Marking Guide ({normData?.categoryTitle || benchmarkNorm?.name || `${ageCategory} Coaching Stage`})
                       </h4>
                       <p className="text-[11px] text-slate-500 font-medium">
-                        Standardized benchmarks calibrated for {ageCategory} athletic development.
+                        Fitness level and skill standards matched to the {ageCategory} age group.
                       </p>
                     </div>
                   </div>
@@ -1185,6 +1188,17 @@ ${assessment.nextGoals?.length ? `🚀 *Next 90-Day Goals:*\n${assessment.nextGo
           )}
 
         </div>
+
+        <ToolFinalActionsBar
+          title="Print or share report"
+          onPrint={handlePrint}
+          onDownloadPdf={handleDownloadPDF}
+          onShareWhatsApp={handleOpenWhatsAppDirect}
+          pdfLoading={isExportingPDF}
+          missingItems={missingItems}
+          isExample={isExample}
+          className="shrink-0 rounded-none border-x-0 border-b-0 border-t-2 p-3 sm:p-4"
+        />
       </div>
     </div>
   );

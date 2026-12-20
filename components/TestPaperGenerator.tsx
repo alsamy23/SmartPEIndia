@@ -195,7 +195,7 @@ Class: ${result.displayGrade || result.grade} | Pattern: ${testType}
 Max Marks: ${result.maxMarks} | Time: ${result.timeAllowed}
 
 Generate free CBSE 2026-27 pattern PE question papers & marking schemes:
-https://www.smartpeindia.app/testpaper`;
+https://smartpeindia.app/testpaper`;
     trackEvent('resource_shared', {
       resource_type: 'Question Paper Generator',
       channel: 'WhatsApp'
@@ -425,9 +425,9 @@ https://www.smartpeindia.app/testpaper`;
       </header>
 
       {!result ? (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           {/* Configuration Panel */}
-          <div className="lg:col-span-1 space-y-6">
+          <div className="lg:col-span-5 xl:col-span-5 space-y-6 min-w-0">
             {/* Blueprint Card */}
             <div className="bg-[#0D2B52] text-white p-5 rounded-2xl border-2 border-[#D4A017] space-y-3">
               <div className="flex items-center justify-between border-b border-white/15 pb-2.5">
@@ -482,7 +482,7 @@ https://www.smartpeindia.app/testpaper`;
                   </select>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-3.5">
                   <div>
                     <label className="text-[11px] font-black text-slate-600 uppercase tracking-wider mb-1.5 block">
                       Time Allowed
@@ -527,7 +527,7 @@ https://www.smartpeindia.app/testpaper`;
           </div>
 
           {/* Main Chapter Selection & Prompt Panel */}
-          <div className="lg:col-span-2 space-y-6">
+          <div className="lg:col-span-7 xl:col-span-7 space-y-6 min-w-0">
             <div className="bg-white p-6 sm:p-8 rounded-2xl border-2 border-[#0D2B52] shadow-sm flex flex-col justify-between space-y-6">
               <div className="space-y-6">
                 <div className="flex flex-wrap justify-between items-center gap-3">

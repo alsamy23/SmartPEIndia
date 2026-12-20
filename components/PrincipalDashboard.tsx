@@ -1147,7 +1147,13 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
                 <span className="text-slate-300">{displayPrincipalName}</span>
               </p>
 
-              <DualActionButtons onNavigate={onNavigate || (() => {})} className="pt-2 print:hidden" />
+              <DualActionButtons
+                onNavigate={onNavigate || (() => {})}
+                primaryLabel="Print Inspection Report"
+                primaryHref="/principal-dashboard"
+                onPrimaryClick={() => window.print()}
+                className="pt-2 print:hidden"
+              />
             </div>
           </div>
 

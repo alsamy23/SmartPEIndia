@@ -923,7 +923,7 @@ export const TournamentPrintPreviewModal: React.FC<TournamentPrintPreviewModalPr
               className="col-span-2 sm:col-span-1 min-h-[44px] px-3 sm:px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-[11px] sm:text-xs font-black uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-md active:scale-95 disabled:opacity-50"
             >
               <Download size={14} className="shrink-0" />
-              <span>Download Vector PDF ({paperSize})</span>
+              <span>Download PDF</span>
             </button>
 
             <button
@@ -933,7 +933,7 @@ export const TournamentPrintPreviewModal: React.FC<TournamentPrintPreviewModalPr
               className="min-h-[44px] px-3 sm:px-4 py-2 bg-[#25D366] hover:bg-[#20bd5a] text-white rounded-xl text-[11px] sm:text-xs font-black uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-md active:scale-95 disabled:opacity-50"
             >
               <Share2 size={14} className="shrink-0" />
-              <span>WhatsApp PDF</span>
+              <span>Share on WhatsApp</span>
             </button>
 
             <button
@@ -942,7 +942,7 @@ export const TournamentPrintPreviewModal: React.FC<TournamentPrintPreviewModalPr
               className="min-h-[44px] px-4 py-2 bg-[#D4A017] hover:bg-[#b88b14] text-[#0D2B52] rounded-xl text-[11px] sm:text-xs font-black uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-lg active:scale-95"
             >
               <Printer size={15} className="shrink-0" />
-              <span>Print {paperSize}</span>
+              <span>Print</span>
             </button>
           </div>
         </div>

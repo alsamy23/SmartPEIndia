@@ -35,23 +35,24 @@ export const PrivacyNoticeModal: React.FC<PrivacyNoticeModalProps> = ({
     <div className="fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
       <div className="bg-white rounded-[2.5rem] border-4 border-slate-900 max-w-4xl w-full shadow-2xl overflow-hidden flex flex-col max-h-[90vh] my-auto">
         {/* Modal Header */}
-        <div className="p-6 sm:p-8 bg-slate-900 text-white flex items-center justify-between border-b-4 border-slate-900">
+        <div className="p-6 sm:p-8 bg-[#0D2B52] text-white flex items-center justify-between border-b-4 border-[#0D2B52]">
           <div className="flex items-center gap-4">
-            <div className="w-12 h-12 rounded-2xl bg-indigo-500/20 border-2 border-indigo-400 flex items-center justify-center text-indigo-400">
+            <div className="w-12 h-12 rounded-2xl bg-[#D4A017]/20 border-2 border-[#D4A017] flex items-center justify-center text-[#F5D061]">
               <Scale size={28} />
             </div>
             <div>
-              <span className="px-2.5 py-0.5 bg-indigo-400/20 text-indigo-300 border border-indigo-400/40 rounded text-[9px] font-black uppercase tracking-widest">
+              <span className="px-2.5 py-0.5 bg-[#D4A017]/20 text-[#F5D061] border border-[#D4A017]/50 rounded text-[9px] font-black uppercase tracking-widest">
                 Educational PE Platform Compliance
               </span>
               <h2 className="text-xl sm:text-2xl font-black uppercase tracking-tight text-white mt-1">
-                Terms of Service & Privacy Notice
+                Terms of Service &amp; Privacy Notice
               </h2>
             </div>
           </div>
 
           <div className="flex items-center gap-2">
             <button
+              type="button"
               onClick={() => window.print()}
               className="p-2.5 bg-white/10 hover:bg-white/20 text-white rounded-xl transition-all cursor-pointer flex items-center gap-1.5 text-xs font-bold"
               title="Print Policy"
@@ -60,7 +61,9 @@ export const PrivacyNoticeModal: React.FC<PrivacyNoticeModalProps> = ({
               <span className="hidden sm:inline">Print</span>
             </button>
             <button
+              type="button"
               onClick={onClose}
+              aria-label="Close modal"
               className="p-2.5 bg-white/10 hover:bg-white/20 text-white rounded-xl transition-all cursor-pointer"
             >
               <X size={20} />
@@ -71,22 +74,24 @@ export const PrivacyNoticeModal: React.FC<PrivacyNoticeModalProps> = ({
         {/* Tab Switcher */}
         <div className="flex border-b-2 border-slate-200 bg-slate-100 px-6 pt-2">
           <button
+            type="button"
             onClick={() => setActiveTab('privacy')}
-            className={`px-6 py-3 text-xs font-black uppercase tracking-wider border-b-2 -mb-[2px] transition-all flex items-center gap-2 cursor-pointer ${
+            className={`px-6 py-3 text-xs font-black uppercase tracking-wider border-b-2 -mb-[2px] transition-colors flex items-center gap-2 cursor-pointer ${
               activeTab === 'privacy'
-                ? 'border-indigo-600 text-indigo-600 bg-white rounded-t-xl'
-                : 'border-transparent text-slate-500 hover:text-slate-700'
+                ? 'border-[#0D2B52] text-[#0D2B52] bg-white rounded-t-xl'
+                : 'border-transparent text-slate-500 hover:text-[#0D2B52]'
             }`}
           >
             <ShieldCheck size={16} />
             <span>Privacy Notice</span>
           </button>
           <button
+            type="button"
             onClick={() => setActiveTab('terms')}
-            className={`px-6 py-3 text-xs font-black uppercase tracking-wider border-b-2 -mb-[2px] transition-all flex items-center gap-2 cursor-pointer ${
+            className={`px-6 py-3 text-xs font-black uppercase tracking-wider border-b-2 -mb-[2px] transition-colors flex items-center gap-2 cursor-pointer ${
               activeTab === 'terms'
-                ? 'border-indigo-600 text-indigo-600 bg-white rounded-t-xl'
-                : 'border-transparent text-slate-500 hover:text-slate-700'
+                ? 'border-[#0D2B52] text-[#0D2B52] bg-white rounded-t-xl'
+                : 'border-transparent text-slate-500 hover:text-[#0D2B52]'
             }`}
           >
             <FileText size={16} />
@@ -132,8 +137,8 @@ export const PrivacyNoticeModal: React.FC<PrivacyNoticeModalProps> = ({
                 <ul className="list-disc list-inside pl-2 space-y-1 text-slate-600 text-xs">
                   <li>Compute physical fitness percentiles and BMI ratings according to age- and gender-graded sports benchmarks.</li>
                   <li>Generate printable student physical literacy report cards and CBSE practical award lists.</li>
-                  <li>Support outdoor ground assessments via temporary active-session browser caching (automatically cleared when you explicitly sign out or delete data).</li>
-                  <li>Deliver educator onboarding and school invite notifications via Brevo transactional email.</li>
+                  <li>Support outdoor ground assessments via active-session <code className="text-[11px] font-bold">sessionStorage</code> caching (automatically cleared when closing the tab/browser, signing out, or after the optional idle timeout).</li>
+                  <li>Deliver educator onboarding and school invite notifications via Brevo transactional email, and collect sanitized, aggregated feature analytics via Google Analytics 4.</li>
                 </ul>
               </section>
 
@@ -152,13 +157,16 @@ export const PrivacyNoticeModal: React.FC<PrivacyNoticeModalProps> = ({
               </section>
 
               <section className="space-y-2">
-                <h3 className="text-sm font-black uppercase tracking-tight text-slate-900">5. Privacy Contact</h3>
+                <h3 className="text-sm font-black uppercase tracking-tight text-[#0D2B52]">5. Privacy Contact &amp; Full Legal Details</h3>
                 <p className="text-xs text-slate-600">
-                  For privacy inquiries, data export assistance, parental opt-out requests, or account support (typical response within 72 hours), reach us via Contact &amp; Support or email:
+                  General support replies arrive <strong>within 12–24 working hours</strong>; privacy inquiries, DPA requests, parental opt-out requests, and data-deletion requests are answered <strong>within 72 hours</strong>.
+                </p>
+                <p className="text-[11px] text-amber-900 bg-amber-50 border border-amber-200 rounded-xl p-2.5 font-semibold">
+                  Full details on the effective date, registered legal entity, postal address, and Grievance Officer are published on <a href="/privacy" className="underline font-bold">/privacy</a> (marked with [TODO] placeholders until finalized).
                 </p>
                 <div className="p-3 bg-slate-100 rounded-xl font-bold text-xs text-slate-800 flex items-center gap-2">
-                  <Mail size={16} className="text-indigo-600" />
-                  <a href="mailto:contact@smartpeindia.app" className="text-indigo-700 underline">contact@smartpeindia.app</a>
+                  <Mail size={16} className="text-[#0D2B52]" />
+                  <a href="mailto:contact@smartpeindia.app" className="text-[#0D2B52] underline">contact@smartpeindia.app</a>
                 </div>
               </section>
             </div>
@@ -193,9 +201,12 @@ export const PrivacyNoticeModal: React.FC<PrivacyNoticeModalProps> = ({
               </section>
 
               <section className="space-y-2">
-                <h3 className="text-sm font-black uppercase tracking-tight text-slate-900">5. Discontinuing Use, Export &amp; Immediate Deletion</h3>
+                <h3 className="text-sm font-black uppercase tracking-tight text-[#0D2B52]">5. Discontinuing Use, Export &amp; Immediate Deletion</h3>
                 <p>
                   Schools and educators may discontinue using SmartPE India at any time, export all records in JSON or CSV formats, and exercise direct self-service deletion inside School Settings → Data &amp; Privacy to permanently remove their data immediately—no approval request required.
+                </p>
+                <p className="text-[11px] text-amber-900 bg-amber-50 border border-amber-200 rounded-xl p-2.5 font-semibold">
+                  See the full Terms of Service at <a href="/terms" className="underline font-bold">/terms</a> for governing law &amp; jurisdiction, refund/billing terms, and limitation of liability (marked with [TODO] placeholders until counsel-finalized).
                 </p>
               </section>
             </div>

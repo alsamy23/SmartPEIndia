@@ -247,23 +247,143 @@ describe('Homepage Quick Tools, footer, sitemap, robots, and prerendered dist', 
     assert.equal(/officially\s+approved/i.test(nav), false, 'Footer disclaimer still contains "officially approved"');
   });
 
-  it('publishes sitemap.xml with homepage + 6 URLs and robots.txt allowing indexing', () => {
+  it('publishes sitemap.xml with all public non-www URLs and robots.txt with required disallows', () => {
     const sitemap = fs.readFileSync(path.join(ROOT, 'public/sitemap.xml'), 'utf-8');
     const robots = fs.readFileSync(path.join(ROOT, 'public/robots.txt'), 'utf-8');
+    const expectedPublicPaths = [
+      '/',
+      ...EXPECTED_PATHS,
+      '/pricing',
+      '/about',
+      '/contact',
+      '/compliance',
+      '/principal-dashboard',
+      '/cbse-physical-education',
+      '/physical-education-assessment',
+      '/privacy',
+      '/terms'
+    ];
+
+    assert.equal(SEO_CANONICAL_ORIGIN, 'https://smartpeindia.app');
+    assert.equal(sitemap.includes('www.smartpeindia.app'), false, 'sitemap.xml must not use www');
 
     const locs = Array.from(sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)).map((m) => m[1]);
-    assert.deepEqual(locs, [
-      `${SEO_CANONICAL_ORIGIN}/`,
-      ...EXPECTED_PATHS.map((p) => `${SEO_CANONICAL_ORIGIN}${p}`)
-    ]);
+    assert.deepEqual(
+      locs,
+      expectedPublicPaths.map((p) => `${SEO_CANONICAL_ORIGIN}${p}`)
+    );
+    for (const excluded of [
+      '/lesson-planner',
+      '/ai-pe-lesson-planner',
+      '/khelo-india-fitness-assessment',
+      '/login',
+      '/super-admin',
+      '/logs',
+      '/brand-welcome',
+      '/live/'
+    ]) {
+      assert.equal(locs.some((u) => u.includes(excluded)), false, `sitemap.xml must exclude ${excluded}`);
+    }
+
+    const lastmods = Array.from(sitemap.matchAll(/<lastmod>([^<]+)<\/lastmod>/g)).map((m) => m[1]);
+    assert.equal(lastmods.length, expectedPublicPaths.length);
+    assert.ok(lastmods.every((d) => d === '2026-12-20'));
+    assert.equal((sitemap.match(/<image:image>/g) || []).length, 1);
+    assert.ok(sitemap.includes(`<image:loc>${SEO_CANONICAL_ORIGIN}/logo.png</image:loc>`));
     assert.equal(/\bofficial\w*/i.test(sitemap), false, 'sitemap.xml contains "official"');
 
-    assert.ok(robots.includes('Allow: /'));
-    assert.ok(robots.includes(`Sitemap: ${SEO_CANONICAL_ORIGIN}/sitemap.xml`));
+    for (const directive of [
+      'User-agent: *',
+      'Allow: /',
+      'Disallow: /api/',
+      'Disallow: /live/',
+      'Disallow: /login',
+      'Disallow: /super-admin',
+      'Disallow: /logs',
+      'Disallow: /brand-welcome',
+      `Sitemap: ${SEO_CANONICAL_ORIGIN}/sitemap.xml`
+    ]) {
+      assert.ok(robots.includes(directive), `robots.txt missing directive: ${directive}`);
+    }
     assert.equal(/\bofficial\w*/i.test(robots), false, 'robots.txt contains "official"');
   });
 
-  it('generates prerendered dist/<slug>/index.html files when dist/ exists', () => {
+  it('configures 301 non-www host redirect and /lesson-planner redirect in vercel.json and valid homepage JSON-LD', () => {
+    const vercelConfig = JSON.parse(fs.readFileSync(path.join(ROOT, 'vercel.json'), 'utf-8'));
+    const redirects = vercelConfig.redirects || [];
+    const wwwRedirect = redirects.find(
+      (r: any) =>
+        r.source === '/:path*' &&
+        r.destination === 'https://smartpeindia.app/:path*' &&
+        r.permanent === true &&
+        Array.isArray(r.has) &&
+        r.has.some((h: any) => h.type === 'host' && h.value === 'www.smartpeindia.app')
+    );
+    const lessonRedirect = redirects.find(
+      (r: any) =>
+        r.source === '/lesson-planner' &&
+        r.destination === '/cbse-pe-lesson-planner' &&
+        r.permanent === true
+    );
+    const aiPlannerRedirect = redirects.find(
+      (r: any) =>
+        r.source === '/ai-pe-lesson-planner' &&
+        r.destination === '/cbse-pe-lesson-planner' &&
+        r.permanent === true
+    );
+    const kheloAssessmentRedirect = redirects.find(
+      (r: any) =>
+        r.source === '/khelo-india-fitness-assessment' &&
+        r.destination === '/khelo-india-fitness-test-calculator' &&
+        r.permanent === true
+    );
+    assert.ok(wwwRedirect, 'vercel.json missing 301 www -> non-www redirect');
+    assert.ok(lessonRedirect, 'vercel.json missing 301 /lesson-planner redirect');
+    assert.ok(aiPlannerRedirect, 'vercel.json missing 301 /ai-pe-lesson-planner redirect');
+    assert.ok(kheloAssessmentRedirect, 'vercel.json missing 301 /khelo-india-fitness-assessment redirect');
+
+    const rewrites = vercelConfig.rewrites || [];
+    assert.equal(
+      rewrites.some((r: any) => r.source === '/ai-pe-lesson-planner' || r.source === '/khelo-india-fitness-assessment'),
+      false,
+      'vercel.json must not rewrite 301-redirected paths'
+    );
+
+    const indexHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf-8');
+    assert.ok(
+      indexHtml.includes('<title>SmartPE India: CBSE PE Lesson Planner, Khelo India &amp; Practical 30M Tools</title>')
+    );
+    assert.ok(indexHtml.includes('<link rel="canonical" href="https://smartpeindia.app/" />'));
+    assert.ok(indexHtml.includes('Physical Education platform for CBSE schools, not a payment or wallet app'));
+
+    const ldScripts = Array.from(
+      indexHtml.matchAll(/<script\s+type="application\/ld\+json">([\s\S]*?)<\/script>/gi)
+    ).map((m) => JSON.parse(m[1]));
+
+    const org = ldScripts.find((s) => s['@type'] === 'Organization');
+    const person = ldScripts.find((s) => s['@type'] === 'Person');
+    const app = ldScripts.find((s) => s['@type'] === 'SoftwareApplication');
+
+    assert.ok(org && org.name === 'SmartPE India' && org.url === 'https://smartpeindia.app');
+    assert.equal(org.logo, 'https://smartpeindia.app/logo.png');
+    assert.ok(person && person.name === 'L. Samy' && person.jobTitle === 'Founder & Physical Education Lead');
+    const creds = (person.hasCredential || []).map((c: any) => c.name);
+    assert.deepEqual(creds, ['B.P.E.S', 'M.P.Ed', 'M.Phil', 'PG Diploma in Yoga']);
+    assert.ok(app && app.name === 'SmartPE India');
+    const prices = (app.offers || []).map((o: any) => o.price);
+    assert.deepEqual(prices, ['0', '299', '49', '1999', '249']);
+    assert.ok(app.offers.every((o: any) => o.priceCurrency === 'INR'));
+
+    const aboutHtml = renderSsrPageHtml(indexHtml, '/about');
+    assert.ok(aboutHtml.includes('<link rel="canonical" href="https://smartpeindia.app/about" />'));
+    assert.ok(aboutHtml.includes('HPE + SEWA Compliance'));
+    assert.ok(aboutHtml.includes('Pricing / Pilot'));
+    assert.ok(aboutHtml.includes('L. Samy'));
+    assert.equal(aboutHtml.includes('"@type": "SoftwareApplication"'), false);
+    assert.equal(aboutHtml.includes('"@type": "FAQPage"'), false);
+  });
+
+  it('generates prerendered dist/<slug>/index.html files for all public SEO pages when dist/ exists', () => {
     const distDir = path.join(ROOT, 'dist');
     if (!fs.existsSync(distDir)) return;
 
@@ -274,6 +394,35 @@ describe('Homepage Quick Tools, footer, sitemap, robots, and prerendered dist', 
       assert.ok(html.includes(`<link rel="canonical" href="${SEO_CANONICAL_ORIGIN}${page.path}" />`));
       assert.ok(html.includes(`<h1>${page.h1.replace(/&/g, '&amp;')}</h1>`));
       assert.equal((html.match(/class="ssr-faq-item"/g) || []).length, 5);
+    }
+
+    for (const extraSlug of [
+      'pricing',
+      'about',
+      'contact',
+      'compliance',
+      'principal-dashboard',
+      'cbse-physical-education',
+      'physical-education-assessment',
+      'privacy',
+      'terms'
+    ]) {
+      const filePath = path.join(distDir, extraSlug, 'index.html');
+      assert.ok(fs.existsSync(filePath), `Missing prerendered file: ${filePath}`);
+      const html = fs.readFileSync(filePath, 'utf-8');
+      assert.ok(html.includes(`<link rel="canonical" href="${SEO_CANONICAL_ORIGIN}/${extraSlug}" />`));
+      assert.equal(html.includes('https://www.smartpeindia.app'), false, `${extraSlug}/index.html contains https://www.smartpeindia.app`);
+      for (const m of html.matchAll(/<script\s+type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/gi)) {
+        assert.doesNotThrow(() => JSON.parse(m[1]), `Invalid JSON-LD in ${extraSlug}/index.html`);
+      }
+    }
+
+    for (const removedSlug of ['ai-pe-lesson-planner', 'khelo-india-fitness-assessment']) {
+      assert.equal(
+        fs.existsSync(path.join(distDir, removedSlug, 'index.html')),
+        false,
+        `Redirected route dist/${removedSlug}/index.html should not be prerendered`
+      );
     }
   });
 });

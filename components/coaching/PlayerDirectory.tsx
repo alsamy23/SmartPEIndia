@@ -49,6 +49,13 @@ import { SchoolManagementExcelModal } from './SchoolManagementExcelModal';
 import { StudentImportModal } from './StudentImportModal';
 import { SkillSelectionModal } from './SkillSelectionModal';
 import { showToast } from '../../services/toast';
+import {
+  StudentPrivacyNotice,
+  clearToolDraft,
+  loadToolDraft,
+  saveToolDraft,
+  validateFitnessMeasurement
+} from '../common/ToolUsabilityBar';
 
 interface PlayerDirectoryProps {
   onNewAssessment: (playerId: string) => void;
@@ -171,6 +178,11 @@ export const PlayerDirectory: React.FC<PlayerDirectoryProps> = ({
     const defaultSport: CoachingSportId = 'football';
     const tmpl = SPORT_TEMPLATES[defaultSport];
     const defaultSkills = getPresetSkillIdsForSport(defaultSport, 'core', tmpl.skills, tmpl.positions, 'Midfielder');
+    const draft = loadToolDraft<Partial<PlayerProfileData>>('academy_new_player');
+    const initialSkills =
+      draft?.selectedSkillIds && draft.selectedSkillIds.length > 0
+        ? draft.selectedSkillIds
+        : defaultSkills;
 
     setFormData({
       name: '',
@@ -188,12 +200,20 @@ export const PlayerDirectory: React.FC<PlayerDirectoryProps> = ({
       previousExperience: '',
       playerGoals: '',
       medicalNotes: '',
-      selectedSkillIds: defaultSkills,
       skillPlanPreset: 'core',
-      active: true
+      active: true,
+      ...(draft || {}),
+      selectedSkillIds: initialSkills
     });
     setIsAddEditOpen(true);
   }, []);
+
+  useEffect(() => {
+    if (!isAddEditOpen || editingPlayer) return;
+    if (formData.name || formData.dob || formData.parentName || formData.batchOrTeam) {
+      saveToolDraft('academy_new_player', formData);
+    }
+  }, [isAddEditOpen, editingPlayer, formData]);
 
   useEffect(() => {
     if (autoOpenAdd) {
@@ -250,8 +270,13 @@ export const PlayerDirectory: React.FC<PlayerDirectoryProps> = ({
 
   const handleSavePlayer = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!formData.name) {
-      showToast('Please enter student / player name', 'error');
+    if (!formData.name?.trim()) {
+      showToast('Please enter student or player name.', 'error');
+      return;
+    }
+    const ageError = formData.age ? validateFitnessMeasurement('age', formData.age) : null;
+    if (ageError) {
+      showToast(ageError, 'error');
       return;
     }
 
@@ -286,9 +311,12 @@ export const PlayerDirectory: React.FC<PlayerDirectoryProps> = ({
     };
 
     academyService.savePlayer(newRecord);
+    if (!editingPlayer) {
+      clearToolDraft('academy_new_player');
+    }
     refreshPlayers();
     setIsAddEditOpen(false);
-    showToast(`Player profile for ${newRecord.name} saved successfully! (${finalSkills.length} skills set)`, 'success');
+    showToast(`Player profile for ${newRecord.name} saved to My school records! (${finalSkills.length} skills set)`, 'success');
   };
 
   const handleDeletePlayer = (id: string, name: string) => {
@@ -759,6 +787,8 @@ export const PlayerDirectory: React.FC<PlayerDirectoryProps> = ({
               </button>
             </div>
 
+            <StudentPrivacyNotice />
+
             <form onSubmit={handleSavePlayer} className="space-y-4 text-xs font-bold">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div>
@@ -769,7 +799,7 @@ export const PlayerDirectory: React.FC<PlayerDirectoryProps> = ({
                     value={formData.name || ''}
                     onChange={e => setFormData({ ...formData, name: e.target.value })}
                     placeholder="Enter athlete full name"
-                    className="w-full bg-slate-50 border-2 border-slate-900 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                    className="w-full min-h-[48px] bg-slate-50 border-2 border-slate-900 rounded-xl px-3.5 py-2.5 text-base font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500"
                   />
                 </div>
 
@@ -785,31 +815,36 @@ export const PlayerDirectory: React.FC<PlayerDirectoryProps> = ({
                       const calculatedAge = currentYear - birthYear;
                       setFormData({ ...formData, dob: dobVal, age: calculatedAge > 0 ? calculatedAge : 12 });
                     }}
-                    className="w-full bg-slate-50 border-2 border-slate-900 rounded-xl px-3 py-2 text-xs font-bold text-slate-900"
+                    className="w-full min-h-[48px] bg-slate-50 border-2 border-slate-900 rounded-xl px-3.5 py-2.5 text-base font-bold text-slate-900"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-slate-700 uppercase tracking-wider mb-1">Age & Gender</label>
+                  <label className="block text-slate-700 uppercase tracking-wider mb-1">Age (years) &amp; Gender</label>
                   <div className="grid grid-cols-2 gap-2">
                     <input
                       type="number"
+                      inputMode="numeric"
                       min={0}
                       value={formData.age ? formData.age : ''}
                       onChange={e => setFormData({ ...formData, age: Number(e.target.value) || 0 })}
                       placeholder="Age"
-                      className="w-full bg-slate-50 border-2 border-slate-900 rounded-xl px-3 py-2 text-xs font-bold text-slate-900"
+                      className="w-full min-h-[48px] bg-slate-50 border-2 border-slate-900 rounded-xl px-3.5 py-2.5 text-base font-bold text-slate-900"
                     />
                     <select
                       value={formData.gender || 'Male'}
                       onChange={e => setFormData({ ...formData, gender: e.target.value as any })}
-                      className="w-full bg-slate-50 border-2 border-slate-900 rounded-xl px-3 py-2 text-xs font-bold text-slate-900"
+                      className="w-full min-h-[48px] bg-slate-50 border-2 border-slate-900 rounded-xl px-3.5 py-2.5 text-base font-bold text-slate-900"
                     >
                       <option value="Male">Male</option>
                       <option value="Female">Female</option>
                       <option value="Other">Other</option>
                     </select>
                   </div>
+                  {formData.age ? (() => {
+                    const err = validateFitnessMeasurement('age', formData.age);
+                    return err ? <p className="text-xs font-bold text-rose-700 mt-1">{err}</p> : null;
+                  })() : null}
                 </div>
 
                 {/* Sport Selection (All 12 Sports) */}
@@ -818,7 +853,7 @@ export const PlayerDirectory: React.FC<PlayerDirectoryProps> = ({
                   <select
                     value={formData.sport || 'football'}
                     onChange={e => handleSportChangeInForm(e.target.value as CoachingSportId)}
-                    className="w-full bg-amber-50 border-2 border-slate-900 rounded-xl px-3 py-2 text-xs font-black text-slate-900 focus:outline-none"
+                    className="w-full min-h-[48px] bg-amber-50 border-2 border-slate-900 rounded-xl px-3.5 py-2.5 text-base font-black text-slate-900 focus:outline-none"
                   >
                     {Object.values(SPORT_TEMPLATES).map(tmpl => (
                       <option key={tmpl.id} value={tmpl.id}>
@@ -833,7 +868,7 @@ export const PlayerDirectory: React.FC<PlayerDirectoryProps> = ({
                   <select
                     value={formData.position || ''}
                     onChange={e => setFormData({ ...formData, position: e.target.value })}
-                    className="w-full bg-slate-50 border-2 border-slate-900 rounded-xl px-3 py-2 text-xs font-bold text-slate-900"
+                    className="w-full min-h-[48px] bg-slate-50 border-2 border-slate-900 rounded-xl px-3.5 py-2.5 text-base font-bold text-slate-900"
                   >
                     {currentFormTemplate.positions.map(pos => (
                       <option key={pos.id} value={pos.name}>
@@ -979,7 +1014,10 @@ export const PlayerDirectory: React.FC<PlayerDirectoryProps> = ({
               <div className="flex items-center justify-end space-x-3 pt-3 border-t border-slate-100">
                 <button
                   type="button"
-                  onClick={() => setIsAddEditOpen(false)}
+                  onClick={() => {
+                    if (!editingPlayer) clearToolDraft('academy_new_player');
+                    setIsAddEditOpen(false);
+                  }}
                   className="px-5 min-h-[44px] bg-slate-100 hover:bg-slate-200 text-[#0D2B52] rounded-xl uppercase tracking-wider font-black text-xs"
                 >
                   Cancel

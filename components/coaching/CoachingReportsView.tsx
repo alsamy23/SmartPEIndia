@@ -375,8 +375,20 @@ export const CoachingReportsView: React.FC<CoachingReportsViewProps> = ({
                       <td colSpan={12} className="p-10 text-center text-slate-500 space-y-2">
                         <AlertCircle size={28} className="mx-auto text-slate-400" />
                         {players.length === 0 ? (
-                          <div className="font-bold text-[#0D2B52]">
-                            No players or assessments yet. Add an athlete to track progress.
+                          <div className="space-y-2.5">
+                            <div className="font-bold text-[#0D2B52]">
+                              No players or assessments yet. Add an athlete to track progress.
+                            </div>
+                            <p className="text-xs font-semibold text-slate-600">
+                              Start in 3 steps: 1. Add Athlete 2. Enter Scores 3. Print or Share Report
+                            </p>
+                            <button
+                              type="button"
+                              onClick={() => onNewAssessment()}
+                              className="px-5 min-h-[44px] bg-[#0D2B52] hover:bg-[#13294B] text-white text-xs font-black uppercase tracking-wider rounded-xl shadow-sm cursor-pointer"
+                            >
+                              Start Assessment
+                            </button>
                           </div>
                         ) : (
                           <>
@@ -553,6 +565,9 @@ export const CoachingReportsView: React.FC<CoachingReportsViewProps> = ({
                 </h3>
                 <p className="text-xs text-slate-500 max-w-md mx-auto">
                   Complete an evaluation for an enrolled student to generate their printable Merit Card and Certificate.
+                </p>
+                <p className="text-xs sm:text-sm font-semibold text-slate-700">
+                  Start in 3 steps: 1. Add Athlete 2. Enter Scores 3. Print or Share Report
                 </p>
                 <div className="pt-2 flex items-center justify-center">
                   <button

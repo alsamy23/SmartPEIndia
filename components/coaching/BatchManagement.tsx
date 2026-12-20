@@ -146,7 +146,10 @@ export const BatchManagement: React.FC<BatchManagementProps> = ({
           <Users size={36} className="mx-auto text-slate-300" />
           <h3 className="text-base font-black text-[#0D2B52]">No training batches created yet</h3>
           <p className="text-xs text-slate-500 max-w-md mx-auto">
-            Create age-group batches to assign coaches, schedules, and run rapid assessments.
+            Create age-group batches to assign coaches, schedules, and run quick checks.
+          </p>
+          <p className="text-xs sm:text-sm font-semibold text-slate-700">
+            Start in 3 steps: 1. Create a batch 2. Add players 3. Record fitness &amp; skills
           </p>
           <button
             type="button"
@@ -282,7 +285,7 @@ export const BatchManagement: React.FC<BatchManagementProps> = ({
                   value={formData.name || ''}
                   onChange={e => setFormData({ ...formData, name: e.target.value })}
                   placeholder="e.g. Morning Batch A (U-12)"
-                  className="w-full bg-slate-50 border-2 border-[#0D2B52] rounded-xl px-3 min-h-[44px] text-xs font-bold text-[#0D2B52] focus:outline-none focus:ring-2 focus:ring-[#D4A017]"
+                  className="w-full bg-slate-50 border-2 border-[#0D2B52] rounded-xl px-3.5 min-h-[48px] text-base font-bold text-[#0D2B52] focus:outline-none focus:ring-2 focus:ring-[#D4A017]"
                 />
               </div>
 
@@ -292,7 +295,7 @@ export const BatchManagement: React.FC<BatchManagementProps> = ({
                   <select
                     value={formData.sport || 'football'}
                     onChange={e => setFormData({ ...formData, sport: e.target.value as CoachingSportId })}
-                    className="w-full bg-slate-50 border-2 border-[#0D2B52] rounded-xl px-3 min-h-[44px] text-xs font-bold text-[#0D2B52]"
+                    className="w-full bg-slate-50 border-2 border-[#0D2B52] rounded-xl px-3.5 min-h-[48px] text-base font-bold text-[#0D2B52]"
                   >
                     {Object.values(SPORT_TEMPLATES).map(tmpl => (
                       <option key={tmpl.id} value={tmpl.id}>
@@ -309,7 +312,7 @@ export const BatchManagement: React.FC<BatchManagementProps> = ({
                     value={formData.ageGroup || 'U-12'}
                     onChange={e => setFormData({ ...formData, ageGroup: e.target.value })}
                     placeholder="e.g. U-10, U-12, U-14, Senior"
-                    className="w-full bg-slate-50 border-2 border-[#0D2B52] rounded-xl px-3 min-h-[44px] text-xs font-bold text-[#0D2B52]"
+                    className="w-full bg-slate-50 border-2 border-[#0D2B52] rounded-xl px-3.5 min-h-[48px] text-base font-bold text-[#0D2B52]"
                   />
                 </div>
               </div>
@@ -321,7 +324,7 @@ export const BatchManagement: React.FC<BatchManagementProps> = ({
                   value={formData.coachName || ''}
                   onChange={e => setFormData({ ...formData, coachName: e.target.value })}
                   placeholder="Coach Name"
-                  className="w-full bg-slate-50 border-2 border-[#0D2B52] rounded-xl px-3 min-h-[44px] text-xs font-bold text-[#0D2B52]"
+                  className="w-full bg-slate-50 border-2 border-[#0D2B52] rounded-xl px-3.5 min-h-[48px] text-base font-bold text-[#0D2B52]"
                 />
               </div>
 
@@ -332,7 +335,7 @@ export const BatchManagement: React.FC<BatchManagementProps> = ({
                   value={formData.trainingSchedule || ''}
                   onChange={e => setFormData({ ...formData, trainingSchedule: e.target.value })}
                   placeholder="e.g. Mon, Wed, Fri 4:30 PM - 6:00 PM"
-                  className="w-full bg-slate-50 border-2 border-[#0D2B52] rounded-xl px-3 min-h-[44px] text-xs font-bold text-[#0D2B52]"
+                  className="w-full bg-slate-50 border-2 border-[#0D2B52] rounded-xl px-3.5 min-h-[48px] text-base font-bold text-[#0D2B52]"
                 />
               </div>
 
@@ -343,7 +346,7 @@ export const BatchManagement: React.FC<BatchManagementProps> = ({
                   value={formData.location || ''}
                   onChange={e => setFormData({ ...formData, location: e.target.value })}
                   placeholder="e.g. Ground 1 / Court 2"
-                  className="w-full bg-slate-50 border-2 border-[#0D2B52] rounded-xl px-3 min-h-[44px] text-xs font-bold text-[#0D2B52]"
+                  className="w-full bg-slate-50 border-2 border-[#0D2B52] rounded-xl px-3.5 min-h-[48px] text-base font-bold text-[#0D2B52]"
                 />
               </div>
 

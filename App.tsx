@@ -1,5 +1,5 @@
 
-import React, { useState, useEffect, useCallback, useMemo, useRef, Suspense, lazy } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef, useTransition, Suspense, lazy } from 'react';
 import { HelmetProvider } from 'react-helmet-async';
 import { SEOHead } from './components/SEOHead.tsx';
 import { OfflineBanner } from './components/OfflineBanner.tsx';
@@ -39,7 +39,8 @@ import {
   School,
   MessageSquareHeart,
   LifeBuoy,
-  Camera
+  Camera,
+  Clock
 } from 'lucide-react';
 import Dashboard from './components/Dashboard.tsx';
 import AIPlanner from './components/AIPlanner.tsx';
@@ -62,6 +63,7 @@ import { SeoToolLandingPage } from './components/seo/SeoToolLandingPage.tsx';
 import { GlobalSearch } from './components/GlobalSearch.tsx';
 import { UserSupportModal } from './components/UserSupportModal.tsx';
 import TeacherFeedbackModal from './components/TeacherFeedbackModal.tsx';
+import PrivacyPolicyPage from './components/privacy/PrivacyPolicyPage.tsx';
 
 // Lazy-loaded heavy & secondary modules to keep initial mobile load under 3 seconds
 const YearlyPlanner = lazy(() => import('./components/YearlyPlanner.tsx'));
@@ -86,7 +88,6 @@ const DepartmentWorkloadPlanner = lazy(() => import('./components/DepartmentWork
 const AcademicWeeklyPlanner = lazy(() => import('./components/AcademicWeeklyPlanner.tsx'));
 const DepartmentOffice = lazy(() => import('./components/DepartmentOffice.tsx'));
 const BrandWelcomeHub = lazy(() => import('./components/BrandWelcomeHub.tsx'));
-const PrivacyPolicyPage = lazy(() => import('./components/privacy/PrivacyPolicyPage.tsx'));
 import type { CoachingSubTab } from './components/coaching/CoachingAcademyHub.tsx';
 const CoachingAcademyHub = lazy(() =>
   import('./components/coaching/CoachingAcademyHub.tsx').then((m) => ({ default: m.CoachingAcademyHub }))
@@ -105,7 +106,7 @@ const SuperAdminDashboard = lazy(() => import('./components/SuperAdminDashboard.
 
 import { logError } from './services/logService.ts';
 import { fitnessService } from './services/fitnessService.ts';
-import { offlineCacheService } from './services/offlineCacheService.ts';
+import { offlineCacheService, type IdleTimeoutMinutes } from './services/offlineCacheService.ts';
 import { auth } from './services/firebase.ts';
 import { onAuthStateChanged, User as FirebaseUser, signOut } from 'firebase/auth';
 import {
@@ -124,7 +125,19 @@ import { purgeLegacyAcademyDemoStorage } from './utils/academyDemoPurge.ts';
 const isVerifiedSuperAdminUser = (u?: FirebaseUser | null): boolean =>
   Boolean(u && u.emailVerified === true && isBrandSuperAdmin(u.email));
 
-type Tab = 'dashboard' | 'super-admin-dashboard' | 'cbse-physical-education' | 'khelo-india-fitness-assessment' | 'ai-pe-lesson-planner' | 'physical-education-assessment' | 'cbse-class-12-pe-practical' | 'khelo-india-fitness-test-calculator' | 'cbse-pe-lesson-planner' | 'cbse-pe-record-file' | 'school-tournament-fixture-generator' | 'planner' | 'yearly' | 'weekly-planner' | 'skillmastery' | 'workload-planner' | 'compliance' | 'tools' | 'theory' | 'khelo' | 'ai-camera-fitness' | 'rules' | 'fitness' | 'cbse-practical' | 'physical-development' | 'coaching-assessment' | 'coaching-academy' | 'testpaper' | 'tournament-fixtures' | 'parentletters' | 'widgets' | 'school-results' | 'school-students' | 'school-teams' | 'school-overview' | 'school-admin' | 'skill-analysis' | 'logs' | 'fitness-reports' | 'about' | 'contact' | 'privacy' | 'principal-dashboard' | 'department-office' | 'brand-welcome' | 'subscription-plans';
+type Tab = 'dashboard' | 'super-admin-dashboard' | 'cbse-physical-education' | 'khelo-india-fitness-assessment' | 'ai-pe-lesson-planner' | 'physical-education-assessment' | 'cbse-class-12-pe-practical' | 'khelo-india-fitness-test-calculator' | 'cbse-pe-lesson-planner' | 'cbse-pe-record-file' | 'school-tournament-fixture-generator' | 'planner' | 'yearly' | 'weekly-planner' | 'skillmastery' | 'workload-planner' | 'compliance' | 'tools' | 'theory' | 'khelo' | 'ai-camera-fitness' | 'rules' | 'fitness' | 'cbse-practical' | 'physical-development' | 'coaching-assessment' | 'coaching-academy' | 'testpaper' | 'tournament-fixtures' | 'parentletters' | 'widgets' | 'school-results' | 'school-students' | 'school-teams' | 'school-overview' | 'school-admin' | 'skill-analysis' | 'logs' | 'fitness-reports' | 'about' | 'contact' | 'privacy' | 'terms' | 'principal-dashboard' | 'department-office' | 'brand-welcome' | 'subscription-plans';
+
+const CANONICAL_TAB_MAP: Partial<Record<Tab, Tab>> = {
+  'planner': 'cbse-pe-lesson-planner',
+  'ai-pe-lesson-planner': 'cbse-pe-lesson-planner',
+  'khelo': 'khelo-india-fitness-test-calculator',
+  'khelo-india-fitness-assessment': 'khelo-india-fitness-test-calculator',
+  'cbse-practical': 'cbse-class-12-pe-practical',
+  'tournament-fixtures': 'school-tournament-fixture-generator',
+  'coaching-assessment': 'coaching-academy'
+};
+
+const canonicalizeTab = (tab: Tab): Tab => CANONICAL_TAB_MAP[tab] || tab;
 
 const TAB_ROUTES: Record<Tab, string> = {
   'dashboard': '/',
@@ -138,10 +151,10 @@ const TAB_ROUTES: Record<Tab, string> = {
   'cbse-pe-record-file': '/cbse-pe-record-file',
   'school-tournament-fixture-generator': '/school-tournament-fixture-generator',
   'cbse-physical-education': '/cbse-physical-education',
-  'khelo-india-fitness-assessment': '/khelo-india-fitness-assessment',
-  'ai-pe-lesson-planner': '/ai-pe-lesson-planner',
+  'khelo-india-fitness-assessment': '/khelo-india-fitness-test-calculator',
+  'ai-pe-lesson-planner': '/cbse-pe-lesson-planner',
   'physical-education-assessment': '/physical-education-assessment',
-  'planner': '/lesson-planner',
+  'planner': '/cbse-pe-lesson-planner',
   'yearly': '/yearly-planner',
   'weekly-planner': '/weekly-planner',
   'workload-planner': '/workload-planner',
@@ -149,10 +162,10 @@ const TAB_ROUTES: Record<Tab, string> = {
   'theory': '/theory',
   'physical-development': '/physical-development',
   'fitness': '/fitness-tests',
-  'cbse-practical': '/cbse-practical',
-  'khelo': '/khelo-india',
+  'cbse-practical': '/cbse-class-12-pe-practical',
+  'khelo': '/khelo-india-fitness-test-calculator',
   'ai-camera-fitness': '/ai-camera-fitness',
-  'tournament-fixtures': '/tournament-fixtures',
+  'tournament-fixtures': '/school-tournament-fixture-generator',
   'testpaper': '/testpaper',
   'skill-analysis': '/skill-analysis',
   'rules': '/rules',
@@ -171,6 +184,7 @@ const TAB_ROUTES: Record<Tab, string> = {
   'logs': '/logs',
   'subscription-plans': '/pricing',
   'privacy': '/privacy',
+  'terms': '/terms',
   'about': '/about',
   'contact': '/contact',
 };
@@ -241,6 +255,8 @@ const getInitialTab = (): Tab => {
   const path = window.location.pathname.replace(/^\/+/, '').replace(/\/+$/, '').toLowerCase();
   const hash = window.location.hash.replace(/^#+/, '').toLowerCase();
 
+  if (path === 'privacy' && hash === 'terms') return 'terms';
+
   const seoPathMap: Record<string, Tab> = {
     'cbse-class-12-pe-practical': 'cbse-class-12-pe-practical',
     'khelo-india-fitness-test-calculator': 'khelo-india-fitness-test-calculator',
@@ -248,8 +264,8 @@ const getInitialTab = (): Tab => {
     'cbse-pe-record-file': 'cbse-pe-record-file',
     'school-tournament-fixture-generator': 'school-tournament-fixture-generator',
     'cbse-physical-education': 'cbse-physical-education',
-    'khelo-india-fitness-assessment': 'khelo-india-fitness-assessment',
-    'ai-pe-lesson-planner': 'ai-pe-lesson-planner',
+    'khelo-india-fitness-assessment': 'khelo-india-fitness-test-calculator',
+    'ai-pe-lesson-planner': 'cbse-pe-lesson-planner',
     'physical-education-assessment': 'physical-education-assessment',
   };
 
@@ -260,11 +276,12 @@ const getInitialTab = (): Tab => {
     'dashboard': 'dashboard',
     'physical-development': 'physical-development',
     'development-profile': 'physical-development',
-    'cbse-practical': 'cbse-practical',
+    'cbse-practical': 'cbse-class-12-pe-practical',
+    'cbse-practical-alt': 'cbse-class-12-pe-practical',
     'coaching-academy': 'coaching-academy',
     'coaching-assessment': 'coaching-academy',
-    'lesson-planner': 'planner',
-    'planner': 'planner',
+    'lesson-planner': 'cbse-pe-lesson-planner',
+    'planner': 'cbse-pe-lesson-planner',
     'yearly-planner': 'yearly',
     'curriculum': 'yearly',
     'weekly-planner': 'weekly-planner',
@@ -274,9 +291,10 @@ const getInitialTab = (): Tab => {
     'theory': 'theory',
     'fitness-tests': 'fitness',
     'fitness': 'fitness',
-    'khelo-india': 'khelo',
+    'khelo-india': 'khelo-india-fitness-test-calculator',
+    'khelo': 'khelo-india-fitness-test-calculator',
     'ai-camera-fitness': 'ai-camera-fitness',
-    'tournament-fixtures': 'tournament-fixtures',
+    'tournament-fixtures': 'school-tournament-fixture-generator',
     'testpaper': 'testpaper',
     'skill-analysis': 'skill-analysis',
     'rules': 'rules',
@@ -305,7 +323,7 @@ const getInitialTab = (): Tab => {
     'brand-welcome': 'brand-welcome',
     'privacy': 'privacy',
     'privacy-policy': 'privacy',
-    'terms': 'privacy',
+    'terms': 'terms',
     'about': 'about',
     'contact': 'contact'
   };
@@ -402,12 +420,41 @@ const navigation = [
   }
 ];
 
-// Static permission selector
-const isProtectedTab = (tabId: string) => {
+const getSectionHeaderMeta = (tab: Tab): { title: string; section: string } => {
+  const canonical = canonicalizeTab(tab);
+  const explicit: Partial<Record<Tab, { title: string; section: string }>> = {
+    'terms': { title: 'Terms of Service', section: 'Corporate Info' },
+    'privacy': { title: 'Privacy Policy & Terms', section: 'Corporate Info' },
+    'cbse-pe-record-file': { title: 'CBSE PE Record File', section: 'Assess' },
+    'cbse-pe-lesson-planner': { title: 'PE Lesson Plan', section: 'Plan' },
+    'khelo-india-fitness-test-calculator': { title: 'Khelo India Battery', section: 'Assess' },
+    'cbse-class-12-pe-practical': { title: 'CBSE Practical (30M)', section: 'Assess' },
+    'school-tournament-fixture-generator': { title: 'Tournament Fixtures', section: 'Assess' },
+    'cbse-physical-education': { title: 'CBSE Physical Education', section: 'Curriculum Guide' },
+    'khelo-india-fitness-assessment': { title: 'Khelo India Assessment', section: 'Curriculum Guide' },
+    'ai-pe-lesson-planner': { title: 'AI PE Lesson Planner', section: 'Curriculum Guide' },
+    'physical-education-assessment': { title: 'PE Assessment Guide', section: 'Curriculum Guide' }
+  };
+  if (explicit[canonical]) return explicit[canonical]!;
+
   for (const item of navigation) {
     if ('section' in item && item.items) {
-      if (item.items.some((i: any) => i.id === tabId && i.protected)) return true;
-    } else if ('id' in item && (item as any).id === tabId && (item as any).protected) {
+      const match = item.items.find((sub: any) => canonicalizeTab(sub.id as Tab) === canonical);
+      if (match) return { title: match.name, section: item.section };
+    } else if ('id' in item && canonicalizeTab(item.id as Tab) === canonical) {
+      return { title: item.name, section: 'School PE Department' };
+    }
+  }
+  return { title: 'Dashboard', section: 'School PE Department' };
+};
+
+// Static permission selector
+const isProtectedTab = (tabId: string) => {
+  const canonical = canonicalizeTab(tabId as Tab);
+  for (const item of navigation) {
+    if ('section' in item && item.items) {
+      if (item.items.some((i: any) => canonicalizeTab(i.id as Tab) === canonical && i.protected)) return true;
+    } else if ('id' in item && canonicalizeTab((item as any).id as Tab) === canonical && (item as any).protected) {
       return true;
     }
   }
@@ -481,16 +528,25 @@ const Sidebar: React.FC<SidebarProps> = React.memo(({
   const accessMeta = getAccessLevelMeta(accessLevel);
   return (
     <aside className={`
-      fixed inset-y-0 left-0 z-50 w-80 max-w-[85vw] bg-[#0D2B52] text-white flex flex-col h-[100dvh] lg:h-full overflow-hidden transform transition-[transform,visibility,opacity] duration-300 ease-out lg:relative lg:translate-x-0 lg:visible lg:pointer-events-auto lg:opacity-100
+      fixed inset-y-0 left-0 z-50 w-80 lg:w-72 max-w-[85vw] bg-[#0D2B52] text-white flex flex-col h-[100dvh] lg:h-full overflow-hidden transform transition-[transform,visibility,opacity] duration-300 ease-out lg:relative lg:translate-x-0 lg:visible lg:pointer-events-auto lg:opacity-100
       ${isSidebarOpen ? 'translate-x-0 visible pointer-events-auto opacity-100' : '-translate-x-full invisible pointer-events-none opacity-0'}
       border-r border-[#D4A017]/25
       print:hidden
     `}>
       {/* Sidebar Header with Logo and Close Button (Mobile & Tablet Only) */}
-      <div className="p-5 lg:p-8 flex items-center gap-2 border-b border-white/10 lg:border-b-0 shrink-0">
-        <div className="min-w-0 flex-1 overflow-hidden">
+      <div className="p-5 lg:p-6 flex items-center gap-2 border-b border-white/10 lg:border-b-0 shrink-0">
+        <a
+          href="/"
+          onClick={(e) => {
+            if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+            e.preventDefault();
+            handleTabChange('dashboard');
+          }}
+          className="min-w-0 flex-1 overflow-hidden block focus:outline-none"
+          aria-label="SmartPE India Home"
+        >
           <Logo variant="light" className="origin-left" customLogoUrl={schoolLogo} customSchoolName={schoolName} />
-        </div>
+        </a>
         <button 
           type="button"
           onClick={() => setIsSidebarOpen(false)}
@@ -502,7 +558,7 @@ const Sidebar: React.FC<SidebarProps> = React.memo(({
       </div>
 
       {/* Workspace Switcher Selector */}
-      <div className="mx-6 mb-4 p-1.5 bg-[#081C38] border border-white/15 rounded-2xl shadow-inner">
+      <div className="mx-4 lg:mx-5 mb-4 p-1.5 bg-[#081C38] border border-white/15 rounded-2xl shadow-inner">
         <div className="text-[10px] font-black uppercase tracking-widest text-white/75 px-2 py-1 mb-1 flex items-center justify-between">
           <span>Active Workspace</span>
         </div>
@@ -543,7 +599,7 @@ const Sidebar: React.FC<SidebarProps> = React.memo(({
       </div>
 
       {/* API Status Badge - Interactive */}
-      <div className="mx-6 mb-4">
+      <div className="mx-4 lg:mx-5 mb-4">
         <button 
           onClick={handleSelectKey}
           className="w-full bg-white/10 border border-white/15 rounded-2xl p-3 flex items-center justify-between hover:bg-white/15 transition-all group"
@@ -564,7 +620,7 @@ const Sidebar: React.FC<SidebarProps> = React.memo(({
         </button>
       </div>
 
-      <nav className="mt-2 px-4 space-y-1.5 flex-1 min-h-0 overflow-y-auto custom-scrollbar">
+      <nav aria-label="Sidebar Navigation" className="mt-2 px-3 lg:px-4 space-y-1.5 flex-1 min-h-0 overflow-y-auto custom-scrollbar">
         {navigation.map((item, idx) => {
           if ('section' in item && item.items) {
             const visibleItems = item.items.filter(
@@ -572,43 +628,65 @@ const Sidebar: React.FC<SidebarProps> = React.memo(({
             );
             if (visibleItems.length === 0) return null;
             return (
-              <div key={`section-${idx}`} className="py-3">
-                <p className="px-6 mb-2 text-[10px] font-black text-[#D4A017]/90 uppercase tracking-[0.2em]">{item.section}</p>
+              <div key={`section-${idx}`} className="py-2.5">
+                <p className="px-4 mb-2 text-[10px] font-black text-[#D4A017]/90 uppercase tracking-[0.2em]">{item.section}</p>
                 <div className="space-y-1">
-                  {visibleItems.map((subItem) => (
-                    <button
-                      key={subItem.id}
-                      onClick={() => handleTabChange(subItem.id as Tab)}
-                      className={`
-                        w-full flex items-center justify-start text-left space-x-4 px-6 py-3.5 rounded-2xl transition-all duration-300 relative group
-                        ${activeTab === subItem.id 
-                          ? 'bg-white text-[#0D2B52] shadow-2xl shadow-black/15 scale-[1.02] font-black font-sans' 
-                          : 'text-white/80 hover:bg-white/10 hover:text-white font-bold font-sans'}
-                      `}
-                    >
-                      <subItem.icon size={20} className={`flex-shrink-0 ${activeTab === subItem.id ? 'text-[#0D2B52]' : 'text-white/70 group-hover:text-white'}`} />
-                      <span className="text-sm tracking-wide uppercase font-display text-left flex-1 leading-snug">{subItem.name}</span>
-                    </button>
-                  ))}
+                  {visibleItems.map((subItem) => {
+                    const targetTab = canonicalizeTab(subItem.id as Tab);
+                    const href = TAB_ROUTES[targetTab] || '/';
+                    const isActive =
+                      canonicalizeTab(activeTab) === targetTab ||
+                      (subItem.id === 'privacy' && activeTab === 'terms');
+                    return (
+                      <a
+                        key={subItem.id}
+                        href={href}
+                        aria-current={isActive ? 'page' : undefined}
+                        onClick={(e) => {
+                          if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+                          e.preventDefault();
+                          handleTabChange(subItem.id as Tab);
+                        }}
+                        className={`
+                          w-full flex items-center justify-start text-left space-x-3.5 px-4 py-3 rounded-2xl transition-colors duration-75 relative group
+                          ${isActive
+                            ? 'bg-white text-[#0D2B52] shadow-lg shadow-black/15 font-black font-sans'
+                            : 'text-white/80 hover:bg-white/10 hover:text-white font-bold font-sans'}
+                        `}
+                      >
+                        <subItem.icon size={18} className={`flex-shrink-0 transition-colors duration-75 ${isActive ? 'text-[#0D2B52]' : 'text-white/70 group-hover:text-white'}`} />
+                        <span className="text-[13px] tracking-wide uppercase font-display text-left flex-1 leading-snug">{subItem.name}</span>
+                      </a>
+                    );
+                  })}
                 </div>
               </div>
             );
           }
           if ('id' in item) {
+            const targetTab = canonicalizeTab(item.id as Tab);
+            const href = TAB_ROUTES[targetTab] || '/';
+            const isActive = canonicalizeTab(activeTab) === targetTab;
             return (
-              <button
+              <a
                 key={item.id}
-                onClick={() => handleTabChange(item.id as Tab)}
+                href={href}
+                aria-current={isActive ? 'page' : undefined}
+                onClick={(e) => {
+                  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+                  e.preventDefault();
+                  handleTabChange(item.id as Tab);
+                }}
                 className={`
-                  w-full flex items-center justify-start text-left space-x-4 px-6 py-3.5 rounded-2xl transition-all duration-300 relative group
-                  ${activeTab === item.id 
-                    ? 'bg-white text-[#0D2B52] shadow-2xl shadow-black/15 scale-[1.02] font-black' 
+                  w-full flex items-center justify-start text-left space-x-3.5 px-4 py-3 rounded-2xl transition-colors duration-75 relative group
+                  ${isActive
+                    ? 'bg-white text-[#0D2B52] shadow-lg shadow-black/15 font-black'
                     : 'text-white/80 hover:bg-white/10 hover:text-white font-bold'}
                 `}
               >
-                <item.icon size={20} className={`flex-shrink-0 ${activeTab === item.id ? 'text-[#0D2B52]' : 'text-white/70 group-hover:text-white'}`} />
-                <span className="text-sm tracking-wide uppercase font-display text-left flex-1 leading-snug">{item.name}</span>
-              </button>
+                <item.icon size={18} className={`flex-shrink-0 transition-colors duration-75 ${isActive ? 'text-[#0D2B52]' : 'text-white/70 group-hover:text-white'}`} />
+                <span className="text-[13px] tracking-wide uppercase font-display text-left flex-1 leading-snug">{item.name}</span>
+              </a>
             );
           }
           return null;
@@ -713,17 +791,23 @@ const StickyHeader: React.FC<StickyHeaderProps> = React.memo(({
   hideOnMobile = false
 }) => {
   const accessMeta = getAccessLevelMeta(accessLevel);
+  const sectionMeta = getSectionHeaderMeta(activeTab);
   return (
-    <div className={`${hideOnMobile ? 'hidden lg:flex' : 'flex'} relative lg:sticky lg:top-0 z-[25] bg-white/95 backdrop-blur-md border-b border-slate-200/80 px-4 py-3 lg:px-8 lg:py-3.5 print:hidden shadow-sm items-center justify-between gap-4`}>
-      {/* Primary Header dedicated to SmartPE India / Custom School Logo */}
-      <div className="hidden lg:flex items-center gap-4">
-        <div className="cursor-pointer" onClick={() => handleTabChange('dashboard')}>
-          <Logo variant="color" size="lg" customLogoUrl={schoolLogo} customSchoolName={schoolName} />
+    <div className={`${hideOnMobile ? 'hidden lg:flex' : 'flex'} relative lg:sticky lg:top-0 z-[25] bg-white/95 backdrop-blur-md border-b border-slate-200/80 px-4 py-2.5 lg:px-8 lg:py-3 print:hidden shadow-sm items-center justify-between gap-4`}>
+      {/* Compact desktop context bar (primary brand lockup & workspace switcher live in the left sidebar) */}
+      <div className="hidden lg:flex items-center gap-3 min-w-0">
+        <div className="min-w-0">
+          <p className="text-[10px] font-black uppercase tracking-[0.18em] text-[#D4A017] leading-none truncate">
+            {schoolName ? schoolName : sectionMeta.section}
+          </p>
+          <p className="text-sm font-black uppercase tracking-tight text-[#0D2B52] leading-tight mt-0.5 truncate">
+            {sectionMeta.title}
+          </p>
         </div>
 
         {/* User Welcome Headline & Access Level Badge */}
         {user && (
-          <div className="hidden 2xl:flex items-center gap-2 px-3 py-1 bg-slate-100 border border-slate-200 rounded-full text-xs font-bold text-slate-700">
+          <div className="hidden xl:flex items-center gap-2 px-3 py-1 bg-slate-100 border border-slate-200 rounded-full text-xs font-bold text-slate-700 shrink-0">
             <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
             <span>Welcome, <strong className="text-slate-900">{user.displayName || user.email?.split('@')[0] || 'Educator'}</strong></span>
             <span className={`px-2 py-0.5 rounded-full border text-[10px] font-black uppercase ${accessMeta.badgeClassName}`}>
@@ -732,41 +816,12 @@ const StickyHeader: React.FC<StickyHeaderProps> = React.memo(({
           </div>
         )}
 
-        {/* Quick Workspace Switch Pill in Header */}
-        <button
-          type="button"
-          onClick={() => {
-            const nextWs = activeWorkspace === 'school' ? 'academy' : 'school';
-            setActiveWorkspace(nextWs);
-            localStorage.setItem('smartpe_active_workspace', nextWs);
-            handleTabChange(nextWs === 'academy' ? 'coaching-academy' : 'dashboard');
-          }}
-          className={`hidden lg:flex items-center gap-2 px-3.5 py-1.5 rounded-xl border text-xs font-extrabold whitespace-nowrap transition-all ${
-            activeWorkspace === 'academy'
-              ? 'bg-[#0D2B52] border-[#D4A017] text-[#D4A017] hover:bg-[#164077]'
-              : 'bg-white border-slate-200 hover:border-slate-300 text-[#0D2B52] hover:bg-slate-50'
-          }`}
-          title="Toggle between School and Academy workspaces"
-        >
-          {activeWorkspace === 'academy' ? (
-            <>
-              <Trophy size={14} className="text-[#D4A017] shrink-0" />
-              <span>Coaching &amp; Academy</span>
-            </>
-          ) : (
-            <>
-              <School size={14} className="text-[#0D2B52] shrink-0" />
-              <span>School PE</span>
-            </>
-          )}
-        </button>
-
         {/* Super Admin Quick Access to Complete Command Center */}
         {isVerifiedSuperAdminUser(user) && (
           <button
             type="button"
             onClick={() => handleTabChange('super-admin-dashboard')}
-            className={`hidden sm:flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl border text-xs font-extrabold whitespace-nowrap transition-all cursor-pointer ${
+            className={`hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-extrabold whitespace-nowrap transition-colors shrink-0 cursor-pointer ${
               activeTab === 'super-admin-dashboard'
                 ? 'bg-emerald-600 border-emerald-500 text-white'
                 : 'bg-[#0D2B52] border-[#D4A017] text-white hover:bg-[#164077]'
@@ -840,7 +895,9 @@ const MobileBottomNav: React.FC<MobileBottomNavProps> = React.memo(({
       }
     >
       {bottomItems.map((item) => {
-        const isActive = isAcademyMode ? activeAcademyTab === item.id : activeTab === item.id;
+        const isActive = isAcademyMode
+          ? activeAcademyTab === item.id
+          : canonicalizeTab(activeTab) === canonicalizeTab(item.id as Tab);
         return (
           <button
             key={item.id}
@@ -872,6 +929,7 @@ const MobileBottomNav: React.FC<MobileBottomNavProps> = React.memo(({
 const App: React.FC = () => {
   const initialTabResolved = useMemo(() => getInitialTab(), []);
   const [activeTab, setActiveTab] = useState<Tab>(initialTabResolved);
+  const [isRoutePending, startRouteTransition] = useTransition();
   const [activeWorkspace, setActiveWorkspace] = useState<'school' | 'academy'>(() => {
     if (initialTabResolved === 'coaching-academy' || initialTabResolved === 'coaching-assessment') {
       return 'academy';
@@ -919,6 +977,13 @@ const App: React.FC = () => {
   }, [liveTournamentId]);
   const [toasts, setToasts] = useState<ToastConfig[]>([]);
   const [confirmDialog, setConfirmDialog] = useState<ConfirmConfig | null>(null);
+  const [idleTimeoutMinutes, setIdleTimeoutMinutes] = useState<IdleTimeoutMinutes>(() =>
+    offlineCacheService.getIdleTimeoutMinutes()
+  );
+  const [idleWarningSecondsLeft, setIdleWarningSecondsLeft] = useState<number | null>(null);
+  const lastActivityRef = useRef<number>(Date.now());
+  const idleWarningActiveRef = useRef<boolean>(false);
+  const hadAuthenticatedUserRef = useRef<boolean>(false);
   const mainRef = useRef<HTMLElement>(null);
 
   // Link-sharing and direct hash deep link handler for athletic merit reports
@@ -1016,14 +1081,31 @@ const App: React.FC = () => {
     return () => clearTimeout(timer);
   }, [isAuthReady, activeTab, liveTournamentId, isAuthView]);
 
-  // Normalize duplicate homepage aliases (/home, /index, /index.html, /dashboard) to /
+  // Normalize duplicate & legacy route aliases to their canonical paths on load
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const rawPath = window.location.pathname.replace(/^\/+/, '').replace(/\/+$/, '').toLowerCase();
-    if (rawPath === 'home' || rawPath === 'index' || rawPath === 'index.html' || rawPath === 'dashboard') {
-      window.history.replaceState({ tab: 'dashboard' }, '', '/');
-    } else if (rawPath === 'hpe-sewa') {
-      window.history.replaceState({ tab: 'compliance' }, '', '/compliance');
+    const rawHash = window.location.hash.replace(/^#+/, '').toLowerCase();
+    const aliasRedirects: Record<string, { tab: Tab; path: string }> = {
+      'home': { tab: 'dashboard', path: '/' },
+      'index': { tab: 'dashboard', path: '/' },
+      'index.html': { tab: 'dashboard', path: '/' },
+      'dashboard': { tab: 'dashboard', path: '/' },
+      'hpe-sewa': { tab: 'compliance', path: '/compliance' },
+      'lesson-planner': { tab: 'cbse-pe-lesson-planner', path: '/cbse-pe-lesson-planner' },
+      'planner': { tab: 'cbse-pe-lesson-planner', path: '/cbse-pe-lesson-planner' },
+      'khelo-india': { tab: 'khelo-india-fitness-test-calculator', path: '/khelo-india-fitness-test-calculator' },
+      'cbse-practical': { tab: 'cbse-class-12-pe-practical', path: '/cbse-class-12-pe-practical' },
+      'cbse-practical-alt': { tab: 'cbse-class-12-pe-practical', path: '/cbse-class-12-pe-practical' },
+      'tournament-fixtures': { tab: 'school-tournament-fixture-generator', path: '/school-tournament-fixture-generator' },
+      'coaching-assessment': { tab: 'coaching-academy', path: '/coaching-academy' },
+      'privacy-policy': { tab: 'privacy', path: '/privacy' }
+    };
+    if (rawPath === 'privacy' && rawHash === 'terms') {
+      window.history.replaceState({ tab: 'terms' }, '', '/terms');
+    } else if (aliasRedirects[rawPath]) {
+      const target = aliasRedirects[rawPath];
+      window.history.replaceState({ tab: target.tab }, '', target.path);
     }
   }, []);
 
@@ -1080,9 +1162,13 @@ const App: React.FC = () => {
 
   const exitLiveTournament = useCallback(() => {
     setLiveTournamentId(null);
-    setActiveTab('tournament-fixtures');
+    setActiveTab('school-tournament-fixture-generator');
     if (typeof window !== 'undefined') {
-      window.history.pushState({ tab: 'tournament-fixtures' }, '', '/tournament-fixtures');
+      window.history.pushState(
+        { tab: 'school-tournament-fixture-generator' },
+        '',
+        '/school-tournament-fixture-generator'
+      );
     }
   }, []);
   
@@ -1093,6 +1179,7 @@ const App: React.FC = () => {
       setIsAuthReady(true);
       purgeLegacyAcademyDemoStorage();
       if (currentUser) {
+        hadAuthenticatedUserRef.current = true;
         setIsAuthView(false); // Reset auth view when user logs in
         const isSuperAdmin = isVerifiedSuperAdminUser(currentUser);
         if (isSuperAdmin) {
@@ -1133,6 +1220,12 @@ const App: React.FC = () => {
           sessionStorage.setItem('welcome_notified', 'true');
         }
       } else {
+        if (hadAuthenticatedUserRef.current) {
+          offlineCacheService.clearSensitiveCacheOnLogout();
+          hadAuthenticatedUserRef.current = false;
+        }
+        setIdleWarningSecondsLeft(null);
+        idleWarningActiveRef.current = false;
         setAnalyticsUser(null);
         setSchoolMember(null);
         setSchoolAdminUid(null);
@@ -1240,23 +1333,91 @@ const App: React.FC = () => {
     fetchBranding();
   }, [user?.uid]);
 
+  const executeSignOut = useCallback(async (reasonMessage?: string) => {
+    try {
+      await signOut(auth);
+      offlineCacheService.clearSensitiveCacheOnLogout();
+      purgeLegacyAcademyDemoStorage();
+      setIdleWarningSecondsLeft(null);
+      idleWarningActiveRef.current = false;
+      setSchoolMember(null);
+      setSchoolAdminUid(null);
+      setSchoolBranding({ schoolName: null, schoolLogo: null });
+      sessionStorage.removeItem('welcome_notified');
+      sessionStorage.removeItem('smartpe_superadmin_landed');
+      localStorage.removeItem('smartpe_ga_superadmin');
+      if (reasonMessage) {
+        toast.info(reasonMessage);
+      }
+    } catch (err) {
+      console.error(err);
+    }
+  }, []);
+
   const handleLogout = useCallback(() => {
     toast.confirm('Are you sure you want to log out?', async () => {
-      try {
-        await signOut(auth);
-        offlineCacheService.clearSensitiveCacheOnLogout();
-        purgeLegacyAcademyDemoStorage();
-        setSchoolMember(null);
-        setSchoolAdminUid(null);
-        setSchoolBranding({ schoolName: null, schoolLogo: null });
-        sessionStorage.removeItem('welcome_notified');
-        sessionStorage.removeItem('smartpe_superadmin_landed');
-        localStorage.removeItem('smartpe_ga_superadmin');
-      } catch (err) {
-        console.error(err);
-      }
+      await executeSignOut();
     });
+  }, [executeSignOut]);
+
+  // Keep idle timeout preference synchronized when updated on Auth or Data & Privacy
+  useEffect(() => {
+    const handleTimeoutChanged = (e: Event) => {
+      const custom = e as CustomEvent<{ minutes?: IdleTimeoutMinutes }>;
+      const next = custom.detail?.minutes ?? offlineCacheService.getIdleTimeoutMinutes();
+      setIdleTimeoutMinutes(next);
+      lastActivityRef.current = Date.now();
+      setIdleWarningSecondsLeft(null);
+      idleWarningActiveRef.current = false;
+    };
+    window.addEventListener('smartpe:idle_timeout_changed', handleTimeoutChanged);
+    return () => window.removeEventListener('smartpe:idle_timeout_changed', handleTimeoutChanged);
   }, []);
+
+  // Configurable idle session timeout with 60-second warning for shared school devices
+  useEffect(() => {
+    if (!user || idleTimeoutMinutes <= 0) {
+      setIdleWarningSecondsLeft(null);
+      idleWarningActiveRef.current = false;
+      return;
+    }
+
+    lastActivityRef.current = Date.now();
+    const timeoutMs = idleTimeoutMinutes * 60_000;
+    const warningWindowMs = 60_000;
+    let lastTouchRecorded = Date.now();
+
+    const recordActivity = () => {
+      if (idleWarningActiveRef.current) return;
+      const now = Date.now();
+      if (now - lastTouchRecorded >= 5_000) {
+        lastTouchRecorded = now;
+        lastActivityRef.current = now;
+      }
+    };
+
+    const events: Array<keyof WindowEventMap> = ['mousemove', 'keydown', 'click', 'touchstart', 'scroll'];
+    events.forEach((evt) => window.addEventListener(evt, recordActivity, { passive: true }));
+
+    const intervalId = window.setInterval(() => {
+      const remainingMs = timeoutMs - (Date.now() - lastActivityRef.current);
+      if (remainingMs <= 0) {
+        window.clearInterval(intervalId);
+        executeSignOut('Signed out automatically after inactivity to protect school records.');
+      } else if (remainingMs <= warningWindowMs) {
+        idleWarningActiveRef.current = true;
+        setIdleWarningSecondsLeft(Math.ceil(remainingMs / 1000));
+      } else if (idleWarningActiveRef.current) {
+        idleWarningActiveRef.current = false;
+        setIdleWarningSecondsLeft(null);
+      }
+    }, 1000);
+
+    return () => {
+      window.clearInterval(intervalId);
+      events.forEach((evt) => window.removeEventListener(evt, recordActivity));
+    };
+  }, [user, idleTimeoutMinutes, executeSignOut]);
 
   const checkApiStatus = useCallback(async (retryCount = 0) => {
     try {
@@ -1387,8 +1548,10 @@ const App: React.FC = () => {
 
   // Unified memoized transition handler to switch routes easily and prevent layout delay
   const handleTabChange = useCallback((tabId: Tab) => {
+    const resolvedTab = canonicalizeTab(tabId);
+
     // Analytics: track screen transitions
-    trackEvent('screen_view_custom', { screen_name: tabId, previous_screen: activeTab });
+    trackEvent('screen_view_custom', { screen_name: resolvedTab, previous_screen: activeTab });
 
     // Analytics: track if a tool is used
     const toolTabs: Record<string, string> = {
@@ -1412,25 +1575,27 @@ const App: React.FC = () => {
       'cbse-pe-record-file': 'CBSE PE Record File',
       'school-tournament-fixture-generator': 'School Tournament Fixture Generator'
     };
-    if (toolTabs[tabId]) {
-      trackEvent('tool_used', { tool_name: toolTabs[tabId] });
+    if (toolTabs[resolvedTab]) {
+      trackEvent('tool_used', { tool_name: toolTabs[resolvedTab] });
     }
 
     // Synchronize workspace state automatically with active tab
-    const targetWorkspace = (tabId === 'coaching-academy' || tabId === 'coaching-assessment') ? 'academy' : 'school';
+    const targetWorkspace = resolvedTab === 'coaching-academy' ? 'academy' : 'school';
     setActiveWorkspace(targetWorkspace);
     localStorage.setItem('smartpe_active_workspace', targetWorkspace);
 
     // Synchronize browser URL pathname across all sidebar & page routes
-    const targetPath = TAB_ROUTES[tabId];
-    if (targetPath && window.location.pathname !== targetPath) {
-      window.history.pushState({ tab: tabId }, '', targetPath);
+    const targetPath = TAB_ROUTES[resolvedTab];
+    if (targetPath && (window.location.pathname !== targetPath || window.location.hash)) {
+      window.history.pushState({ tab: resolvedTab }, '', targetPath);
     }
 
     setIsAuthView(false);
-    setActiveTab(tabId);
     setHighlightStudentId(null);
     setIsSidebarOpen(false);
+    startRouteTransition(() => {
+      setActiveTab(resolvedTab);
+    });
   }, [activeTab]);
 
   const renderContent = () => {
@@ -1575,7 +1740,7 @@ const App: React.FC = () => {
       case 'cbse-pe-record-file':
         return (
           <SeoToolLandingPage slug="cbse-pe-record-file" onNavigate={handleTabChange}>
-            <PracticalAssessmentHub onNavigate={handleTabChange} hideEditorialGuide />
+            <PracticalAssessmentHub onNavigate={handleTabChange} hideEditorialGuide mode="record-file" />
           </SeoToolLandingPage>
         );
       case 'school-tournament-fixture-generator':
@@ -1625,7 +1790,8 @@ const App: React.FC = () => {
         }
         return renderDashboard();
       case 'subscription-plans': return <PricingAndPlans userEmail={user?.email} onNavigate={handleTabChange} />;
-      case 'privacy': return <PrivacyPolicyPage onNavigate={handleTabChange} />;
+      case 'privacy': return <PrivacyPolicyPage initialTab="privacy" onNavigate={handleTabChange} />;
+      case 'terms': return <PrivacyPolicyPage initialTab="terms" onNavigate={handleTabChange} />;
       case 'school-overview': return <FitnessManagementIntro onLogin={() => {
         if (auth.currentUser) {
           handleTabChange('school-results');
@@ -1766,6 +1932,48 @@ const App: React.FC = () => {
           </div>
         )}
 
+        {/* Idle Session Timeout Warning Banner (Shared Device Protection) */}
+        {user && idleWarningSecondsLeft !== null && (
+          <div
+            role="alert"
+            className="fixed bottom-4 left-1/2 -translate-x-1/2 z-[260] w-[calc(100%-2rem)] max-w-lg bg-[#0D2B52] text-white border-2 border-[#D4A017] rounded-2xl p-4 shadow-2xl flex flex-col sm:flex-row sm:items-center gap-3 print:hidden"
+          >
+            <div className="flex items-start gap-3 flex-1 min-w-0">
+              <div className="w-9 h-9 rounded-xl bg-[#D4A017]/20 border border-[#D4A017] flex items-center justify-center shrink-0 text-[#D4A017]">
+                <Clock size={18} />
+              </div>
+              <div className="min-w-0">
+                <p className="text-xs font-black uppercase tracking-wider text-white">
+                  Signing out in {idleWarningSecondsLeft}s
+                </p>
+                <p className="text-[11px] text-white/80 font-medium leading-snug">
+                  You have been inactive. Local student caches will be cleared automatically to protect school records.
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  lastActivityRef.current = Date.now();
+                  idleWarningActiveRef.current = false;
+                  setIdleWarningSecondsLeft(null);
+                }}
+                className="px-3.5 py-2 bg-[#D4A017] hover:bg-[#BE8E14] text-[#0D2B52] rounded-xl text-[11px] font-black uppercase tracking-wider transition-colors cursor-pointer whitespace-nowrap"
+              >
+                Stay Signed In
+              </button>
+              <button
+                type="button"
+                onClick={() => executeSignOut()}
+                className="px-3 py-2 bg-white/10 hover:bg-white/20 text-white rounded-xl text-[11px] font-bold uppercase tracking-wider transition-colors cursor-pointer whitespace-nowrap"
+              >
+                Sign Out
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* Mobile Header */}
         <MobileHeader 
           isSidebarOpen={isSidebarOpen} 
@@ -1838,6 +2046,11 @@ const App: React.FC = () => {
               }
             }}
           />
+          {isRoutePending && (
+            <div className="h-0.5 w-full bg-[#D4A017]/25 overflow-hidden print:hidden" aria-hidden="true">
+              <div className="h-full w-1/3 bg-[#D4A017] animate-pulse" />
+            </div>
+          )}
           {globalError && (
             <div className="max-w-7xl mx-auto px-6 pt-6 md:px-12">
               <div className="bg-red-50 border-2 border-red-200 rounded-2xl p-4 flex items-center space-x-4 text-red-700">
@@ -1864,9 +2077,15 @@ const App: React.FC = () => {
           <div className={`max-w-7xl mx-auto p-3 sm:p-4 md:p-6 lg:p-6 min-h-full print:p-0 ${isHomePage ? 'pb-10 lg:pb-10' : 'pb-28 lg:pb-10'}`}>
             <Suspense
               fallback={
-                <div className="min-h-[300px] flex flex-col items-center justify-center p-8 text-center">
-                  <Loader2 className="animate-spin text-[#0D2B52] mb-3" size={36} />
-                  <p className="text-sm font-bold text-slate-600">Loading SmartPE India Module...</p>
+                <div className="min-h-[120px] space-y-4 pt-2">
+                  <div className="h-1 w-full bg-slate-200 rounded-full overflow-hidden">
+                    <div className="h-full w-1/3 bg-[#D4A017] animate-pulse rounded-full" />
+                  </div>
+                  <div className="bg-white border border-slate-200 rounded-2xl p-6 space-y-3 animate-pulse">
+                    <div className="h-4 w-48 bg-slate-200 rounded" />
+                    <div className="h-3 w-full max-w-md bg-slate-100 rounded" />
+                    <div className="h-3 w-full max-w-sm bg-slate-100 rounded" />
+                  </div>
                 </div>
               }
             >

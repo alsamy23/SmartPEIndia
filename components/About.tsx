@@ -27,10 +27,42 @@ const About: React.FC<AboutProps> = ({ onNavigate }) => {
           </h1>
 
           <p className="text-base sm:text-lg text-slate-700 max-w-3xl leading-relaxed font-semibold">
-            SmartPE India is Your Digital PE Department — lesson plans, Khelo India fitness data, 30-mark practical registers, HPE + SEWA records, and inspection reports in one platform. PLAN SMARTER. TEACH BETTER.
+            SmartPE India is Your Digital PE Department — lesson plans, Khelo India fitness data, 30-mark practical registers, HPE + SEWA Compliance records, and inspection reports in one platform. PLAN SMARTER. TEACH BETTER.
           </p>
 
-          <DualActionButtons onNavigate={onNavigate || (() => {})} className="pt-2" />
+          <DualActionButtons
+            onNavigate={onNavigate || (() => {})}
+            primaryLabel="Explore Tools"
+            primaryHref="/cbse-pe-lesson-planner"
+            primaryTabId="cbse-pe-lesson-planner"
+            className="pt-2"
+          />
+
+          <div className="flex flex-wrap gap-2 pt-2">
+            {[
+              { label: 'Lesson Planner', href: '/cbse-pe-lesson-planner', tab: 'cbse-pe-lesson-planner' },
+              { label: 'Khelo India Calculator', href: '/khelo-india-fitness-test-calculator', tab: 'khelo-india-fitness-test-calculator' },
+              { label: 'Class 11-12 Practical', href: '/cbse-class-12-pe-practical', tab: 'cbse-class-12-pe-practical' },
+              { label: 'HPE + SEWA Compliance', href: '/compliance', tab: 'compliance' },
+              { label: 'Principal Dashboard', href: '/principal-dashboard', tab: 'principal-dashboard' },
+              { label: 'Pricing / Pilot', href: '/pricing', tab: 'subscription-plans' }
+            ].map((item) => (
+              <a
+                key={item.href}
+                href={item.href}
+                onClick={(e) => {
+                  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+                  if (onNavigate) {
+                    e.preventDefault();
+                    onNavigate(item.tab);
+                  }
+                }}
+                className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-[#0D2B52] text-[#0D2B52] hover:text-white text-xs font-extrabold border border-slate-200 transition-colors"
+              >
+                {item.label}
+              </a>
+            ))}
+          </div>
         </div>
       </section>
 
@@ -41,16 +73,16 @@ const About: React.FC<AboutProps> = ({ onNavigate }) => {
           <div className="space-y-2">
             <span className="text-[10px] font-black uppercase tracking-widest text-[#0D2B52]">01. OUR FOUNDER</span>
             <h2 className="text-3xl md:text-4xl font-black text-[#0D2B52] tracking-tight uppercase leading-snug">
-              Built by L Samy — for every PE teacher in India.
+              Built by L. Samy — for every PE teacher in India.
             </h2>
           </div>
 
           <div className="space-y-4 text-slate-600 font-semibold leading-relaxed text-sm md:text-base">
             <p>
-              SmartPE India is built by <strong className="text-slate-950 font-black">L Samy, PE Teacher, 15+ years, Founder and Physical Education Lead</strong> — holding <span className="bg-amber-100 text-[#0D2B52] px-2 py-0.5 rounded font-black text-xs">B.P.E.S</span>, <span className="bg-amber-100 text-[#0D2B52] px-2 py-0.5 rounded font-black text-xs">M.P.Ed</span>, <span className="bg-amber-100 text-[#0D2B52] px-2 py-0.5 rounded font-black text-xs">M.Phil</span>, and a <span className="bg-indigo-100 text-[#0D2B52] px-2 py-0.5 rounded font-black text-xs">Post-Graduate Diploma in Yoga</span>. With 15+ years of ground experience across school boards, L Samy knows what works on an Indian school playground and what wastes a teacher's time.
+              SmartPE India is built by <strong className="text-slate-950 font-black">L. Samy, PE Teacher, 15+ years, Founder &amp; Physical Education Lead</strong> — holding <span className="bg-amber-100 text-[#0D2B52] px-2 py-0.5 rounded font-black text-xs">B.P.E.S</span>, <span className="bg-amber-100 text-[#0D2B52] px-2 py-0.5 rounded font-black text-xs">M.P.Ed</span>, <span className="bg-amber-100 text-[#0D2B52] px-2 py-0.5 rounded font-black text-xs">M.Phil</span>, and a <span className="bg-indigo-100 text-[#0D2B52] px-2 py-0.5 rounded font-black text-xs">Post-Graduate Diploma in Yoga</span>. With 15+ years of ground experience across school boards, L. Samy knows what works on an Indian school playground and what wastes a teacher's time.
             </p>
             <p>
-              SmartPE India was built out of that direct experience: a clean, purpose-driven digital PE department to help every PE teacher, HOD, and Principal plan better lessons, run smarter classes, and finish paperwork without staying up late.
+              SmartPE India was built out of that direct experience: a clean, purpose-driven digital PE department to help every PE teacher, HOD, and Principal plan better lessons, manage HPE + SEWA Compliance, run smarter classes, and finish paperwork without staying up late.
             </p>
           </div>
 
@@ -71,7 +103,7 @@ const About: React.FC<AboutProps> = ({ onNavigate }) => {
               icon: GraduationCap,
               color: 'text-indigo-600 bg-indigo-50 border-indigo-100',
               title: 'Academic depth',
-              desc: 'Built by a physical educator hold high level qualification in B.P.E.S, M.P.Ed, M.Phil, and a PG Diploma in Yoga'
+              desc: 'Built by a physical educator holding advanced qualifications in B.P.E.S, M.P.Ed, M.Phil, and a PG Diploma in Yoga.'
             },
             {
               icon: Globe,
@@ -102,7 +134,7 @@ const About: React.FC<AboutProps> = ({ onNavigate }) => {
                   <Icon size={20} />
                 </div>
                 <div className="space-y-1">
-                  <h4 className="font-black text-slate-905 uppercase tracking-wide text-sm">{feature.title}</h4>
+                  <h4 className="font-black text-[#0D2B52] uppercase tracking-wide text-sm">{feature.title}</h4>
                   <p className="text-xs text-slate-500 font-medium leading-relaxed">{feature.desc}</p>
                 </div>
               </div>
@@ -142,7 +174,7 @@ const About: React.FC<AboutProps> = ({ onNavigate }) => {
             },
             {
               title: "Quietly Indian",
-              desc: "Aligned by default with CBSE/ICSE framework requirements and Khelo India testing Protocols."
+              desc: "Aligned by default with CBSE/ICSE framework requirements and Khelo India testing protocols."
             }
           ].map((item, idx) => (
             <div key={idx} className="p-6 bg-white/5 border border-white/10 rounded-2xl flex flex-col justify-between hover:bg-white/10 transition-colors">

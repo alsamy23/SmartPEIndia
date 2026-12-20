@@ -482,10 +482,10 @@ export function buildCorporateWelcomeEmail(recipientName: string, schoolName?: s
                 SmartPE India is a Physical Education platform for schools. Not a payment, recharge or wallet app.
               </p>
               <div class="footer-links">
-                <a href="https://www.smartpeindia.app/">Portal Home</a> •
-                <a href="https://www.smartpeindia.app/lesson-planner">Lesson Planner</a> •
-                <a href="https://www.smartpeindia.app/khelo-india">Khelo India</a> •
-                <a href="https://www.smartpeindia.app/privacy-policy">Privacy Policy</a> •
+                <a href="https://smartpeindia.app/">Portal Home</a> •
+                <a href="https://smartpeindia.app/cbse-pe-lesson-planner">Lesson Planner</a> •
+                <a href="https://smartpeindia.app/khelo-india-fitness-test-calculator">Khelo India</a> •
+                <a href="https://smartpeindia.app/privacy">Privacy Policy</a> •
                 <a href="mailto:contact@smartpeindia.app">Contact Support</a>
               </div>
               <p style="margin: 0; font-size: 11px; color: #64748b;">
@@ -512,14 +512,14 @@ Welcome to SmartPE India! Your 1-Year Free Founding Educator Pass has been activ
 3. 📝 CBSE Theory Master & Exam Question Paper Maker — Board-pattern PE question papers with ready-to-use answer keys for Classes 9–12.
 4. 📊 Principal & Department Oversight Dashboard — Organized physical literacy metrics and workload schedules.
 
-Launch your PE portal anytime at: https://www.smartpeindia.app/
+Launch your PE portal anytime at: https://smartpeindia.app/
 
 Need help or custom school onboarding? Contact Founder L Samy directly at contact@smartpeindia.app.
 
 Best regards,
 L Samy
 PE Teacher, 15+ years, Founder and Physical Education Lead
-SmartPE India (https://www.smartpeindia.app/)
+SmartPE India (https://smartpeindia.app/)
 SmartPE India is a Physical Education platform for schools. Not a payment, recharge or wallet app.
   `;
 
@@ -595,7 +595,7 @@ export function buildLessonPlannerNurtureEmail(recipientName: string, schoolName
               </div>
 
               <div style="text-align: center; margin: 32px 0;">
-                <a href="https://smartpeindia.app/#lesson-planner" class="cta-btn">Generate Your First Lesson Plan Now →</a>
+                <a href="https://smartpeindia.app/cbse-pe-lesson-planner" class="cta-btn">Generate Your First Lesson Plan Now →</a>
               </div>
 
               <p style="font-size: 13px; color: #64748b; text-align: center; margin-bottom: 0;">
@@ -637,7 +637,7 @@ Every plan includes:
 - 5-Min Cool-Down & Reflection
 - CBSE/NEP 2020 Learning Outcomes
 
-Try it now at: https://www.smartpeindia.app/lesson-planner
+Try it now at: https://smartpeindia.app/cbse-pe-lesson-planner
 
 Best regards,
 L Samy
@@ -720,7 +720,7 @@ export function buildFitnessTestsNurtureEmail(recipientName: string, schoolName?
               </div>
 
               <div style="text-align: center; margin: 32px 0;">
-                <a href="https://www.smartpeindia.app/khelo-india" class="cta-btn">Explore Fitness Tests & Scores →</a>
+                <a href="https://smartpeindia.app/khelo-india-fitness-test-calculator" class="cta-btn">Explore Fitness Tests & Scores →</a>
               </div>
 
               <div style="margin-top: 28px; padding-top: 20px; border-top: 1px solid #e2e8f0;">
@@ -757,7 +757,7 @@ SmartPE India has Khelo India & SAI-aligned battery protocols pre-loaded:
 - Partial Curl-Ups & Push-Ups
 
 Generate structured Student Health Cards with 1 click:
-https://www.smartpeindia.app/khelo-india
+https://smartpeindia.app/khelo-india-fitness-test-calculator
 
 Best regards,
 L Samy
@@ -812,7 +812,7 @@ export function buildCorporateFeatureEmail(featureTitle: string, featureDescript
 <body>
   <div class="container">
     <div class="header">
-      <img src="https://www.smartpeindia.app/logo.png" alt="SmartPE India Logo" width="50" height="50">
+      <img src="https://smartpeindia.app/logo.png" alt="SmartPE India Logo" width="50" height="50">
       <h2 style="margin: 10px 0 0 0; color: #ffffff;">New Feature Announcement</h2>
     </div>
     <div class="content">
@@ -826,7 +826,7 @@ export function buildCorporateFeatureEmail(featureTitle: string, featureDescript
       <p style="font-size: 14px; color: #64748b; margin-top: 24px; border-top: 1px solid #e2e8f0; padding-top: 16px;">
         Warm regards,<br>
         <strong>SmartPE India Team</strong><br>
-        <a href="https://www.smartpeindia.app/" style="color: #0D2B52;">smartpeindia.app</a>
+        <a href="https://smartpeindia.app/" style="color: #0D2B52;">smartpeindia.app</a>
       </p>
     </div>
     <div class="footer">
@@ -887,20 +887,20 @@ export function buildTeacherInviteEmail(
         Sign in using this exact email address (via Google Sign-In or email registration) to automatically link with your school's student directory, fitness assessments, and lesson plans.
       </p>
       <div style="text-align: center; margin: 28px 0;">
-        <a href="https://www.smartpeindia.app/" class="btn-primary">Open SmartPE India Portal →</a>
+        <a href="https://smartpeindia.app/" class="btn-primary">Open SmartPE India Portal →</a>
       </div>
       <p style="font-size: 13px; color: #64748b;">
         Need assistance? Reply or contact <a href="mailto:contact@smartpeindia.app" style="color: #0D2B52; font-weight: bold;">contact@smartpeindia.app</a>.
       </p>
     </div>
     <div class="footer">
-      SmartPE India • Your Digital PE Department for CBSE Schools (<a href="https://www.smartpeindia.app/privacy-policy" style="color: #D4A017;">Privacy Policy</a>)
+      SmartPE India • Your Digital PE Department for CBSE Schools (<a href="https://smartpeindia.app/privacy" style="color: #D4A017;">Privacy Policy</a>)
     </div>
   </div>
 </body>
 </html>`;
 
-  const text = `Dear ${safeName},\n\n${safeInviter} has added you to ${safeSchool} on SmartPE India (${safeRole}).\nSign in using this email address at https://www.smartpeindia.app/ to access your school workspace.\n\nSupport: contact@smartpeindia.app`;
+  const text = `Dear ${safeName},\n\n${safeInviter} has added you to ${safeSchool} on SmartPE India (${safeRole}).\nSign in using this email address at https://smartpeindia.app/ to access your school workspace.\n\nSupport: contact@smartpeindia.app`;
   return { subject, html, text };
 }
 

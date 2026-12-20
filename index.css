@@ -62,6 +62,14 @@
   .custom-scrollbar::-webkit-scrollbar-thumb {
     @apply bg-white/25 rounded-full;
   }
+
+  .no-scrollbar {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
 }
 
 @media print {

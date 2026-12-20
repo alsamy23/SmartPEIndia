@@ -1,8 +1,8 @@
 /**
- * Post-build static prerenderer for the homepage and 6 primary public SEO pages.
+ * Post-build static prerenderer for the homepage and all public SEO pages.
  * Generates dist/<slug>/index.html so Vercel, Firebase Hosting, and any static CDN
  * serve full readable server HTML (title, description, canonical, og:image, JSON-LD,
- * H1, intro copy, table/checklist, 5 FAQs, links, and disclaimer) on HTTP 200 before JS runs.
+ * H1, content, FAQs, and internal links) on HTTP 200 before JS runs.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -19,12 +19,41 @@ if (!fs.existsSync(templatePath)) {
 
 const rawTemplate = fs.readFileSync(templatePath, 'utf-8');
 
-for (const page of SEO_TOOL_PAGES) {
-  const outDir = path.join(distDir, page.slug);
+const EXTRA_PUBLIC_SLUGS = [
+  'pricing',
+  'about',
+  'contact',
+  'compliance',
+  'principal-dashboard',
+  'cbse-physical-education',
+  'physical-education-assessment',
+  'privacy',
+  'terms'
+];
+
+const REDIRECTED_LEGACY_SLUGS = [
+  'khelo-india-fitness-assessment',
+  'ai-pe-lesson-planner'
+];
+
+for (const legacySlug of REDIRECTED_LEGACY_SLUGS) {
+  const legacyDir = path.join(distDir, legacySlug);
+  if (fs.existsSync(legacyDir)) {
+    fs.rmSync(legacyDir, { recursive: true, force: true });
+  }
+}
+
+const ALL_SLUGS = [
+  ...SEO_TOOL_PAGES.map((p) => p.slug),
+  ...EXTRA_PUBLIC_SLUGS
+];
+
+for (const slug of ALL_SLUGS) {
+  const outDir = path.join(distDir, slug);
   fs.mkdirSync(outDir, { recursive: true });
-  const rendered = renderSsrPageHtml(rawTemplate, page.path);
+  const rendered = renderSsrPageHtml(rawTemplate, `/${slug}`);
   fs.writeFileSync(path.join(outDir, 'index.html'), rendered, 'utf-8');
-  console.log(`[prerenderSeo] Wrote dist/${page.slug}/index.html`);
+  console.log(`[prerenderSeo] Wrote dist/${slug}/index.html`);
 }
 
 // Keep dist/index.html prerendered with homepage HTML using idempotent SSR markers

@@ -22,6 +22,7 @@ import { PrivacyNoticeModal } from './privacy/PrivacyNoticeModal.tsx';
 import { userActivityService } from '../services/userActivityService.ts';
 import { reportAuthFailure } from '../services/telemetryService.ts';
 import { fitnessService } from '../services/fitnessService.ts';
+import { offlineCacheService } from '../services/offlineCacheService.ts';
 import { isBrandSuperAdmin } from '../types.ts';
 
 interface AuthProps {
@@ -44,8 +45,18 @@ const Auth: React.FC<AuthProps> = ({ onBack }) => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [agreedToPrivacy, setAgreedToPrivacy] = useState(false);
+  const [sharedDevice, setSharedDevice] = useState<boolean>(() => offlineCacheService.getIdleTimeoutMinutes() === 15);
   const [isPrivacyModalOpen, setIsPrivacyModalOpen] = useState(false);
   const [privacyModalTab, setPrivacyModalTab] = useState<'privacy' | 'terms'>('privacy');
+
+  const applyIdleTimeoutPreference = () => {
+    const current = offlineCacheService.getIdleTimeoutMinutes();
+    if (sharedDevice) {
+      offlineCacheService.setIdleTimeoutMinutes(15);
+    } else if (current === 15) {
+      offlineCacheService.setIdleTimeoutMinutes(30);
+    }
+  };
 
   const handlePasswordReset = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -58,16 +69,18 @@ const Auth: React.FC<AuthProps> = ({ onBack }) => {
     try {
       await sendPasswordResetEmail(auth, email.trim());
       setResetSent(true);
-      toast.success('Password reset email sent! Check your inbox.');
+      toast.success('If an account exists for this email, a password reset link has been sent.');
     } catch (err: any) {
       console.error('Password reset error:', err);
-      let msg = 'Failed to send password reset email.';
       if (err.code === 'auth/user-not-found') {
-        msg = 'No user found with this email address.';
+        // Avoid disclosing whether an email address is registered
+        setResetSent(true);
+        toast.success('If an account exists for this email, a password reset link has been sent.');
       } else if (err.code === 'auth/invalid-email') {
-        msg = 'Please enter a valid email address.';
+        setError('Please enter a valid email address.');
+      } else {
+        setError('Failed to send password reset email. Please try again.');
       }
-      setError(msg);
     } finally {
       setLoading(false);
     }
@@ -176,11 +189,19 @@ const Auth: React.FC<AuthProps> = ({ onBack }) => {
           localStorage.setItem('smartpe_active_workspace', 'academy');
         } else {
           // Initialize School Workspace
-          // Check for pending invited memberships (normalized lowercase first, raw email fallback)
-          const membersRef = collection(db, 'schoolMembers');
-          let querySnapshot = await getDocs(query(membersRef, where('email', '==', cleanEmail)));
-          if (querySnapshot.empty && user.email && user.email !== cleanEmail) {
-            querySnapshot = await getDocs(query(membersRef, where('email', '==', user.email)));
+          // Check for pending invited memberships (only when email is verified, matching Firestore rules)
+          let matchedMemberDocs: any[] = [];
+          if (user.emailVerified) {
+            try {
+              const membersRef = collection(db, 'schoolMembers');
+              let querySnapshot = await getDocs(query(membersRef, where('email', '==', cleanEmail)));
+              if (querySnapshot.empty && user.email && user.email !== cleanEmail) {
+                querySnapshot = await getDocs(query(membersRef, where('email', '==', user.email)));
+              }
+              matchedMemberDocs = querySnapshot.docs;
+            } catch (inviteErr) {
+              console.warn('Could not look up pending school invite:', inviteErr);
+            }
           }
           
           let schoolId = '';
@@ -191,8 +212,8 @@ const Auth: React.FC<AuthProps> = ({ onBack }) => {
           let pendingRefToDelete: any = null;
           let claimedInviteDocId: string | undefined;
 
-          if (!querySnapshot.empty) {
-            const pendingMemberDoc = querySnapshot.docs.find(d => d.id.startsWith('pending_')) || querySnapshot.docs[0];
+          if (matchedMemberDocs.length > 0) {
+            const pendingMemberDoc = matchedMemberDocs.find(d => d.id.startsWith('pending_')) || matchedMemberDocs[0];
             const data = pendingMemberDoc.data();
             schoolId = data.schoolId;
             role = data.role || 'teacher';
@@ -262,6 +283,7 @@ const Auth: React.FC<AuthProps> = ({ onBack }) => {
           role: resolvedRole
         });
 
+        applyIdleTimeoutPreference();
         sessionStorage.setItem('smartpe_show_onboarding', 'true');
         trackEvent('sign_up', { method: 'google', workspace: workspaceType });
 
@@ -300,6 +322,7 @@ const Auth: React.FC<AuthProps> = ({ onBack }) => {
           privacyAcceptedAt: new Date().toISOString(),
           privacyVersion: '2026-11'
         });
+        applyIdleTimeoutPreference();
         trackEvent('login', { method: 'google', workspace: activeWs });
       }
     } catch (err: any) {
@@ -330,6 +353,11 @@ const Auth: React.FC<AuthProps> = ({ onBack }) => {
           ? 'Please read and accept the Terms & Conditions and Privacy Notice before logging in.'
           : 'Please accept the Terms & Conditions and Privacy Notice to proceed with registration.'
       );
+      return;
+    }
+
+    if (!isLogin && password.length < 8) {
+      setError('Password must be at least 8 characters. For stronger security, use a 10–12+ character passphrase.');
       return;
     }
 
@@ -376,6 +404,7 @@ const Auth: React.FC<AuthProps> = ({ onBack }) => {
           privacyAcceptedAt: new Date().toISOString(),
           privacyVersion: '2026-11'
         });
+        applyIdleTimeoutPreference();
         trackEvent('login', { method: 'email', workspace: activeWs });
       } else {
         const userCredential = await createUserWithEmailAndPassword(auth, cleanInputEmail, password);
@@ -427,6 +456,7 @@ const Auth: React.FC<AuthProps> = ({ onBack }) => {
             role: 'admin'
           });
 
+          applyIdleTimeoutPreference();
           sessionStorage.setItem('smartpe_show_onboarding', 'true');
           trackEvent('sign_up', { method: 'email', workspace: 'academy' });
 
@@ -436,10 +466,20 @@ const Auth: React.FC<AuthProps> = ({ onBack }) => {
           }
         } else {
           // --- SCHOOL WORKSPACE REGISTRATION ---
-          const membersRef = collection(db, 'schoolMembers');
-          let querySnapshot = await getDocs(query(membersRef, where('email', '==', cleanInputEmail)));
-          if (querySnapshot.empty && email.trim() !== cleanInputEmail) {
-            querySnapshot = await getDocs(query(membersRef, where('email', '==', email.trim())));
+          // Firestore rules restrict email-based schoolMembers lookups to verified emails;
+          // unverified signups receive a verification email and auto-claim pending invites after verifying & signing in.
+          let matchedMemberDocs: any[] = [];
+          if (user.emailVerified) {
+            try {
+              const membersRef = collection(db, 'schoolMembers');
+              let querySnapshot = await getDocs(query(membersRef, where('email', '==', cleanInputEmail)));
+              if (querySnapshot.empty && email.trim() !== cleanInputEmail) {
+                querySnapshot = await getDocs(query(membersRef, where('email', '==', email.trim())));
+              }
+              matchedMemberDocs = querySnapshot.docs;
+            } catch (inviteErr) {
+              console.warn('Could not look up pending school invite:', inviteErr);
+            }
           }
           
           let schoolId = '';
@@ -450,9 +490,9 @@ const Auth: React.FC<AuthProps> = ({ onBack }) => {
           let pendingRefToDelete: any = null;
           let claimedInviteDocId: string | undefined;
 
-          if (!querySnapshot.empty) {
+          if (matchedMemberDocs.length > 0) {
             // Claim existing pending membership
-            const pendingMemberDoc = querySnapshot.docs.find(d => d.id.startsWith('pending_')) || querySnapshot.docs[0];
+            const pendingMemberDoc = matchedMemberDocs.find(d => d.id.startsWith('pending_')) || matchedMemberDocs[0];
             const data = pendingMemberDoc.data();
             schoolId = data.schoolId;
             role = data.role || 'teacher';
@@ -532,6 +572,7 @@ const Auth: React.FC<AuthProps> = ({ onBack }) => {
             role
           });
 
+          applyIdleTimeoutPreference();
           sessionStorage.setItem('smartpe_show_onboarding', 'true');
           trackEvent('sign_up', { method: 'email', workspace: 'school' });
 
@@ -561,7 +602,7 @@ const Auth: React.FC<AuthProps> = ({ onBack }) => {
       } else if (err.code === 'auth/invalid-email') {
         userFriendlyMessage = 'Please enter a valid email address.';
       } else if (err.code === 'auth/weak-password') {
-        userFriendlyMessage = 'Password should be at least 6 characters.';
+        userFriendlyMessage = 'Password must be at least 8 characters. For stronger security, use a 10–12+ character passphrase.';
       } else if (err.message) {
         userFriendlyMessage = err.message;
       }
@@ -599,7 +640,7 @@ const Auth: React.FC<AuthProps> = ({ onBack }) => {
         )}
 
         <div className="flex flex-col items-center mb-6">
-          <Logo layout="stacked" size="md" showText={false} className="mb-2" />
+          <Logo variant="color" size="lg" showText={true} showTagline={true} className="mb-3" />
           <h1 className="text-2xl sm:text-3xl font-black text-[#0D2B52] uppercase tracking-tighter text-center">
             {isForgotPassword 
               ? 'Reset Password' 
@@ -623,7 +664,7 @@ const Auth: React.FC<AuthProps> = ({ onBack }) => {
               <div className="p-4 bg-emerald-50 border-2 border-emerald-200 rounded-2xl text-center space-y-2">
                 <CheckCircle className="mx-auto text-emerald-600" size={32} />
                 <p className="text-sm font-black text-emerald-900">Check Your Email</p>
-                <p className="text-xs text-emerald-700">We've sent a secure password reset link to <strong>{email}</strong>.</p>
+                <p className="text-xs text-emerald-700">If an account exists for <strong>{email}</strong>, we have sent a secure password reset link.</p>
               </div>
             ) : (
               <div className="relative">
@@ -785,6 +826,7 @@ const Auth: React.FC<AuthProps> = ({ onBack }) => {
               <input 
                 type="email" 
                 placeholder="Email Address"
+                autoComplete="email"
                 required
                 className="w-full pl-12 pr-4 py-3.5 bg-slate-50 border-2 border-transparent rounded-2xl font-bold outline-none focus:border-primary transition-all text-sm"
                 value={email}
@@ -792,16 +834,57 @@ const Auth: React.FC<AuthProps> = ({ onBack }) => {
               />
             </div>
 
-            <div className="relative">
-              <Lock className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
-              <input 
-                type="password" 
-                placeholder="Password (min. 6 characters)"
-                required
-                className="w-full pl-12 pr-4 py-3.5 bg-slate-50 border-2 border-transparent rounded-2xl font-bold outline-none focus:border-primary transition-all text-sm"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-              />
+            <div className="space-y-1.5">
+              <div className="relative">
+                <Lock className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
+                <input 
+                  type="password" 
+                  placeholder={isLogin ? 'Enter your password' : 'Password (min. 8 chars; 10–12+ recommended)'}
+                  minLength={!isLogin ? 8 : undefined}
+                  autoComplete={isLogin ? 'current-password' : 'new-password'}
+                  required
+                  className="w-full pl-12 pr-4 py-3.5 bg-slate-50 border-2 border-transparent rounded-2xl font-bold outline-none focus:border-primary transition-all text-sm"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                />
+              </div>
+              {!isLogin && (() => {
+                const len = password.length;
+                const hasMixed = /[a-z]/.test(password) && (/[A-Z0-9]/.test(password) || /[^a-zA-Z0-9]/.test(password));
+                const wordCount = password.trim().split(/[\s\-_]+/).filter(Boolean).length;
+                const isPassphrase = len >= 12 && (wordCount >= 3 || hasMixed);
+                const level =
+                  len === 0 ? 0 : len < 8 ? 1 : len < 10 ? 2 : isPassphrase ? 4 : 3;
+                const label =
+                  level === 0
+                    ? 'Minimum 8 characters. A 10–12+ character passphrase is recommended.'
+                    : level === 1
+                      ? `Too short (${len}/8 min) — add at least ${8 - len} more character${8 - len === 1 ? '' : 's'}.`
+                      : level === 2
+                        ? 'Acceptable — add a few more characters (10–12+) for stronger protection.'
+                        : level === 3
+                          ? 'Good strength — a 3+ word passphrase makes it even stronger.'
+                          : 'Strong passphrase.';
+                const barColor =
+                  level <= 1 ? 'bg-rose-500' : level === 2 ? 'bg-amber-500' : level === 3 ? 'bg-sky-500' : 'bg-emerald-600';
+                const textColor =
+                  level === 0 ? 'text-slate-500' : level === 1 ? 'text-rose-600' : level === 2 ? 'text-amber-700' : level === 3 ? 'text-sky-700' : 'text-emerald-700';
+                return (
+                  <div className="px-1 space-y-1">
+                    {len > 0 && (
+                      <div className="grid grid-cols-4 gap-1" aria-hidden="true">
+                        {[1, 2, 3, 4].map((step) => (
+                          <div
+                            key={step}
+                            className={`h-1 rounded-full transition-colors ${step <= level ? barColor : 'bg-slate-200'}`}
+                          />
+                        ))}
+                      </div>
+                    )}
+                    <p className={`text-[11px] font-semibold leading-snug ${textColor}`}>{label}</p>
+                  </div>
+                );
+              })()}
             </div>
 
             {isLogin && (
@@ -831,7 +914,7 @@ const Auth: React.FC<AuthProps> = ({ onBack }) => {
                   </span>
                 </div>
                 <p className="text-emerald-900/90 font-medium">
-                  SmartPE India is an assistive educational utility built for PE teachers. All student fitness metrics and sports assessment records remain the exclusive property of your school/academy and are <strong>never sold, monetized, or shared</strong> with third parties.
+                  SmartPE India is an assistive educational utility built for PE teachers. All student fitness metrics and sports assessment records remain the exclusive property of your school/academy and are <strong>never sold, monetized, or shared for marketing</strong>; data is processed solely by our listed service providers (Google Cloud/Firebase, Brevo for transactional email, sanitized Google Analytics 4 usage telemetry, and de-identified curriculum prompts to Gemini AI).
                 </p>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-1 pt-1 text-[10px] font-black text-emerald-800">
                   <span className="flex items-center gap-1">✓ School Data Ownership</span>
@@ -885,6 +968,19 @@ const Auth: React.FC<AuthProps> = ({ onBack }) => {
                 </div>
               </div>
             )}
+
+            {/* Optional Shared School Device Timeout Checkbox */}
+            <label className="flex items-start gap-2.5 p-3 bg-amber-50/70 border border-amber-200 rounded-2xl hover:bg-amber-50 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={sharedDevice}
+                onChange={(e) => setSharedDevice(e.target.checked)}
+                className="mt-0.5 w-4 h-4 rounded border-2 border-amber-500 text-[#0D2B52] focus:ring-[#0D2B52] cursor-pointer shrink-0"
+              />
+              <span className="text-xs font-semibold text-slate-700 leading-snug">
+                <strong className="text-[#0D2B52]">Shared school device</strong> — automatically sign out after 15 minutes of inactivity and clear cached records.
+              </span>
+            </label>
 
             {/* Required Terms & Privacy Checkbox (Shown on BOTH Login and Registration) */}
             <label className="flex items-start gap-2.5 p-3 bg-slate-50 border-2 border-slate-200 rounded-2xl hover:bg-slate-100/70 cursor-pointer select-none group">

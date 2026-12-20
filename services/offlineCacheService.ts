@@ -7,6 +7,73 @@ const OFFLINE_MEMBER_PREFIX = 'smartpe_offline_member_';
 const PENDING_STUDENTS_KEY = 'smartpe_pending_student_sync';
 const OFFLINE_LAST_SYNC_KEY = 'smartpe_students_last_sync';
 
+export const IDLE_TIMEOUT_STORAGE_KEY = 'smartpe_idle_timeout_minutes';
+export const DEFAULT_IDLE_TIMEOUT_MINUTES = 30;
+export type IdleTimeoutMinutes = 0 | 15 | 30 | 60;
+
+const VALID_IDLE_TIMEOUTS = new Set<number>([0, 15, 30, 60]);
+
+const getSessionStore = (): Storage | null => {
+  try {
+    if (typeof sessionStorage !== 'undefined') return sessionStorage;
+  } catch {
+    // ignore storage access errors
+  }
+  return null;
+};
+
+const getLocalStore = (): Storage | null => {
+  try {
+    if (typeof localStorage !== 'undefined') return localStorage;
+  } catch {
+    // ignore storage access errors
+  }
+  return null;
+};
+
+const PRESERVED_STORAGE_KEYS = new Set<string>([
+  'smartpe_academy_demo_purged_v1',
+  'smartpe_ga_ignore',
+  IDLE_TIMEOUT_STORAGE_KEY
+]);
+
+const SENSITIVE_EXACT_KEYS: readonly string[] = [
+  OFFLINE_STUDENTS_KEY,
+  OFFLINE_LAST_SYNC_KEY,
+  PENDING_STUDENTS_KEY,
+  'smartpe_school_name',
+  'smartpe_school_logo',
+  'smartpe_school_profile',
+  'smartpe_workloads',
+  'smartpe_interventions_data',
+  'sportsDayData',
+  'smartpe_recent_live_tournaments',
+  'smartpe_practical_assessments',
+  'smartpe_composite_evaluations',
+  'smartpe_academic_athletes_v1',
+  'smartpe_academic_assessments_v1',
+  'smartpe_academic_program',
+  'smartpe_academy_athletes_v2',
+  'smartpe_academy_evaluations_v2',
+  'smartpe_academy_assessments_v1',
+  'smartpe_academy_squads_v2',
+  'smartpe_sports_academy_athletes',
+  'smartpe_sports_academy_assessments',
+  'smartpe_coaching_athletes',
+  'smartpe_coaching_assessments',
+  'smartpe_coach_profile',
+  'smartpe_academic_coaching_program'
+];
+
+const SENSITIVE_PREFIXES: readonly string[] = [
+  OFFLINE_RESULTS_PREFIX,
+  OFFLINE_MEMBER_PREFIX,
+  'smartpe_active_live_',
+  'smartpe_academy_',
+  'smartpe_coaching_',
+  'smartpe_draft_'
+];
+
 export interface PendingStudentSync {
   student: Student;
   action: 'create' | 'update' | 'delete';
@@ -237,11 +304,43 @@ export const PRELOADED_OFFLINE_LESSON_PLANS: (SavedItem & { id: string })[] = [
 ];
 
 export const offlineCacheService = {
-  // Save fetched student directory to local storage for offline use
+  getIdleTimeoutMinutes: (): IdleTimeoutMinutes => {
+    try {
+      const store = getLocalStore();
+      const raw = store?.getItem(IDLE_TIMEOUT_STORAGE_KEY);
+      if (raw === null || raw === undefined) return DEFAULT_IDLE_TIMEOUT_MINUTES;
+      const parsed = Number(raw);
+      return VALID_IDLE_TIMEOUTS.has(parsed) ? (parsed as IdleTimeoutMinutes) : DEFAULT_IDLE_TIMEOUT_MINUTES;
+    } catch {
+      return DEFAULT_IDLE_TIMEOUT_MINUTES;
+    }
+  },
+
+  setIdleTimeoutMinutes: (minutes: IdleTimeoutMinutes): void => {
+    const next: IdleTimeoutMinutes = VALID_IDLE_TIMEOUTS.has(minutes) ? minutes : DEFAULT_IDLE_TIMEOUT_MINUTES;
+    try {
+      const store = getLocalStore();
+      store?.setItem(IDLE_TIMEOUT_STORAGE_KEY, String(next));
+    } catch {
+      // ignore storage quota errors
+    }
+    if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+      window.dispatchEvent(new CustomEvent('smartpe:idle_timeout_changed', { detail: { minutes: next } }));
+    }
+  },
+
+  // Save fetched student directory to active-session storage (clears when tab/browser closes)
   saveStudentsToOfflineCache: (students: Student[]): void => {
     try {
-      localStorage.setItem(OFFLINE_STUDENTS_KEY, JSON.stringify(students));
-      localStorage.setItem(OFFLINE_LAST_SYNC_KEY, Date.now().toString());
+      const session = getSessionStore();
+      if (session) {
+        session.setItem(OFFLINE_STUDENTS_KEY, JSON.stringify(students));
+        session.setItem(OFFLINE_LAST_SYNC_KEY, Date.now().toString());
+      }
+      // Remove any legacy persistent localStorage copy so student PII does not remain on shared devices
+      const local = getLocalStore();
+      local?.removeItem(OFFLINE_STUDENTS_KEY);
+      local?.removeItem(OFFLINE_LAST_SYNC_KEY);
     } catch (e) {
       console.warn('Failed to save students to offline cache:', e);
     }
@@ -250,7 +349,11 @@ export const offlineCacheService = {
   // Retrieve cached student directory (optionally scoped strictly to a schoolId)
   getStudentsFromOfflineCache: (schoolId?: string): Student[] => {
     try {
-      const data = localStorage.getItem(OFFLINE_STUDENTS_KEY);
+      // Purge any legacy persistent copy so stale student PII is never left on shared devices
+      const local = getLocalStore();
+      local?.removeItem(OFFLINE_STUDENTS_KEY);
+      const session = getSessionStore();
+      const data = session?.getItem(OFFLINE_STUDENTS_KEY);
       if (!data) return [];
       const parsed = JSON.parse(data) as Student[];
       if (!Array.isArray(parsed)) return [];
@@ -268,16 +371,22 @@ export const offlineCacheService = {
     }
   },
 
-  // Save fetched fitness results to local storage for instant tab switching
+  // Save fetched fitness results to active-session storage for instant tab switching
   saveResultsToOfflineCache: (scopeKey: string, results: FitnessResult[]): void => {
+    const storageKey = `${OFFLINE_RESULTS_PREFIX}${scopeKey}`;
     try {
-      // Cap at 2500 most recent entries to stay comfortably inside 5MB localStorage quota
+      const local = getLocalStore();
+      local?.removeItem(storageKey);
+      const session = getSessionStore();
+      if (!session) return;
+      // Cap at 2500 most recent entries to stay comfortably inside 5MB storage quota
       const slice = results.length > 2500 ? results.slice(0, 2500) : results;
-      localStorage.setItem(`${OFFLINE_RESULTS_PREFIX}${scopeKey}`, JSON.stringify(slice));
+      session.setItem(storageKey, JSON.stringify(slice));
     } catch (e) {
       try {
-        // Fallback smaller slice if localStorage quota is tight
-        localStorage.setItem(`${OFFLINE_RESULTS_PREFIX}${scopeKey}`, JSON.stringify(results.slice(0, 800)));
+        const session = getSessionStore();
+        // Fallback smaller slice if sessionStorage quota is tight
+        session?.setItem(storageKey, JSON.stringify(results.slice(0, 800)));
       } catch {
         console.warn('Failed to cache results locally:', e);
       }
@@ -286,8 +395,12 @@ export const offlineCacheService = {
 
   // Retrieve cached fitness results for scopeKey
   getResultsFromOfflineCache: (scopeKey: string): FitnessResult[] => {
+    const storageKey = `${OFFLINE_RESULTS_PREFIX}${scopeKey}`;
     try {
-      const data = localStorage.getItem(`${OFFLINE_RESULTS_PREFIX}${scopeKey}`);
+      const local = getLocalStore();
+      local?.removeItem(storageKey);
+      const session = getSessionStore();
+      const data = session?.getItem(storageKey);
       if (!data) return [];
       const parsed = JSON.parse(data);
       return Array.isArray(parsed) ? (parsed as FitnessResult[]) : [];
@@ -296,11 +409,15 @@ export const offlineCacheService = {
     }
   },
 
-  // Cache resolved SchoolMember profile locally for zero-latency schoolId lookup on reload
+  // Cache resolved SchoolMember profile in active-session storage for fast reload lookup
   saveMemberToOfflineCache: (uid: string, member: SchoolMember | null): void => {
     if (!uid || !member) return;
+    const storageKey = `${OFFLINE_MEMBER_PREFIX}${uid}`;
     try {
-      localStorage.setItem(`${OFFLINE_MEMBER_PREFIX}${uid}`, JSON.stringify(member));
+      const local = getLocalStore();
+      local?.removeItem(storageKey);
+      const session = getSessionStore();
+      session?.setItem(storageKey, JSON.stringify(member));
     } catch {
       // ignore storage quota error
     }
@@ -308,8 +425,12 @@ export const offlineCacheService = {
 
   getMemberFromOfflineCache: (uid: string): SchoolMember | null => {
     if (!uid) return null;
+    const storageKey = `${OFFLINE_MEMBER_PREFIX}${uid}`;
     try {
-      const data = localStorage.getItem(`${OFFLINE_MEMBER_PREFIX}${uid}`);
+      const local = getLocalStore();
+      local?.removeItem(storageKey);
+      const session = getSessionStore();
+      const data = session?.getItem(storageKey);
       if (!data) return null;
       return JSON.parse(data) as SchoolMember;
     } catch {
@@ -319,8 +440,10 @@ export const offlineCacheService = {
 
   clearMemberFromOfflineCache: (uid: string): void => {
     if (!uid) return;
+    const storageKey = `${OFFLINE_MEMBER_PREFIX}${uid}`;
     try {
-      localStorage.removeItem(`${OFFLINE_MEMBER_PREFIX}${uid}`);
+      getSessionStore()?.removeItem(storageKey);
+      getLocalStore()?.removeItem(storageKey);
     } catch {
       // ignore storage error
     }
@@ -371,7 +494,7 @@ export const offlineCacheService = {
         action,
         timestamp: Date.now()
       });
-      localStorage.setItem(PENDING_STUDENTS_KEY, JSON.stringify(filtered));
+      getLocalStore()?.setItem(PENDING_STUDENTS_KEY, JSON.stringify(filtered));
     } catch (e) {
       console.error('Failed to enqueue offline student sync:', e);
     }
@@ -380,7 +503,7 @@ export const offlineCacheService = {
   // Get pending queue
   getPendingStudentSyncQueue: (): PendingStudentSync[] => {
     try {
-      const data = localStorage.getItem(PENDING_STUDENTS_KEY);
+      const data = getLocalStore()?.getItem(PENDING_STUDENTS_KEY);
       return data ? JSON.parse(data) : [];
     } catch (e) {
       return [];
@@ -389,7 +512,11 @@ export const offlineCacheService = {
 
   // Clear queue after successful sync
   clearPendingStudentSyncQueue: (): void => {
-    localStorage.removeItem(PENDING_STUDENTS_KEY);
+    try {
+      getLocalStore()?.removeItem(PENDING_STUDENTS_KEY);
+    } catch {
+      // ignore
+    }
   },
 
   // Get saved lesson plans including preloaded field templates
@@ -413,7 +540,7 @@ export const offlineCacheService = {
     const isOffline = typeof navigator !== 'undefined' ? !navigator.onLine : false;
     const cachedStudents = offlineCacheService.getStudentsFromOfflineCache();
     const pendingQueue = offlineCacheService.getPendingStudentSyncQueue();
-    const lastSyncStr = localStorage.getItem(OFFLINE_LAST_SYNC_KEY);
+    const lastSyncStr = getSessionStore()?.getItem(OFFLINE_LAST_SYNC_KEY) || null;
 
     return {
       isOffline,
@@ -426,75 +553,53 @@ export const offlineCacheService = {
   // Purge any cross-tenant or legacy __super_all__ offline caches when Super Admin signs in
   clearSuperAdminCrossTenantCache: (currentUid?: string): void => {
     try {
-      localStorage.removeItem(OFFLINE_STUDENTS_KEY);
-      localStorage.removeItem(OFFLINE_LAST_SYNC_KEY);
-      localStorage.removeItem(PENDING_STUDENTS_KEY);
-      localStorage.removeItem(`${OFFLINE_RESULTS_PREFIX}__super_all__`);
-      localStorage.removeItem('smartpe_practical_assessments');
-      localStorage.removeItem('smartpe_composite_evaluations');
-      localStorage.removeItem('smartpe_academic_athletes_v1');
-      localStorage.removeItem('smartpe_academic_assessments_v1');
-      localStorage.removeItem('smartpe_academic_program');
-      localStorage.removeItem('smartpe_academy_athletes_v2');
-      localStorage.removeItem('smartpe_academy_evaluations_v2');
-      localStorage.removeItem('smartpe_academy_assessments_v1');
-      localStorage.removeItem('smartpe_academy_squads_v2');
-      localStorage.removeItem('smartpe_sports_academy_athletes');
-      localStorage.removeItem('smartpe_sports_academy_assessments');
-      localStorage.removeItem('smartpe_coaching_athletes');
-      localStorage.removeItem('smartpe_coaching_assessments');
-      localStorage.removeItem('smartpe_coach_profile');
-      localStorage.removeItem('smartpe_academic_coaching_program');
-      localStorage.removeItem('smartpe_school_name');
-      localStorage.removeItem('smartpe_school_logo');
-
       const ownPersonalPrefix = currentUid ? `${OFFLINE_RESULTS_PREFIX}personal_${currentUid}` : '';
-      const keysToRemove: string[] = [];
-      for (let i = 0; i < localStorage.length; i++) {
-        const key = localStorage.key(i);
-        if (!key) continue;
-        if (key.startsWith(OFFLINE_RESULTS_PREFIX) && (!ownPersonalPrefix || key !== ownPersonalPrefix)) {
-          keysToRemove.push(key);
+      const stores = [getSessionStore(), getLocalStore()].filter((s): s is Storage => Boolean(s));
+
+      stores.forEach((store) => {
+        SENSITIVE_EXACT_KEYS.forEach((k) => store.removeItem(k));
+        store.removeItem(`${OFFLINE_RESULTS_PREFIX}__super_all__`);
+
+        const keysToRemove: string[] = [];
+        for (let i = 0; i < store.length; i++) {
+          const key = store.key(i);
+          if (!key || PRESERVED_STORAGE_KEYS.has(key) || key === 'smartpe_ga_superadmin') continue;
+          if (key.startsWith(OFFLINE_RESULTS_PREFIX)) {
+            if (!ownPersonalPrefix || key !== ownPersonalPrefix) {
+              keysToRemove.push(key);
+            }
+          } else if (
+            key.startsWith('smartpe_active_live_') ||
+            key.startsWith('smartpe_academy_') ||
+            key.startsWith('smartpe_coaching_')
+          ) {
+            keysToRemove.push(key);
+          }
         }
-      }
-      keysToRemove.forEach((k) => localStorage.removeItem(k));
+        keysToRemove.forEach((k) => store.removeItem(k));
+      });
     } catch (e) {
       console.warn('Failed to clear Super Admin cross-tenant offline cache:', e);
     }
   },
 
-  // Clear cached student records, fitness results, member profile, and school branding on logout
+  // Clear cached student records, fitness results, member profile, and school branding on logout or manual wipe
   clearSensitiveCacheOnLogout: (): void => {
     try {
-      localStorage.removeItem(OFFLINE_STUDENTS_KEY);
-      localStorage.removeItem(OFFLINE_LAST_SYNC_KEY);
-      localStorage.removeItem(PENDING_STUDENTS_KEY);
-      localStorage.removeItem('smartpe_school_name');
-      localStorage.removeItem('smartpe_school_logo');
-      localStorage.removeItem('smartpe_practical_assessments');
-      localStorage.removeItem('smartpe_composite_evaluations');
-      localStorage.removeItem('smartpe_academic_athletes_v1');
-      localStorage.removeItem('smartpe_academic_assessments_v1');
-      localStorage.removeItem('smartpe_academic_program');
-      localStorage.removeItem('smartpe_academy_athletes_v2');
-      localStorage.removeItem('smartpe_academy_evaluations_v2');
-      localStorage.removeItem('smartpe_academy_assessments_v1');
-      localStorage.removeItem('smartpe_academy_squads_v2');
-      localStorage.removeItem('smartpe_sports_academy_athletes');
-      localStorage.removeItem('smartpe_sports_academy_assessments');
-      localStorage.removeItem('smartpe_coaching_athletes');
-      localStorage.removeItem('smartpe_coaching_assessments');
-      localStorage.removeItem('smartpe_coach_profile');
-      localStorage.removeItem('smartpe_academic_coaching_program');
+      const stores = [getSessionStore(), getLocalStore()].filter((s): s is Storage => Boolean(s));
+      stores.forEach((store) => {
+        SENSITIVE_EXACT_KEYS.forEach((k) => store.removeItem(k));
 
-      const keysToRemove: string[] = [];
-      for (let i = 0; i < localStorage.length; i++) {
-        const key = localStorage.key(i);
-        if (key && (key.startsWith(OFFLINE_RESULTS_PREFIX) || key.startsWith(OFFLINE_MEMBER_PREFIX))) {
-          keysToRemove.push(key);
+        const keysToRemove: string[] = [];
+        for (let i = 0; i < store.length; i++) {
+          const key = store.key(i);
+          if (!key || PRESERVED_STORAGE_KEYS.has(key)) continue;
+          if (SENSITIVE_PREFIXES.some((prefix) => key.startsWith(prefix))) {
+            keysToRemove.push(key);
+          }
         }
-      }
-      keysToRemove.forEach((k) => localStorage.removeItem(k));
+        keysToRemove.forEach((k) => store.removeItem(k));
+      });
     } catch (e) {
       console.warn('Failed to clear sensitive offline cache on logout:', e);
     }

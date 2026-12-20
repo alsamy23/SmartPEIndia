@@ -1,5 +1,5 @@
-import React from 'react';
-import { MessageCircle, Sparkles } from 'lucide-react';
+import React, { useState, useEffect, useRef } from 'react';
+import { ChevronDown, MessageCircle, Sparkles } from 'lucide-react';
 
 export interface TopMenuLink {
   id: string;
@@ -9,9 +9,9 @@ export interface TopMenuLink {
 
 export const TOP_MENU_ITEMS: TopMenuLink[] = [
   { id: 'dashboard', label: 'Home', href: '/' },
-  { id: 'planner', label: 'Lesson Planner', href: '/lesson-planner' },
-  { id: 'khelo', label: 'Khelo India Calculator', href: '/khelo-india' },
-  { id: 'cbse-practical', label: 'Class 11-12 Practical', href: '/cbse-practical' },
+  { id: 'cbse-pe-lesson-planner', label: 'Lesson Planner', href: '/cbse-pe-lesson-planner' },
+  { id: 'khelo-india-fitness-test-calculator', label: 'Khelo India Calculator', href: '/khelo-india-fitness-test-calculator' },
+  { id: 'cbse-class-12-pe-practical', label: 'Class 11-12 Practical', href: '/cbse-class-12-pe-practical' },
   { id: 'compliance', label: 'HPE + SEWA', href: '/compliance' },
   { id: 'principal-dashboard', label: 'Principal Dashboard', href: '/principal-dashboard' },
   { id: 'subscription-plans', label: 'Pricing / Pilot', href: '/pricing' },
@@ -36,10 +36,27 @@ export const FOOTER_QUICK_LINKS: TopMenuLink[] = [
   { id: 'cbse-pe-record-file', label: 'CBSE PE Record File', href: '/cbse-pe-record-file' },
   { id: 'school-tournament-fixture-generator', label: 'Tournament Fixture Generator', href: '/school-tournament-fixture-generator' },
   { id: 'coaching-academy', label: 'Coaching & Academy', href: '/coaching-academy' },
-  { id: 'compliance', label: 'HPE + SEWA', href: '/compliance' },
+  { id: 'compliance', label: 'HPE + SEWA Compliance', href: '/compliance' },
   { id: 'principal-dashboard', label: 'Principal Dashboard', href: '/principal-dashboard' },
-  { id: 'subscription-plans', label: 'Pricing', href: '/pricing' }
+  { id: 'subscription-plans', label: 'Pricing / Pilot', href: '/pricing' }
 ];
+
+export const FOOTER_LEGAL_LINKS: TopMenuLink[] = [
+  { id: 'about', label: 'About SmartPE India', href: '/about' },
+  { id: 'privacy', label: 'Privacy Policy', href: '/privacy' },
+  { id: 'terms', label: 'Terms of Service', href: '/terms' },
+  { id: 'contact', label: 'Contact', href: '/contact' }
+];
+
+const NAV_TAB_CANONICAL_MAP: Record<string, string> = {
+  planner: 'cbse-pe-lesson-planner',
+  khelo: 'khelo-india-fitness-test-calculator',
+  'cbse-practical': 'cbse-class-12-pe-practical',
+  'tournament-fixtures': 'school-tournament-fixture-generator',
+  'coaching-assessment': 'coaching-academy'
+};
+
+const normalizeNavTab = (tabId: string): string => NAV_TAB_CANONICAL_MAP[tabId] || tabId;
 
 /**
  * Opens the private in-app WhatsApp Support drawer without exposing admin phone numbers publicly.
@@ -65,6 +82,8 @@ interface SiteTopNavProps {
   hideOnMobile?: boolean;
 }
 
+const LG_VISIBLE_COUNT = 5;
+
 export const SiteTopNav: React.FC<SiteTopNavProps> = ({
   activeTab,
   onNavigate,
@@ -75,10 +94,45 @@ export const SiteTopNav: React.FC<SiteTopNavProps> = ({
 }) => {
   const isAcademy = mode === 'academy';
   const menuItems = isAcademy ? ACADEMY_MENU_ITEMS : TOP_MENU_ITEMS;
+  const overflowItems = menuItems.slice(LG_VISIBLE_COUNT);
+  const normalizedActiveTab = normalizeNavTab(activeTab);
+
+  const [moreOpen, setMoreOpen] = useState(false);
+  const moreRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    setMoreOpen(false);
+  }, [activeTab, activeAcademyTab, mode]);
+
+  useEffect(() => {
+    if (!moreOpen) return;
+    const handleOutsideClick = (event: MouseEvent) => {
+      if (moreRef.current && !moreRef.current.contains(event.target as Node)) {
+        setMoreOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setMoreOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutsideClick);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleOutsideClick);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [moreOpen]);
+
+  const isItemActive = (itemId: string) =>
+    isAcademy ? activeAcademyTab === itemId : normalizedActiveTab === normalizeNavTab(itemId);
+
+  const hasActiveOverflow = overflowItems.some((item) => isItemActive(item.id));
 
   const handleLinkClick = (e: React.MouseEvent<HTMLAnchorElement>, itemId: string) => {
-    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
     e.preventDefault();
+    setMoreOpen(false);
     if (isAcademy && onNavigateAcademyTab) {
       onNavigateAcademyTab(itemId);
     } else {
@@ -89,18 +143,20 @@ export const SiteTopNav: React.FC<SiteTopNavProps> = ({
   return (
     <nav
       aria-label={isAcademy ? 'Coaching and Academy Navigation' : 'Primary Site Navigation'}
-      className={`${hideOnMobile ? 'hidden lg:block' : ''} bg-[#0D2B52] border-b-2 border-[#D4A017] text-white print:hidden relative z-20`}
+      className={`${hideOnMobile ? 'hidden lg:block' : ''} bg-[#0D2B52] border-b-2 border-[#D4A017] text-white print:hidden relative z-30`}
     >
-      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
-        <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar py-2 pr-4 scroll-smooth">
-          {menuItems.map((item) => {
-            const isActive = isAcademy ? activeAcademyTab === item.id : activeTab === item.id;
+      <div className="max-w-7xl mx-auto px-3 sm:px-5 lg:px-3 xl:px-4 2xl:px-8">
+        <div className="flex items-center gap-1 sm:gap-1.5 lg:gap-1 xl:gap-1 2xl:gap-1.5 overflow-x-auto lg:overflow-visible no-scrollbar py-1.5 lg:py-2 scroll-smooth">
+          {menuItems.map((item, idx) => {
+            const isActive = isItemActive(item.id);
+            const hideInLgBar = idx >= LG_VISIBLE_COUNT;
             return (
               <a
                 key={item.id}
                 href={item.href}
                 onClick={(e) => handleLinkClick(e, item.id)}
-                className={`min-h-[44px] px-3 py-2 rounded-lg text-xs sm:text-[13px] font-bold whitespace-nowrap transition-colors flex items-center shrink-0 border-b-2 ${
+                aria-current={isActive ? 'page' : undefined}
+                className={`${hideInLgBar ? 'flex lg:hidden xl:flex' : 'flex'} min-h-[42px] lg:min-h-[38px] 2xl:min-h-[42px] px-2.5 lg:px-2 xl:px-1.5 2xl:px-3 py-1.5 rounded-lg text-xs lg:text-[11.5px] xl:text-[11.5px] 2xl:text-[13px] font-bold whitespace-nowrap transition-colors duration-75 items-center shrink-0 border-b-2 ${
                   isActive
                     ? 'bg-white text-[#0D2B52] border-[#D4A017]'
                     : 'text-white/90 hover:text-[#D4A017] border-transparent hover:bg-white/10'
@@ -110,6 +166,52 @@ export const SiteTopNav: React.FC<SiteTopNavProps> = ({
               </a>
             );
           })}
+
+          {overflowItems.length > 0 && (
+            <div ref={moreRef} className="hidden lg:block xl:hidden relative ml-auto shrink-0">
+              <button
+                type="button"
+                onClick={() => setMoreOpen((prev) => !prev)}
+                aria-expanded={moreOpen}
+                aria-haspopup="menu"
+                className={`min-h-[38px] px-2.5 py-1.5 rounded-lg text-[11.5px] font-bold whitespace-nowrap transition-colors duration-75 inline-flex items-center gap-1 border-b-2 cursor-pointer ${
+                  hasActiveOverflow || moreOpen
+                    ? 'bg-white text-[#0D2B52] border-[#D4A017]'
+                    : 'text-white/90 hover:text-[#D4A017] border-transparent hover:bg-white/10'
+                }`}
+              >
+                <span>More</span>
+                <ChevronDown size={14} className={`transition-transform duration-150 ${moreOpen ? 'rotate-180' : ''}`} />
+              </button>
+
+              {moreOpen && (
+                <div
+                  role="menu"
+                  className="absolute right-0 mt-2 w-52 rounded-xl bg-[#0D2B52] border border-[#D4A017]/60 shadow-2xl py-1.5 z-50"
+                >
+                  {overflowItems.map((item) => {
+                    const isActive = isItemActive(item.id);
+                    return (
+                      <a
+                        key={item.id}
+                        role="menuitem"
+                        href={item.href}
+                        onClick={(e) => handleLinkClick(e, item.id)}
+                        aria-current={isActive ? 'page' : undefined}
+                        className={`block px-3.5 py-2.5 text-xs font-bold whitespace-nowrap transition-colors duration-75 ${
+                          isActive
+                            ? 'bg-white text-[#0D2B52]'
+                            : 'text-white/90 hover:bg-white/10 hover:text-[#D4A017]'
+                        }`}
+                      >
+                        {item.label}
+                      </a>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </div>
     </nav>
@@ -119,30 +221,60 @@ export const SiteTopNav: React.FC<SiteTopNavProps> = ({
 interface DualActionButtonsProps {
   onNavigate: (tabId: any) => void;
   className?: string;
+  primaryLabel?: string;
+  primaryHref?: string;
+  primaryTabId?: string;
+  onPrimaryClick?: () => void;
+  primaryIcon?: React.ReactNode;
+  whatsappMessage?: string;
 }
 
-export const DualActionButtons: React.FC<DualActionButtonsProps> = ({ onNavigate, className = '' }) => {
+export const DualActionButtons: React.FC<DualActionButtonsProps> = ({
+  onNavigate,
+  className = '',
+  primaryLabel = 'Try 1 Free Lesson Plan',
+  primaryHref = '/cbse-pe-lesson-planner',
+  primaryTabId = 'cbse-pe-lesson-planner',
+  onPrimaryClick,
+  primaryIcon,
+  whatsappMessage = 'Hello SmartPE India, I would like a Free 1-Term Pilot / CBSE PE walkthrough for our school.'
+}) => {
+  const handlePrimaryClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+    if (onPrimaryClick) {
+      e.preventDefault();
+      onPrimaryClick();
+      return;
+    }
+    if (primaryHref.startsWith('#') && typeof document !== 'undefined') {
+      const target = document.getElementById(primaryHref.slice(1));
+      if (target) {
+        e.preventDefault();
+        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        return;
+      }
+    }
+    e.preventDefault();
+    onNavigate(primaryTabId);
+  };
+
   return (
     <div className={`grid grid-cols-1 sm:grid-cols-2 gap-3 ${className}`}>
       <a
-        href="/lesson-planner"
-        onClick={(e) => {
-          if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-          e.preventDefault();
-          onNavigate('planner');
-        }}
+        href={primaryHref}
+        onClick={handlePrimaryClick}
         className="min-h-[48px] px-6 py-3.5 bg-[#D4A017] hover:bg-[#BE8E14] text-[#0D2B52] font-extrabold text-sm rounded-xl border border-[#D4A017] inline-flex items-center justify-center gap-2 transition-colors shadow-sm whitespace-nowrap"
       >
-        <Sparkles size={17} className="shrink-0" />
-        <span>Try 1 Free Lesson Plan</span>
+        {primaryIcon !== undefined ? primaryIcon : <Sparkles size={17} className="shrink-0" />}
+        <span>{primaryLabel}</span>
       </a>
 
       <a
         href="/contact"
         onClick={(e) => {
-          if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+          if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
           e.preventDefault();
-          openOfficialWhatsApp('Hello SmartPE India, I would like a Free 1-Term Pilot / CBSE PE walkthrough for our school.');
+          openOfficialWhatsApp(whatsappMessage);
         }}
         className="min-h-[48px] px-6 py-3.5 bg-white hover:bg-slate-50 text-[#0D2B52] font-extrabold text-sm rounded-xl border border-slate-200 hover:border-slate-300 inline-flex items-center justify-center gap-2 transition-colors shadow-sm whitespace-nowrap"
       >
@@ -159,7 +291,7 @@ interface SiteFooterProps {
 
 export const SiteFooter: React.FC<SiteFooterProps> = ({ onNavigate }) => {
   const handleLinkClick = (e: React.MouseEvent<HTMLAnchorElement>, tabId: string) => {
-    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
     e.preventDefault();
     onNavigate(tabId);
   };
@@ -180,7 +312,7 @@ export const SiteFooter: React.FC<SiteFooterProps> = ({ onNavigate }) => {
           <a
             href="/contact"
             onClick={(e) => {
-              if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+              if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
               e.preventDefault();
               openOfficialWhatsApp();
             }}
@@ -203,6 +335,24 @@ export const SiteFooter: React.FC<SiteFooterProps> = ({ onNavigate }) => {
                 {link.label}
               </a>
               {idx < FOOTER_QUICK_LINKS.length - 1 && (
+                <span className="text-white/30" aria-hidden="true">|</span>
+              )}
+            </React.Fragment>
+          ))}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-xs sm:text-sm">
+          <span className="font-bold text-[#D4A017]">About &amp; Legal:</span>
+          {FOOTER_LEGAL_LINKS.map((link, idx) => (
+            <React.Fragment key={link.id}>
+              <a
+                href={link.href}
+                onClick={(e) => handleLinkClick(e, link.id)}
+                className="text-white/90 hover:text-[#D4A017] underline-offset-4 hover:underline font-medium py-1"
+              >
+                {link.label}
+              </a>
+              {idx < FOOTER_LEGAL_LINKS.length - 1 && (
                 <span className="text-white/30" aria-hidden="true">|</span>
               )}
             </React.Fragment>
