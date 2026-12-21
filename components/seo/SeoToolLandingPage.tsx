@@ -184,6 +184,42 @@ export const SeoToolLandingPage: React.FC<SeoToolLandingPageProps> = ({
         ) : null}
       </section>
 
+      {page.extraSection && (
+        <section
+          aria-label={page.extraSection.heading}
+          className="bg-white border-2 border-[#D4A017] rounded-2xl p-5 sm:p-7 space-y-4 shadow-sm"
+        >
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-amber-200 pb-3.5">
+            <div className="space-y-1">
+              <span className="inline-block text-[11px] font-black uppercase tracking-wider bg-[#FFF9E6] text-[#0D2B52] border border-[#D4A017] px-2.5 py-0.5 rounded">
+                {page.extraSection.badge}
+              </span>
+              <h2 className="text-lg sm:text-xl font-black text-[#0D2B52] font-display">
+                {page.extraSection.heading}
+              </h2>
+              <p className="text-xs sm:text-sm font-bold text-[#0D2B52]">
+                {page.extraSection.note}
+              </p>
+            </div>
+            <div className="bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2 text-xs font-extrabold text-[#0D2B52] shrink-0">
+              Switch: {page.extraSection.toggleLabel}
+            </div>
+          </div>
+
+          <ul className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {page.extraSection.topics.map((topic, idx) => (
+              <li
+                key={idx}
+                className="bg-amber-50/40 border border-amber-200 rounded-xl p-3.5 space-y-1"
+              >
+                <p className="text-xs sm:text-sm font-extrabold text-[#0D2B52]">{topic.title}</p>
+                <p className="text-xs text-slate-700 leading-relaxed">{topic.detail}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       {/* Embedded Live Interactive Tool */}
       <section
         id="interactive-tool"

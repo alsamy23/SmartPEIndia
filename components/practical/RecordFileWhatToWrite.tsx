@@ -47,6 +47,7 @@ import {
 } from '../common/ToolUsabilityBar.tsx';
 import { safeOpenExternal } from '../../utils/safeBrowser.ts';
 import { toast } from '../../services/toast.ts';
+import { trackEvent } from '../../services/analytics.ts';
 
 const EMPTY_COVER: StudentCoverDetails = {
   studentName: '',
@@ -214,6 +215,13 @@ export const RecordFileWhatToWrite: React.FC<RecordFileWhatToWriteProps> = ({
   }, [sectionSpreads, activeSpreadId]);
 
   const activeSpread: RecordFileSpread | null = sectionSpreads[activeIndex] ?? null;
+
+  useEffect(() => {
+    trackEvent('tool_start', {
+      tool_name: 'cbse_record_file',
+      route_path: '/cbse-pe-record-file'
+    });
+  }, []);
 
   // Keep activeSpreadId valid when changing game or yoga selection
   useEffect(() => {
@@ -393,6 +401,10 @@ export const RecordFileWhatToWrite: React.FC<RecordFileWhatToWriteProps> = ({
   const executeFinalAction = async (action: Exclude<PendingAction, null>) => {
     setPendingAction(null);
     if (action === 'print') {
+      trackEvent('print_click', {
+        tool_name: 'cbse_record_file',
+        route_path: '/cbse-pe-record-file'
+      });
       window.print();
       return;
     }
@@ -406,6 +418,15 @@ export const RecordFileWhatToWrite: React.FC<RecordFileWhatToWriteProps> = ({
           selectedGame: effectiveGame,
           isExample
         });
+        trackEvent('pdf_download', {
+          tool_name: 'cbse_record_file',
+          route_path: '/cbse-pe-record-file'
+        });
+        trackEvent('tool_complete', {
+          tool_name: 'cbse_record_file',
+          route_path: '/cbse-pe-record-file',
+          method: 'pdf_export'
+        });
         toast.success(`PDF downloaded (${built.printableSpreads.length} selected spreads).`);
       } catch {
         toast.error('Could not build the PDF. Please try Print and save as PDF.');
@@ -414,6 +435,11 @@ export const RecordFileWhatToWrite: React.FC<RecordFileWhatToWriteProps> = ({
       }
       return;
     }
+    trackEvent('whatsapp_click', {
+      source: 'record_file_final_actions',
+      tool_name: 'cbse_record_file',
+      route_path: '/cbse-pe-record-file'
+    });
     // Share summary only on WhatsApp — NEVER include student names, roll numbers, or scores
     const summaryLines = [
       'SmartPE India | PLAN SMARTER. TEACH BETTER.',
@@ -1309,6 +1335,9 @@ export const RecordFileWhatToWrite: React.FC<RecordFileWhatToWriteProps> = ({
               <h3 className="text-sm sm:text-base font-black text-[#0D2B52] leading-snug">
                 {RECORD_FILE_NOTE_LINES.extraHeading}
               </h3>
+              <p className="text-xs font-extrabold text-[#0D2B52]">
+                {RECORD_FILE_NOTE_LINES.extraNoteLabel}
+              </p>
               <p className="text-xs text-slate-700 font-medium">
                 {RECORD_FILE_NOTE_LINES.nonCompulsoryNote}
               </p>

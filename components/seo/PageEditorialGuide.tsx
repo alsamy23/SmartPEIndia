@@ -175,9 +175,11 @@ export const PageEditorialGuide: React.FC<PageEditorialGuideProps> = ({
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-slate-200 pb-4">
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-block px-2 py-0.5 bg-amber-100 text-[#0D2B52] border border-amber-400 rounded text-[10px] font-black uppercase tracking-wider">
-                  SAMPLE DATA
-                </span>
+                {guide.key !== 'subscription-plans' && guide.key !== 'contact' && guide.key !== 'principal-dashboard' && (
+                  <span className="inline-block px-2 py-0.5 bg-amber-100 text-[#0D2B52] border border-amber-400 rounded text-[10px] font-black uppercase tracking-wider">
+                    SAMPLE DATA
+                  </span>
+                )}
                 <p className="text-xs font-extrabold uppercase tracking-wider text-[#0D2B52]">
                   {guide.sampleBadge}
                 </p>

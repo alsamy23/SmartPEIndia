@@ -415,6 +415,16 @@ export const TournamentPrintPreviewModal: React.FC<TournamentPrintPreviewModalPr
         viewMode,
         pageCount
       });
+      trackEvent('pdf_download', {
+        tool_name: 'tournament_fixture_generator',
+        resource_name: 'Tournament Vector PDF',
+        route_path: '/school-tournament-fixture-generator'
+      });
+      trackEvent('tool_complete', {
+        tool_name: 'tournament_fixture_generator',
+        route_path: '/school-tournament-fixture-generator',
+        method: 'vector_pdf'
+      });
     } catch (err) {
       console.error('Vector PDF export error:', err);
       toast.dismiss('vector-pdf-gen');
@@ -426,6 +436,11 @@ export const TournamentPrintPreviewModal: React.FC<TournamentPrintPreviewModalPr
 
   // Share Pure Vector PDF on WhatsApp
   const handleWhatsAppSharePdf = async () => {
+    trackEvent('whatsapp_click', {
+      source: 'tournament_print_modal',
+      tool_name: 'tournament_fixture_generator',
+      route_path: '/school-tournament-fixture-generator'
+    });
     setIsExporting(true);
     toast.loading('Preparing official Vector PDF for WhatsApp...', { id: 'wa-vector-pdf' });
     try {
@@ -487,6 +502,10 @@ export const TournamentPrintPreviewModal: React.FC<TournamentPrintPreviewModalPr
       format: 'print',
       paperSize: primaryPaper,
       viewMode
+    });
+    trackEvent('print_click', {
+      tool_name: 'tournament_fixture_generator',
+      route_path: '/school-tournament-fixture-generator'
     });
     window.print();
   };

@@ -527,13 +527,13 @@ export const PAGE_EDITORIAL_GUIDES: Record<string, PageEditorialGuideData> = {
     ],
     internalLinks: [
       {
-        tabId: 'planner',
+        tabId: 'cbse-pe-lesson-planner',
         href: '/cbse-pe-lesson-planner',
         label: 'CBSE PE Lesson Planner',
         summary: 'Generate Strand 1 & Strand 2 daily lesson plans in 60 seconds.'
       },
       {
-        tabId: 'cbse-practical',
+        tabId: 'cbse-class-12-pe-practical',
         href: '/cbse-class-12-pe-practical',
         label: 'Class 11-12 Practical 30 Marks',
         summary: 'Download formatted 30-mark CBSE Code 048 award sheets.'
@@ -597,29 +597,29 @@ export const PAGE_EDITORIAL_GUIDES: Record<string, PageEditorialGuideData> = {
       'Department teacher activity, planned vs completed PE period logs, and event evidence tracking.',
       'Private single-school data isolation (super admins and external schools never see your student records).'
     ],
-    sampleTitle: 'Free Sample Principal Inspection Report Summary (Term 1 Audit)',
+    sampleTitle: 'Principal Inspection Report Template (Auto-Populates on Save)',
     sampleDescription:
-      'Preview a real Principal PE Inspection Audit summary card or download the Free Principal Inspection Summary PDF for your management team.',
-    sampleBadge: 'SAMPLE DATA · Term 1 Audit Preview',
+      'Review the structured Principal PE Inspection Audit layout. Metrics remain empty at 0 until your school saves student fitness and practical records.',
+    sampleBadge: 'Empty Inspection Template',
     sampleRows: [
-      { label: 'School Assessment Coverage', value: 'SAMPLE DATA: 94% Students Assessed (1,128 / 1,200 across Grades 1–12)' },
-      { label: 'HPE Strands 1–4 Balance', value: 'SAMPLE DATA: Strand 1: 48% • Strand 2: 26% • Strand 3 SEWA: 26% • Health Cards: Active' },
-      { label: 'CBSE Practical Readiness', value: 'SAMPLE DATA: Class 11 & 12 Award Sheets Verified (Avg 26.4 / 30 Marks)' },
-      { label: 'Khelo India Growth Delta', value: 'SAMPLE DATA: +11.4% 600m Endurance & +2.3 cm Sit & Reach improvement vs Baseline' },
-      { label: 'Department Safety & Gear', value: 'SAMPLE DATA: 100% Ground Safety Checklist & Inventory Audit Signed Off' },
+      { label: 'School Assessment Coverage', value: '0 / 0 Students Assessed — Updates automatically once class records are saved' },
+      { label: 'HPE Strands 1–4 Balance', value: '0% Logged — Populates as teachers save lesson plans, SEWA logs & health cards' },
+      { label: 'CBSE Practical Readiness', value: '0 Evaluated (— / 30 Marks) — Shows Class 11 & 12 scores once recorded' },
+      { label: 'Khelo India Growth Delta', value: 'Baseline vs Term 1 comparison unlocks after two saved term assessments' },
+      { label: 'Department Safety & Gear', value: 'Pending School Audit — Mark checklist items in your PE Office workspace' },
       { label: 'Inspection Export Format', value: '1-Click CBSE Accreditation PDF + Management CSV Backup' }
     ],
-    sampleDownloadFilename: 'SmartPE_India_Sample_Principal_Inspection_Report.html',
-    sampleDownloadTitle: 'Sample Principal PE Inspection Report — SmartPE India',
+    sampleDownloadFilename: 'SmartPE_India_Principal_Inspection_Template.html',
+    sampleDownloadTitle: 'Principal PE Inspection Report Template — SmartPE India',
     sampleDownloadHtml: `
-      <h1 style="color:#0D2B52;font-family:Arial,sans-serif;">Principal PE Inspection Report — SAMPLE DATA Preview</h1>
-      <p><strong>SAMPLE DATA ONLY</strong> | <strong>Prepared via:</strong> SmartPE India Principal Dashboard | <strong>Audit Cycle:</strong> Term 1 CBSE Inspection</p>
+      <h1 style="color:#0D2B52;font-family:Arial,sans-serif;">Principal PE Inspection Report — Empty School Template</h1>
+      <p><strong>Status:</strong> Blank Department Template (No saved student records yet) | <strong>Prepared via:</strong> SmartPE India Principal Dashboard</p>
       <table style="width:100%;border-collapse:collapse;margin-top:16px;" border="1" cellpadding="8">
-        <tr style="background:#0D2B52;color:#FFFFFF;"><th>Department Metric</th><th>Sample School Status (Demo)</th><th>CBSE Benchmark</th></tr>
-        <tr><td>Student Fitness Coverage (Grades 1–12)</td><td>SAMPLE DATA: 94% Completed (1,128 Students)</td><td>&ge; 90% Target Met</td></tr>
-        <tr><td>Health &amp; Activity Cards (Strand 4)</td><td>SAMPLE DATA: 1,128 Digital Cards Ready</td><td>100% Mandatory</td></tr>
-        <tr><td>Class 11–12 Practical (Code 048)</td><td>SAMPLE DATA: All Sections Scored (Out of 30)</td><td>Award Sheet Verified</td></tr>
-        <tr><td>SEWA Hours Logged (Classes 9–12)</td><td>SAMPLE DATA: Avg 22 Hours / Student Logged</td><td>Board Compliant</td></tr>
+        <tr style="background:#0D2B52;color:#FFFFFF;"><th>Department Metric</th><th>Current School Status</th><th>CBSE Benchmark</th></tr>
+        <tr><td>Student Fitness Coverage (Grades 1–12)</td><td>0 / 0 Students Assessed</td><td>Calculated from saved rosters</td></tr>
+        <tr><td>Health &amp; Activity Cards (Strand 4)</td><td>0 Cards Generated</td><td>Generated from saved tests</td></tr>
+        <tr><td>Class 11–12 Practical (Code 048)</td><td>0 / 30 Average (No entries yet)</td><td>Award Sheet Ready</td></tr>
+        <tr><td>SEWA Hours Logged (Classes 9–12)</td><td>0 Hours Logged</td><td>Tracked by school term</td></tr>
       </table>
       ${SAMPLE_DOC_FOOTER}
     `,
@@ -664,7 +664,7 @@ export const PAGE_EDITORIAL_GUIDES: Record<string, PageEditorialGuideData> = {
         summary: 'Start a free 1-term whole-school pilot with Principal access.'
       },
       {
-        tabId: 'planner',
+        tabId: 'cbse-pe-lesson-planner',
         href: '/cbse-pe-lesson-planner',
         label: 'CBSE PE Lesson Planner',
         summary: 'Equip every PE teacher with 60-second lesson plan creation.'
@@ -775,13 +775,13 @@ export const PAGE_EDITORIAL_GUIDES: Record<string, PageEditorialGuideData> = {
     ],
     internalLinks: [
       {
-        tabId: 'planner',
+        tabId: 'cbse-pe-lesson-planner',
         href: '/cbse-pe-lesson-planner',
         label: 'CBSE PE Lesson Planner',
         summary: 'Try generating 1 free 60-second CBSE PE lesson plan immediately.'
       },
       {
-        tabId: 'khelo',
+        tabId: 'khelo-india-fitness-test-calculator',
         href: '/khelo-india-fitness-test-calculator',
         label: 'Khelo India Calculator',
         summary: 'Test BMI, 50m dash, and 600m run percentile scoring for free.'
@@ -897,13 +897,13 @@ export const PAGE_EDITORIAL_GUIDES: Record<string, PageEditorialGuideData> = {
     ],
     internalLinks: [
       {
-        tabId: 'planner',
+        tabId: 'cbse-pe-lesson-planner',
         href: '/cbse-pe-lesson-planner',
         label: 'CBSE PE Lesson Planner',
         summary: 'Build your first structured CBSE PE lesson plan in 60 seconds.'
       },
       {
-        tabId: 'khelo',
+        tabId: 'khelo-india-fitness-test-calculator',
         href: '/khelo-india-fitness-test-calculator',
         label: 'Khelo India Calculator',
         summary: 'Compute BMI, 50m dash, and 600m run percentiles instantly.'
@@ -1008,8 +1008,8 @@ export const PAGE_EDITORIAL_GUIDES: Record<string, PageEditorialGuideData> = {
       }
     ],
     internalLinks: [
-      { tabId: 'planner', href: '/cbse-pe-lesson-planner', label: 'CBSE PE Lesson Planner', summary: 'Create daily CBSE plans in 60 seconds.' },
-      { tabId: 'cbse-practical', href: '/cbse-class-12-pe-practical', label: 'Class 11-12 Practical 30 Marks', summary: 'Score Code 048 practicals and download Award Sheets.' },
+      { tabId: 'cbse-pe-lesson-planner', href: '/cbse-pe-lesson-planner', label: 'CBSE PE Lesson Planner', summary: 'Create daily CBSE plans in 60 seconds.' },
+      { tabId: 'cbse-class-12-pe-practical', href: '/cbse-class-12-pe-practical', label: 'Class 11-12 Practical 30 Marks', summary: 'Score Code 048 practicals and download Award Sheets.' },
       { tabId: 'compliance', href: '/compliance', label: 'HPE + SEWA Guide', summary: 'Explore Strands 1 to 4 & Health Card rules.' }
     ]
   },
@@ -1107,8 +1107,8 @@ export const PAGE_EDITORIAL_GUIDES: Record<string, PageEditorialGuideData> = {
       }
     ],
     internalLinks: [
-      { tabId: 'khelo', href: '/khelo-india-fitness-test-calculator', label: 'Open Khelo India Calculator', summary: 'Calculate student percentiles live in 1 click.' },
-      { tabId: 'planner', href: '/cbse-pe-lesson-planner', label: 'CBSE PE Lesson Planner', summary: 'Create targeted fitness conditioning lessons.' },
+      { tabId: 'khelo-india-fitness-test-calculator', href: '/khelo-india-fitness-test-calculator', label: 'Open Khelo India Calculator', summary: 'Calculate student percentiles live in 1 click.' },
+      { tabId: 'cbse-pe-lesson-planner', href: '/cbse-pe-lesson-planner', label: 'CBSE PE Lesson Planner', summary: 'Create targeted fitness conditioning lessons.' },
       { tabId: 'principal-dashboard', href: '/principal-dashboard', label: 'Principal Dashboard', summary: 'Review grade-wide fitness completion.' }
     ]
   },
@@ -1207,8 +1207,8 @@ export const PAGE_EDITORIAL_GUIDES: Record<string, PageEditorialGuideData> = {
       }
     ],
     internalLinks: [
-      { tabId: 'planner', href: '/cbse-pe-lesson-planner', label: 'Open Live Lesson Planner', summary: 'Create your custom CBSE plan right now.' },
-      { tabId: 'khelo', href: '/khelo-india-fitness-test-calculator', label: 'Khelo India Calculator', summary: 'Check student battery fitness scores.' },
+      { tabId: 'cbse-pe-lesson-planner', href: '/cbse-pe-lesson-planner', label: 'Open Live Lesson Planner', summary: 'Create your custom CBSE plan right now.' },
+      { tabId: 'khelo-india-fitness-test-calculator', href: '/khelo-india-fitness-test-calculator', label: 'Khelo India Calculator', summary: 'Check student battery fitness scores.' },
       { tabId: 'subscription-plans', href: '/pricing', label: 'See School Pilot Plans', summary: 'Try SmartPE India free for 1 full term.' }
     ]
   },
@@ -1273,8 +1273,8 @@ export const PAGE_EDITORIAL_GUIDES: Record<string, PageEditorialGuideData> = {
       { question: 'Can PE teachers start testing assessment tools for free right away?', answer: 'Yes. Use the Khelo India Calculator, Class 11–12 Practical scorer, and CBSE PE Lesson Planner free anytime with zero upfront payment.' }
     ],
     internalLinks: [
-      { tabId: 'cbse-practical', href: '/cbse-class-12-pe-practical', label: 'Class 11-12 Practical 30M', summary: 'Open the full 30-mark CBSE practical scorer.' },
-      { tabId: 'khelo', href: '/khelo-india-fitness-test-calculator', label: 'Khelo India Calculator', summary: 'Evaluate BMI, 50m, and 600m fitness scores.' },
+      { tabId: 'cbse-class-12-pe-practical', href: '/cbse-class-12-pe-practical', label: 'Class 11-12 Practical 30M', summary: 'Open the full 30-mark CBSE practical scorer.' },
+      { tabId: 'khelo-india-fitness-test-calculator', href: '/khelo-india-fitness-test-calculator', label: 'Khelo India Calculator', summary: 'Evaluate BMI, 50m, and 600m fitness scores.' },
       { tabId: 'principal-dashboard', href: '/principal-dashboard', label: 'Principal Dashboard', summary: 'View whole-school assessment coverage.' }
     ]
   }

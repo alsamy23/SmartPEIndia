@@ -318,7 +318,7 @@ function renderHomeBodyHtml(): string {
   const cardsHtml = HOME_CARDS.map(
     (card) => `
       <article class="ssr-card">
-        <h3>${escapeHtml(card.title)}</h3>
+        <h3><a href="${escapeHtml(card.href)}" class="ssr-card-title-link">${escapeHtml(card.title)}</a></h3>
         <p>${escapeHtml(card.line)}</p>
         <a href="${escapeHtml(card.href)}" class="ssr-btn-navy">${escapeHtml(card.buttonText)} &rarr;</a>
       </article>`
@@ -349,7 +349,6 @@ function renderHomeBodyHtml(): string {
         </section>
 
         <section class="ssr-trust" aria-label="Trust and Founder Credentials">
-          <p class="ssr-kicker">Trusted by CBSE PE Educators Across India</p>
           <h2>Built by L Samy, PE Teacher, 15+ years, Founder and Physical Education Lead</h2>
           <p>
             SmartPE India is crafted directly from real Indian CBSE PE staffrooms for PE Teachers, HODs, and Principals.
@@ -466,7 +465,7 @@ function renderGuideBodyHtml(meta: SsrRouteMetadata, guide: PageEditorialGuideDa
           </article>
           <article class="ssr-box ssr-sample-box">
             <div class="ssr-sample-head">
-              <span class="ssr-sample-badge">SAMPLE DATA</span>
+              ${guide.key !== "subscription-plans" && guide.key !== "contact" && guide.key !== "principal-dashboard" ? '<span class="ssr-sample-badge">SAMPLE DATA</span>' : ""}
               <span class="ssr-muted">${escapeHtml(guide.sampleBadge)}</span>
             </div>
             <h2>${escapeHtml(guide.sampleTitle)}</h2>
@@ -697,6 +696,21 @@ function renderSeoToolPageBodyHtml(page: SeoToolPageData): string {
           ${structuredHtml}
         </section>
 
+        ${page.extraSection ? `
+        <section class="ssr-box ssr-extra-box" aria-label="${escapeHtml(page.extraSection.heading)}">
+          <p class="ssr-kicker">${escapeHtml(page.extraSection.badge)}</p>
+          <h2>${escapeHtml(page.extraSection.heading)}</h2>
+          <p><strong>${escapeHtml(page.extraSection.note)}</strong></p>
+          <p class="ssr-muted">Switch: ${escapeHtml(page.extraSection.toggleLabel)}</p>
+          <ul class="ssr-checklist">
+            ${page.extraSection.topics.map((topic) => `
+              <li class="ssr-checklist-item ssr-extra-item">
+                <strong>${escapeHtml(topic.title)}</strong>
+                <p>${escapeHtml(topic.detail)}</p>
+              </li>`).join("")}
+          </ul>
+        </section>` : ""}
+
         <section id="interactive-tool" class="ssr-box" aria-label="${escapeHtml(page.toolSectionHeading)}">
           <h2>${escapeHtml(page.toolSectionHeading)}</h2>
           <p>${escapeHtml(page.toolSectionHint)}</p>
@@ -803,6 +817,10 @@ const SSR_INLINE_STYLES = `<style id="smartpe-ssr-style">
   .ssr-grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; }
   .ssr-card, .ssr-box, .ssr-trust { background: #FFFFFF; border: 2px solid #0D2B52; border-radius: 16px; padding: 22px; }
   .ssr-card h3, .ssr-box h2, .ssr-trust h2 { margin-top: 0; color: #0D2B52; }
+  .ssr-card-title-link { color: #0D2B52; text-decoration: none; }
+  .ssr-card-title-link:hover { text-decoration: underline; }
+  .ssr-extra-box { border-color: #D4A017; }
+  .ssr-extra-item { background: #FFFBEB; border-color: #FCD34D; }
   .ssr-step { background: #F5F7FA; border: 1px solid #CBD5E1; border-radius: 12px; padding: 16px; }
   .ssr-step-num { color: #0D2B52; font-weight: 900; font-size: 12px; text-transform: uppercase; margin: 0 0 6px; }
   .ssr-kicker { color: #0D2B52; font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; margin: 0 0 6px; }

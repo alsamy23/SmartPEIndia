@@ -76,6 +76,13 @@ export interface SeoToolPageData {
   tableHeaders?: [string, string, string];
   tableRows?: SeoTableRow[];
   checklistItems?: { title: string; detail: string }[];
+  extraSection?: {
+    badge: string;
+    heading: string;
+    note: string;
+    toggleLabel: string;
+    topics: { title: string; detail: string }[];
+  };
   disclaimer: string;
   applicationCategory: string;
   /** Exactly 5 FAQs — all rendered visibly without requiring a click. */
@@ -189,7 +196,7 @@ export const SEO_TOOL_PAGES: SeoToolPageData[] = [
       'Khelo India fitness test calculator, BMI 50m 600m calculator, SAI fitness battery norms, school fitness test ages 5 to 18, PE fitness calculator, SmartPE India',
     shareImage: SEO_SHARE_IMAGE_URL,
     shareImageAlt: 'SmartPE India - Free Khelo India Fitness Test Calculator for Ages 5 to 18',
-    h1: 'Khelo India Fitness Test Calculator (Ages 5–18)',
+    h1: 'Khelo India Fitness Test Calculator for Classes 1 to 12',
     subtitle:
       'Calculate BMI, speed, endurance, flexibility, and strength levels instantly for Classes 1 to 12 using age- and gender-specific fitness norms.',
     freeToolButtonLabel: 'Open Free Fitness Calculator',
@@ -423,6 +430,34 @@ export const SEO_TOOL_PAGES: SeoToolPageData[] = [
         detail: 'Clean handwritten text, properly pasted or drawn diagrams on blank left pages, margins, and signed bibliography.'
       }
     ],
+    extraSection: {
+      badge: 'Class 12 Unit 6 · Optional Theory & Viva',
+      heading: 'Theory and Viva Extra',
+      note: 'Not compulsory in Record File. For Class 12 Theory Unit 6 and viva.',
+      toggleLabel: 'My school asks extra practicals (Default: OFF inside Record File)',
+      topics: [
+        {
+          title: 'Rikli and Jones Senior Citizen Fitness Test',
+          detail: 'Chair Stand, Arm Curl, Chair Sit & Reach, Back Scratch, 8-Foot Up & Go, and 6-Minute Walk Test (aim, equipment, procedure, scoring, viva points).'
+        },
+        {
+          title: 'Harvard Step Test',
+          detail: 'Cardiovascular endurance step test protocol, 20-inch bench cadence, short and long fitness index formulas, and viva questions.'
+        },
+        {
+          title: 'Rockport Test',
+          detail: '1-Mile (1.6 km) walking VO2max estimation protocol using body weight, age, gender, walk duration, and post-walk pulse.'
+        },
+        {
+          title: 'BMR — Revised Harris-Benedict and Mifflin-St Jeor (Shown Separately)',
+          detail: 'Revised Harris-Benedict (1984) equations and Mifflin-St Jeor (1990) equations presented on separate comparison sheets for men and women.'
+        },
+        {
+          title: 'Johnson-Metheny Test',
+          detail: 'Motor educability battery (Front Roll, Back Roll, Jumping Half-Turns, Jumping Full-Turns) with mat layout, scoring, and viva cues.'
+        }
+      ]
+    },
     disclaimer: STRICT_PORTAL_DISCLAIMER,
     applicationCategory: 'EducationalApplication',
     faqs: [

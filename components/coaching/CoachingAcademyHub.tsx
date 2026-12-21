@@ -28,6 +28,7 @@ import { SportTemplates } from './SportTemplates';
 import { AssessmentEntry } from './AssessmentEntry';
 import { TrainingGoalsView } from './TrainingGoalsView';
 import { SkillProgressView } from './SkillProgressView';
+import { trackEvent } from '../../services/analytics.ts';
 import { CoachingReportsView } from './CoachingReportsView';
 import { ParentReportModal } from './ParentReportModal';
 import { AcademyDatabaseModal } from './AcademyDatabaseModal';
@@ -198,6 +199,10 @@ export const CoachingAcademyHub: React.FC<CoachingAcademyHubProps> = ({
   };
 
   useEffect(() => {
+    trackEvent('tool_start', {
+      tool_name: 'coaching_academy',
+      route_path: '/coaching-academy'
+    });
     academyService.purgeDemoData(false).catch(() => {});
   }, []);
 
@@ -408,6 +413,11 @@ export const CoachingAcademyHub: React.FC<CoachingAcademyHubProps> = ({
             initialVideoMode={startVideoModeForAssessment}
             onSaved={record => {
               setStartVideoModeForAssessment(false);
+              trackEvent('tool_complete', {
+                tool_name: 'coaching_academy',
+                route_path: '/coaching-academy',
+                method: 'assessment_saved'
+              });
               const p = academyService.getPlayers().find(player => player.id === record.playerId);
               if (p) {
                 handleOpenReport(p, record);

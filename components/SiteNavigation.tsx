@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { ChevronDown, MessageCircle, Sparkles } from 'lucide-react';
+import { trackEvent } from '../services/analytics.ts';
 
 export interface TopMenuLink {
   id: string;
@@ -63,6 +64,10 @@ const normalizeNavTab = (tabId: string): string => NAV_TAB_CANONICAL_MAP[tabId] 
  */
 export const openOfficialWhatsApp = (customMessage?: string) => {
   if (typeof window === 'undefined') return;
+  trackEvent('whatsapp_click', {
+    source: 'whatsapp_support_drawer',
+    route_path: window.location.pathname
+  });
   window.dispatchEvent(
     new CustomEvent('smartpe:open_support', {
       detail: {

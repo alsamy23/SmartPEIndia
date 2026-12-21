@@ -42,7 +42,9 @@ export const RECORD_FILE_NOTE_LINES = {
     'Practical 2 Yoga asanas for lifestyle diseases.',
     'Practical 3 One IOA recognised sport or game.'
   ],
+  extraLabel: 'Theory and Viva Extra',
   extraHeading: 'Theory and Viva Extra, Class 12 Unit 6. Not compulsory in Record File.',
+  extraNoteLabel: 'Not compulsory in Record File. For Class 12 Theory Unit 6 and viva.',
   nonCompulsoryNote:
     'Note: Old AAHPER test, Barrow test, Senior Citizen test for 5 elderly members, 400 m track marking, and BMI family survey are not compulsory in the standard CBSE Record File.'
 };

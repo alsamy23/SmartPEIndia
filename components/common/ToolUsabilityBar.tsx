@@ -11,6 +11,7 @@ import {
   Share2,
   X
 } from 'lucide-react';
+import { trackEvent } from '../../services/analytics.ts';
 
 export const TOOL_DRAFT_PREFIX = 'smartpe_draft_';
 
@@ -357,6 +358,8 @@ interface ToolFinalActionsBarProps {
   onPrint: () => void;
   onDownloadPdf: () => void;
   onShareWhatsApp: () => void;
+  toolName?: string;
+  routePath?: string;
   pdfLoading?: boolean;
   missingItems?: string[];
   isExample?: boolean;
@@ -372,6 +375,8 @@ export const ToolFinalActionsBar: React.FC<ToolFinalActionsBarProps> = ({
   onPrint,
   onDownloadPdf,
   onShareWhatsApp,
+  toolName,
+  routePath,
   pdfLoading = false,
   missingItems = [],
   isExample = false,
@@ -384,9 +389,17 @@ export const ToolFinalActionsBar: React.FC<ToolFinalActionsBarProps> = ({
 
   const runAction = (action: Exclude<PendingFinalAction, null>) => {
     setPendingAction(null);
-    if (action === 'print') onPrint();
-    else if (action === 'pdf') onDownloadPdf();
-    else onShareWhatsApp();
+    const resolvedTool = toolName || 'pe_tool';
+    if (action === 'print') {
+      trackEvent('print_click', { tool_name: resolvedTool, route_path: routePath });
+      onPrint();
+    } else if (action === 'pdf') {
+      trackEvent('pdf_download', { tool_name: resolvedTool, route_path: routePath });
+      onDownloadPdf();
+    } else {
+      trackEvent('whatsapp_click', { source: 'tool_final_actions', tool_name: resolvedTool, route_path: routePath });
+      onShareWhatsApp();
+    }
   };
 
   const requestAction = (action: Exclude<PendingFinalAction, null>) => {

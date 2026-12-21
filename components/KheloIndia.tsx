@@ -218,6 +218,14 @@ const KheloIndia: React.FC<KheloIndiaProps> = ({ onNavigate, hideEditorialGuide 
   const savedUserStateRef = useRef<{ draft: KheloDraftState; result: FitnessAssessment | null } | null>(null);
   const reportRef = useRef<HTMLDivElement>(null);
 
+  // Fire GA4 tool_start once on mount
+  useEffect(() => {
+    trackEvent('tool_start', {
+      tool_name: 'khelo_india_calculator',
+      route_path: '/khelo-india-fitness-test-calculator'
+    });
+  }, []);
+
   // Auto-save draft inside current browser session (never when previewing example)
   useEffect(() => {
     if (isExample) return;
@@ -357,6 +365,11 @@ const KheloIndia: React.FC<KheloIndiaProps> = ({ onNavigate, hideEditorialGuide 
     }
     if (isExample) {
       setResult(EXAMPLE_RESULT);
+      trackEvent('tool_complete', {
+        tool_name: 'khelo_india_calculator',
+        route_path: '/khelo-india-fitness-test-calculator',
+        method: 'example'
+      });
       return;
     }
 
@@ -375,6 +388,11 @@ const KheloIndia: React.FC<KheloIndiaProps> = ({ onNavigate, hideEditorialGuide 
         throw new Error('EMPTY_RESULT');
       }
       setResult(data);
+      trackEvent('tool_complete', {
+        tool_name: 'khelo_india_calculator',
+        route_path: '/khelo-india-fitness-test-calculator',
+        method: 'live'
+      });
     } catch (e: any) {
       console.error(e);
       if (e?.code === 'AUTH_REQUIRED' || e?.status === 401 || /sign in|auth/i.test(String(e?.message || ''))) {
@@ -429,11 +447,11 @@ const KheloIndia: React.FC<KheloIndiaProps> = ({ onNavigate, hideEditorialGuide 
             </p>
             {hideEditorialGuide ? (
               <h2 className="text-2xl sm:text-3xl lg:text-4xl font-black font-display tracking-tight text-white">
-                Khelo India Fitness Calculator - BMI, 50m, 600m
+                Khelo India Fitness Test Calculator for Classes 1 to 12
               </h2>
             ) : (
               <h1 className="text-2xl sm:text-3xl lg:text-4xl font-black font-display tracking-tight text-white">
-                Khelo India Fitness Calculator - BMI, 50m, 600m
+                Khelo India Fitness Test Calculator for Classes 1 to 12
               </h1>
             )}
             <p className="text-slate-200 text-sm sm:text-base font-medium leading-relaxed">
@@ -449,7 +467,14 @@ const KheloIndia: React.FC<KheloIndiaProps> = ({ onNavigate, hideEditorialGuide 
           </div>
           <button
             type="button"
-            onClick={handleShareWhatsApp}
+            onClick={() => {
+              trackEvent('whatsapp_click', {
+                source: 'khelo_india_header',
+                tool_name: 'khelo_india_calculator',
+                route_path: '/khelo-india-fitness-test-calculator'
+              });
+              handleShareWhatsApp();
+            }}
             className="self-start lg:self-center min-h-[48px] px-4 py-2.5 bg-[#D4A017] hover:bg-[#BE8E14] text-[#0D2B52] rounded-xl text-xs sm:text-sm font-black flex items-center gap-2 transition-all shrink-0 cursor-pointer"
           >
             <Share2 size={16} />
@@ -751,6 +776,8 @@ const KheloIndia: React.FC<KheloIndiaProps> = ({ onNavigate, hideEditorialGuide 
               <ToolFinalActionsBar
                 title="Step 3: Print, Download PDF, or Share"
                 subtitle="Save or share this fitness level sheet. No student name is shared unless you add one."
+                toolName="khelo_india_calculator"
+                routePath="/khelo-india-fitness-test-calculator"
                 onPrint={() => window.print()}
                 onDownloadPdf={handleDownloadPdf}
                 onShareWhatsApp={handleShareWhatsApp}

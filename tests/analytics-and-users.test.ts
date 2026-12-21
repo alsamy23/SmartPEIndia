@@ -7,7 +7,9 @@ import {
   isProductionAnalyticsHost,
   evaluateAnalyticsEligibility,
   normalizeAnalyticsPath,
-  buildCanonicalAnalyticsLocation
+  buildCanonicalAnalyticsLocation,
+  trackEvent,
+  trackRoutePageViewOnce
 } from '../services/analytics.ts';
 import { reconcileRegisteredUsers } from '../utils/userReconciliation.ts';
 
@@ -303,6 +305,142 @@ describe('Super Admin User Reconciliation', () => {
     for (const inv of invited) {
       assert.equal(inv.loginCount, 0);
       assert.equal(inv.accountStatus, 'invited_pending');
+    }
+  });
+});
+
+describe('GA4 Runtime Single page_view & 7 Conversion Events Verification', () => {
+  it('emits exactly 1 page_view per route across the 6 core tool routes and captures all 7 GA4 events without PII', () => {
+    const capturedCalls: Array<{ cmd: string; name: any; params?: Record<string, any> }> = [];
+    const originalWindow = (globalThis as any).window;
+    const originalDocument = (globalThis as any).document;
+
+    let currentPath = '/';
+    const storageMap = new Map<string, string>();
+    const fakeStorage = {
+      getItem: (k: string) => storageMap.get(k) ?? null,
+      setItem: (k: string, v: string) => {
+        storageMap.set(k, v);
+      },
+      removeItem: (k: string) => {
+        storageMap.delete(k);
+      }
+    };
+
+    (globalThis as any).document = { title: 'SmartPE India Test' };
+    (globalThis as any).window = {
+      GA_MEASUREMENT_ID: 'G-TYN05R4X9Q',
+      location: {
+        hostname: 'smartpeindia.app',
+        origin: 'https://smartpeindia.app',
+        get pathname() {
+          return currentPath;
+        },
+        search: ''
+      },
+      localStorage: fakeStorage,
+      dataLayer: [],
+      gtag: (cmd: string, name: any, params?: Record<string, any>) => {
+        capturedCalls.push({ cmd, name, params });
+      }
+    };
+
+    try {
+      const routeTrackerRef = { current: null as string | null };
+      const coreRoutes = [
+        '/cbse-class-12-pe-practical',
+        '/khelo-india-fitness-test-calculator',
+        '/cbse-pe-lesson-planner',
+        '/cbse-pe-record-file',
+        '/school-tournament-fixture-generator',
+        '/coaching-academy'
+      ];
+
+      // Simulate visiting "/" and each of the 6 core tool routes twice (duplicate render/effect guard)
+      for (const route of ['/', ...coreRoutes]) {
+        currentPath = route;
+        const firstSent = trackRoutePageViewOnce(routeTrackerRef, {
+          rawPath: route,
+          pageTitle: `Page ${route} | SmartPE India`,
+          origin: 'https://smartpeindia.app'
+        });
+        const duplicateSent = trackRoutePageViewOnce(routeTrackerRef, {
+          rawPath: route,
+          pageTitle: `Page ${route} | SmartPE India`,
+          origin: 'https://smartpeindia.app'
+        });
+        assert.equal(firstSent, true, `Expected initial page_view for ${route}`);
+        assert.equal(duplicateSent, false, `Duplicate page_view should be suppressed for ${route}`);
+      }
+
+      const pageViews = capturedCalls.filter((c) => c.cmd === 'event' && c.name === 'page_view');
+      assert.equal(pageViews.length, 7, 'Expected strictly 1 page_view for / plus each of the 6 core tool routes');
+      for (const route of ['/', ...coreRoutes]) {
+        const count = pageViews.filter((ev) => ev.params?.page_path === route).length;
+        assert.equal(count, 1, `Route ${route} emitted ${count} page_view events instead of 1`);
+      }
+
+      // Trigger all 7 conversion/usage events (with forbidden PII fields that must be stripped)
+      currentPath = '/khelo-india-fitness-test-calculator';
+      trackEvent('tool_start', {
+        tool_name: 'khelo_india_calculator',
+        route_path: currentPath,
+        studentName: 'ShouldBeStripped'
+      });
+      trackEvent('tool_complete', {
+        tool_name: 'khelo_india_calculator',
+        route_path: currentPath,
+        method: 'live',
+        score: 99
+      });
+      trackEvent('print_click', {
+        tool_name: 'cbse_record_file',
+        route_path: '/cbse-pe-record-file'
+      });
+      trackEvent('pdf_download', {
+        tool_name: 'cbse_practical_30m',
+        route_path: '/cbse-class-12-pe-practical'
+      });
+      trackEvent('whatsapp_click', {
+        source: 'tool_final_actions',
+        tool_name: 'cbse_pe_lesson_planner',
+        route_path: '/cbse-pe-lesson-planner'
+      });
+      trackEvent('login_success', {
+        method: 'google',
+        workspace: 'school',
+        user_role: 'teacher',
+        email: 'teacher@school.in'
+      });
+      trackEvent('pilot_enquiry', {
+        source: 'contact_form',
+        topic: 'Free School Pilot'
+      });
+
+      const requiredEvents = [
+        'tool_start',
+        'tool_complete',
+        'print_click',
+        'pdf_download',
+        'whatsapp_click',
+        'login_success',
+        'pilot_enquiry'
+      ];
+
+      for (const evName of requiredEvents) {
+        const match = capturedCalls.find((c) => c.cmd === 'event' && c.name === evName);
+        assert.ok(match, `Missing captured GA4 event: ${evName}`);
+        assert.equal('studentName' in (match?.params || {}), false);
+        assert.equal('score' in (match?.params || {}), false);
+        assert.equal('email' in (match?.params || {}), false);
+        assert.ok(
+          String(match?.params?.page_location || '').startsWith('https://smartpeindia.app/'),
+          `${evName} missing canonical page_location`
+        );
+      }
+    } finally {
+      (globalThis as any).window = originalWindow;
+      (globalThis as any).document = originalDocument;
     }
   });
 });

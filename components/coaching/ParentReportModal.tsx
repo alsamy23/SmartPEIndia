@@ -1191,6 +1191,8 @@ ${isExample ? '_(Example preview — not saved as a real player)_' : `🔗 *Digi
 
         <ToolFinalActionsBar
           title="Print or share report"
+          toolName="coaching_academy"
+          routePath="/coaching-academy"
           onPrint={handlePrint}
           onDownloadPdf={handleDownloadPDF}
           onShareWhatsApp={handleOpenWhatsAppDirect}

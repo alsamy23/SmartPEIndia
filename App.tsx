@@ -112,6 +112,7 @@ import { onAuthStateChanged, User as FirebaseUser, signOut } from 'firebase/auth
 import {
   trackEvent,
   trackPageView,
+  trackRoutePageViewOnce,
   setAnalyticsUser,
   normalizeAnalyticsPath,
   buildCanonicalAnalyticsLocation
@@ -1061,21 +1062,17 @@ const App: React.FC = () => {
         : isAuthView
           ? '/login'
           : (TAB_ROUTES[activeTab] || window.location.pathname || '/');
-      const normalizedPath = normalizeAnalyticsPath(rawPath);
-      const routeKey = liveTournamentId ? `live:${liveTournamentId}` : normalizedPath;
-      if (normalizedPath && routeKey !== lastTrackedGaRouteKeyRef.current) {
-        lastTrackedGaRouteKeyRef.current = routeKey;
-        const resolvedTitle = liveTournamentId
-          ? 'Live Tournament Match Center | SmartPE India'
-          : isAuthView
-            ? 'Sign In | SmartPE India'
-            : document.title;
-        trackPageView({
-          page_path: normalizedPath,
-          page_title: resolvedTitle,
-          page_location: buildCanonicalAnalyticsLocation(normalizedPath, window.location.origin)
-        });
-      }
+      const resolvedTitle = liveTournamentId
+        ? 'Live Tournament Match Center | SmartPE India'
+        : isAuthView
+          ? 'Sign In | SmartPE India'
+          : document.title;
+      trackRoutePageViewOnce(lastTrackedGaRouteKeyRef, {
+        rawPath,
+        routeKey: liveTournamentId ? `live:${liveTournamentId}` : undefined,
+        pageTitle: resolvedTitle,
+        origin: window.location.origin
+      });
     }, 150);
 
     return () => clearTimeout(timer);

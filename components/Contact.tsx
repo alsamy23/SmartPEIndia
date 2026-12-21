@@ -9,6 +9,7 @@ import { toast } from '../services/toast.ts';
 import { PageEditorialGuide } from './seo/PageEditorialGuide.tsx';
 import { PAGE_EDITORIAL_GUIDES } from './seo/pageGuidesData.ts';
 import { DualActionButtons } from './SiteNavigation.tsx';
+import { trackEvent } from '../services/analytics.ts';
 
 interface ContactProps {
   onNavigate?: (tab: any) => void;
@@ -71,6 +72,10 @@ const Contact: React.FC<ContactProps> = ({ onNavigate }) => {
         }).catch(() => {});
       }
       setSubmitted(true);
+      trackEvent('pilot_enquiry', {
+        source: 'contact_form',
+        topic: formData.topic
+      });
       toast.success('Message delivered directly to the SmartPE India team!');
       if (resetTimerRef.current !== null) {
         window.clearTimeout(resetTimerRef.current);

@@ -338,6 +338,46 @@ export interface AnalyticsEventParams {
     previous_screen?: string;
     [key: string]: any;
   };
+  tool_start: {
+    tool_name: string;
+    route_path?: string;
+    [key: string]: any;
+  };
+  tool_complete: {
+    tool_name: string;
+    route_path?: string;
+    method?: string;
+    [key: string]: any;
+  };
+  print_click: {
+    tool_name: string;
+    route_path?: string;
+    [key: string]: any;
+  };
+  pdf_download: {
+    tool_name: string;
+    resource_name?: string;
+    route_path?: string;
+    [key: string]: any;
+  };
+  whatsapp_click: {
+    source: string;
+    tool_name?: string;
+    route_path?: string;
+    [key: string]: any;
+  };
+  login_success: {
+    method: string;
+    workspace?: string;
+    user_role?: string;
+    [key: string]: any;
+  };
+  pilot_enquiry: {
+    source: string;
+    plan_name?: string;
+    topic?: string;
+    [key: string]: any;
+  };
 }
 
 /**
@@ -487,6 +527,35 @@ export function trackPageView(params?: {
   } catch {
     // Non-fatal analytics error
   }
+}
+
+/**
+ * Deduplicates SPA route transitions so each route emits at most one GA4 page_view per visit.
+ */
+export function trackRoutePageViewOnce(
+  lastRouteKeyRef: { current: string | null },
+  input: {
+    rawPath: string;
+    routeKey?: string;
+    pageTitle?: string;
+    origin?: string;
+  }
+): boolean {
+  const normalizedPath = normalizeAnalyticsPath(input.rawPath);
+  const routeKey = input.routeKey || normalizedPath;
+  if (!normalizedPath || routeKey === lastRouteKeyRef.current) {
+    return false;
+  }
+
+  lastRouteKeyRef.current = routeKey;
+  const origin =
+    input.origin || (typeof window !== 'undefined' ? window.location.origin : CANONICAL_ANALYTICS_ORIGIN);
+  trackPageView({
+    page_path: normalizedPath,
+    page_title: input.pageTitle,
+    page_location: buildCanonicalAnalyticsLocation(normalizedPath, origin)
+  });
+  return true;
 }
 
 export interface GaRuntimeDiagnostics {

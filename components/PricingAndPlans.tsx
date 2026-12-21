@@ -108,6 +108,7 @@ export const PricingAndPlans: React.FC<PricingAndPlansProps> = ({
 
   const handlePlanClick = (planId: string, planName: string) => {
     trackEvent('resource_viewed', { resource_name: planName, category: 'subscription_plans' });
+    trackEvent('pilot_enquiry', { source: 'pricing_plan_click', plan_name: planName });
     setSelectedPlanModal(planName);
   };
 
@@ -124,6 +125,7 @@ export const PricingAndPlans: React.FC<PricingAndPlansProps> = ({
         contactEmail: userEmail || undefined
       });
       if (result.success) {
+        trackEvent('pilot_enquiry', { source: 'pricing_invoice_submit', plan_name: selectedPlanModal });
         toast.success(`Request for "${selectedPlanModal}" sent! We will contact you at ${phone || userEmail}.`);
         setSelectedPlanModal(null);
         setSchoolName('');

@@ -48,6 +48,7 @@ import { auth } from '../services/firebase';
 import { downloadCsvFile } from '../utils/safeBrowser';
 import { resolveUserAccessLevel, getAccessLevelMeta, canPerformSchoolAdminAction } from '../utils/accessControl';
 import { PageEditorialGuide } from './seo/PageEditorialGuide.tsx';
+import { trackEvent } from '../services/analytics.ts';
 import { PAGE_EDITORIAL_GUIDES } from './seo/pageGuidesData.ts';
 import { DualActionButtons } from './SiteNavigation.tsx';
 
@@ -193,29 +194,22 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
   });
 
   // Dynamic overrides/targets from HoD Panel (persisted in localStorage)
-  const [isUsingDefaultHodCounts, setIsUsingDefaultHodCounts] = useState<boolean>(() => {
-    return (
-      localStorage.getItem('smartpe_principal_planned_classes') === null &&
-      localStorage.getItem('smartpe_principal_delivered_classes') === null
-    );
-  });
+  const [isUsingDefaultHodCounts, setIsUsingDefaultHodCounts] = useState<boolean>(false);
   const [plannedClassesOverride, setPlannedClassesOverride] = useState<number>(() => {
     const saved = localStorage.getItem('smartpe_principal_planned_classes');
-    return saved ? parseInt(saved, 10) : 192;
+    return saved ? parseInt(saved, 10) : 0;
   });
   const [deliveredClassesOverride, setDeliveredClassesOverride] = useState<number>(() => {
     const saved = localStorage.getItem('smartpe_principal_delivered_classes');
-    return saved ? parseInt(saved, 10) : 186;
+    return saved ? parseInt(saved, 10) : 0;
   });
   const [complianceStatusOverride, setComplianceStatusOverride] = useState<'Inspection Ready' | 'Highly Compliant' | 'Pending Review'>(() => {
     const saved = localStorage.getItem('smartpe_principal_compliance_status');
     return (saved as any) || 'Inspection Ready';
   });
 
-  // Calendar Events state (synced with localStorage & starter set)
-  const [isUsingStarterEvents, setIsUsingStarterEvents] = useState<boolean>(() => {
-    return localStorage.getItem('smartpe_principal_events') === null;
-  });
+  // Calendar Events state (synced with localStorage; starts clean empty until user adds events)
+  const [isUsingStarterEvents, setIsUsingStarterEvents] = useState<boolean>(false);
   const [upcomingEvents, setUpcomingEvents] = useState<EventItem[]>(() => {
     const saved = localStorage.getItem('smartpe_principal_events');
     if (saved) {
@@ -225,68 +219,7 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
         console.error(e);
       }
     }
-    return [
-      { 
-        id: 'evt-1',
-        name: 'Annual Sports Day Meet', 
-        date: 'August 29, 2026', 
-        type: 'School-wide', 
-        status: 'Approved & Scheduled', 
-        inCharge: 'Coach Suresh Kumar',
-        description: 'The major annual athletic showcase featuring track relays, high jump finals, Tug of War, and march-past drills of all four houses (Agni, Jal, Prithvi, Vayu). All sports equipment safety clearance has been fully audited.',
-        evidenceFiles: ['sports_day_itinerary.pdf', 'house_marchpast_roster.xlsx', 'track_safety_clearance.pdf'],
-        roster: ['Aditya Sen (Agni Captain)', 'Meera Nair (Jal Captain)', 'Rahul Jha (Prithvi Captain)', 'Jaspreet Singh (Vayu Captain)'],
-        fixtures: [
-          { round: '100m Dash Final', teamA: 'Agni (Pranav)', teamB: 'Vayu (Gurpreet)', score: '11.4s vs 11.6s', winner: 'Agni (Pranav)' },
-          { round: 'Inter-House Relay 4x100m', teamA: 'Prithvi House', teamB: 'Jal House', score: '48.2s vs 49.5s', winner: 'Prithvi House' }
-        ]
-      },
-      { 
-        id: 'evt-2',
-        name: 'CBSE Cluster South Zone Football', 
-        date: 'October 12, 2026', 
-        type: 'Inter-School', 
-        status: 'Registration Complete', 
-        inCharge: 'Coach Priya Sharma',
-        description: 'South Zone regional qualifiers for secondary boys and girls categories under the CBSE sports affiliation rules. Teams representing 32 top schools will compete on a knockout bracket scheme.',
-        evidenceFiles: ['cbse_registration_confirmation.pdf', 'under_17_medical_fitness_logs.pdf', 'travel_consent_slips.zip'],
-        roster: ['Devanshu Rao (GK)', 'Kabir Mehrotra (CB)', 'Arjun Saxena (CM)', 'Siddharth Chawla (ST)', 'Rishi Prasad (LM)'],
-        fixtures: [
-          { round: 'Quarter Final', teamA: 'SmartPE India Elite', teamB: 'Greenfield Sports Club', score: '3 - 1', winner: 'SmartPE India Elite' },
-          { round: 'Semi Final', teamA: 'SmartPE India Elite', teamB: 'Metro Sports Academy', score: 'Pending Play', winner: 'To be played' }
-        ]
-      },
-      { 
-        id: 'evt-3',
-        name: 'Fit India Week Celebrations', 
-        date: 'November 14, 2026', 
-        type: 'Ministry of Sports', 
-        status: 'Activity Draft Ready', 
-        inCharge: 'All PE Staff',
-        description: 'National wellness campaign spearheaded by the Ministry of Youth Affairs and Sports. Activities include family yoga seminars, indigenous games revival (Kabaddi, Kho-Kho), and daily nutritional guidance letters sent to all parents.',
-        evidenceFiles: ['fit_india_activities_draft.pdf', 'nutrition_guidelines_parent_letter.pdf', 'yoga_seminar_speaker_profile.pdf'],
-        roster: ['All Students (Grades 1 to 12)', 'PE Faculty Core Committee', 'Parent Volunteers Assoc.'],
-        fixtures: [
-          { round: 'Day 1: Mass Yoga Session', teamA: 'Primary Wing', teamB: 'Secondary Wing', score: 'Delivered', winner: 'All Compliant' },
-          { round: 'Day 3: Kho-Kho League', teamA: 'Jal House', teamB: 'Vayu House', score: '12 - 8', winner: 'Jal House' }
-        ]
-      },
-      { 
-        id: 'evt-4',
-        name: 'Inter-House Volleyball Tournament', 
-        date: 'December 05, 2026', 
-        type: 'Internal', 
-        status: 'Fixtures Published', 
-        inCharge: 'Coach Amit Singh',
-        description: 'Intramural seasonal league structured in a double round-robin. Match points feed directly into the final Agni/Jal/Prithvi/Vayu annual sports trophy tally shown in the PE Department Office.',
-        evidenceFiles: ['volleyball_fixtures_bracket.pdf', 'referee_assignment_sheet.pdf'],
-        roster: ['Harish Sharma (Ref)', 'Riya Sen (Prithvi Lead)', 'Ananya Roy (Vayu Lead)'],
-        fixtures: [
-          { round: 'League Match 1', teamA: 'Agni House', teamB: 'Jal House', score: '25-23, 25-21', winner: 'Agni House' },
-          { round: 'League Match 2', teamA: 'Prithvi House', teamB: 'Vayu House', score: '25-18, 22-25, 15-11', winner: 'Prithvi House' }
-        ]
-      },
-    ];
+    return [];
   });
 
   // States for adding a new Event
@@ -969,6 +902,7 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
 
   // Handle printing/PDF generation
   const handlePrintReport = () => {
+    trackEvent('print_click', { tool_name: 'principal_dashboard', route_path: '/principal-dashboard' });
     setIsGeneratingReport(true);
     setTimeout(() => {
       setIsGeneratingReport(false);
@@ -1056,7 +990,7 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
               <p className="text-xs font-black uppercase tracking-wider text-[#0D2B52]">
                 {isSampleCohortActive ? 'Sample Class Preview Active' : 'Inspection Preview Mode · SmartPE India'}
               </p>
-              {(isSampleCohortActive || isUsingDefaultHodCounts || isUsingStarterEvents) && (
+              {isSampleCohortActive && (
                 <span className="px-2 py-0.5 bg-amber-100 text-[#0D2B52] border border-amber-400 rounded text-[10px] font-black uppercase tracking-wider">
                   SAMPLE DATA
                 </span>
@@ -1151,7 +1085,10 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
                 onNavigate={onNavigate || (() => {})}
                 primaryLabel="Print Inspection Report"
                 primaryHref="/principal-dashboard"
-                onPrimaryClick={() => window.print()}
+                onPrimaryClick={() => {
+                  trackEvent('print_click', { tool_name: 'principal_dashboard', route_path: '/principal-dashboard' });
+                  window.print();
+                }}
                 className="pt-2 print:hidden"
               />
             </div>
@@ -1295,8 +1232,14 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
 
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
           {/* 1. Student Directory */}
-          <button
-            onClick={() => onNavigate && onNavigate('school-students')}
+          <a
+            href="/students"
+            onClick={(e) => {
+              if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                e.preventDefault();
+                onNavigate && onNavigate('school-students');
+              }
+            }}
             className="p-3.5 bg-white hover:bg-slate-50 border-2 border-slate-900 rounded-2xl shadow-[3px_3px_0px_0px_rgba(15,23,42,1)] text-left flex flex-col justify-between transition-all hover:-translate-y-0.5 group"
           >
             <div className="flex justify-between items-start mb-2">
@@ -1314,11 +1257,17 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
                   : 'No plans yet. Make your first plan'}
               </p>
             </div>
-          </button>
+          </a>
 
           {/* 2. Khelo India Fitness */}
-          <button
-            onClick={() => onNavigate && onNavigate('fitness')}
+          <a
+            href="/fitness-tests"
+            onClick={(e) => {
+              if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                e.preventDefault();
+                onNavigate && onNavigate('fitness');
+              }
+            }}
             className="p-3.5 bg-white hover:bg-slate-50 border-2 border-slate-900 rounded-2xl shadow-[3px_3px_0px_0px_rgba(15,23,42,1)] text-left flex flex-col justify-between transition-all hover:-translate-y-0.5 group"
           >
             <div className="flex justify-between items-start mb-2">
@@ -1336,11 +1285,17 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
                   : 'No plans yet. Make your first plan'}
               </p>
             </div>
-          </button>
+          </a>
 
           {/* 3. CBSE 30M Practical */}
-          <button
-            onClick={() => onNavigate && onNavigate('cbse-practical')}
+          <a
+            href="/cbse-class-12-pe-practical"
+            onClick={(e) => {
+              if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                e.preventDefault();
+                onNavigate && onNavigate('cbse-class-12-pe-practical');
+              }
+            }}
             className="p-3.5 bg-white hover:bg-slate-50 border-2 border-slate-900 rounded-2xl shadow-[3px_3px_0px_0px_rgba(15,23,42,1)] text-left flex flex-col justify-between transition-all hover:-translate-y-0.5 group"
           >
             <div className="flex justify-between items-start mb-2">
@@ -1358,11 +1313,17 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
                   : 'No plans yet. Make your first plan'}
               </p>
             </div>
-          </button>
+          </a>
 
           {/* 4. Department Workload */}
-          <button
-            onClick={() => onNavigate && onNavigate('workload-planner')}
+          <a
+            href="/workload-planner"
+            onClick={(e) => {
+              if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                e.preventDefault();
+                onNavigate && onNavigate('workload-planner');
+              }
+            }}
             className="p-3.5 bg-white hover:bg-slate-50 border-2 border-slate-900 rounded-2xl shadow-[3px_3px_0px_0px_rgba(15,23,42,1)] text-left flex flex-col justify-between transition-all hover:-translate-y-0.5 group"
           >
             <div className="flex justify-between items-start mb-2">
@@ -1375,14 +1336,22 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
               <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest">Timetable Grid</p>
               <h4 className="text-xs font-black text-slate-900 uppercase">PE Workload</h4>
               <p className="text-[10px] text-blue-600 font-bold mt-0.5 tabular-nums">
-                {deliveredClassesOverride}/{plannedClassesOverride} Periods{isUsingDefaultHodCounts ? ' (SAMPLE DATA)' : ''}
+                {plannedClassesOverride > 0
+                  ? `${deliveredClassesOverride}/${plannedClassesOverride} Periods`
+                  : '0/0 Periods (No periods logged)'}
               </p>
             </div>
-          </button>
+          </a>
 
           {/* 5. Sports Day & Tournaments */}
-          <button
-            onClick={() => onNavigate && onNavigate('tournament-fixtures')}
+          <a
+            href="/school-tournament-fixture-generator"
+            onClick={(e) => {
+              if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                e.preventDefault();
+                onNavigate && onNavigate('school-tournament-fixture-generator');
+              }
+            }}
             className="p-3.5 bg-white hover:bg-slate-50 border-2 border-slate-900 rounded-2xl shadow-[3px_3px_0px_0px_rgba(15,23,42,1)] text-left flex flex-col justify-between transition-all hover:-translate-y-0.5 group"
           >
             <div className="flex justify-between items-start mb-2">
@@ -1395,14 +1364,20 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
               <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest">Fixtures & Meets</p>
               <h4 className="text-xs font-black text-slate-900 uppercase">Tournaments</h4>
               <p className="text-[10px] text-rose-600 font-bold mt-0.5 tabular-nums">
-                {upcomingEvents.length} Events Active{isUsingStarterEvents ? ' (SAMPLE DATA)' : ''}
+                {upcomingEvents.length} Events Active
               </p>
             </div>
-          </button>
+          </a>
 
           {/* 6. Department Office */}
-          <button
-            onClick={() => onNavigate && onNavigate('department-office')}
+          <a
+            href="/department-office"
+            onClick={(e) => {
+              if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                e.preventDefault();
+                onNavigate && onNavigate('department-office');
+              }
+            }}
             className="p-3.5 bg-white hover:bg-slate-50 border-2 border-slate-900 rounded-2xl shadow-[3px_3px_0px_0px_rgba(15,23,42,1)] text-left flex flex-col justify-between transition-all hover:-translate-y-0.5 group"
           >
             <div className="flex justify-between items-start mb-2">
@@ -1417,10 +1392,10 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
               <p className="text-[10px] text-purple-600 font-bold mt-0.5 tabular-nums">
                 {effectiveSchoolMembers.length > 0
                   ? `${effectiveSchoolMembers.length} Staff Members${isSampleCohortActive ? ' (SAMPLE DATA)' : ''}`
-                  : '4 Staff Members (SAMPLE DATA)'}
+                  : '0 Staff Members (Sign in to sync)'}
               </p>
             </div>
-          </button>
+          </a>
         </div>
       </div>
 
@@ -1685,7 +1660,7 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
                 <p className="text-sm font-black text-slate-900">No plans yet. Make your first plan</p>
                 <button
                   type="button"
-                  onClick={() => onNavigate?.('planner')}
+                  onClick={() => onNavigate?.('cbse-pe-lesson-planner')}
                   className="px-3 py-1.5 bg-[#0D2B52] text-white rounded-lg text-[10px] font-black uppercase tracking-wider"
                 >
                   Make your first plan

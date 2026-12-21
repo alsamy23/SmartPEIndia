@@ -78,6 +78,13 @@ export const TournamentFixtures: React.FC<TournamentFixturesProps> = ({
   const [recentScorekeeperTournaments, setRecentScorekeeperTournaments] = useState<RecentLiveTournamentEntry[]>([]);
 
   useEffect(() => {
+    trackEvent('tool_start', {
+      tool_name: 'tournament_fixture_generator',
+      route_path: '/school-tournament-fixture-generator'
+    });
+  }, []);
+
+  useEffect(() => {
     setRecentScorekeeperTournaments(
       getRecentLiveTournaments().filter((item) => item.role === 'scorekeeper')
     );
@@ -652,6 +659,8 @@ https://smartpeindia.app/school-tournament-fixture-generator`;
       <ToolFinalActionsBar
         title="Print or share your schedule"
         subtitle="Check your fixture sheet before printing or sending to coaches."
+        toolName="tournament_fixture_generator"
+        routePath="/school-tournament-fixture-generator"
         missingItems={missingItems}
         isExample={isExample}
         onPrint={() => setIsPrintModalOpen(true)}

@@ -74,6 +74,13 @@ const AIPlanner: React.FC<AIPlannerProps> = ({ onNavigate, onOpenAuth, hideEdito
   const savedUserStateRef = useRef<(LessonPlannerDraft & { plan: LessonPlan | null; isSaved: boolean }) | null>(null);
 
   useEffect(() => {
+    trackEvent('tool_start', {
+      tool_name: 'cbse_pe_lesson_planner',
+      route_path: '/cbse-pe-lesson-planner'
+    });
+  }, []);
+
+  useEffect(() => {
     if (isFirstRenderRef.current) {
       isFirstRenderRef.current = false;
       return;
@@ -201,6 +208,11 @@ const AIPlanner: React.FC<AIPlannerProps> = ({ onNavigate, onOpenAuth, hideEdito
     setTopic(item.metadata?.topic || 'Field Skills');
     setIsSaved(false);
     setShowOfflineModal(false);
+    trackEvent('tool_complete', {
+      tool_name: 'cbse_pe_lesson_planner',
+      route_path: '/cbse-pe-lesson-planner',
+      method: 'offline_template'
+    });
   };
 
   const handleSaveToHistory = () => {
@@ -269,6 +281,11 @@ const AIPlanner: React.FC<AIPlannerProps> = ({ onNavigate, onOpenAuth, hideEdito
       trackEvent('resource_viewed', {
         resource_name: `${sport} - ${topic} (Grade ${grade})`,
         category: 'Lesson Plan'
+      });
+      trackEvent('tool_complete', {
+        tool_name: 'cbse_pe_lesson_planner',
+        route_path: '/cbse-pe-lesson-planner',
+        method: 'generated'
       });
 
     } catch (err: any) {
@@ -712,6 +729,8 @@ https://smartpeindia.app/cbse-pe-lesson-planner`;
                  <ToolFinalActionsBar
                    title="Plan ready"
                    subtitle="Review the plan below, then print, download, or share it."
+                   toolName="cbse_pe_lesson_planner"
+                   routePath="/cbse-pe-lesson-planner"
                    onPrint={() => window.print()}
                    onDownloadPdf={handleExportPdf}
                    onShareWhatsApp={handleShareWhatsApp}

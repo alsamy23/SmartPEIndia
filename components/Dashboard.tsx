@@ -294,9 +294,6 @@ const Dashboard: React.FC<DashboardProps> = ({ onNavigate, mobileBelowHeroSearch
       >
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
           <div className="lg:col-span-8 space-y-3">
-            <p className="text-xs font-extrabold uppercase tracking-wider text-[#D4A017] bg-[#0D2B52] inline-block px-3 py-1 rounded">
-              Trusted by CBSE PE Educators Across India
-            </p>
             <h2 className="text-xl sm:text-3xl font-black text-[#0D2B52] font-display">
               Built by L Samy, PE Teacher, 15+ years, Founder and Physical Education Lead
             </h2>

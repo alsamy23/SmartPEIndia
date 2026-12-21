@@ -51,6 +51,7 @@ import {
   loadToolDraft,
   saveToolDraft
 } from './common/ToolUsabilityBar.tsx';
+import { trackEvent } from '../services/analytics.ts';
 
 export const CBSE_GAMES_LIST = [
   'Basketball',
@@ -270,6 +271,13 @@ export const PracticalAssessmentHub: React.FC<PracticalAssessmentHubProps> = ({
   const [showExtraPracticals, setShowExtraPracticals] = useState<boolean>(false);
   const [recordFileTab, setRecordFileTab] = useState<'write' | 'marks'>('write');
   const [currentUserUid, setCurrentUserUid] = useState<string | null>(() => auth.currentUser?.uid || null);
+
+  useEffect(() => {
+    trackEvent('tool_start', {
+      tool_name: isRecordFileMode ? 'cbse_record_file' : 'cbse_practical_30m',
+      route_path: isRecordFileMode ? '/cbse-pe-record-file' : '/cbse-class-12-pe-practical'
+    });
+  }, [isRecordFileMode]);
 
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, (user) => {
@@ -580,6 +588,11 @@ export const PracticalAssessmentHub: React.FC<PracticalAssessmentHubProps> = ({
       setUnsavedMarks({});
       setDraftSaved(false);
       setIsSaved(true);
+      trackEvent('tool_complete', {
+        tool_name: isRecordFileMode ? 'cbse_record_file' : 'cbse_practical_30m',
+        route_path: isRecordFileMode ? '/cbse-pe-record-file' : '/cbse-class-12-pe-practical',
+        method: 'save_marks'
+      });
       toast.success(`Saved marks for ${itemsToSave.length} students in My school records.`);
     } catch (e) {
       console.error(e);
@@ -795,7 +808,13 @@ export const PracticalAssessmentHub: React.FC<PracticalAssessmentHubProps> = ({
 
             <button
               type="button"
-              onClick={handleExportPdf}
+              onClick={() => {
+                trackEvent('pdf_download', {
+                  tool_name: isRecordFileMode ? 'cbse_record_file' : 'cbse_practical_30m',
+                  route_path: isRecordFileMode ? '/cbse-pe-record-file' : '/cbse-class-12-pe-practical'
+                });
+                handleExportPdf();
+              }}
               className="min-h-[48px] px-4 py-2.5 bg-[#D4A017] hover:bg-[#BE8E14] text-[#0D2B52] rounded-xl text-xs sm:text-sm font-black transition-all flex items-center gap-2 shadow-md cursor-pointer"
               title="Download print-ready CBSE award sheet PDF"
             >
@@ -1612,6 +1631,8 @@ export const PracticalAssessmentHub: React.FC<PracticalAssessmentHubProps> = ({
       <ToolFinalActionsBar
         title="Step 3: Print, Download PDF, or Share"
         subtitle="We will warn you if any student marks or examiner names are still missing."
+        toolName={isRecordFileMode ? 'cbse_record_file' : 'cbse_practical_30m'}
+        routePath={isRecordFileMode ? '/cbse-pe-record-file' : '/cbse-class-12-pe-practical'}
         onPrint={() => window.print()}
         onDownloadPdf={handleExportPdf}
         onShareWhatsApp={handleShareWhatsApp}

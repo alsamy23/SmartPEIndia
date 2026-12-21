@@ -128,6 +128,7 @@ const Auth: React.FC<AuthProps> = ({ onBack }) => {
             privacyVersion: '2026-11'
           });
           trackEvent('sign_up', { method: 'google', workspace: 'school' });
+          trackEvent('login_success', { method: 'google', workspace: 'school', user_role: resolvedRole });
           return;
         }
 
@@ -286,6 +287,7 @@ const Auth: React.FC<AuthProps> = ({ onBack }) => {
         applyIdleTimeoutPreference();
         sessionStorage.setItem('smartpe_show_onboarding', 'true');
         trackEvent('sign_up', { method: 'google', workspace: workspaceType });
+        trackEvent('login_success', { method: 'google', workspace: workspaceType, user_role: resolvedRole });
 
         if (cleanEmail) {
           sendAutomatedWelcomeEmail(cleanEmail, cleanName, resolvedOrgName || (workspaceType === 'academy' ? academyName : schoolName))
@@ -324,6 +326,11 @@ const Auth: React.FC<AuthProps> = ({ onBack }) => {
         });
         applyIdleTimeoutPreference();
         trackEvent('login', { method: 'google', workspace: activeWs });
+        trackEvent('login_success', {
+          method: 'google',
+          workspace: activeWs,
+          user_role: isSuperAdminAccount ? 'super_admin' : resolvedRole
+        });
       }
     } catch (err: any) {
       if (
@@ -406,6 +413,7 @@ const Auth: React.FC<AuthProps> = ({ onBack }) => {
         });
         applyIdleTimeoutPreference();
         trackEvent('login', { method: 'email', workspace: activeWs });
+        trackEvent('login_success', { method: 'email', workspace: activeWs, user_role: userRole });
       } else {
         const userCredential = await createUserWithEmailAndPassword(auth, cleanInputEmail, password);
         const user = userCredential.user;
@@ -459,6 +467,7 @@ const Auth: React.FC<AuthProps> = ({ onBack }) => {
           applyIdleTimeoutPreference();
           sessionStorage.setItem('smartpe_show_onboarding', 'true');
           trackEvent('sign_up', { method: 'email', workspace: 'academy' });
+          trackEvent('login_success', { method: 'email', workspace: 'academy', user_role: 'admin' });
 
           if (cleanInputEmail) {
             sendAutomatedWelcomeEmail(cleanInputEmail, displayName || 'Head Coach', finalAcademyName)
@@ -575,6 +584,7 @@ const Auth: React.FC<AuthProps> = ({ onBack }) => {
           applyIdleTimeoutPreference();
           sessionStorage.setItem('smartpe_show_onboarding', 'true');
           trackEvent('sign_up', { method: 'email', workspace: 'school' });
+          trackEvent('login_success', { method: 'email', workspace: 'school', user_role: role });
 
           // Corporate Automated Welcome Email Dispatch
           if (cleanInputEmail) {

@@ -425,4 +425,64 @@ describe('Homepage Quick Tools, footer, sitemap, robots, and prerendered dist', 
       );
     }
   });
+
+  it('verifies Calculator H1, Record File Theory & Viva Extra SSR, anchor links on Quick Tools, and removal of unproven/sample data', () => {
+    const indexHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf-8');
+    const dashboardCode = fs.readFileSync(path.join(ROOT, 'components/Dashboard.tsx'), 'utf-8');
+    const guidesDataCode = fs.readFileSync(path.join(ROOT, 'components/seo/pageGuidesData.ts'), 'utf-8');
+    const principalCode = fs.readFileSync(path.join(ROOT, 'components/PrincipalDashboard.tsx'), 'utf-8');
+
+    // Calculator H1 exact check
+    assert.equal(
+      SEO_TOOL_PAGES_BY_SLUG['khelo-india-fitness-test-calculator'].h1,
+      'Khelo India Fitness Test Calculator for Classes 1 to 12'
+    );
+    const calcHtml = renderSsrPageHtml(indexHtml, '/khelo-india-fitness-test-calculator');
+    assert.ok(calcHtml.includes('<h1>Khelo India Fitness Test Calculator for Classes 1 to 12</h1>'));
+
+    // Record File Theory and Viva Extra SSR check
+    const recordHtml = renderSsrPageHtml(indexHtml, '/cbse-pe-record-file');
+    for (const expectedText of [
+      'Theory and Viva Extra',
+      'Not compulsory in Record File. For Class 12 Theory Unit 6 and viva.',
+      'My school asks extra practicals',
+      'Rikli and Jones Senior Citizen Fitness Test',
+      'Harvard Step Test',
+      'Rockport Test',
+      'Revised Harris-Benedict',
+      'Mifflin-St Jeor',
+      'Johnson-Metheny Test'
+    ]) {
+      assert.ok(recordHtml.includes(expectedText), `SSR /cbse-pe-record-file missing: ${expectedText}`);
+    }
+
+    // Home SSR Quick Tools uses <a href="..."> on both title and button
+    const homeHtml = renderSsrPageHtml(indexHtml, '/');
+    assert.equal(homeHtml.includes('Trusted by CBSE PE Educators Across India'), false);
+    assert.equal(dashboardCode.includes('Trusted by CBSE PE Educators Across India'), false);
+    for (const p of EXPECTED_PATHS) {
+      assert.ok(
+        homeHtml.includes(`<a href="${p}" class="ssr-card-title-link">`),
+        `Home Quick Tools card title missing <a href="${p}">`
+      );
+      assert.ok(
+        homeHtml.includes(`<a href="${p}" class="ssr-btn-navy">`),
+        `Home Quick Tools card button missing <a href="${p}">`
+      );
+    }
+
+    // Trust & Sample Data cleanup on Pricing, Contact, and Principal Dashboard
+    const pricingHtml = renderSsrPageHtml(indexHtml, '/pricing');
+    const contactHtml = renderSsrPageHtml(indexHtml, '/contact');
+    const principalHtml = renderSsrPageHtml(indexHtml, '/principal-dashboard');
+
+    assert.equal(pricingHtml.includes('SAMPLE DATA'), false, '/pricing SSR still contains SAMPLE DATA');
+    assert.equal(contactHtml.includes('SAMPLE DATA'), false, '/contact SSR still contains SAMPLE DATA');
+    assert.equal(principalHtml.includes('SAMPLE DATA'), false, '/principal-dashboard SSR still contains SAMPLE DATA');
+    for (const fakeStat of ['94%', '1,128', '26.4 / 30', '+11.4%', '+2.3 cm']) {
+      assert.equal(principalHtml.includes(fakeStat), false, `/principal-dashboard SSR still contains ${fakeStat}`);
+      assert.equal(guidesDataCode.includes(fakeStat), false, `pageGuidesData.ts still contains ${fakeStat}`);
+    }
+    assert.equal(principalCode.includes('4 Staff Members (SAMPLE DATA)'), false);
+  });
 });
