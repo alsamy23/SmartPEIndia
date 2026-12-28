@@ -1,5 +1,7 @@
 import { PAGE_EDITORIAL_GUIDES, PageEditorialGuideData } from "../components/seo/pageGuidesData.js";
 import { SOCIAL_LINKS, WHATSAPP_URL } from "../utils/socialLinks.js";
+import { ALIAS_REDIRECTS } from "../utils/appRoutes.js";
+import { DEPARTMENT_GUIDE_LINKS } from "../components/seo/resourcesData.js";
 import { FREE_DOWNLOADS, freeDownloadsByIds, type FreeDownload } from "../utils/freeDownloads.js";
 import {
   RESOURCE_CATEGORIES,
@@ -52,22 +54,7 @@ const HOME_CARDS = SEO_TOOL_PAGES.map((page) => ({
   buttonText: page.cardButtonText
 }));
 
-const CANONICAL_REDIRECTS: Record<string, string> = {
-  "/home": "/",
-  "/index": "/",
-  "/index.html": "/",
-  "/dashboard": "/",
-  "/hpe-sewa": "/compliance",
-  "/lesson-planner": "/cbse-pe-lesson-planner",
-  "/ai-pe-lesson-planner": "/cbse-pe-lesson-planner",
-  "/khelo-india": "/khelo-india-fitness-test-calculator",
-  "/khelo-india-fitness-assessment": "/khelo-india-fitness-test-calculator",
-  "/cbse-practical": "/cbse-class-12-pe-practical",
-  "/cbse-practical-alt": "/cbse-class-12-pe-practical",
-  "/tournament-fixtures": "/school-tournament-fixture-generator",
-  "/coaching-assessment": "/coaching-academy",
-  "/privacy-policy": "/privacy"
-};
+const CANONICAL_REDIRECTS: Record<string, string> = { ...ALIAS_REDIRECTS, "/index.html": "/" };
 
 const SEO_TOOL_SSR_ROUTES: Record<string, SsrRouteMetadata> = SEO_TOOL_PAGES.reduce(
   (acc, page) => {
@@ -348,6 +335,7 @@ function renderFooterHtml(): string {
     ...SEO_TOOL_PAGES.map((p) => ({ href: p.path, label: p.navLabel })),
     { href: "/compliance", label: "HPE + SEWA Compliance" },
     { href: "/principal-dashboard", label: "Principal Dashboard" },
+    ...DEPARTMENT_GUIDE_LINKS.map((l) => ({ href: l.href, label: l.label })),
     { href: "/resources", label: "Free Resources for PE Teachers" },
     { href: "/pricing", label: "Pricing / Pilot" }
   ];
@@ -869,6 +857,106 @@ function renderPilotCtaHtml(): string {
         </section>`;
 }
 
+function renderDepartmentGuidesHtml(): string {
+  const cards = DEPARTMENT_GUIDE_LINKS.map(
+    (link) => `
+          <article class="ssr-card">
+            <h3><a href="${escapeHtml(link.href)}" class="ssr-card-title-link">${escapeHtml(link.label)}</a></h3>
+            <p>${escapeHtml(link.summary)}</p>
+            <p class="ssr-muted">Free guide &middot; No login</p>
+            <a href="${escapeHtml(link.href)}" class="ssr-btn-navy">Read Free Guide &rarr;</a>
+          </article>`
+  ).join("");
+  return `
+        <section class="ssr-section" aria-label="PE Department Guides">
+          <h2>PE Department Guides</h2>
+          <div class="ssr-grid-3">${cards}</div>
+        </section>`;
+}
+
+function renderNotFoundBodyHtml(): string {
+  const popular = [
+    { href: "/cbse-pe-lesson-planner", label: "CBSE PE Lesson Planner", summary: "Full lesson plan in 60 seconds — 5 free, no login needed." },
+    { href: "/khelo-india-fitness-test-calculator", label: "Khelo India Fitness Calculator", summary: "BMI, sprint, 600m and battery scores with honest percentiles." },
+    { href: "/cbse-class-12-pe-practical", label: "Class 12 PE Practical (30 Marks)", summary: "Practical scoring, record file and viva preparation." },
+    { href: "/resources", label: "Free Resources for PE Teachers", summary: "Viva questions, file formats, HPE strands and printable PDFs." },
+    { href: "/pricing", label: "Pricing / Free School Pilot", summary: "Free 1-term pilot for schools, no card needed." },
+    { href: "/", label: "SmartPE India Home", summary: "Your Digital PE Department for CBSE schools." }
+  ];
+  const cards = popular
+    .map(
+      (link) => `
+          <article class="ssr-card">
+            <h3><a href="${escapeHtml(link.href)}" class="ssr-card-title-link">${escapeHtml(link.label)}</a></h3>
+            <p>${escapeHtml(link.summary)}</p>
+            <a href="${escapeHtml(link.href)}" class="ssr-btn-navy">Open &rarr;</a>
+          </article>`
+    )
+    .join("");
+  return `
+    <div class="smartpe-ssr-shell">
+      ${renderTopNavHtml("")}
+      <main class="ssr-wrap ssr-main">
+        <header class="ssr-hero">
+          <p class="ssr-hero-brand">SmartPE India</p>
+          <p class="ssr-hero-tagline">PLAN SMARTER. TEACH BETTER.</p>
+          <p class="ssr-hero-descriptor">Your Digital PE Department</p>
+          <h1>Page not found — ye page nahi mila</h1>
+          <p class="ssr-hero-copy">Sorry sir/madam, ye link galat type ho gaya hoga, ya page move ho gaya hai. Neeche popular free tools hain — wahin se shuru kijiye. Kuch aur chahiye to WhatsApp par poochh lijiye, hum sahi link bhej denge.</p>
+          <div class="ssr-cta-row">
+            <a href="/" class="ssr-btn-gold">Go to Home</a>
+            <a href="${escapeHtml(WHATSAPP_URL)}" target="_blank" rel="noopener noreferrer" class="ssr-btn-white">WhatsApp Help</a>
+          </div>
+        </header>
+        <section class="ssr-section" aria-label="Popular pages">
+          <h2>Popular Pages</h2>
+          <div class="ssr-grid-3">${cards}</div>
+        </section>
+        ${renderDownloadsHtml(FREE_DOWNLOADS)}
+      </main>
+      ${renderFooterHtml()}
+    </div>`;
+}
+
+/**
+ * Prerendered dist/404.html. Vercel serves this file with a real HTTP 404
+ * for any path that matches no static file, redirect, or rewrite.
+ * noindex, no canonical, no page schema.
+ */
+export function renderNotFoundHtml(templateHtml: string): string {
+  let html = templateHtml;
+  const title = "Page Not Found — Ye Page Nahi Mila | SmartPE India";
+  const description =
+    "Ye page nahi mila. Open free CBSE PE tools instead: lesson planner, Khelo India calculator, Class 12 practical, free resources and PDF downloads for PE teachers.";
+  html = replaceTag(html, /<title>[\s\S]*?<\/title>/i, `<title>${escapeHtml(title)}</title>`);
+  html = replaceTag(
+    html,
+    /<meta\s+name="description"\s+content="[^"]*"\s*\/?>/i,
+    `<meta name="description" content="${escapeHtml(description)}">`
+  );
+  html = html.replace(/<meta\s+name="robots"\s+content="[^"]*"\s*\/?>/i, '<meta name="robots" content="noindex, nofollow">');
+  if (!/name="robots"/i.test(html)) {
+    html = html.replace("</head>", () => '<meta name="robots" content="noindex, nofollow">\n</head>');
+  }
+  html = html.replace(/<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>/i, "");
+  html = html.replace(
+    /<!--\s*Schema\.org (?:SoftwareApplication|FAQPage)\s*-->\s*<script\s+type="application\/ld\+json">[\s\S]*?<\/script>\s*/gi,
+    ""
+  );
+  html = html.replace(
+    /<script\s+type="application\/ld\+json"\s+id="smartpe-ssr-page-schema">[\s\S]*?<\/script>\s*/i,
+    ""
+  );
+  if (!html.includes('id="smartpe-ssr-style"')) {
+    html = html.replace("</head>", () => `${SSR_INLINE_STYLES}\n</head>`);
+  }
+  html = html.replace(
+    /<div\s+id="root"\s*>(?:<!--smartpe-ssr-start-->[\s\S]*?<!--smartpe-ssr-end-->)?<\/div>/i,
+    () => `<div id="root">${SSR_START_MARKER}${renderNotFoundBodyHtml()}${SSR_END_MARKER}</div>`
+  );
+  return html;
+}
+
 function renderResourcesHubBodyHtml(): string {
   const categorySections = RESOURCE_CATEGORIES.map((category) => {
     const pages = RESOURCE_PAGES.filter((p) => p.category === category);
@@ -909,6 +997,7 @@ function renderResourcesHubBodyHtml(): string {
 
         ${renderDownloadsHtml(FREE_DOWNLOADS)}
         ${categorySections}
+        ${renderDepartmentGuidesHtml()}
         ${renderPilotCtaHtml()}
       </main>
       ${renderFooterHtml()}

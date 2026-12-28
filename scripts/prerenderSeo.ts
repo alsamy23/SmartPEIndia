@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { SEO_TOOL_PAGES } from '../components/seo/seoToolPagesData.ts';
 import { RESOURCE_PAGES } from '../components/seo/resourcesData.ts';
-import { renderSsrPageHtml } from '../api/ssrPages.ts';
+import { renderNotFoundHtml, renderSsrPageHtml } from '../api/ssrPages.ts';
 
 const distDir = path.resolve(process.cwd(), 'dist');
 const templatePath = path.join(distDir, 'index.html');
@@ -61,6 +61,11 @@ for (const slug of ALL_SLUGS) {
 
 // Keep dist/index.html prerendered with homepage HTML using idempotent SSR markers
 // so static hosts serving "/" directly also return readable server content.
+// Branded 404: Vercel serves dist/404.html with HTTP 404 for any path that
+// matches no static file, redirect, or rewrite (no catch-all rewrite).
+fs.writeFileSync(path.join(distDir, '404.html'), renderNotFoundHtml(rawTemplate), 'utf-8');
+console.log('[prerenderSeo] Wrote dist/404.html');
+
 const homeRendered = renderSsrPageHtml(rawTemplate, '/');
 fs.writeFileSync(templatePath, homeRendered, 'utf-8');
 console.log('[prerenderSeo] Updated dist/index.html with homepage SSR markup');

@@ -1,4 +1,3 @@
-
 {
   "functions": {
     "api/index.ts": {
@@ -69,8 +68,18 @@
       "permanent": true
     },
     {
+      "source": "/planner",
+      "destination": "/cbse-pe-lesson-planner",
+      "permanent": true
+    },
+    {
       "source": "/ai-pe-lesson-planner",
       "destination": "/cbse-pe-lesson-planner",
+      "permanent": true
+    },
+    {
+      "source": "/khelo",
+      "destination": "/khelo-india-fitness-test-calculator",
       "permanent": true
     },
     {
@@ -94,6 +103,31 @@
       "permanent": true
     },
     {
+      "source": "/practical",
+      "destination": "/cbse-class-12-pe-practical",
+      "permanent": true
+    },
+    {
+      "source": "/record-file",
+      "destination": "/cbse-pe-record-file",
+      "permanent": true
+    },
+    {
+      "source": "/viva",
+      "destination": "/resources/cbse-class-12-pe-viva-questions",
+      "permanent": true
+    },
+    {
+      "source": "/tournament",
+      "destination": "/school-tournament-fixture-generator",
+      "permanent": true
+    },
+    {
+      "source": "/fixtures",
+      "destination": "/school-tournament-fixture-generator",
+      "permanent": true
+    },
+    {
       "source": "/tournament-fixtures",
       "destination": "/school-tournament-fixture-generator",
       "permanent": true
@@ -111,6 +145,76 @@
     {
       "source": "/privacy-policy",
       "destination": "/privacy",
+      "permanent": true
+    },
+    {
+      "source": "/fitness",
+      "destination": "/fitness-tests",
+      "permanent": true
+    },
+    {
+      "source": "/skillmastery",
+      "destination": "/skill-progressions",
+      "permanent": true
+    },
+    {
+      "source": "/curriculum",
+      "destination": "/yearly-planner",
+      "permanent": true
+    },
+    {
+      "source": "/development-profile",
+      "destination": "/physical-development",
+      "permanent": true
+    },
+    {
+      "source": "/parentletters",
+      "destination": "/parent-letters",
+      "permanent": true
+    },
+    {
+      "source": "/school-overview",
+      "destination": "/school-fitness-database",
+      "permanent": true
+    },
+    {
+      "source": "/school-students",
+      "destination": "/students",
+      "permanent": true
+    },
+    {
+      "source": "/school-teams",
+      "destination": "/teams",
+      "permanent": true
+    },
+    {
+      "source": "/super-admin-dashboard",
+      "destination": "/super-admin",
+      "permanent": true
+    },
+    {
+      "source": "/brand-welcome",
+      "destination": "/welcome",
+      "permanent": true
+    },
+    {
+      "source": "/downloads",
+      "destination": "/resources",
+      "permanent": true
+    },
+    {
+      "source": "/free-downloads",
+      "destination": "/resources",
+      "permanent": true
+    },
+    {
+      "source": "/instagram",
+      "destination": "https://www.instagram.com/smartpeindia_official/",
+      "permanent": true
+    },
+    {
+      "source": "/youtube",
+      "destination": "https://www.youtube.com/@smartpeindiaapp",
       "permanent": true
     }
   ],
@@ -204,7 +308,211 @@
       "destination": "/resources/cbse-pe-lesson-plan-format/index.html"
     },
     {
-      "source": "/(.*)",
+      "source": "/login",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/login/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/super-admin",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/super-admin/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/welcome",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/welcome/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/yearly-planner",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/yearly-planner/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/weekly-planner",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/weekly-planner/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/workload-planner",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/workload-planner/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/skill-progressions",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/skill-progressions/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/theory",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/theory/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/physical-development",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/physical-development/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/fitness-tests",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/fitness-tests/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/ai-camera-fitness",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/ai-camera-fitness/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/testpaper",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/testpaper/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/skill-analysis",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/skill-analysis/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/rules",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/rules/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/department-office",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/department-office/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/parent-letters",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/parent-letters/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/widgets",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/widgets/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/tools",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/tools/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/school-fitness-database",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/school-fitness-database/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/students",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/students/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/school-results",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/school-results/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/fitness-reports",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/fitness-reports/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/teams",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/teams/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/school-admin",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/school-admin/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/logs",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/logs/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/live/:id",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/live/:id/",
       "destination": "/index.html"
     }
   ]

@@ -1,6 +1,7 @@
 import React from 'react';
 import { ArrowRight, BookOpen, CheckCircle2, HelpCircle, Home, Info, MessageCircle } from 'lucide-react';
 import {
+  DEPARTMENT_GUIDE_LINKS,
   RESOURCE_CATEGORIES,
   RESOURCE_PAGES,
   RESOURCE_PAGES_BY_SLUG,
@@ -124,6 +125,32 @@ const ResourcesHub: React.FC<{ onLinkClick: LinkClick }> = ({ onLinkClick }) => 
         </section>
       );
     })}
+
+    <section aria-label="PE Department Guides" className="space-y-3 print:hidden">
+      <div className="flex items-center gap-2">
+        <BookOpen size={20} className="text-[#0D2B52]" />
+        <h2 className="text-lg sm:text-xl font-black text-[#0D2B52] font-display">PE Department Guides</h2>
+      </div>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+        {DEPARTMENT_GUIDE_LINKS.map((link) => (
+          <a
+            key={link.href}
+            href={link.href}
+            onClick={(e) => onLinkClick(e, link.href)}
+            className="p-5 bg-white border border-slate-200 hover:border-[#0D2B52] rounded-xl transition-colors flex flex-col gap-2 group"
+          >
+            <span className="flex items-start justify-between gap-2">
+              <span className="text-sm sm:text-base font-black text-[#0D2B52] group-hover:underline leading-snug">
+                {link.label}
+              </span>
+              <ArrowRight size={16} className="text-[#D4A017] shrink-0 mt-0.5" />
+            </span>
+            <span className="text-xs sm:text-sm text-slate-600 leading-relaxed flex-1">{link.summary}</span>
+            <span className="text-xs font-bold text-slate-500">Free guide · No login</span>
+          </a>
+        ))}
+      </div>
+    </section>
 
     <PilotCta />
   </div>

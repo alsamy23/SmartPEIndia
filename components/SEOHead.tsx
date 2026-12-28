@@ -66,7 +66,7 @@ export const SEOHead: React.FC<SEOHeadProps> = ({
   const normalizedSubPath = subPath === '/' ? '/' : subPath.startsWith('/') ? subPath : `/${subPath}`;
   const canonicalFullUrl = `${CANONICAL_ORIGIN}${normalizedSubPath}`;
 
-  const pageTitlePart = customTitle || seoToolPage?.title || resourcePage?.title || (isResourcesHub ? RESOURCES_HUB.title : routeOverride.title);
+  const pageTitlePart = customTitle || (activeTab === 'not-found' ? 'Page Not Found — Ye Page Nahi Mila | SmartPE India' : undefined) || seoToolPage?.title || resourcePage?.title || (isResourcesHub ? RESOURCES_HUB.title : routeOverride.title);
   let fullTitle: string;
   if (!pageTitlePart) {
     fullTitle = 'SmartPE India: CBSE PE Lesson Planner, Khelo India & Practical 30M Tools';
@@ -101,7 +101,8 @@ export const SEOHead: React.FC<SEOHeadProps> = ({
     'super-admin-dashboard',
     'brand-welcome',
     'login',
-    'live-tournament'
+    'live-tournament',
+    'not-found'
   ].includes(activeTab);
 
   const robotsSetting = !isPrivateTab && config.allowCrawling ? 'index, follow' : 'noindex, nofollow';

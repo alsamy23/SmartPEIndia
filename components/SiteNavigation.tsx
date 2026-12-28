@@ -41,6 +41,8 @@ export const FOOTER_QUICK_LINKS: TopMenuLink[] = [
   { id: 'coaching-academy', label: 'Coaching & Academy', href: '/coaching-academy' },
   { id: 'compliance', label: 'HPE + SEWA Compliance', href: '/compliance' },
   { id: 'principal-dashboard', label: 'Principal Dashboard', href: '/principal-dashboard' },
+  { id: 'cbse-physical-education', label: 'CBSE Physical Education Guide', href: '/cbse-physical-education' },
+  { id: 'physical-education-assessment', label: 'PE Assessment & Report Cards', href: '/physical-education-assessment' },
   { id: 'resources', label: 'Free Resources for PE Teachers', href: '/resources' },
   { id: 'subscription-plans', label: 'Pricing / Pilot', href: '/pricing' }
 ];

@@ -1,5 +1,5 @@
 // SmartPE India - Service Worker for Outdoor Offline Field Mode
-const CACHE_NAME = 'smartpeindia-v3-cache';
+const CACHE_NAME = 'smartpeindia-v4-cache';
 const PRECACHE_ASSETS = [
   '/',
   '/robots.txt',
@@ -65,8 +65,12 @@ self.addEventListener('fetch', (event) => {
   if (event.request.mode === 'navigate') {
     event.respondWith(
       fetch(event.request).then((networkResponse) => {
-        const responseToCache = networkResponse.clone();
-        caches.open(CACHE_NAME).then((cache) => cache.put('/', responseToCache));
+        // Only the real homepage may refresh the cached app shell — never
+        // cache other pages (or a 404) as '/'.
+        if (networkResponse.status === 200 && url.pathname === '/') {
+          const responseToCache = networkResponse.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put('/', responseToCache));
+        }
         return networkResponse;
       }).catch(() => {
         return caches.match('/') || caches.match('/index.html');

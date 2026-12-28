@@ -593,6 +593,22 @@ export const RESOURCE_PAGES_BY_SLUG: Record<ResourceSlug, ResourcePageData> =
     {} as Record<ResourceSlug, ResourcePageData>
   );
 
+/** Department guide pages linked from the resources hub and site footer. */
+export const DEPARTMENT_GUIDE_LINKS: { href: string; label: string; summary: string }[] = [
+  {
+    href: '/cbse-physical-education',
+    label: 'CBSE Physical Education Department Guide',
+    summary:
+      'Complete CBSE PE department guide: HPE Strands 1-4, lesson planning, 30-mark practicals and inspection-ready reports.'
+  },
+  {
+    href: '/physical-education-assessment',
+    label: 'Physical Education Assessment & Report Cards',
+    summary:
+      'Student fitness reports, practical 30-mark registers and parent progress cards for CBSE schools.'
+  }
+];
+
 export const RESOURCE_CATEGORIES: ResourceCategory[] = [
   'Class 12 Practical',
   'Khelo India',
@@ -606,7 +622,11 @@ export const RELATED_RESOURCES_BY_PAGE: Record<string, ResourceSlug[]> = {
   'cbse-pe-record-file': ['cbse-class-12-pe-practical-file-format', 'cbse-class-12-pe-viva-questions'],
   'khelo-india-fitness-test-calculator': ['khelo-india-fitness-test-guide'],
   'cbse-pe-lesson-planner': ['cbse-pe-lesson-plan-format'],
-  compliance: ['cbse-hpe-strands-explained'],
+  compliance: ['cbse-hpe-strands-explained', 'cbse-pe-lesson-plan-format'],
+  'cbse-physical-education': ['cbse-hpe-strands-explained', 'cbse-pe-lesson-plan-format'],
+  'physical-education-assessment': ['khelo-india-fitness-test-guide', 'cbse-class-12-pe-practical-file-format'],
+  'principal-dashboard': ['cbse-hpe-strands-explained'],
+  'subscription-plans': ['cbse-pe-lesson-plan-format'],
   khelo: ['khelo-india-fitness-test-guide'],
   'cbse-practical': ['cbse-class-12-pe-viva-questions', 'cbse-class-12-pe-practical-file-format'],
   planner: ['cbse-pe-lesson-plan-format']

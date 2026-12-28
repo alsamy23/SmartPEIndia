@@ -6,8 +6,10 @@ import "dotenv/config";
 import {
   getCanonicalRedirectTarget,
   getSsrRouteMetadata,
+  renderNotFoundHtml,
   renderSsrPageHtml
 } from "./api/ssrPages.js";
+import { isSpaOnlyPath } from "./utils/appRoutes.js";
 
 // Read port from command line argument (e.g. --port 3000) or default to 3000
 const portArgIndex = process.argv.indexOf("--port");
@@ -66,13 +68,20 @@ async function startServer() {
 
     app.use(vite.middlewares);
 
-    // Fallback for client-only protected/utility SPA routes in dev preview
+    // Fallback for client-only protected/utility SPA routes in dev preview;
+    // unknown paths get a real 404 (mirrors Vercel + dist/404.html).
     app.use(async (req, res, next) => {
       if (!isHtmlPageRequest(req) || path.extname(req.path)) return next();
       try {
         const rawTemplate = await fs.promises.readFile(templatePath, "utf-8");
         const transformed = await vite.transformIndexHtml(req.originalUrl, rawTemplate);
-        return res.status(200).set("Content-Type", "text/html; charset=utf-8").send(transformed);
+        if (isSpaOnlyPath(req.path)) {
+          return res.status(200).set("Content-Type", "text/html; charset=utf-8").send(transformed);
+        }
+        return res
+          .status(404)
+          .set("Content-Type", "text/html; charset=utf-8")
+          .send(renderNotFoundHtml(transformed));
       } catch (err) {
         return next(err);
       }
@@ -85,8 +94,17 @@ async function startServer() {
     app.get(/.*/, async (req, res, next) => {
       try {
         const rawTemplate = await fs.promises.readFile(distTemplatePath, "utf-8");
-        const ssrHtml = renderSsrPageHtml(rawTemplate, req.path);
-        return res.status(200).set("Content-Type", "text/html; charset=utf-8").send(ssrHtml);
+        if (getSsrRouteMetadata(req.path)) {
+          const ssrHtml = renderSsrPageHtml(rawTemplate, req.path);
+          return res.status(200).set("Content-Type", "text/html; charset=utf-8").send(ssrHtml);
+        }
+        if (isSpaOnlyPath(req.path) && !path.extname(req.path)) {
+          return res.status(200).set("Content-Type", "text/html; charset=utf-8").send(rawTemplate);
+        }
+        return res
+          .status(404)
+          .set("Content-Type", "text/html; charset=utf-8")
+          .send(renderNotFoundHtml(rawTemplate));
       } catch (err) {
         return next(err);
       }
