@@ -13,6 +13,14 @@ import { DualActionButtons } from '../SiteNavigation.tsx';
 import { downloadBlobFile } from '../../utils/safeBrowser.ts';
 import { toast } from '../../services/toast.ts';
 import { trackEvent } from '../../services/analytics.ts';
+import { FreeDownloads } from '../FreeDownloads.tsx';
+import type { FreeDownload } from '../../utils/freeDownloads.ts';
+
+const GUIDE_DOWNLOADS: Record<string, FreeDownload['id'][]> = {
+  compliance: ['hpe-checklist'],
+  'cbse-practical': ['record-file-sample'],
+  khelo: ['khelo-score-sheet']
+};
 
 interface PageEditorialGuideProps {
   guide: PageEditorialGuideData;
@@ -220,6 +228,8 @@ export const PageEditorialGuide: React.FC<PageEditorialGuideProps> = ({
           </div>
         </div>
       </section>
+
+      {GUIDE_DOWNLOADS[guide.key] && <FreeDownloads ids={GUIDE_DOWNLOADS[guide.key]} />}
 
       {/* FAQ with 5 Questions */}
       <section className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 space-y-5">

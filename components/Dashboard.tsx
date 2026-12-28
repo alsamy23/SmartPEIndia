@@ -13,6 +13,7 @@ import {
   Users
 } from 'lucide-react';
 import { openOfficialWhatsApp } from './SiteNavigation.tsx';
+import { FreeDownloads } from './FreeDownloads.tsx';
 
 interface DashboardProps {
   apiStatus?: 'checking' | 'ok' | 'missing' | 'quota';
@@ -289,6 +290,8 @@ const Dashboard: React.FC<DashboardProps> = ({ onNavigate, mobileBelowHeroSearch
           })}
         </div>
       </section>
+
+      <FreeDownloads />
 
       {/* 1 Trust Section */}
       <section

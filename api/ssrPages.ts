@@ -1,5 +1,6 @@
 import { PAGE_EDITORIAL_GUIDES, PageEditorialGuideData } from "../components/seo/pageGuidesData.js";
 import { SOCIAL_LINKS, WHATSAPP_URL } from "../utils/socialLinks.js";
+import { FREE_DOWNLOADS, freeDownloadsByIds, type FreeDownload } from "../utils/freeDownloads.js";
 import {
   SEO_TOOL_PAGES,
   SEO_TOOL_PAGES_BY_SLUG,
@@ -277,6 +278,40 @@ function renderTopNavHtml(currentPath: string): string {
   return `<nav aria-label="Primary Site Navigation" class="ssr-nav"><div class="ssr-wrap ssr-nav-row">${linksHtml}</div></nav>`;
 }
 
+
+const GUIDE_DOWNLOAD_IDS: Record<string, FreeDownload["id"][]> = {
+  compliance: ["hpe-checklist"],
+  "cbse-practical": ["record-file-sample"],
+  khelo: ["khelo-score-sheet"]
+};
+
+const SEO_TOOL_DOWNLOAD_IDS: Record<string, FreeDownload["id"][]> = {
+  "cbse-pe-record-file": ["record-file-sample"],
+  "cbse-class-12-pe-practical": ["record-file-sample"],
+  "khelo-india-fitness-test-calculator": ["khelo-score-sheet"]
+};
+
+function renderDownloadsHtml(downloads: FreeDownload[]): string {
+  if (!downloads.length) return "";
+  const cards = downloads
+    .map(
+      (d) => `
+        <article class="ssr-card">
+          <h3>${escapeHtml(d.title)}</h3>
+          <p>${escapeHtml(d.description)}</p>
+          <p class="ssr-muted">${escapeHtml(d.meta)}</p>
+          <a href="${escapeHtml(d.href)}" download class="ssr-btn-navy">Download Free PDF</a>
+        </article>`
+    )
+    .join("");
+  return `
+        <section class="ssr-section" aria-label="Free Downloads for PE Teachers">
+          <h2>Free Downloads for PE Teachers</h2>
+          <p class="ssr-muted">Free PDF downloads, no login needed. Print and use on the ground.</p>
+          <div class="ssr-grid-3">${cards}</div>
+        </section>`;
+}
+
 function renderFooterHtml(): string {
   const footerLinks = [
     ...SEO_TOOL_PAGES.map((p) => ({ href: p.path, label: p.navLabel })),
@@ -356,6 +391,8 @@ function renderHomeBodyHtml(): string {
           <p class="ssr-muted">Open core CBSE PE tools directly &mdash; built for fast mobile and field use.</p>
           <div class="ssr-grid-3">${cardsHtml}</div>
         </section>
+
+        ${renderDownloadsHtml(FREE_DOWNLOADS)}
 
         <section class="ssr-trust" aria-label="Trust and Founder Credentials">
           <h2>Built by L Samy, PE Teacher, 15+ years, Founder and Physical Education Lead</h2>
@@ -482,6 +519,8 @@ function renderGuideBodyHtml(meta: SsrRouteMetadata, guide: PageEditorialGuideDa
             <table class="ssr-table"><tbody>${sampleRowsHtml}</tbody></table>
           </article>
         </section>
+
+        ${renderDownloadsHtml(freeDownloadsByIds(GUIDE_DOWNLOAD_IDS[guide.key] || []))}
 
         <section class="ssr-box">
           <h2>Frequently Asked Questions</h2>
@@ -725,6 +764,8 @@ function renderSeoToolPageBodyHtml(page: SeoToolPageData): string {
           <p>${escapeHtml(page.toolSectionHint)}</p>
           <p class="ssr-muted">The interactive tool loads directly in your browser with no login required to preview.</p>
         </section>
+
+        ${renderDownloadsHtml(freeDownloadsByIds(SEO_TOOL_DOWNLOAD_IDS[page.slug] || []))}
 
         <section class="ssr-box">
           <h2>Frequently Asked Questions</h2>

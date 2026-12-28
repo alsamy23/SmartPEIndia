@@ -14,6 +14,7 @@ import {
   getRelatedSeoToolLinks
 } from './seoToolPagesData.ts';
 import { openOfficialWhatsApp } from '../SiteNavigation.tsx';
+import { FreeDownloads } from '../FreeDownloads.tsx';
 
 interface SeoToolLandingPageProps {
   slug: SeoToolPageSlug;
@@ -236,6 +237,8 @@ export const SeoToolLandingPage: React.FC<SeoToolLandingPageProps> = ({
         </div>
         {children}
       </section>
+
+      {slug === 'cbse-pe-record-file' && <FreeDownloads ids={['record-file-sample']} />}
 
       {/* 5 FAQs — ALL visible by default without login or button click */}
       <section className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-7 space-y-4 shadow-sm print:hidden">
