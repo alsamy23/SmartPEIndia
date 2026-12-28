@@ -3,6 +3,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { jsPDF } from 'jspdf';
 import { toJpeg } from 'html-to-image';
 import { trackEvent } from '../services/analytics.ts';
+import { getAcademicYearShort } from '../utils/academicYear.ts';
 import { 
   FileText, 
   Download, 
@@ -834,7 +835,7 @@ const FitnessReports: React.FC<FitnessReportsProps> = ({ initialStudentId }) => 
 
         data = {
           title: "School-wide Fitness Overview",
-          subtitle: `Total Students: ${students.length} | Academic Year: 2024-25`,
+          subtitle: `Total Students: ${students.length} | Academic Year: ${getAcademicYearShort()}`,
           totalResults: results.length,
           topPerformers: students.slice(0, 5),
           testDistribution: groupCount(results, 'testName'),
@@ -2432,7 +2433,7 @@ const FitnessReports: React.FC<FitnessReportsProps> = ({ initialStudentId }) => 
                               Roll No: {reportData.student?.rollNumber || 'PE-01'} • Grade {reportData.student?.grade}-{reportData.student?.section}
                             </div>
                             <div className="text-[8px] text-slate-400 font-semibold mt-0.5">
-                              Term: {reportData.terms[reportData.terms.length - 1] || 'Term 2'} (2025-26)
+                              Term: {reportData.terms[reportData.terms.length - 1] || 'Term 2'} ({getAcademicYearShort()})
                             </div>
                           </div>
                         </div>

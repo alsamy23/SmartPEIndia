@@ -1,5 +1,6 @@
 
 import React, { useState, useEffect, useRef } from 'react';
+import { getAcademicYearShort } from '../utils/academicYear.ts';
 import { 
   Users, 
   Plus, 
@@ -662,7 +663,7 @@ Kabir Dutt,1203,12,B,Male,18`;
 
         doc.setFontSize(8);
         doc.setTextColor(224, 231, 255);
-        doc.text(`${schoolName.toUpperCase()} | SESSION: 2025-26 | OFFICIAL FITNESS COMPLIANCE`, pageWidth / 2, currentY + 19, { align: 'center' });
+        doc.text(`${schoolName.toUpperCase()} | SESSION: ${getAcademicYearShort()} | OFFICIAL FITNESS COMPLIANCE`, pageWidth / 2, currentY + 19, { align: 'center' });
 
         currentY += 28;
 

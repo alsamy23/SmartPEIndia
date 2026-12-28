@@ -552,7 +552,7 @@ export const PAGE_EDITORIAL_GUIDES: Record<string, PageEditorialGuideData> = {
     path: '/principal-dashboard',
     h1: 'Principal Dashboard - PE Reports Inspection Ready',
     subtitle:
-      'Give School Principals and PE HODs a single inspection-ready command center tracking fitness test completion, CBSE 30-mark practical status, HPE Strands 1–4 coverage, and teacher logs.',
+      'Give School Principals and PE HODs a single clear PE summary page tracking fitness test completion, CBSE 30-mark practical status, HPE Strands 1–4 coverage, and teacher logs.',
     problemTitle: 'Why Principals & HODs Lack Clear Visibility Into School PE Departments',
     problemParagraphs: [
       'Most school principals have crisp dashboards for Maths, Science, and Board Exam attendance—yet when CBSE inspection teams, trust trustees, or parents ask how Physical Education is performing across Grades 1 to 12, principals still have to wait days for staffroom registers.',
@@ -564,7 +564,7 @@ export const PAGE_EDITORIAL_GUIDES: Record<string, PageEditorialGuideData> = {
     solutionParagraphs: [
       'The SmartPE India Principal Dashboard brings live data from every PE teacher in your school into one inspection-ready overview designed specifically for Principals and Heads of Department in Indian CBSE schools.',
       'In a single screen, Principals review total enrolled students assessed, Baseline vs Term 1 vs Term 2 fitness improvement trends, Class 11–12 30-mark practical completion percentages, inter-school tournament rosters, and HPE Strands 1–4 balance—without interfering with teacher lesson prep.',
-      'Signed-in schools inspect live encrypted Firestore metrics scoped strictly to their own school ID, while visiting Principals can explore an interactive sample audit report and export a Free Inspection Summary PDF immediately.',
+      'Signed-in schools see only their own school records. Visiting principals can view a clearly labelled sample dashboard (sample data — not your school) before booking a free 1-term pilot.',
       'Role-based access controls guarantee that your school’s student identities, roll numbers, and medical-fitness assessments stay strictly private inside your own campus workspace at all times.',
       'Built by L Samy (PE Teacher, 15+ years, Founder and Physical Education Lead), the inspection overview also highlights faculty lesson logging cadence, Yoga posture units, and sports equipment checklists in plain executive language so Principals can sign CBSE affiliation and management audit files with complete confidence.'
     ],

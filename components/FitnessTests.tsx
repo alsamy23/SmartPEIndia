@@ -1,6 +1,7 @@
 
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { jsPDF } from 'jspdf';
+import { getAcademicYearShort } from '../utils/academicYear.ts';
 import { 
   Heart, 
   Zap, 
@@ -509,7 +510,7 @@ const FitnessTests: React.FC<FitnessTestsProps> = ({
 
       doc.setFontSize(8);
       doc.setTextColor(224, 231, 255);
-      doc.text(`${schoolName.toUpperCase()} | SESSION: 2025-26 | PHASE: ${selectedTerm.toUpperCase()}`, pageWidth / 2, currentY + 19, { align: 'center' });
+      doc.text(`${schoolName.toUpperCase()} | SESSION: ${getAcademicYearShort()} | PHASE: ${selectedTerm.toUpperCase()}`, pageWidth / 2, currentY + 19, { align: 'center' });
 
       currentY += 28;
 

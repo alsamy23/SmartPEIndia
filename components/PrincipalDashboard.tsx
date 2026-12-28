@@ -51,6 +51,8 @@ import { PageEditorialGuide } from './seo/PageEditorialGuide.tsx';
 import { trackEvent } from '../services/analytics.ts';
 import { PAGE_EDITORIAL_GUIDES } from './seo/pageGuidesData.ts';
 import { DualActionButtons } from './SiteNavigation.tsx';
+import { getAcademicYearLabel, getAcademicYearShort } from '../utils/academicYear.ts';
+import { whatsappUrl } from '../utils/socialLinks.ts';
 
 interface EventItem {
   id: string;
@@ -109,7 +111,7 @@ const SAMPLE_CLASS_PRACTICALS: PracticalAssessment[] = [
     grade: '11',
     section: 'A',
     gender: 'Male',
-    academicYear: '2025-26',
+    academicYear: getAcademicYearShort(),
     examType: 'Term 1 Internal Practical',
     schoolId: 'sample_school',
     teacherId: 'sample_teacher_2',
@@ -130,7 +132,7 @@ const SAMPLE_CLASS_PRACTICALS: PracticalAssessment[] = [
     grade: '11',
     section: 'A',
     gender: 'Female',
-    academicYear: '2025-26',
+    academicYear: getAcademicYearShort(),
     examType: 'Term 1 Internal Practical',
     schoolId: 'sample_school',
     teacherId: 'sample_teacher_2',
@@ -205,7 +207,7 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
   });
   const [complianceStatusOverride, setComplianceStatusOverride] = useState<'Inspection Ready' | 'Highly Compliant' | 'Pending Review'>(() => {
     const saved = localStorage.getItem('smartpe_principal_compliance_status');
-    return (saved as any) || 'Inspection Ready';
+    return (saved as any) || 'Pending Review';
   });
 
   // Calendar Events state (synced with localStorage; starts clean empty until user adds events)
@@ -855,19 +857,14 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
     const p2 = bandAvg('Middle (6-8)') ?? dynamicParticipationRate ?? 0;
     const p3 = bandAvg('Secondary (9-12)') ?? dynamicParticipationRate ?? 0;
 
-    return [
-      { name: 'Week 1', 'Grade 1-5': Math.max(0, p1 - 4), 'Grade 6-8': Math.max(0, p2 - 3), 'Grade 9-12': Math.max(0, p3 - 4) },
-      { name: 'Week 4', 'Grade 1-5': Math.max(0, p1 - 2), 'Grade 6-8': Math.max(0, p2 - 1), 'Grade 9-12': Math.max(0, p3 - 3) },
-      { name: 'Week 8', 'Grade 1-5': p1, 'Grade 6-8': p2, 'Grade 9-12': Math.max(0, p3 - 1) },
-      { name: 'Week 12', 'Grade 1-5': p1, 'Grade 6-8': p2, 'Grade 9-12': p3 },
-      { name: 'Week 16', 'Grade 1-5': Math.min(100, p1 > 0 ? p1 + 1 : 0), 'Grade 6-8': Math.min(100, p2 > 0 ? p2 + 1 : 0), 'Grade 9-12': p3 },
-      { name: 'Week 20', 'Grade 1-5': Math.min(100, p1 > 0 ? p1 + 2 : 0), 'Grade 6-8': Math.min(100, p2 > 0 ? p2 + 2 : 0), 'Grade 9-12': Math.min(100, p3 > 0 ? p3 + 1 : 0) }
-    ];
+    // Honest snapshot only: one current point from recorded attendance.
+    // Weekly history is not stored, so no trend is invented.
+    return [{ name: 'Current', 'Grade 1-5': p1, 'Grade 6-8': p2, 'Grade 9-12': p3 }];
   }, [effectiveStudents, dynamicParticipationRate]);
 
   // CSV Export for Class-wise breakdown
   const handleExportClassProgressCsv = () => {
-    if (classWiseBreakdown.length === 0) return;
+    if (classWiseBreakdown.length === 0 || isSampleCohortActive) return; // sample data is never exported as school records
     const headers = [
       'Grade',
       'Section',
@@ -923,8 +920,8 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
       status: newEventStatus,
       inCharge: newEventInCharge,
       description: newEventDesc || 'Sports event organized in accordance with school calendar and board directives.',
-      evidenceFiles: ['event_manifesto.pdf', 'risk_assessment_checklist.xlsx'],
-      roster: ['Enrolled Class Participants', 'PE Supervising Faculty'],
+      evidenceFiles: [],
+      roster: [],
       fixtures: [
         { round: 'Opening Fixture', teamA: 'House Team Alpha', teamB: 'House Team Beta', score: 'Scheduled', winner: 'TBD' }
       ]
@@ -983,27 +980,39 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
 
   return (
     <div className="space-y-8 pb-16 print:bg-white print:p-0 print:space-y-4">
+      {isSampleCohortActive && (
+        <div className="hidden print:block border-4 border-amber-500 bg-amber-100 text-[#0D2B52] text-center font-black uppercase tracking-wider py-3 px-4 rounded-xl">
+          Sample data — not your school · Do not use as inspection evidence
+        </div>
+      )}
       {(!auth.currentUser || isSampleCohortActive || effectiveStudents.length === 0) && (
         <div className="bg-white border-2 border-[#0D2B52] rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 print:hidden">
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2">
               <p className="text-xs font-black uppercase tracking-wider text-[#0D2B52]">
-                {isSampleCohortActive ? 'Sample Class Preview Active' : 'Inspection Preview Mode · SmartPE India'}
+                {isSampleCohortActive ? 'Sample Dashboard — Sample Data, Not Your School' : effectiveStudents.length === 0 ? 'Welcome, Principal — Your PE Dashboard Starts Here' : 'Principal Dashboard · SmartPE India'}
               </p>
               {isSampleCohortActive && (
-                <span className="px-2 py-0.5 bg-amber-100 text-[#0D2B52] border border-amber-400 rounded text-[10px] font-black uppercase tracking-wider">
-                  SAMPLE DATA
+                <span className="px-2 py-0.5 bg-amber-100 text-[#0D2B52] border border-amber-400 rounded text-[12px] font-black uppercase tracking-wider">
+                  SAMPLE DATA — NOT YOUR SCHOOL
                 </span>
               )}
             </div>
             <p className="text-sm text-slate-700 font-medium">
               {isSampleCohortActive
-                ? 'Viewing Grade 7-A & Grade 11-A sample students, baseline/term fitness growth, and practicals (SAMPLE DATA). Clear anytime or sign in for live records.'
+                ? 'You are viewing a sample class (Grade 7-A & 11-A) to see how the dashboard works. This is sample data — not your school. Clear it anytime, or book a free pilot to see your own school here.'
                 : effectiveStudents.length === 0
-                  ? 'No plans yet. Make your first plan or load a sample class to inspect live fitness and CBSE readiness charts.'
-                  : 'Preview the Principal inspection format below or sign in with your school educator account to sync live student records.'}
+                  ? 'No school data yet — nothing is broken. Once your PE teachers add classes and fitness records, this page will show student participation, Khelo India fitness progress, Class 11–12 practical marks, and inspection-ready reports for your school.'
+                  : 'Your school PE summary is below. Sign in with your school account to see live records.'}
             </p>
           </div>
+          {!isSampleCohortActive && effectiveStudents.length === 0 && (
+            <ol className="text-sm text-slate-700 font-medium list-decimal pl-5 space-y-1 pt-1">
+              <li>Book a free 1-term pilot — we set up your school with you.</li>
+              <li>Your PE teachers add classes and record fitness tests.</li>
+              <li>You see progress and print inspection reports from here.</li>
+            </ol>
+          )}
           <div className="flex flex-wrap items-center gap-2.5 shrink-0">
             {isSampleCohortActive ? (
               <button
@@ -1019,16 +1028,21 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
                 onClick={() => setIsSampleClassLoaded(true)}
                 className="min-h-[42px] px-4 py-2 bg-[#D4A017] hover:bg-[#BE8E14] text-[#0D2B52] border border-[#0D2B52] font-extrabold text-xs uppercase tracking-wider rounded-xl cursor-pointer transition-colors"
               >
-                + Load Sample Class
+                View Sample Dashboard
               </button>
             ) : null}
+            {effectiveStudents.length === 0 && !isSampleCohortActive && (
+              <a href={whatsappUrl('Hello SmartPE India, I am a Principal. I want to book a Free 1-Term Pilot for our school.')} target="_blank" rel="noopener noreferrer" className="min-h-[42px] inline-flex items-center px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs uppercase tracking-wider rounded-xl shrink-0 transition-colors">
+                Book Free 1-Term Pilot
+              </a>
+            )}
             {!auth.currentUser && onOpenAuth && (
               <button
                 type="button"
                 onClick={onOpenAuth}
                 className="min-h-[42px] px-4 py-2 bg-[#0D2B52] hover:bg-[#164077] text-white font-extrabold text-xs uppercase tracking-wider rounded-xl shrink-0 cursor-pointer transition-colors"
               >
-                Sign In to Sync Live School Data
+                Sign In — School Account
               </button>
             )}
           </div>
@@ -1054,16 +1068,16 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
 
             <div className="space-y-1.5">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="px-2.5 py-0.5 bg-[#D4A017] text-[#0D2B52] font-black text-[10px] uppercase rounded-full tracking-wider">
+                <span className="px-2.5 py-0.5 bg-[#D4A017] text-[#0D2B52] font-black text-[12px] uppercase rounded-full tracking-wider">
                   {displaySchoolName}
                 </span>
-                <span className="px-2.5 py-0.5 bg-white/10 text-white font-black text-[10px] uppercase rounded-full tracking-wider">
-                  Academic Year 2025–2026
+                <span className="px-2.5 py-0.5 bg-white/10 text-white font-black text-[12px] uppercase rounded-full tracking-wider">
+                  Academic Year {getAcademicYearLabel()}
                 </span>
-                <span className={`px-2.5 py-0.5 font-black text-[10px] uppercase rounded-full border ${accessMeta.darkBadgeClassName}`}>
+                <span className={`px-2.5 py-0.5 font-black text-[12px] uppercase rounded-full border ${accessMeta.darkBadgeClassName}`}>
                   {accessMeta.label}
                 </span>
-                <span className="inline-flex items-center gap-1.5 text-[10px] text-emerald-300 font-bold bg-emerald-950/60 border border-emerald-800/80 px-2.5 py-0.5 rounded-full">
+                <span className="inline-flex items-center gap-1.5 text-[12px] text-emerald-300 font-bold bg-emerald-950/60 border border-emerald-800/80 px-2.5 py-0.5 rounded-full">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
                   {auth.currentUser ? `Live Synced (${lastSyncTime})` : 'Inspection Format Ready'}
                 </span>
@@ -1173,7 +1187,7 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
                 <button
                   key={band}
                   onClick={() => setSelectedGradeBand(band)}
-                  className={`px-3 py-1 rounded-lg text-[11px] font-black uppercase transition-all ${
+                  className={`min-h-[40px] px-3 py-2 rounded-lg text-[13px] font-black uppercase transition-all ${
                     selectedGradeBand === band
                       ? 'bg-indigo-600 text-white'
                       : 'text-slate-400 hover:text-slate-200'
@@ -1190,7 +1204,7 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
                 <button
                   key={term}
                   onClick={() => setSelectedTerm(term)}
-                  className={`px-3 py-1 rounded-lg text-[11px] font-black uppercase transition-all ${
+                  className={`min-h-[40px] px-3 py-2 rounded-lg text-[13px] font-black uppercase transition-all ${
                     selectedTerm === term
                       ? 'bg-amber-400 text-slate-950 font-black'
                       : 'text-slate-400 hover:text-slate-200'
@@ -1202,6 +1216,9 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
             </div>
           </div>
 
+          {effectiveStudents.length === 0 && !isSampleCohortActive ? (
+            <span className="text-xs font-bold text-slate-300">No school data yet — counters will appear after your teachers add classes.</span>
+          ) : (
           <div className="flex items-center gap-4 text-xs font-bold text-slate-300 tabular-nums">
             <span className="flex items-center gap-1">
               <Users size={14} className="text-indigo-400" />
@@ -1218,6 +1235,7 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
               <strong>{filteredEvaluations.length}</strong> 100M Graded
             </span>
           </div>
+          )}
         </div>
       </header>
 
@@ -1225,9 +1243,9 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
       <div className="print:hidden space-y-3">
         <div className="flex justify-between items-center px-1">
           <h3 className="text-xs font-black uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
-            <Sparkles size={14} className="text-amber-500" /> Institutional Workflow Hub & Module Shortcuts
+            <Sparkles size={14} className="text-amber-500" /> Quick Links for Principal & HOD
           </h3>
-          <span className="text-[11px] font-bold text-slate-400">Click any card to cross-inspect live records</span>
+          <span className="text-[13px] font-bold text-slate-400">Tap a card to open that section</span>
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
@@ -1249,12 +1267,12 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
               <ArrowUpRight size={14} className="text-slate-400 group-hover:text-indigo-600 transition-colors" />
             </div>
             <div>
-              <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest">Master Roster</p>
+              <p className="text-[12px] font-black text-slate-400 uppercase tracking-widest">Master Roster</p>
               <h4 className="text-xs font-black text-slate-900 uppercase">Student Directory</h4>
-              <p className="text-[10px] text-indigo-600 font-bold mt-0.5 tabular-nums">
+              <p className="text-[12px] text-indigo-600 font-bold mt-0.5 tabular-nums">
                 {effectiveStudents.length > 0
                   ? `${effectiveStudents.length} Enrolled${isSampleCohortActive ? ' (SAMPLE DATA)' : ''}`
-                  : 'No plans yet. Make your first plan'}
+                  : 'No students added yet'}
               </p>
             </div>
           </a>
@@ -1277,12 +1295,12 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
               <ArrowUpRight size={14} className="text-slate-400 group-hover:text-emerald-600 transition-colors" />
             </div>
             <div>
-              <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest">Khelo India Battery</p>
+              <p className="text-[12px] font-black text-slate-400 uppercase tracking-widest">Khelo India Battery</p>
               <h4 className="text-xs font-black text-slate-900 uppercase">Fitness Tests</h4>
-              <p className="text-[10px] text-emerald-600 font-bold mt-0.5 tabular-nums">
+              <p className="text-[12px] text-emerald-600 font-bold mt-0.5 tabular-nums">
                 {effectiveResults.length > 0
                   ? `${effectiveResults.length} Tests Logged${isSampleCohortActive ? ' (SAMPLE DATA)' : ''}`
-                  : 'No plans yet. Make your first plan'}
+                  : 'No fitness tests recorded yet'}
               </p>
             </div>
           </a>
@@ -1305,12 +1323,12 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
               <ArrowUpRight size={14} className="text-slate-400 group-hover:text-amber-600 transition-colors" />
             </div>
             <div>
-              <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest">CBSE Class 11-12</p>
+              <p className="text-[12px] font-black text-slate-400 uppercase tracking-widest">CBSE Class 11-12</p>
               <h4 className="text-xs font-black text-slate-900 uppercase">30M Practical Exam</h4>
-              <p className="text-[10px] text-amber-600 font-bold mt-0.5 tabular-nums">
+              <p className="text-[12px] text-amber-600 font-bold mt-0.5 tabular-nums">
                 {effectivePracticals.length > 0
                   ? `${effectivePracticals.length} Evaluated (${practicalAvgScore}/30 avg)${isSampleCohortActive ? ' · SAMPLE DATA' : ''}`
-                  : 'No plans yet. Make your first plan'}
+                  : 'No practical marks recorded yet'}
               </p>
             </div>
           </a>
@@ -1333,12 +1351,12 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
               <ArrowUpRight size={14} className="text-slate-400 group-hover:text-blue-600 transition-colors" />
             </div>
             <div>
-              <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest">Timetable Grid</p>
+              <p className="text-[12px] font-black text-slate-400 uppercase tracking-widest">Timetable Grid</p>
               <h4 className="text-xs font-black text-slate-900 uppercase">PE Workload</h4>
-              <p className="text-[10px] text-blue-600 font-bold mt-0.5 tabular-nums">
+              <p className="text-[12px] text-blue-600 font-bold mt-0.5 tabular-nums">
                 {plannedClassesOverride > 0
                   ? `${deliveredClassesOverride}/${plannedClassesOverride} Periods`
-                  : '0/0 Periods (No periods logged)'}
+                  : 'No periods logged yet'}
               </p>
             </div>
           </a>
@@ -1361,10 +1379,10 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
               <ArrowUpRight size={14} className="text-slate-400 group-hover:text-rose-600 transition-colors" />
             </div>
             <div>
-              <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest">Fixtures & Meets</p>
+              <p className="text-[12px] font-black text-slate-400 uppercase tracking-widest">Fixtures & Meets</p>
               <h4 className="text-xs font-black text-slate-900 uppercase">Tournaments</h4>
-              <p className="text-[10px] text-rose-600 font-bold mt-0.5 tabular-nums">
-                {upcomingEvents.length} Events Active
+              <p className="text-[12px] text-rose-600 font-bold mt-0.5 tabular-nums">
+                {upcomingEvents.length > 0 ? `${upcomingEvents.length} Events Active` : 'No events added yet'}
               </p>
             </div>
           </a>
@@ -1387,12 +1405,12 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
               <ArrowUpRight size={14} className="text-slate-400 group-hover:text-purple-600 transition-colors" />
             </div>
             <div>
-              <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest">Faculty & Inventory</p>
+              <p className="text-[12px] font-black text-slate-400 uppercase tracking-widest">Faculty & Inventory</p>
               <h4 className="text-xs font-black text-slate-900 uppercase">PE Office</h4>
-              <p className="text-[10px] text-purple-600 font-bold mt-0.5 tabular-nums">
+              <p className="text-[12px] text-purple-600 font-bold mt-0.5 tabular-nums">
                 {effectiveSchoolMembers.length > 0
                   ? `${effectiveSchoolMembers.length} Staff Members${isSampleCohortActive ? ' (SAMPLE DATA)' : ''}`
-                  : '0 Staff Members (Sign in to sync)'}
+                  : 'No staff added yet'}
               </p>
             </div>
           </a>
@@ -1427,35 +1445,35 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
               className="overflow-hidden space-y-3 text-xs text-slate-700 font-medium"
             >
               <p className="leading-relaxed">
-                Welcome to the <strong className="font-black">Oversight Suite for {displaySchoolName}</strong>. Under standard boards (CBSE / CISCE) and <strong className="font-bold text-indigo-700">NEP 2020</strong> guidelines, schools must present real, continuous evidence of student health assessments, syllabus compliance, and practical examination marks.
+                Welcome to the <strong className="font-black">Dashboard for {displaySchoolName}</strong>. Under standard boards (CBSE / CISCE) and <strong className="font-bold text-indigo-700">NEP 2020</strong> guidelines, schools must present real, continuous evidence of student health assessments, syllabus compliance, and practical examination marks.
               </p>
               
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2">
                 <div className="p-3 bg-indigo-50/50 border-2 border-slate-900 rounded-xl space-y-1">
-                  <span className="font-black text-indigo-800 uppercase text-[10px] tracking-wider block">Where does data originate?</span>
-                  <ul className="list-disc pl-4 space-y-1 text-[11px] text-slate-600">
-                    <li><strong className="text-slate-900">Student Rosters:</strong> Live from your Firestore <span className="font-bold text-slate-800">students</span> database ({students.length} currently enrolled).</li>
-                    <li><strong className="text-slate-900">Khelo India Fitness:</strong> Aggregated in real time from SAI test records ({results.length} recorded).</li>
+                  <span className="font-black text-indigo-800 uppercase text-[12px] tracking-wider block">Where does data originate?</span>
+                  <ul className="list-disc pl-4 space-y-1 text-[13px] text-slate-600">
+                    <li><strong className="text-slate-900">Student Rosters:</strong> Students your teachers add to SmartPE India ({students.length} currently added).</li>
+                    <li><strong className="text-slate-900">Khelo India Fitness:</strong> Fitness test results your teachers record ({results.length} recorded).</li>
                     <li><strong className="text-slate-900">CBSE 30M Practical:</strong> Evaluated marks from Class 11 & 12 practical assessments ({practicalAssessments.length} records).</li>
                   </ul>
                 </div>
 
                 <div className="p-3 bg-emerald-50/50 border-2 border-slate-900 rounded-xl space-y-1">
-                  <span className="font-black text-emerald-800 uppercase text-[10px] tracking-wider block">How to update this data?</span>
-                  <p className="text-[11px] text-slate-600 leading-relaxed">
+                  <span className="font-black text-emerald-800 uppercase text-[12px] tracking-wider block">How to update this data?</span>
+                  <p className="text-[13px] text-slate-600 leading-relaxed">
                     This dashboard can operate in <strong className="text-slate-900">two modes</strong>:
                   </p>
-                  <ul className="list-disc pl-4 space-y-1 text-[11px] text-slate-600">
+                  <ul className="list-disc pl-4 space-y-1 text-[13px] text-slate-600">
                     <li><span className="font-bold">Live Synchronized:</span> Automatically recalculates every score as teachers log entries in other modules.</li>
                     <li><span className="font-bold text-emerald-800">HoD Control Panel:</span> Switch to the HoD Desk to schedule events, adjust delivered period counts, and configure targets!</li>
                   </ul>
                 </div>
 
                 <div className="p-3 bg-rose-50/50 border-2 border-slate-900 rounded-xl space-y-1">
-                  <span className="font-black text-rose-800 uppercase text-[10px] tracking-wider block">How to show Inspectors?</span>
-                  <ul className="list-disc pl-4 space-y-1 text-[11px] text-slate-600">
+                  <span className="font-black text-rose-800 uppercase text-[12px] tracking-wider block">How to show Inspectors?</span>
+                  <ul className="list-disc pl-4 space-y-1 text-[13px] text-slate-600">
                     <li>Click the green <strong className="text-slate-900">Print Inspection Report</strong> button to generate a printable school inspection portfolio.</li>
-                    <li><strong className="text-rose-800">Interactive Evidences:</strong> Click on any scheduled event in the calendar list to open certified brackets, rosters, and safety clearance documents.</li>
+                    <li><strong className="text-rose-800">Interactive Evidences:</strong> Click any event you added to see its details. Only documents your school uploads should be shown as evidence.</li>
                   </ul>
                 </div>
               </div>
@@ -1480,7 +1498,7 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
                   PE Head of Department (HoD) Control Desk & Targets
                 </h2>
               </div>
-              <span className="px-2.5 py-1 bg-amber-200 text-amber-800 border-2 border-slate-900 text-[10px] font-black uppercase rounded-lg">
+              <span className="px-2.5 py-1 bg-amber-200 text-amber-800 border-2 border-slate-900 text-[12px] font-black uppercase rounded-lg">
                 Edit & Override Mode Active
               </span>
             </div>
@@ -1495,12 +1513,12 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
                 
                 <div className="space-y-3">
                   <div>
-                    <label className="text-[10px] font-black text-slate-500 uppercase block mb-1">
+                    <label className="text-[12px] font-black text-slate-500 uppercase block mb-1">
                       Delivered vs Planned Physical Education Periods (Annual)
                     </label>
                     <div className="flex gap-2 items-center">
                       <div className="w-1/2">
-                        <span className="text-[9px] font-bold text-slate-400 uppercase block">Delivered</span>
+                        <span className="text-[12px] font-bold text-slate-400 uppercase block">Delivered</span>
                         <input 
                           type="number" 
                           value={deliveredClassesOverride}
@@ -1514,7 +1532,7 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
                       </div>
                       <span className="text-xs font-black pt-4">/</span>
                       <div className="w-1/2">
-                        <span className="text-[9px] font-bold text-slate-400 uppercase block">Planned</span>
+                        <span className="text-[12px] font-bold text-slate-400 uppercase block">Planned</span>
                         <input 
                           type="number" 
                           value={plannedClassesOverride}
@@ -1530,23 +1548,23 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
                   </div>
 
                   <div>
-                    <label className="text-[10px] font-black text-slate-500 uppercase block mb-1">
-                      Board Inspection Status Declaration
+                    <label className="text-[12px] font-black text-slate-500 uppercase block mb-1">
+                      Inspection Status (school-declared, not verified by SmartPE India)
                     </label>
                     <select
                       value={complianceStatusOverride}
                       onChange={(e) => handleSaveHoDMetrics(deliveredClassesOverride, plannedClassesOverride, e.target.value as any)}
                       className="w-full p-2 bg-slate-50 border border-slate-300 rounded-lg text-xs font-black uppercase text-slate-800 focus:outline-none"
                     >
-                      <option value="Inspection Ready">Inspection Ready (Fully Compliant)</option>
-                      <option value="Highly Compliant">Highly Compliant (95%+ Target)</option>
-                      <option value="Pending Review">Pending Review (Mid-Term Audit)</option>
+                      <option value="Inspection Ready">Inspection Ready (school-declared)</option>
+                      <option value="Highly Compliant">Mostly Ready (school-declared)</option>
+                      <option value="Pending Review">Not Enough Data Yet / Pending Review</option>
                     </select>
                   </div>
 
                   <div className="p-3 bg-indigo-50 border border-indigo-200 rounded-xl text-xs space-y-1">
                     <p className="font-bold text-indigo-950">Live Database Counters:</p>
-                    <p className="text-[11px] text-indigo-700">
+                    <p className="text-[13px] text-indigo-700">
                       • Total Students in Roster: <span className="font-black">{students.length}</span><br />
                       • Total Khelo India Assessments: <span className="font-black">{results.length}</span><br />
                       • Total Practical Marks Logged: <span className="font-black">{practicalAssessments.length}</span>
@@ -1564,7 +1582,7 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
                 <form onSubmit={handleAddEvent} className="space-y-2">
                   <div className="grid grid-cols-2 gap-2">
                     <div>
-                      <label className="text-[9px] font-black text-slate-400 uppercase block mb-0.5">Event Name</label>
+                      <label className="text-[12px] font-black text-slate-400 uppercase block mb-0.5">Event Name</label>
                       <input 
                         type="text" 
                         value={newEventName}
@@ -1575,7 +1593,7 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
                       />
                     </div>
                     <div>
-                      <label className="text-[9px] font-black text-slate-400 uppercase block mb-0.5">In-Charge</label>
+                      <label className="text-[12px] font-black text-slate-400 uppercase block mb-0.5">In-Charge</label>
                       <input 
                         type="text" 
                         value={newEventInCharge}
@@ -1589,7 +1607,7 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
 
                   <div className="grid grid-cols-2 gap-2">
                     <div>
-                      <label className="text-[9px] font-black text-slate-400 uppercase block mb-0.5">Scheduled Date</label>
+                      <label className="text-[12px] font-black text-slate-400 uppercase block mb-0.5">Scheduled Date</label>
                       <input 
                         type="date" 
                         value={newEventDate}
@@ -1598,7 +1616,7 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
                       />
                     </div>
                     <div>
-                      <label className="text-[9px] font-black text-slate-400 uppercase block mb-0.5">Category</label>
+                      <label className="text-[12px] font-black text-slate-400 uppercase block mb-0.5">Category</label>
                       <select
                         value={newEventType}
                         onChange={(e) => setNewEventType(e.target.value)}
@@ -1613,13 +1631,13 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
                   </div>
 
                   <div>
-                    <label className="text-[9px] font-black text-slate-400 uppercase block mb-0.5">Description & Objective</label>
+                    <label className="text-[12px] font-black text-slate-400 uppercase block mb-0.5">Description & Objective</label>
                     <textarea
                       value={newEventDesc}
                       onChange={(e) => setNewEventDesc(e.target.value)}
                       placeholder="Enter brief details for board audit report..."
                       rows={2}
-                      className="w-full p-1.5 bg-slate-50 border border-slate-300 rounded text-[11px] font-medium text-slate-800"
+                      className="w-full p-1.5 bg-slate-50 border border-slate-300 rounded text-[13px] font-medium text-slate-800"
                     />
                   </div>
 
@@ -1646,22 +1664,22 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
             </span>
             <div className="flex flex-wrap justify-end gap-1">
               {isUsingDefaultHodCounts && (
-                <span className="px-2 py-0.5 bg-amber-100 text-[#0D2B52] border border-amber-400 text-[9px] font-black uppercase rounded-md">
+                <span className="px-2 py-0.5 bg-amber-100 text-[#0D2B52] border border-amber-400 text-[12px] font-black uppercase rounded-md">
                   SAMPLE DATA
                 </span>
               )}
-              <span className="px-2 py-0.5 bg-emerald-100 text-emerald-800 border border-emerald-300 text-[9px] font-black uppercase rounded-md">NEP Compliant</span>
+              {plannedClassesOverride > 0 ? (<span className="px-2 py-0.5 bg-emerald-100 text-emerald-800 border border-emerald-300 text-[12px] font-black uppercase rounded-md">Periods Logged</span>) : (<span className="px-2 py-0.5 bg-slate-100 text-slate-600 border border-slate-300 text-[12px] font-black uppercase rounded-md">Not Enough Data Yet</span>)}
             </div>
           </div>
           <div>
-            <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Lesson Compliance</p>
+            <p className="text-[12px] font-black text-slate-400 uppercase tracking-widest mb-1">Lesson Compliance</p>
             {plannedClassesOverride === 0 ? (
               <div className="space-y-2 mt-1">
-                <p className="text-sm font-black text-slate-900">No plans yet. Make your first plan</p>
+                <p className="text-sm font-black text-slate-900">No PE periods logged yet. Add planned and delivered periods to see this.</p>
                 <button
                   type="button"
                   onClick={() => onNavigate?.('cbse-pe-lesson-planner')}
-                  className="px-3 py-1.5 bg-[#0D2B52] text-white rounded-lg text-[10px] font-black uppercase tracking-wider"
+                  className="px-3 py-1.5 bg-[#0D2B52] text-white rounded-lg text-[12px] font-black uppercase tracking-wider"
                 >
                   Make your first plan
                 </button>
@@ -1685,24 +1703,24 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
             </span>
             <div className="flex flex-wrap justify-end gap-1">
               {isSampleCohortActive && (
-                <span className="px-2 py-0.5 bg-amber-100 text-[#0D2B52] border border-amber-400 text-[9px] font-black uppercase rounded-md">
+                <span className="px-2 py-0.5 bg-amber-100 text-[#0D2B52] border border-amber-400 text-[12px] font-black uppercase rounded-md">
                   SAMPLE DATA
                 </span>
               )}
-              <span className="px-2 py-0.5 bg-indigo-100 text-indigo-800 border border-indigo-300 text-[9px] font-black uppercase rounded-md">Active Roster</span>
+              {totalEnrolledStudents > 0 ? (<span className="px-2 py-0.5 bg-indigo-100 text-indigo-800 border border-indigo-300 text-[12px] font-black uppercase rounded-md">Students Added</span>) : (<span className="px-2 py-0.5 bg-slate-100 text-slate-600 border border-slate-300 text-[12px] font-black uppercase rounded-md">Not Enough Data Yet</span>)}
             </div>
           </div>
           <div>
-            <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Student Participation</p>
+            <p className="text-[12px] font-black text-slate-400 uppercase tracking-widest mb-1">Student Participation</p>
             {totalEnrolledStudents === 0 ? (
               <div className="space-y-2 mt-1">
-                <p className="text-sm font-black text-slate-900">No plans yet. Make your first plan</p>
+                <p className="text-sm font-black text-slate-900">No students added yet. Participation will appear after classes are added.</p>
                 <button
                   type="button"
                   onClick={() => setIsSampleClassLoaded(true)}
-                  className="px-3 py-1.5 bg-[#0D2B52] hover:bg-[#164077] text-white rounded-lg text-[10px] font-black uppercase tracking-wider cursor-pointer"
+                  className="px-3 py-1.5 bg-[#0D2B52] hover:bg-[#164077] text-white rounded-lg text-[12px] font-black uppercase tracking-wider cursor-pointer"
                 >
-                  + Load Sample Class
+                  View Sample Dashboard
                 </button>
               </div>
             ) : (
@@ -1728,24 +1746,24 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
             </span>
             <div className="flex flex-wrap justify-end gap-1">
               {isSampleCohortActive && (
-                <span className="px-2 py-0.5 bg-amber-100 text-[#0D2B52] border border-amber-400 text-[9px] font-black uppercase rounded-md">
+                <span className="px-2 py-0.5 bg-amber-100 text-[#0D2B52] border border-amber-400 text-[12px] font-black uppercase rounded-md">
                   SAMPLE DATA
                 </span>
               )}
-              <span className="px-2 py-0.5 bg-amber-100 text-amber-800 border border-amber-300 text-[9px] font-black uppercase rounded-md">{selectedTerm}</span>
+              <span className="px-2 py-0.5 bg-amber-100 text-amber-800 border border-amber-300 text-[12px] font-black uppercase rounded-md">{selectedTerm}</span>
             </div>
           </div>
           <div>
-            <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Fitness Tested</p>
+            <p className="text-[12px] font-black text-slate-400 uppercase tracking-widest mb-1">Fitness Tested</p>
             {assessmentCompletePercent === 0 && filteredResults.length === 0 ? (
               <div className="space-y-2 mt-1">
-                <p className="text-sm font-black text-slate-900">No plans yet. Make your first plan</p>
+                <p className="text-sm font-black text-slate-900">No fitness tests recorded yet. Results will appear after testing.</p>
                 <button
                   type="button"
                   onClick={() => setIsSampleClassLoaded(true)}
-                  className="px-3 py-1.5 bg-[#0D2B52] hover:bg-[#164077] text-white rounded-lg text-[10px] font-black uppercase tracking-wider cursor-pointer"
+                  className="px-3 py-1.5 bg-[#0D2B52] hover:bg-[#164077] text-white rounded-lg text-[12px] font-black uppercase tracking-wider cursor-pointer"
                 >
-                  + Load Sample Class
+                  View Sample Dashboard
                 </button>
               </div>
             ) : (
@@ -1767,24 +1785,24 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
             </span>
             <div className="flex flex-wrap justify-end gap-1">
               {isSampleCohortActive && (
-                <span className="px-2 py-0.5 bg-amber-100 text-[#0D2B52] border border-amber-400 text-[9px] font-black uppercase rounded-md">
+                <span className="px-2 py-0.5 bg-amber-100 text-[#0D2B52] border border-amber-400 text-[12px] font-black uppercase rounded-md">
                   SAMPLE DATA
                 </span>
               )}
-              <span className="px-2 py-0.5 bg-rose-100 text-rose-800 border border-rose-300 text-[9px] font-black uppercase rounded-md">100M &amp; 30M Grades</span>
+              <span className="px-2 py-0.5 bg-rose-100 text-rose-800 border border-rose-300 text-[12px] font-black uppercase rounded-md">100M &amp; 30M Grades</span>
             </div>
           </div>
           <div>
-            <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Term Grades &amp; 30M Practical</p>
+            <p className="text-[12px] font-black text-slate-400 uppercase tracking-widest mb-1">Term Grades &amp; 30M Practical</p>
             {filteredEvaluations.length === 0 && filteredPracticals.length === 0 ? (
               <div className="space-y-2 mt-1">
-                <p className="text-sm font-black text-slate-900">No plans yet. Make your first plan</p>
+                <p className="text-sm font-black text-slate-900">No practical marks recorded yet. Marks will appear after evaluation.</p>
                 <button
                   type="button"
                   onClick={() => setIsSampleClassLoaded(true)}
-                  className="px-3 py-1.5 bg-[#0D2B52] hover:bg-[#164077] text-white rounded-lg text-[10px] font-black uppercase tracking-wider cursor-pointer"
+                  className="px-3 py-1.5 bg-[#0D2B52] hover:bg-[#164077] text-white rounded-lg text-[12px] font-black uppercase tracking-wider cursor-pointer"
                 >
-                  + Load Sample Class
+                  View Sample Dashboard
                 </button>
               </div>
             ) : (
@@ -1826,14 +1844,14 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
                 }
                 setExpandedClassKeys(next);
               }}
-              className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 rounded-lg text-[11px] font-black uppercase tracking-wide"
+              className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 rounded-lg text-[13px] font-black uppercase tracking-wide"
             >
               {classWiseBreakdown.length > 0 && classWiseBreakdown.every(c => expandedClassKeys[c.grade]) ? 'Collapse All Sections' : 'Expand All Sections'}
             </button>
             <button
               onClick={handleExportClassProgressCsv}
-              disabled={classWiseBreakdown.length === 0}
-              className="px-3 py-1.5 bg-[#0D2B52] hover:bg-slate-800 disabled:opacity-50 text-white rounded-lg text-[11px] font-black uppercase tracking-wide flex items-center gap-1.5"
+              disabled={classWiseBreakdown.length === 0 || isSampleCohortActive}
+              className="px-3 py-1.5 bg-[#0D2B52] hover:bg-slate-800 disabled:opacity-50 text-white rounded-lg text-[13px] font-black uppercase tracking-wide flex items-center gap-1.5"
             >
               <Download size={13} />
               Export CSV
@@ -1864,10 +1882,10 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5">
                     <Clock size={13} className={isActiveTarget ? 'text-[#0D2B52]' : 'text-slate-400'} />
-                    <span className="text-[11px] font-black uppercase text-slate-800">{termKey} Deadline</span>
+                    <span className="text-[13px] font-black uppercase text-slate-800">{termKey} Deadline</span>
                   </div>
                   <span
-                    className={`text-[11px] font-bold tabular-nums ${
+                    className={`text-[13px] font-bold tabular-nums ${
                       daysLeft !== null && daysLeft < 0
                         ? 'text-rose-600'
                         : daysLeft !== null && daysLeft <= 7
@@ -1895,7 +1913,7 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
         {classWiseBreakdown.length === 0 ? (
           <div className="p-8 sm:p-10 text-center border border-dashed border-slate-300 rounded-2xl space-y-4">
             <p className="text-sm font-black text-[#0D2B52]">
-              No plans yet. Make your first plan
+              No classes added yet. Class-wise progress will appear after teachers add students and test results.
             </p>
             <div className="flex flex-wrap items-center justify-center gap-3">
               <button
@@ -1910,7 +1928,7 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
                 onClick={() => setIsSampleClassLoaded(true)}
                 className="min-h-[42px] px-4 py-2 bg-[#0D2B52] hover:bg-[#164077] text-white rounded-xl text-xs font-black uppercase tracking-wider cursor-pointer"
               >
-                + Load Sample Class
+                View Sample Dashboard
               </button>
             </div>
           </div>
@@ -1918,7 +1936,7 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
           <div className="overflow-x-auto border border-slate-200 rounded-2xl">
             <table className="w-full text-left border-collapse text-xs tabular-nums">
               <thead>
-                <tr className="bg-slate-900 text-white text-[10px] font-black uppercase tracking-wider">
+                <tr className="bg-slate-900 text-white text-[12px] font-black uppercase tracking-wider">
                   <th className="py-3 px-4">Class / Section</th>
                   <th className="py-3 px-3 text-right">Enrolled</th>
                   <th className="py-3 px-3">Baseline</th>
@@ -1940,7 +1958,7 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
                     const pct = enrolled > 0 ? Math.round((done / enrolled) * 100) : 0;
                     return (
                       <div className="min-w-[84px]">
-                        <div className="flex items-center justify-between text-[11px] font-bold text-slate-800 mb-1">
+                        <div className="flex items-center justify-between text-[13px] font-bold text-slate-800 mb-1">
                           <span>{done}/{enrolled}</span>
                           <span className="text-slate-500">{pct}%</span>
                         </div>
@@ -1970,7 +1988,7 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
                               <ChevronRight size={15} className="text-slate-500 shrink-0" />
                             )}
                             <span>Class {cls.grade}</span>
-                            <span className="text-[10px] font-semibold text-slate-500">
+                            <span className="text-[12px] font-semibold text-slate-500">
                               ({cls.sections.length} {cls.sections.length === 1 ? 'sec' : 'secs'})
                             </span>
                           </div>
@@ -1981,7 +1999,7 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
                         <td className="py-3 px-3">{renderTermCell(cls.term2Done, cls.enrolled)}</td>
                         <td className="py-3 px-3 text-right">
                           {cls.activeRemaining === 0 ? (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 text-[10px] font-black uppercase">
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 text-[12px] font-black uppercase">
                               <Check size={11} /> Done (100%)
                             </span>
                           ) : (
@@ -2012,7 +2030,7 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
                               )}
                             </div>
                           ) : (
-                            <span className="text-slate-400 text-[11px]">Optional &bull; 0</span>
+                            <span className="text-slate-400 text-[13px]">Optional &bull; 0</span>
                           )}
                         </td>
                         <td className="py-3 px-3 text-right print:hidden">
@@ -2021,7 +2039,7 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
                               e.stopPropagation();
                               onNavigate?.('fitness');
                             }}
-                            className="px-2.5 py-1 bg-slate-100 hover:bg-[#0D2B52] hover:text-white text-slate-700 rounded-lg text-[10px] font-black uppercase transition-colors"
+                            className="px-2.5 py-1 bg-slate-100 hover:bg-[#0D2B52] hover:text-white text-slate-700 rounded-lg text-[12px] font-black uppercase transition-colors"
                           >
                             Test
                           </button>
@@ -2063,7 +2081,7 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
                             )}
                           </td>
                           <td className="py-2.5 px-3 text-right print:hidden">
-                            <span className="text-[10px] text-slate-500 font-semibold">{sec.entriesCount} logs</span>
+                            <span className="text-[12px] text-slate-500 font-semibold">{sec.entriesCount} logs</span>
                           </td>
                         </tr>
                       ))}
@@ -2102,7 +2120,7 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
         <div className="overflow-x-auto border border-slate-200 rounded-2xl">
           <table className="w-full text-left border-collapse text-xs tabular-nums">
             <thead>
-              <tr className="bg-slate-100 text-slate-700 text-[10px] font-black uppercase tracking-wider border-b border-slate-200">
+              <tr className="bg-slate-100 text-slate-700 text-[12px] font-black uppercase tracking-wider border-b border-slate-200">
                 <th className="py-3 px-4">Teacher</th>
                 <th className="py-3 px-3">Classes Covered</th>
                 <th className="py-3 px-3 text-right">Students Assessed</th>
@@ -2119,14 +2137,14 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
                   <td colSpan={8} className="py-8 text-center">
                     <div className="space-y-3">
                       <p className="text-sm font-black text-[#0D2B52]">
-                        No plans yet. Make your first plan
+                        No teacher records yet.
                       </p>
                       <button
                         type="button"
                         onClick={() => setIsSampleClassLoaded(true)}
                         className="px-4 py-2 bg-[#0D2B52] hover:bg-[#164077] text-white rounded-xl text-xs font-black uppercase tracking-wider cursor-pointer"
                       >
-                        + Load Sample Class
+                        View Sample Dashboard
                       </button>
                     </div>
                   </td>
@@ -2138,7 +2156,7 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
                     <tr key={t.uid} className="hover:bg-slate-50">
                       <td className="py-3 px-4">
                         <div className="font-black text-slate-900">{t.displayName}</div>
-                        <div className="text-[10px] text-slate-500">
+                        <div className="text-[12px] text-slate-500">
                           {t.role}{t.email ? ` • ${t.email}` : ''}
                         </div>
                       </td>
@@ -2146,12 +2164,12 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
                         {t.classesCovered.length > 0 ? (
                           <div className="flex flex-wrap gap-1 max-w-[240px]">
                             {t.classesCovered.slice(0, 6).map(cls => (
-                              <span key={cls} className="px-1.5 py-0.5 bg-indigo-50 text-indigo-800 border border-indigo-200 rounded text-[10px] font-bold">
+                              <span key={cls} className="px-1.5 py-0.5 bg-indigo-50 text-indigo-800 border border-indigo-200 rounded text-[12px] font-bold">
                                 {cls}
                               </span>
                             ))}
                             {t.classesCovered.length > 6 && (
-                              <span className="text-[10px] font-bold text-slate-500">+{t.classesCovered.length - 6} more</span>
+                              <span className="text-[12px] font-bold text-slate-500">+{t.classesCovered.length - 6} more</span>
                             )}
                           </div>
                         ) : (
@@ -2167,11 +2185,11 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
                       <td className="py-3 px-3 text-slate-600">{t.lastActiveDate || '—'}</td>
                       <td className="py-3 px-3">
                         {hasWork ? (
-                          <span className="px-2 py-0.5 bg-emerald-100 text-emerald-800 rounded-md text-[10px] font-black uppercase">
+                          <span className="px-2 py-0.5 bg-emerald-100 text-emerald-800 rounded-md text-[12px] font-black uppercase">
                             Active
                           </span>
                         ) : (
-                          <span className="px-2 py-0.5 bg-slate-100 text-slate-600 rounded-md text-[10px] font-bold uppercase">
+                          <span className="px-2 py-0.5 bg-slate-100 text-slate-600 rounded-md text-[12px] font-bold uppercase">
                             Pending Start
                           </span>
                         )}
@@ -2193,7 +2211,7 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
                   <AlertTriangle size={14} className="text-rose-600" />
                   Unstarted Classes ({teacherProgressData.unstartedSections.length})
                 </h4>
-                <span className="text-[10px] font-bold text-rose-700">0 tests in {selectedTerm}</span>
+                <span className="text-[12px] font-bold text-rose-700">0 tests in {selectedTerm}</span>
               </div>
               {teacherProgressData.unstartedSections.length === 0 ? (
                 <p className="text-xs text-emerald-700 font-semibold">All enrolled sections have started testing.</p>
@@ -2202,7 +2220,7 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
                   {teacherProgressData.unstartedSections.map(sec => (
                     <span
                       key={sec.key}
-                      className="px-2 py-1 bg-white border border-rose-200 rounded-lg text-[11px] font-bold text-rose-900 tabular-nums"
+                      className="px-2 py-1 bg-white border border-rose-200 rounded-lg text-[13px] font-bold text-rose-900 tabular-nums"
                     >
                       Class {sec.grade}-{sec.section} ({sec.enrolled} stds)
                     </span>
@@ -2217,7 +2235,7 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
                   <Clock size={14} className="text-amber-600" />
                   Partial / Remaining Classes ({teacherProgressData.inProgressSections.length})
                 </h4>
-                <span className="text-[10px] font-bold text-amber-800">Students still left</span>
+                <span className="text-[12px] font-bold text-amber-800">Students still left</span>
               </div>
               {teacherProgressData.inProgressSections.length === 0 ? (
                 <p className="text-xs text-slate-600">No partially completed sections right now.</p>
@@ -2226,7 +2244,7 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
                   {teacherProgressData.inProgressSections.map(sec => (
                     <span
                       key={sec.key}
-                      className="px-2 py-1 bg-white border border-amber-200 rounded-lg text-[11px] font-bold text-amber-950 tabular-nums"
+                      className="px-2 py-1 bg-white border border-amber-200 rounded-lg text-[13px] font-bold text-amber-950 tabular-nums"
                     >
                       Class {sec.grade}-{sec.section}: {sec.activeTested}/{sec.enrolled} ({sec.activeRemaining} left)
                     </span>
@@ -2245,9 +2263,9 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
           <div className="flex items-center justify-between mb-6 border-b-2 border-slate-100 pb-4 gap-3">
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <h3 className="text-xl font-black text-slate-900 uppercase">Fitness Improvement Evidence</h3>
+                <h3 className="text-xl font-black text-slate-900 uppercase">Fitness Improvement</h3>
                 {isSampleCohortActive && (
-                  <span className="px-2 py-0.5 bg-amber-100 text-[#0D2B52] border border-amber-400 text-[10px] font-black uppercase rounded">
+                  <span className="px-2 py-0.5 bg-amber-100 text-[#0D2B52] border border-amber-400 text-[12px] font-black uppercase rounded">
                     SAMPLE DATA
                   </span>
                 )}
@@ -2261,7 +2279,7 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
 
           {!hasFitnessChartData ? (
             <div className="p-8 text-center border border-dashed border-slate-300 rounded-2xl space-y-4 my-4">
-              <p className="text-sm font-black text-[#0D2B52]">No plans yet. Make your first plan</p>
+              <p className="text-sm font-black text-[#0D2B52]">No fitness results yet. Improvement charts will appear after baseline and term tests are recorded.</p>
               <div className="flex flex-wrap items-center justify-center gap-3">
                 <button
                   type="button"
@@ -2275,7 +2293,7 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
                   onClick={() => setIsSampleClassLoaded(true)}
                   className="min-h-[42px] px-4 py-2 bg-[#0D2B52] hover:bg-[#164077] text-white rounded-xl text-xs font-black uppercase tracking-wider cursor-pointer"
                 >
-                  + Load Sample Class
+                  View Sample Dashboard
                 </button>
               </div>
             </div>
@@ -2304,9 +2322,9 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
                 </ResponsiveContainer>
               </div>
 
-              {/* Printable & Inspection Evidence Table */}
-              <div className="mt-4 space-y-4">
-                <table className="w-full text-left border-collapse text-xs">
+              {/* Printable Fitness Table */}
+              <div className="mt-4 space-y-4 overflow-x-auto">
+                <table className="w-full min-w-[520px] text-left border-collapse text-xs">
                   <thead>
                     <tr className="border-b-2 border-slate-900 bg-slate-50">
                       <th className="py-2.5 px-2 font-black">Fitness Parameter</th>
@@ -2333,9 +2351,11 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
           <div className="mt-6 p-4 bg-emerald-50 rounded-2xl border-2 border-emerald-200 text-xs text-emerald-800 flex items-start space-x-3">
             <AlertCircle className="flex-shrink-0 mt-0.5 text-emerald-600" size={16} />
             <div>
-              <p className="font-black uppercase tracking-wider">Evidence of Impact Summary & Board Verification</p>
+              <p className="font-black uppercase tracking-wider">Fitness Summary (from recorded results only)</p>
               <p className="font-medium mt-1">
-                Data reflects active progress across physical fitness vectors. {displaySchoolName} is aligned with CBSE's Health and Physical Education (HPE) daily activity directives under NEP 2020.
+                {hasFitnessChartData
+                  ? `Based on ${effectiveResults.length} recorded fitness results${isSampleCohortActive ? ' (sample data — not your school)' : ''}. Please review with your PE department before sharing with inspectors.`
+                  : 'Not enough data yet. This summary will be based only on fitness results your teachers actually record.'}
               </p>
             </div>
           </div>
@@ -2346,27 +2366,27 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
           <div className="flex items-center justify-between mb-6 border-b-2 border-slate-100 pb-4 gap-3">
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <h3 className="text-xl font-black text-slate-900 uppercase">Weekly Participation Trends</h3>
+                <h3 className="text-xl font-black text-slate-900 uppercase">Current Participation by Grade</h3>
                 {isSampleCohortActive && (
-                  <span className="px-2 py-0.5 bg-amber-100 text-[#0D2B52] border border-amber-400 text-[10px] font-black uppercase rounded">
+                  <span className="px-2 py-0.5 bg-amber-100 text-[#0D2B52] border border-amber-400 text-[12px] font-black uppercase rounded">
                     SAMPLE DATA
                   </span>
                 )}
               </div>
-              <p className="text-xs text-slate-500 font-bold uppercase">Average attendance and dress-out % over 20 weeks</p>
+              <p className="text-xs text-slate-500 font-bold uppercase">Average recorded attendance % (current snapshot)</p>
             </div>
             <Users className="text-indigo-600 shrink-0" size={24} />
           </div>
 
           {!hasParticipationChartData ? (
             <div className="p-8 text-center border border-dashed border-slate-300 rounded-2xl space-y-4 my-4">
-              <p className="text-sm font-black text-[#0D2B52]">No plans yet. Make your first plan</p>
+              <p className="text-sm font-black text-[#0D2B52]">No participation data yet. Attendance trends will appear after classes are added.</p>
               <button
                 type="button"
                 onClick={() => setIsSampleClassLoaded(true)}
                 className="min-h-[42px] px-4 py-2 bg-[#0D2B52] hover:bg-[#164077] text-white rounded-xl text-xs font-black uppercase tracking-wider cursor-pointer"
               >
-                + Load Sample Class
+                View Sample Dashboard
               </button>
             </div>
           ) : (
@@ -2397,8 +2417,8 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
 
           <div className="mt-4 p-3 bg-indigo-50/60 rounded-xl border border-indigo-200 text-xs text-indigo-900">
             <p className="font-bold">Active PE Timetable Alignment:</p>
-            <p className="text-[11px] text-slate-600 mt-0.5">
-              Consistent participation observed with highest attendance during Middle School intramural fixtures.
+            <p className="text-[13px] text-slate-600 mt-0.5">
+              Participation is calculated from attendance your teachers record. No attendance recorded means no trend is shown.
             </p>
           </div>
         </div>
@@ -2415,7 +2435,7 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
                 School Calendar & Sports Events
               </h3>
               {isUsingStarterEvents && (
-                <span className="px-2 py-0.5 bg-amber-100 text-[#0D2B52] border border-amber-400 text-[10px] font-black uppercase rounded">
+                <span className="px-2 py-0.5 bg-amber-100 text-[#0D2B52] border border-amber-400 text-[12px] font-black uppercase rounded">
                   SAMPLE DATA
                 </span>
               )}
@@ -2440,10 +2460,10 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
                   <p className="text-xs text-slate-500 mt-1 flex items-center">
                     <span className="font-bold mr-2 text-indigo-600">{evt.date}</span> &bull; {evt.type}
                   </p>
-                  <p className="text-[10px] text-slate-400 font-medium mt-0.5">In-charge: {evt.inCharge}</p>
+                  <p className="text-[12px] text-slate-400 font-medium mt-0.5">In-charge: {evt.inCharge}</p>
                 </div>
                 <div className="flex items-center gap-2 w-full md:w-auto justify-between md:justify-end">
-                  <span className="px-3 py-1 bg-amber-100 text-amber-800 border-2 border-slate-900 font-black text-[9px] uppercase rounded-xl tracking-wider">
+                  <span className="px-3 py-1 bg-amber-100 text-amber-800 border-2 border-slate-900 font-black text-[12px] uppercase rounded-xl tracking-wider">
                     {evt.status}
                   </span>
                   
@@ -2473,48 +2493,53 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
         <div className="bg-white border-4 border-slate-900 rounded-[2rem] p-6 md:p-8 shadow-[8px_8px_0px_0px_rgba(15,23,42,1)]">
           <h3 className="text-xl font-black text-slate-900 uppercase mb-6 border-b-2 border-slate-100 pb-4 flex items-center">
             <ShieldCheck className="mr-3 text-emerald-600" />
-            CBSE / NEP 2020 Institutional Compliance Audit
+            School PE Records — What Is Recorded So Far
           </h3>
 
           <div className="space-y-4">
             {[
-              { 
-                rule: 'Daily HPE Period (Grades 1-12)', 
-                detail: `Direct physical activity timetable active (${deliveredClassesOverride} periods logged).`, 
-                status: 'COMPLIANT' 
+              {
+                rule: 'PE Periods Delivered',
+                detail: plannedClassesOverride > 0
+                  ? `${deliveredClassesOverride} of ${plannedClassesOverride} planned PE periods logged as delivered.`
+                  : 'No planned/delivered periods logged yet.',
+                status: plannedClassesOverride > 0 ? 'PERIODS LOGGED' : 'NOT ENOUGH DATA YET'
               },
-              { 
-                rule: 'Khelo India Battery Assessments', 
-                detail: `Fitness scores captured for ${uniqueStudentsTested} of ${totalEnrolledStudents} students.`, 
-                status: uniqueStudentsTested > 0 ? 'COMPLIANT' : 'IN PROGRESS' 
+              {
+                rule: 'Khelo India Battery Assessments',
+                detail: totalEnrolledStudents > 0
+                  ? `Fitness scores recorded for ${uniqueStudentsTested} of ${totalEnrolledStudents} students.`
+                  : 'No students added yet.',
+                status: uniqueStudentsTested > 0 ? 'TESTS RECORDED' : 'NOT ENOUGH DATA YET'
               },
-              { 
-                rule: 'CBSE Class 11-12 Practical Exam (30M)', 
-                detail: `30-Mark assessments recorded for ${filteredPracticals.length} senior candidates.`, 
-                status: filteredPracticals.length > 0 ? 'COMPLIANT' : 'READY FOR TESTING' 
+              {
+                rule: 'CBSE Class 11-12 Practical Exam (30M)',
+                detail: filteredPracticals.length > 0
+                  ? `30-mark assessments recorded for ${filteredPracticals.length} senior candidates.`
+                  : 'No practical marks recorded yet.',
+                status: filteredPracticals.length > 0 ? 'MARKS RECORDED' : 'NOT ENOUGH DATA YET'
               },
-              { 
-                rule: 'Inclusive PE Accommodations', 
-                detail: 'Adaptive lesson modifications compiled for students of mixed abilities.', 
-                status: 'COMPLIANT' 
+              {
+                rule: 'Students Added',
+                detail: totalEnrolledStudents > 0
+                  ? `${totalEnrolledStudents} students on the school roster${isSampleCohortActive ? ' (sample data)' : ''}.`
+                  : 'No students added yet.',
+                status: totalEnrolledStudents > 0 ? 'ROSTER STARTED' : 'NOT ENOUGH DATA YET'
               },
-              { 
-                rule: 'Theory Syllabus & Textbooks (Class 11-12)', 
-                detail: 'Full alignment with NCERT, textbooks & sample papers available.', 
-                status: 'INSPECTION READY' 
-              },
-              { 
-                rule: 'Sports Infrastructure & Safety Log', 
-                detail: 'Safety guidelines, track audits, and equipment maintenance verified.', 
-                status: 'UP-TO-DATE' 
+              {
+                rule: 'Sports Events Recorded',
+                detail: upcomingEvents.length > 0
+                  ? `${upcomingEvents.length} event(s) added by your school.`
+                  : 'No events added yet.',
+                status: upcomingEvents.length > 0 ? 'EVENTS LOGGED' : 'NOT ENOUGH DATA YET'
               },
             ].map((item, idx) => (
               <div key={idx} className="flex justify-between items-center p-3 border-b border-slate-100 last:border-b-0">
                 <div>
                   <h4 className="font-bold text-slate-800 text-xs">{item.rule}</h4>
-                  <p className="text-[10px] text-slate-500 font-medium">{item.detail}</p>
+                  <p className="text-[12px] text-slate-500 font-medium">{item.detail}</p>
                 </div>
-                <span className="px-2.5 py-1 bg-emerald-100 border-2 border-emerald-800 text-emerald-800 font-black text-[9px] uppercase rounded-lg">
+                <span className={`px-2.5 py-1 border-2 font-black text-[12px] uppercase rounded-lg shrink-0 ${item.status === 'NOT ENOUGH DATA YET' ? 'bg-slate-100 border-slate-400 text-slate-600' : 'bg-emerald-100 border-emerald-800 text-emerald-800'}`}>
                   {item.status}
                 </span>
               </div>
@@ -2537,10 +2562,10 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
               <div className="flex justify-between items-start border-b-2 border-slate-200 pb-4">
                 <div>
                   <div className="flex items-center gap-2 mb-1">
-                    <span className="px-2 py-0.5 bg-indigo-100 text-indigo-800 border border-indigo-300 rounded text-[9px] font-black uppercase">
+                    <span className="px-2 py-0.5 bg-indigo-100 text-indigo-800 border border-indigo-300 rounded text-[12px] font-black uppercase">
                       {selectedEventDetails.type}
                     </span>
-                    <span className="px-2 py-0.5 bg-amber-100 text-amber-800 border border-amber-300 rounded text-[9px] font-black uppercase">
+                    <span className="px-2 py-0.5 bg-amber-100 text-amber-800 border border-amber-300 rounded text-[12px] font-black uppercase">
                       {selectedEventDetails.status}
                     </span>
                   </div>
@@ -2567,8 +2592,8 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
               <div className="flex border-b-2 border-slate-900 bg-slate-50 p-1.5 rounded-xl gap-1">
                 {[
                   { id: 'details', label: '🏆 Match & Brackets' },
-                  { id: 'photos', label: '📸 Action Gallery' },
-                  { id: 'evidence', label: '📄 CBSE Evidence Files' }
+                  { id: 'photos', label: '📸 School Photos' },
+                  { id: 'evidence', label: '📄 School Documents' }
                 ].map((tab) => (
                   <button
                     key={tab.id}
@@ -2606,18 +2631,18 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                           {selectedEventDetails.fixtures.map((fix, idx) => (
                             <div key={idx} className="p-3 bg-slate-50 border-2 border-slate-900 rounded-xl space-y-1 shadow-sm">
-                              <span className="text-[9px] font-black uppercase text-indigo-600 block">{fix.round}</span>
+                              <span className="text-[12px] font-black uppercase text-indigo-600 block">{fix.round}</span>
                               <div className="flex justify-between items-center text-xs font-bold">
                                 <span className={`${fix.winner === fix.teamA ? 'text-emerald-700 font-black' : 'text-slate-800'}`}>
                                   {fix.teamA}
                                 </span>
-                                <span className="text-[10px] text-slate-400 font-black">vs</span>
+                                <span className="text-[12px] text-slate-400 font-black">vs</span>
                                 <span className={`${fix.winner === fix.teamB ? 'text-emerald-700 font-black' : 'text-slate-800'}`}>
                                   {fix.teamB}
                                 </span>
                               </div>
                               <div className="pt-1.5 flex justify-between items-center border-t border-dashed border-slate-200">
-                                <span className="text-[10px] font-black text-slate-400 uppercase">Score / Status:</span>
+                                <span className="text-[12px] font-black text-slate-400 uppercase">Score / Status:</span>
                                 <span className="text-xs font-black bg-white px-2 py-0.5 rounded border border-slate-300 text-slate-700">
                                   {fix.score}
                                 </span>
@@ -2648,33 +2673,13 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
                 {activeEvidenceTab === 'photos' && (
                   <div className="space-y-4">
                     <h4 className="text-xs font-black text-slate-900 uppercase tracking-wider flex items-center gap-1.5 border-b pb-1.5">
-                      📸 Live Sports Action Gallery & School Media
+                      School Activity Photos
                     </h4>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                      <div className="border-2 border-slate-900 rounded-2xl overflow-hidden shadow-md group relative">
-                        <img 
-                          src="https://images.unsplash.com/photo-1476480862126-209bfaa8edc8?auto=format&fit=crop&q=80&w=600" 
-                          alt="Running race heats" 
-                          className="w-full h-40 object-cover group-hover:scale-105 transition-transform duration-300"
-                          referrerPolicy="no-referrer"
-                        />
-                        <div className="p-3 bg-slate-900 text-white">
-                          <p className="text-xs font-black uppercase">Track Relays</p>
-                          <p className="text-[10px] text-slate-400">{displaySchoolName} Athletes</p>
-                        </div>
-                      </div>
-                      <div className="border-2 border-slate-900 rounded-2xl overflow-hidden shadow-md group relative">
-                        <img 
-                          src="https://images.unsplash.com/photo-1517649763962-0c623066013b?auto=format&fit=crop&q=80&w=600" 
-                          alt="Sports Meet" 
-                          className="w-full h-40 object-cover group-hover:scale-105 transition-transform duration-300"
-                          referrerPolicy="no-referrer"
-                        />
-                        <div className="p-3 bg-slate-900 text-white">
-                          <p className="text-xs font-black uppercase">Athletics In-Action</p>
-                          <p className="text-[10px] text-slate-400">Board Inspection Evidence Snapshot</p>
-                        </div>
-                      </div>
+                    <div className="border-2 border-dashed border-slate-300 rounded-2xl p-8 text-center space-y-2">
+                      <p className="text-sm font-black text-[#0D2B52]">Your school's activity photos will appear here</p>
+                      <p className="text-sm text-slate-600 font-medium">
+                        No photos have been uploaded for this event yet. We do not show stock photos as your school's evidence.
+                      </p>
                     </div>
                   </div>
                 )}
@@ -2684,8 +2689,13 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
                     {!selectedEvidencePreview ? (
                       <div className="space-y-3">
                         <h4 className="text-xs font-black text-slate-900 uppercase tracking-wider flex items-center gap-1.5 border-b pb-1.5">
-                          <FileText size={14} className="text-indigo-600" /> Board Inspection Evidence Documents
+                          <FileText size={14} className="text-indigo-600" /> Documents Added by Your School
                         </h4>
+                        {selectedEventDetails.evidenceFiles.length === 0 && (
+                          <p className="text-sm font-semibold text-slate-600 border border-dashed border-slate-300 rounded-2xl p-6 text-center">
+                            No documents added for this event yet. Only documents your school uploads should be shown as evidence.
+                          </p>
+                        )}
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                           {selectedEventDetails.evidenceFiles.map((f, idx) => (
                             <div 
@@ -2698,7 +2708,7 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
                               </div>
                               <div className="truncate flex-1">
                                 <span className="block text-xs font-black text-indigo-950 truncate uppercase">{f.replace('.pdf', '').replace('.xlsx', '').replace('.zip', '').replace(/_/g, ' ')}</span>
-                                <span className="text-[10px] font-bold text-indigo-500 block uppercase">Click to open &rarr;</span>
+                                <span className="text-[12px] font-bold text-indigo-500 block uppercase">Click to open &rarr;</span>
                               </div>
                             </div>
                           ))}
@@ -2711,27 +2721,27 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
                         className="p-5 bg-white border-2 border-slate-900 rounded-[2rem] space-y-4 relative shadow-inner"
                       >
                         <div className="flex items-center justify-between border-b pb-3">
-                          <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Document PREVIEW: {selectedEvidencePreview}</span>
+                          <span className="text-[12px] font-black text-slate-400 uppercase tracking-widest">Document PREVIEW: {selectedEvidencePreview}</span>
                           <button 
                             onClick={() => setSelectedEvidencePreview(null)}
-                            className="px-3 py-1 bg-slate-100 hover:bg-slate-200 text-[10px] font-black uppercase text-slate-700 border border-slate-300 rounded-lg transition-colors"
+                            className="px-3 py-1 bg-slate-100 hover:bg-slate-200 text-[12px] font-black uppercase text-slate-700 border border-slate-300 rounded-lg transition-colors"
                           >
                             &larr; Back to list
                           </button>
                         </div>
 
-                        <div className="font-mono text-[11px] text-slate-800 space-y-4 border p-4 bg-amber-50/30 rounded-xl">
+                        <div className="font-mono text-[13px] text-slate-800 space-y-4 border p-4 bg-amber-50/30 rounded-xl">
                           <div className="text-center border-b pb-2">
                             <h5 className="font-black text-sm text-slate-900 uppercase">{displaySchoolName}</h5>
-                            <p className="text-[9px] uppercase tracking-wider text-slate-500">{selectedEventDetails.name}</p>
-                            <p className="text-[9px] font-bold text-indigo-600 mt-1">AFFILIATION: {displayAffiliation}</p>
+                            <p className="text-[12px] uppercase tracking-wider text-slate-500">{selectedEventDetails.name}</p>
+                            <p className="text-[12px] font-bold text-indigo-600 mt-1">AFFILIATION: {displayAffiliation}</p>
                           </div>
                           <p className="text-xs text-slate-600 leading-relaxed">
-                            School document prepared and signed by Department of Physical Education in alignment with National Board Guidelines.
+                            Document name recorded by your school. Please open the original file from your school records to verify its contents.
                           </p>
-                          <div className="pt-2 text-[9px] text-slate-400 border-t flex justify-between">
-                            <span>VERIFIED EVIDENCE COMPLIANT</span>
-                            <span>SIGNED: {displayPrincipalName}</span>
+                          <div className="pt-2 text-[12px] text-slate-400 border-t flex justify-between">
+                            <span>NOT VERIFIED BY SMARTPE INDIA</span>
+                            <span>CHECK ORIGINAL BEFORE SHARING</span>
                           </div>
                         </div>
                       </motion.div>
@@ -2763,15 +2773,15 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
         <div className="grid grid-cols-3 gap-6 text-center text-xs">
           <div className="border-t-2 border-slate-900 pt-3">
             <p className="font-black text-slate-900 uppercase">Head of Physical Education</p>
-            <p className="text-[10px] text-slate-500 font-semibold">{displayPrincipalName}</p>
+            <p className="text-[12px] text-slate-500 font-semibold">{displayPrincipalName}</p>
           </div>
           <div className="border-t-2 border-slate-900 pt-3">
             <p className="font-black text-slate-900 uppercase">Principal Signature & Stamp</p>
-            <p className="text-[10px] text-slate-500 font-semibold">{displaySchoolName}</p>
+            <p className="text-[12px] text-slate-500 font-semibold">{displaySchoolName}</p>
           </div>
           <div className="border-t-2 border-slate-900 pt-3">
             <p className="font-black text-slate-900 uppercase">CBSE / Board External Inspector</p>
-            <p className="text-[10px] text-slate-500 font-semibold">Inspection Date: {new Date().toLocaleDateString()}</p>
+            <p className="text-[12px] text-slate-500 font-semibold">Inspection Date: {new Date().toLocaleDateString()}</p>
           </div>
         </div>
       </div>
