@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { ChevronDown, MessageCircle, Sparkles } from 'lucide-react';
+import { ChevronDown, Instagram, MessageCircle, Sparkles, Youtube } from 'lucide-react';
 import { trackEvent } from '../services/analytics.ts';
+import { SOCIAL_LINKS } from '../utils/socialLinks.ts';
 
 export interface TopMenuLink {
   id: string;
@@ -290,6 +291,56 @@ export const DualActionButtons: React.FC<DualActionButtonsProps> = ({
   );
 };
 
+interface SocialLinksProps {
+  /** 'dark' for navy backgrounds (footer, Contact hero); 'light' for white backgrounds (About hero). */
+  variant?: 'dark' | 'light';
+  className?: string;
+  showHeading?: boolean;
+}
+
+export const SocialLinks: React.FC<SocialLinksProps> = ({
+  variant = 'dark',
+  className = '',
+  showHeading = true
+}) => {
+  const isDark = variant === 'dark';
+  return (
+    <nav
+      aria-label="SmartPE India on social media"
+      className={`flex flex-wrap items-center gap-x-3 gap-y-2 ${className}`}
+    >
+      {showHeading && (
+        <span className={`font-bold text-xs sm:text-sm ${isDark ? 'text-[#D4A017]' : 'text-[#0D2B52]'}`}>
+          Follow SmartPE India:
+        </span>
+      )}
+      {SOCIAL_LINKS.map((link) => (
+        <a
+          key={link.id}
+          href={link.href}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={link.ariaLabel}
+          className={
+            isDark
+              ? 'min-h-[40px] px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs sm:text-sm font-bold border border-white/25 hover:border-[#D4A017] inline-flex items-center gap-2 transition-colors'
+              : 'min-h-[40px] px-4 py-2 rounded-xl bg-[#0D2B52] hover:bg-[#123a6b] text-white text-xs sm:text-sm font-bold border border-[#D4A017] inline-flex items-center gap-2 transition-colors'
+          }
+        >
+          {link.id === 'instagram' ? (
+            <Instagram size={16} className="shrink-0 text-[#D4A017]" aria-hidden="true" />
+          ) : (
+            <Youtube size={16} className="shrink-0 text-[#D4A017]" aria-hidden="true" />
+          )}
+          <span>
+            {link.label} · {link.handle}
+          </span>
+        </a>
+      ))}
+    </nav>
+  );
+};
+
 interface SiteFooterProps {
   onNavigate: (tabId: any) => void;
 }
@@ -363,6 +414,8 @@ export const SiteFooter: React.FC<SiteFooterProps> = ({ onNavigate }) => {
             </React.Fragment>
           ))}
         </div>
+
+        <SocialLinks variant="dark" className="text-xs sm:text-sm" />
 
         <div className="pt-3 border-t border-white/15 space-y-2 text-xs text-slate-300">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">

@@ -1,7 +1,7 @@
 import React from 'react';
 import { motion } from 'motion/react';
 import { Award, GraduationCap, Globe, Shield, Sparkles, Send, Mail, CheckCircle2, ChevronRight, MessageSquare } from 'lucide-react';
-import { DualActionButtons } from './SiteNavigation.tsx';
+import { DualActionButtons, SocialLinks } from './SiteNavigation.tsx';
 
 interface AboutProps {
   onNavigate?: (tab: any) => void;
@@ -63,6 +63,8 @@ const About: React.FC<AboutProps> = ({ onNavigate }) => {
               </a>
             ))}
           </div>
+
+          <SocialLinks variant="light" className="pt-2" />
         </div>
       </section>
 

@@ -1,4 +1,5 @@
 import { PAGE_EDITORIAL_GUIDES, PageEditorialGuideData } from "../components/seo/pageGuidesData.js";
+import { SOCIAL_LINKS } from "../utils/socialLinks.js";
 import {
   SEO_TOOL_PAGES,
   SEO_TOOL_PAGES_BY_SLUG,
@@ -296,6 +297,11 @@ function renderFooterHtml(): string {
     .map((l) => `<a href="${escapeHtml(l.href)}">${escapeHtml(l.label)}</a>`)
     .join(' <span aria-hidden="true">|</span> ');
 
+  const socialLinks = SOCIAL_LINKS.map(
+    (l) =>
+      `<a href="${escapeHtml(l.href)}" target="_blank" rel="noopener noreferrer" aria-label="${escapeHtml(l.ariaLabel)}">${escapeHtml(l.label)} &middot; ${escapeHtml(l.handle)}</a>`
+  ).join(' <span aria-hidden="true">|</span> ');
+
   return `
     <footer class="ssr-footer">
       <div class="ssr-wrap ssr-footer-inner">
@@ -305,6 +311,7 @@ function renderFooterHtml(): string {
         </div>
         <div class="ssr-footer-links"><strong>Quick Links:</strong> ${quickLinks}</div>
         <div class="ssr-footer-links"><strong>About &amp; Legal:</strong> ${legalLinks}</div>
+        <nav aria-label="SmartPE India on social media" class="ssr-footer-links"><strong>Follow SmartPE India:</strong> ${socialLinks}</nav>
         <div class="ssr-footer-meta">
           <p><strong>SmartPE India is a Physical Education platform for schools. Not a payment, recharge or wallet app.</strong></p>
           <p>Founder: L Samy, PE Teacher, 15+ years, Founder and Physical Education Lead</p>

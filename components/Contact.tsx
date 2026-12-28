@@ -8,7 +8,7 @@ import { submitTeacherFeedback } from '../services/superAdminService.ts';
 import { toast } from '../services/toast.ts';
 import { PageEditorialGuide } from './seo/PageEditorialGuide.tsx';
 import { PAGE_EDITORIAL_GUIDES } from './seo/pageGuidesData.ts';
-import { DualActionButtons } from './SiteNavigation.tsx';
+import { DualActionButtons, SocialLinks } from './SiteNavigation.tsx';
 import { trackEvent } from '../services/analytics.ts';
 
 interface ContactProps {
@@ -136,6 +136,8 @@ const Contact: React.FC<ContactProps> = ({ onNavigate }) => {
               Typical response within 12–24 working hours (privacy requests within 72 hours)
             </span>
           </div>
+
+          <SocialLinks variant="dark" className="pt-2" />
         </div>
       </header>
 
