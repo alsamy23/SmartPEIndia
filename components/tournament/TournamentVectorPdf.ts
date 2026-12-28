@@ -719,7 +719,7 @@ const renderLosersAndGrandFinalPage = (
   areaW: number,
   areaH: number
 ) => {
-  const cols = tree.losersRounds.length + (tree.grandFinalMatch ? 1 : 0);
+  const cols = tree.losersRounds.length + (tree.grandFinalMatch ? 1 : 0) + (tree.grandFinalResetMatch ? 1 : 0);
   if (cols === 0) return;
 
   const colGap = 5.5;
@@ -759,11 +759,24 @@ const renderLosersAndGrandFinalPage = (
     const gfY = gridTop + gridH / 2 - gfH / 2;
     drawVectorMatchCard(doc, gfX, gfY, cardW, gfH, tree.grandFinalMatch, { highlightGold: true });
 
+  }
+
+  if (tree.grandFinalResetMatch) {
+    const rx = areaX + (tree.losersRounds.length + (tree.grandFinalMatch ? 1 : 0)) * (cardW + colGap);
+    doc.setFillColor(...GOLD);
+    doc.roundedRect(rx, areaY, cardW, 4.8, 0.8, 0.8, 'F');
+    doc.setTextColor(...NAVY);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(6.4);
+    doc.text('GF RESET (IF NEEDED)', rx + cardW / 2, areaY + 3.4, { align: 'center' });
+    const rH = 18;
+    const rY = gridTop + gridH / 2 - rH / 2;
+    drawVectorMatchCard(doc, rx, rY, cardW, rH, tree.grandFinalResetMatch, { highlightGold: true });
     doc.setTextColor(...SLATE_MED);
     doc.setFont('helvetica', 'italic');
     doc.setFontSize(5.5);
-    doc.text('Bracket Reset match applies if', gfX + cardW / 2, gfY + gfH + 4.5, { align: 'center' });
-    doc.text('Losers Bracket finalist wins GF.', gfX + cardW / 2, gfY + gfH + 7.5, { align: 'center' });
+    doc.text('Only if Losers Bracket', rx + cardW / 2, rY + rH + 4.5, { align: 'center' });
+    doc.text('champion wins Grand Final.', rx + cardW / 2, rY + rH + 7.5, { align: 'center' });
   }
 };
 
@@ -945,7 +958,7 @@ const renderRoundRobinPoolsSection = (
             doc.rect(cx, y, cellW, mRowH, 'FD');
           } else {
             doc.line(cx, y, cx, y + mRowH);
-            const score = pool.crossTable[rowTeam]?.[colTeam] || '';
+            const score = pool.crossTable[String(rIdx + 1)]?.[String(cIdx + 1)] || '';
             if (score) {
               doc.setTextColor(...NAVY);
               doc.setFont('helvetica', 'bold');

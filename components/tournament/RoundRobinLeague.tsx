@@ -34,7 +34,9 @@ import {
   exportTournamentToCsv,
   formatDisplayDate,
   getCourtLabel,
-  inferCourtPrefix
+  inferCourtPrefix,
+  sortStandingsWithHeadToHead,
+  validateTournamentTeams
 } from './tournamentDrawEngine.ts';
 import { buildTournamentVectorPdf } from './TournamentVectorPdf.ts';
 
@@ -44,6 +46,8 @@ export interface RoundRobinMatch {
   roundName: string;
   team1: string;
   team2: string;
+  team1Id?: string;
+  team2Id?: string;
   time: string;
   date: string;
   court?: string;
@@ -54,6 +58,9 @@ export interface RoundRobinMatch {
 }
 
 export interface TeamStanding {
+  teamId?: string;
+  slot?: number;
+  pos: number;
   team: string;
   played: number;
   won: number;
@@ -538,12 +545,19 @@ Generated via SmartPE India Official Tournament Studio.`;
 
   // Generate Round Robin Fixtures using standard Cyclic Method algorithm
   const generateRoundRobin = async (shouldAutoPublishToFirebase = false) => {
+    const validation = validateTournamentTeams(teamsList);
+    if (!validation.valid) {
+      toast.error(validation.errors.join(' '));
+      return;
+    }
     const N = teamsList.length;
-    if (N < 2) return;
 
-    let teams = [...teamsList];
+    // Identity by roster index; internal bye is null id, so a real team
+    // literally named "BYE" plays normally.
+    type Slot = { id: string | null; name: string };
+    let teams: Slot[] = teamsList.map((name, idx) => ({ id: `team-${idx + 1}`, name: name.trim() }));
     if (N % 2 !== 0) {
-      teams.push("BYE");
+      teams.push({ id: null, name: 'BYE' });
     }
 
     const totalTeams = teams.length;
@@ -566,26 +580,36 @@ Generated via SmartPE India Official Tournament Studio.`;
 
     // Cyclic Method Rotation
     // In each round, team 0 stays fixed, other teams rotate clockwise
+    const totalRoundsAllCycles = numRounds * (leagueType === 'double' ? 2 : 1);
+    const roundsPerDay = Math.max(1, Math.ceil(totalRoundsAllCycles / Math.max(1, numDays)));
+    // Waves (time slots) needed per round given court count; each round
+    // starts only after the previous round's last wave — no team clashes.
+    const playablePerRound = Math.floor(N / 2);
+    const wavesPerRound = Math.max(1, Math.ceil(playablePerRound / Math.max(1, courtsCount)));
+
     for (let cycle = 0; cycle < (leagueType === 'double' ? 2 : 1); cycle++) {
       let currentArr = [...teams];
 
       for (let r = 0; r < numRounds; r++) {
         const roundNum = cycle * numRounds + r + 1;
-        const dayIdx = Math.min(numDays - 1, Math.floor((roundNum - 1) / Math.ceil((numRounds * (leagueType === 'double' ? 2 : 1)) / numDays)));
+        const dayIdx = Math.min(numDays - 1, Math.floor((roundNum - 1) / roundsPerDay));
         const matchDate = formatDateObj(dayIdx);
+        const roundWithinDay = (roundNum - 1) % roundsPerDay;
 
         let matchInRound = 0;
         for (let i = 0; i < matchesPerRound; i++) {
           const teamA = currentArr[i];
           const teamB = currentArr[totalTeams - 1 - i];
 
-          // Skip if dummy BYE match
-          if (teamA === "BYE" || teamB === "BYE") {
+          // Skip only the internal dummy bye (null id), never a team named BYE
+          if (!teamA.id || !teamB.id) {
             continue;
           }
 
           const courtLabel = getCourtLabel(matchInRound, courtsCount, inferCourtPrefix(sport));
-          const wave = Math.floor(matchInRound / Math.max(1, courtsCount));
+          const wave =
+            roundWithinDay * wavesPerRound +
+            Math.floor(matchInRound / Math.max(1, courtsCount));
           const matchTime = addMinutesToTime(startTime, wave * roundBlockDuration);
           matchInRound++;
 
@@ -597,8 +621,10 @@ Generated via SmartPE India Official Tournament Studio.`;
             id: matchCounter++,
             roundNumber: roundNum,
             roundName: `Round ${roundNum}`,
-            team1: t1,
-            team2: t2,
+            team1: t1.name,
+            team2: t2.name,
+            team1Id: t1.id || undefined,
+            team2Id: t2.id || undefined,
             time: matchTime,
             date: matchDate,
             court: courtLabel,
@@ -693,36 +719,34 @@ Generated via SmartPE India Official Tournament Studio.`;
 
   // Calculate League Standings Table live from matches
   const calculateStandings = (): TeamStanding[] => {
-    const tableMap: Record<string, TeamStanding> = {};
-
-    teamsList.forEach(t => {
-      tableMap[t] = {
-        team: t,
-        played: 0,
-        won: 0,
-        drawn: 0,
-        lost: 0,
-        gf: 0,
-        ga: 0,
-        gd: 0,
-        pts: 0
-      };
-    });
+    const rows: TeamStanding[] = teamsList.map((t, idx) => ({
+      teamId: `team-${idx + 1}`,
+      slot: idx + 1,
+      pos: idx + 1,
+      team: t,
+      played: 0,
+      won: 0,
+      drawn: 0,
+      lost: 0,
+      gf: 0,
+      ga: 0,
+      gd: 0,
+      pts: 0
+    }));
+    const byId = new Map(rows.map((r) => [r.teamId as string, r]));
 
     matches.forEach(m => {
       if (m.completed && m.score1 !== null && m.score2 !== null) {
-        const t1 = tableMap[m.team1];
-        const t2 = tableMap[m.team2];
-
+        // Prefer unique ids; fall back to first name match for legacy matches.
+        const t1 = (m.team1Id && byId.get(m.team1Id)) || rows.find((r) => r.team === m.team1);
+        const t2 = (m.team2Id && byId.get(m.team2Id)) || rows.find((r) => r.team === m.team2 && r !== t1);
         if (t1 && t2) {
           t1.played += 1;
           t2.played += 1;
-
           t1.gf += m.score1;
           t1.ga += m.score2;
           t2.gf += m.score2;
           t2.ga += m.score1;
-
           if (m.score1 > m.score2) {
             t1.won += 1;
             t1.pts += winPoints;
@@ -739,19 +763,21 @@ Generated via SmartPE India Official Tournament Studio.`;
             t2.drawn += 1;
             t2.pts += drawPoints;
           }
-
           t1.gd = t1.gf - t1.ga;
           t2.gd = t2.gf - t2.ga;
         }
       }
     });
 
-    return Object.values(tableMap).sort((a, b) => {
-      if (b.pts !== a.pts) return b.pts - a.pts;
-      if (b.gd !== a.gd) return b.gd - a.gd;
-      if (b.gf !== a.gf) return b.gf - a.gf;
-      return a.team.localeCompare(b.team, undefined, { numeric: true, sensitivity: 'base' });
-    });
+    // Tie-break: Points -> Head-to-Head -> Goal Diff -> Goals Scored
+    return sortStandingsWithHeadToHead(
+      rows,
+      matches,
+      (row) => row.teamId as string,
+      winPoints,
+      drawPoints,
+      lossPoints
+    );
   };
 
   const standings = calculateStandings();
@@ -841,13 +867,16 @@ Generated via SmartPE India Official Tournament Studio.`;
               type="number" 
               inputMode="numeric"
               min={3}
-              max={20}
+              max={64}
               value={numTeams}
               onChange={(e) => handleNumTeamsChange(parseInt(e.target.value) || 3)}
               className="w-full min-h-[48px] px-4 py-3 bg-slate-50 border-2 border-slate-300 rounded-2xl font-bold text-slate-900 outline-none focus:border-[#0D2B52] transition-all text-base"
             />
             {numTeams < 3 && (
               <p className="text-xs font-bold text-rose-700 mt-1">Please add at least 3 teams for a league.</p>
+            )}
+            {numTeams > 64 && (
+              <p className="text-xs font-bold text-rose-700 mt-1">Maximum 64 teams supported. Please remove {numTeams - 64} team(s) — extra teams are never silently dropped.</p>
             )}
           </div>
 

@@ -19,6 +19,9 @@ export interface UnifiedMatch {
   matchIndexInRound: number;
   team1: string;
   team2: string;
+  team1Id?: string;
+  team2Id?: string;
+  isConditional?: boolean;
   seed1?: number | null;
   seed2?: number | null;
   isBye?: boolean;
@@ -64,12 +67,14 @@ export interface KnockoutDrawTree {
   thirdPlaceMatch: UnifiedMatch | null;
   losersRounds: KnockoutRoundData[];
   grandFinalMatch: UnifiedMatch | null;
+  grandFinalResetMatch: UnifiedMatch | null;
   allPlayableMatches: UnifiedMatch[];
 }
 
 export interface PoolStandingRow {
   pos: number;
   slot?: number;
+  teamId?: string;
   team: string;
   played: number;
   won: number;
@@ -102,6 +107,7 @@ export interface TeamScheduleEntry {
 }
 
 export interface TeamScheduleGroup {
+  teamId?: string;
   teamName: string;
   seedOrPool: string;
   matches: TeamScheduleEntry[];
@@ -256,6 +262,143 @@ export const inferCourtPrefix = (sport: string): string => {
   return 'Field';
 };
 
+export const MAX_TOURNAMENT_TEAMS = 64;
+export const MIN_TOURNAMENT_TEAMS = 2;
+
+export interface TournamentTeamValidation {
+  valid: boolean;
+  errors: string[];
+  warnings: string[];
+  duplicateNames: string[];
+}
+
+/** Honest team-list validation: never fabricate, truncate, or silently drop teams. */
+export const validateTournamentTeams = (
+  teamsList: string[] | undefined | null
+): TournamentTeamValidation => {
+  const list = Array.isArray(teamsList) ? teamsList : [];
+  const errors: string[] = [];
+  const warnings: string[] = [];
+  if (list.length < MIN_TOURNAMENT_TEAMS) {
+    errors.push(`Add at least ${MIN_TOURNAMENT_TEAMS} teams to generate fixtures (currently ${list.length}).`);
+  }
+  if (list.length > MAX_TOURNAMENT_TEAMS) {
+    errors.push(
+      `Maximum ${MAX_TOURNAMENT_TEAMS} teams supported (currently ${list.length}). ` +
+        `Please remove ${list.length - MAX_TOURNAMENT_TEAMS} team(s) or split into separate tournaments — extra teams are never silently dropped.`
+    );
+  }
+  const blankSlots = list
+    .map((t, i) => (!t || !String(t).trim() ? i + 1 : null))
+    .filter((x): x is number => x !== null);
+  if (blankSlots.length > 0) {
+    errors.push(`Team name is blank for slot(s) ${blankSlots.join(', ')}. Please fill every team name.`);
+  }
+  const seen = new Map<string, number>();
+  const duplicateNames: string[] = [];
+  list.forEach((t) => {
+    const key = String(t || '').trim().toLowerCase();
+    if (!key) return;
+    const count = (seen.get(key) || 0) + 1;
+    seen.set(key, count);
+    if (count === 2) duplicateNames.push(String(t).trim());
+  });
+  if (duplicateNames.length > 0) {
+    warnings.push(
+      `Duplicate team name(s): ${duplicateNames.join(', ')}. They are kept as separate teams — ` +
+        'consider adding a suffix (e.g. "Alpha A" / "Alpha B") so players and parents can tell them apart.'
+    );
+  }
+  return { valid: errors.length === 0, errors, warnings, duplicateNames };
+};
+
+export const assertValidTournamentTeams = (teamsList: string[] | undefined | null): string[] => {
+  const validation = validateTournamentTeams(teamsList);
+  if (!validation.valid) {
+    throw new Error(validation.errors.join(' '));
+  }
+  return (teamsList as string[]).map((t) => String(t).trim());
+};
+
+export interface StandingSortRow {
+  pts: number;
+  gd: number;
+  gf: number;
+  slot?: number;
+  pos: number;
+}
+
+export interface StandingSortMatch {
+  team1Id?: string;
+  team2Id?: string;
+  score1?: number | string | null;
+  score2?: number | string | null;
+  completed?: boolean;
+}
+
+/**
+ * Advertised tie-break order: 1. Points  2. Head-to-Head (mini-league among
+ * teams tied on points: H2H points, H2H goal diff, H2H goals scored)
+ * 3. Overall Goal/Point Diff  4. Goals Scored. Final fallback: slot order.
+ */
+export const sortStandingsWithHeadToHead = <T extends StandingSortRow>(
+  rows: T[],
+  matches: StandingSortMatch[],
+  rowId: (row: T) => string,
+  winPoints = 3,
+  drawPoints = 1,
+  lossPoints = 0
+): T[] => {
+  const anyPlayed = rows.some((r) => (r as { played?: number }).played);
+  if (!anyPlayed) {
+    return [...rows].sort((a, b) => (a.slot ?? a.pos) - (b.slot ?? b.pos));
+  }
+  const byPoints = [...rows].sort(
+    (a, b) => b.pts - a.pts || (a.slot ?? a.pos) - (b.slot ?? b.pos)
+  );
+  const result: T[] = [];
+  let i = 0;
+  while (i < byPoints.length) {
+    let j = i;
+    while (j < byPoints.length && byPoints[j].pts === byPoints[i].pts) j++;
+    const group = byPoints.slice(i, j);
+    if (group.length > 1) {
+      const ids = new Set(group.map(rowId));
+      const h2h = new Map<string, { pts: number; gd: number; gf: number }>();
+      group.forEach((r) => h2h.set(rowId(r), { pts: 0, gd: 0, gf: 0 }));
+      matches.forEach((m) => {
+        if (!m.completed || m.score1 == null || m.score2 == null) return;
+        if (!m.team1Id || !m.team2Id || !ids.has(m.team1Id) || !ids.has(m.team2Id)) return;
+        const s1 = Number(m.score1);
+        const s2 = Number(m.score2);
+        if (Number.isNaN(s1) || Number.isNaN(s2)) return;
+        const a = h2h.get(m.team1Id)!;
+        const b = h2h.get(m.team2Id)!;
+        a.gf += s1; a.gd += s1 - s2;
+        b.gf += s2; b.gd += s2 - s1;
+        if (s1 > s2) { a.pts += winPoints; b.pts += lossPoints; }
+        else if (s2 > s1) { b.pts += winPoints; a.pts += lossPoints; }
+        else { a.pts += drawPoints; b.pts += drawPoints; }
+      });
+      group.sort((a, b) => {
+        const ha = h2h.get(rowId(a))!;
+        const hb = h2h.get(rowId(b))!;
+        return (
+          hb.pts - ha.pts ||
+          hb.gd - ha.gd ||
+          hb.gf - ha.gf ||
+          b.gd - a.gd ||
+          b.gf - a.gf ||
+          (a.slot ?? a.pos) - (b.slot ?? b.pos)
+        );
+      });
+    }
+    result.push(...group);
+    i = j;
+  }
+  return result;
+};
+
 /**
  * Generates canonical tournament bracket seed placement order for a power-of-2 draw P.
  * Guarantees:
@@ -298,13 +441,10 @@ export const getRoundTitle = (roundIdx: number, totalRounds: number): { full: st
  * Pure Seeded Knockout Bracket Builder (Supports 2..64 Teams, Single or Double Elimination)
  */
 export const buildSeededKnockoutDraw = (config: TournamentPdfConfig): KnockoutDrawTree => {
-  const cleanTeams = (config.teamsList && config.teamsList.length >= 2
-    ? config.teamsList
-    : Array.from({ length: 8 }, (_, i) => `Team ${i + 1}`)
-  ).slice(0, 64);
+  const cleanTeams = assertValidTournamentTeams(config.teamsList);
 
   const N = cleanTeams.length;
-  const P = Math.min(64, Math.max(4, Math.pow(2, Math.ceil(Math.log2(N)))));
+  const P = Math.max(2, Math.pow(2, Math.ceil(Math.log2(N))));
   const totalRounds = Math.log2(P);
   const byesCount = P - N;
 
@@ -348,12 +488,18 @@ export const buildSeededKnockoutDraw = (config: TournamentPdfConfig): KnockoutDr
     label: string;
     seed: number | null;
     sourceMatchCode: string | null;
+    // Internal bye sentinel: a real team literally named "BYE" has isBye=false
+    // and a teamId, so it can never be mistaken for an empty slot.
+    isBye: boolean;
+    teamId: string | null;
   }
 
   let currentFeeders: FeederRef[] = slots.map((s) => ({
     label: s.isBye ? 'BYE' : s.teamName,
     seed: s.isBye ? null : s.seed,
-    sourceMatchCode: null
+    sourceMatchCode: null,
+    isBye: s.isBye,
+    teamId: s.isBye ? null : `seed-${s.seed}`
   }));
 
   let cumulativeWaveMins = 0;
@@ -372,8 +518,8 @@ export const buildSeededKnockoutDraw = (config: TournamentPdfConfig): KnockoutDr
     for (let m = 0; m < matchesInRound; m++) {
       const f1 = currentFeeders[m * 2];
       const f2 = currentFeeders[m * 2 + 1];
-      const isTeam1Bye = f1.label === 'BYE';
-      const isTeam2Bye = f2.label === 'BYE';
+      const isTeam1Bye = f1.isBye;
+      const isTeam2Bye = f2.isBye;
       const isByeMatch = isTeam1Bye || isTeam2Bye;
 
       if (isByeMatch) {
@@ -393,6 +539,8 @@ export const buildSeededKnockoutDraw = (config: TournamentPdfConfig): KnockoutDr
           isTeam2Bye,
           advancesTeam: advancing.label,
           advancesSeed: advancing.seed,
+          team1Id: f1.teamId || undefined,
+          team2Id: f2.teamId || undefined,
           date: displayDate,
           time: 'BYE',
           timeMinutes: baseStartMins + cumulativeWaveMins,
@@ -402,7 +550,9 @@ export const buildSeededKnockoutDraw = (config: TournamentPdfConfig): KnockoutDr
         nextFeeders.push({
           label: advancing.label,
           seed: advancing.seed,
-          sourceMatchCode: null
+          sourceMatchCode: null,
+          isBye: advancing.isBye,
+          teamId: advancing.teamId
         });
       } else {
         const mNum = matchCounter++;
@@ -422,6 +572,8 @@ export const buildSeededKnockoutDraw = (config: TournamentPdfConfig): KnockoutDr
           matchIndexInRound: m,
           team1: f1.label,
           team2: f2.label,
+          team1Id: f1.teamId || undefined,
+          team2Id: f2.teamId || undefined,
           seed1: f1.seed,
           seed2: f2.seed,
           isBye: false,
@@ -435,7 +587,9 @@ export const buildSeededKnockoutDraw = (config: TournamentPdfConfig): KnockoutDr
         nextFeeders.push({
           label: `Winner ${code}`,
           seed: null,
-          sourceMatchCode: code
+          sourceMatchCode: code,
+          isBye: false,
+          teamId: null
         });
       }
     }
@@ -472,7 +626,14 @@ export const buildSeededKnockoutDraw = (config: TournamentPdfConfig): KnockoutDr
     const sf2 = sfRound.matches[1];
     const mNum = matchCounter++;
     const finalMatch = rounds[rounds.length - 1]?.matches[0];
-    const tpTimeMins = Math.max(baseStartMins, (finalMatch?.timeMinutes || baseStartMins + cumulativeWaveMins) - matchStep);
+    // 3rd-place starts only after BOTH semifinals finish; the Final is then
+    // shifted one slot later so it never clashes with the 3rd-place match.
+    const sfEndMins = Math.max(sf1.timeMinutes, sf2.timeMinutes) + matchStep;
+    const tpTimeMins = Math.max(sfEndMins, finalMatch?.timeMinutes || sfEndMins);
+    if (finalMatch && !config.matchTimeOverrides?.[finalMatch.matchCode]?.time) {
+      finalMatch.timeMinutes = tpTimeMins + matchStep;
+      finalMatch.time = formatMinutesToTime(finalMatch.timeMinutes);
+    }
     thirdPlaceMatch = {
       id: mNum,
       matchCode: `M${mNum}`,
@@ -495,6 +656,7 @@ export const buildSeededKnockoutDraw = (config: TournamentPdfConfig): KnockoutDr
   // Optional Double Elimination (Losers Bracket + Grand Final)
   const losersRounds: KnockoutRoundData[] = [];
   let grandFinalMatch: UnifiedMatch | null = null;
+  let grandFinalResetMatch: UnifiedMatch | null = null;
 
   if (config.eliminationType === 'double' && rounds.length >= 2) {
     // Build canonical Losers Bracket structure dropping from Winners Bracket
@@ -508,7 +670,9 @@ export const buildSeededKnockoutDraw = (config: TournamentPdfConfig): KnockoutDr
       currentLbFeeders.push({
         label: `Loser ${wbR1Playable[i].matchCode}`,
         seed: null,
-        sourceMatchCode: wbR1Playable[i].matchCode
+        sourceMatchCode: wbR1Playable[i].matchCode,
+        isBye: false,
+        teamId: null
       });
     }
 
@@ -544,7 +708,7 @@ export const buildSeededKnockoutDraw = (config: TournamentPdfConfig): KnockoutDr
           playableCount++;
           lbMatchesA.push(m);
           allPlayableMatches.push(m);
-          nextLbA.push({ label: `Winner ${code}`, seed: null, sourceMatchCode: code });
+          nextLbA.push({ label: `Winner ${code}`, seed: null, sourceMatchCode: code, isBye: false, teamId: null });
         }
         if (lbMatchesA.length > 0) {
           losersRounds.push({
@@ -565,7 +729,9 @@ export const buildSeededKnockoutDraw = (config: TournamentPdfConfig): KnockoutDr
         const dropFeeders: FeederRef[] = wbDropMatches.map((m) => ({
           label: `Loser ${m.matchCode}`,
           seed: null,
-          sourceMatchCode: m.matchCode
+          sourceMatchCode: m.matchCode,
+          isBye: false,
+          teamId: null
         }));
 
         // Pair each LB survivor with a WB drop-down (reverse order to avoid immediate rematches)
@@ -596,7 +762,7 @@ export const buildSeededKnockoutDraw = (config: TournamentPdfConfig): KnockoutDr
           playableCount++;
           lbMatchesB.push(m);
           allPlayableMatches.push(m);
-          nextLbB.push({ label: `Winner ${code}`, seed: null, sourceMatchCode: code });
+          nextLbB.push({ label: `Winner ${code}`, seed: null, sourceMatchCode: code, isBye: false, teamId: null });
         }
 
         // Any unpaired survivors or drops carry forward
@@ -648,7 +814,7 @@ export const buildSeededKnockoutDraw = (config: TournamentPdfConfig): KnockoutDr
         playableCount++;
         lbFinalMatches.push(m);
         allPlayableMatches.push(m);
-        nextLbF.push({ label: `Winner ${code}`, seed: null, sourceMatchCode: code });
+        nextLbF.push({ label: `Winner ${code}`, seed: null, sourceMatchCode: code, isBye: false, teamId: null });
       }
       losersRounds.push({
         roundIndex: losersRounds.length,
@@ -669,7 +835,7 @@ export const buildSeededKnockoutDraw = (config: TournamentPdfConfig): KnockoutDr
     grandFinalMatch = {
       id: gfNum,
       matchCode: `GF`,
-      stage: 'Grand Final (Reset if LB Wins)',
+      stage: 'Grand Final',
       roundIndex: losersRounds.length,
       matchIndexInRound: 0,
       team1: `Winner ${wbFinalCode}`,
@@ -681,6 +847,26 @@ export const buildSeededKnockoutDraw = (config: TournamentPdfConfig): KnockoutDr
       court: `${courtPrefix} 1 (Center)`
     };
     allPlayableMatches.push(grandFinalMatch);
+
+    // Bracket reset: if the Losers Bracket champion wins the Grand Final,
+    // both finalists then have one loss, so a deciding reset match is played.
+    const resetNum = matchCounter++;
+    grandFinalResetMatch = {
+      id: resetNum,
+      matchCode: 'GF-RESET',
+      stage: 'Grand Final Reset (only if Losers Bracket champion wins Grand Final)',
+      roundIndex: losersRounds.length,
+      matchIndexInRound: 1,
+      team1: `Winner ${wbFinalCode}`,
+      team2: lbWinnerLabel,
+      isBye: false,
+      isConditional: true,
+      date: displayDate,
+      time: formatMinutesToTime(gfMins + matchStep),
+      timeMinutes: gfMins + matchStep,
+      court: `${courtPrefix} 1 (Center)`
+    };
+    allPlayableMatches.push(grandFinalResetMatch);
   }
 
   return {
@@ -693,6 +879,7 @@ export const buildSeededKnockoutDraw = (config: TournamentPdfConfig): KnockoutDr
     thirdPlaceMatch,
     losersRounds,
     grandFinalMatch,
+    grandFinalResetMatch,
     allPlayableMatches
   };
 };
@@ -960,7 +1147,9 @@ export const buildCombinationStage2Tree = (
   const sfRound = rounds.length >= 2 ? rounds[rounds.length - 2] : null;
   if (config.thirdPlaceEnabled !== false && sfRound && sfRound.matches.length === 2) {
     const finalMatch = rounds[rounds.length - 1]?.matches[0];
-    const tpDefaultOffset = Math.max(0, waveMins - matchStep);
+    // 3rd-place occupies the slot right after semifinals (where the Final
+    // was), and the Final shifts one slot later — never a semifinal clash.
+    const tpDefaultOffset = waveMins;
     thirdPlaceMatch = createMatch(
       idCounter++,
       'TP-1',
@@ -972,9 +1161,9 @@ export const buildCombinationStage2Tree = (
       tpDefaultOffset,
       courtsCount > 1 ? 1 : 0
     );
-    // If single pitch and no manual FINAL time override, schedule Final immediately after 3rd Place match
+    // Unless manually overridden, schedule Final immediately after 3rd Place match
     const finalOverride = config.matchOverrides?.['FINAL'];
-    if (finalMatch && courtsCount === 1 && !finalOverride?.time) {
+    if (finalMatch && !finalOverride?.time) {
       const nextFinalMins = startTimeMins + tpDefaultOffset + matchStep;
       finalMatch.time = formatMinutesToTime(nextFinalMins);
       finalMatch.timeMinutes = nextFinalMins;
@@ -993,6 +1182,7 @@ export const buildCombinationStage2Tree = (
     thirdPlaceMatch,
     losersRounds: [],
     grandFinalMatch: null,
+    grandFinalResetMatch: null,
     allPlayableMatches
   };
 };
@@ -1004,10 +1194,7 @@ export const buildPoolsAndStandings = (config: TournamentPdfConfig): {
   pools: PoolData[];
   playoffTree: KnockoutDrawTree | null;
 } => {
-  const cleanTeams = (config.teamsList && config.teamsList.length >= 2
-    ? config.teamsList
-    : Array.from({ length: 8 }, (_, i) => `Team ${i + 1}`)
-  ).slice(0, 64);
+  const cleanTeams = assertValidTournamentTeams(config.teamsList);
 
   const courtsCount = Math.max(1, config.courtsCount || 2);
   const courtPrefix = config.courtPrefix || inferCourtPrefix(config.sport);
@@ -1118,13 +1305,18 @@ export const buildPoolsAndStandings = (config: TournamentPdfConfig): {
   // Interleave rounds across pools so courts run in parallel without double-booking & teams get balanced rest
   const perPoolMatches: UnifiedMatch[][] = poolGroups.map(() => []);
   let globalMatchNum = 1;
-  let globalWaveCounter = 0;
+  // Round barrier: every match of round R finishes before round R+1 starts,
+  // so no team can be scheduled twice in the same time slot even when there
+  // are more courts than matches in a round.
+  let roundStartWave = 0;
 
   for (let roundNo = 1; roundNo <= maxRoundAcrossPools; roundNo++) {
     const roundBuckets = poolGroups.map((_, pIdx) =>
       perPoolRawMatches[pIdx].filter((m) => m.roundNumber === roundNo)
     );
     const maxMatchesInRound = roundBuckets.reduce((mx, b) => Math.max(mx, b.length), 0);
+    const totalMatchesInRound = roundBuckets.reduce((sum, b) => sum + b.length, 0);
+    let slotInRound = 0;
 
     for (let mSlot = 0; mSlot < maxMatchesInRound; mSlot++) {
       for (let poolIdx = 0; poolIdx < poolGroups.length; poolIdx++) {
@@ -1137,8 +1329,10 @@ export const buildPoolsAndStandings = (config: TournamentPdfConfig): {
         const existingByCode = config.existingMatches?.find(
           (em) => (em.name || '').toUpperCase() === code.toUpperCase()
         );
+        const poolTeamNames = poolGroups[poolIdx].teams.map((t) => t.trim().toLowerCase());
+        const poolHasDuplicateNames = new Set(poolTeamNames).size !== poolTeamNames.length;
         const existingByTeams =
-          !manual && !existingByCode
+          !manual && !existingByCode && !poolHasDuplicateNames
             ? config.existingMatches?.find(
                 (em) =>
                   ((em.team1 === raw.team1 && em.team2 === raw.team2) ||
@@ -1148,10 +1342,10 @@ export const buildPoolsAndStandings = (config: TournamentPdfConfig): {
             : undefined;
         const existing = existingByCode || existingByTeams;
 
-        const courtIdx = globalWaveCounter % courtsCount;
-        const wave = Math.floor(globalWaveCounter / courtsCount);
+        const courtIdx = slotInRound % courtsCount;
+        const wave = roundStartWave + Math.floor(slotInRound / courtsCount);
         const timeMins = baseStartMins + wave * matchStep;
-        globalWaveCounter++;
+        slotInRound++;
 
         const resolvedRoundNo = manual?.roundNumber ?? raw.roundNumber;
         const resolvedTime = manual?.time || existing?.time || formatMinutesToTime(timeMins);
@@ -1181,6 +1375,8 @@ export const buildPoolsAndStandings = (config: TournamentPdfConfig): {
 
         perPoolMatches[poolIdx].push({
           id: mNum,
+          team1Id: `${raw.poolName}:slot${raw.slot1}`,
+          team2Id: `${raw.poolName}:slot${raw.slot2}`,
           matchCode: code,
           stage: resolvedStage,
           poolName: raw.poolName,
@@ -1201,6 +1397,7 @@ export const buildPoolsAndStandings = (config: TournamentPdfConfig): {
         });
       }
     }
+    roundStartWave += Math.max(1, Math.ceil(totalMatchesInRound / courtsCount));
   }
 
   const pools: PoolData[] = [];
@@ -1210,12 +1407,15 @@ export const buildPoolsAndStandings = (config: TournamentPdfConfig): {
     const poolMatches = perPoolMatches[poolIdx];
 
     // Compute Standings & Head-to-Head Cross Table
-    const statsMap: Record<string, PoolStandingRow> = {};
+    // Identity is the pool slot, never the display name: duplicate names and
+    // a team literally named "BYE" stay separate rows.
+    const statsMap: Record<number, PoolStandingRow> = {};
     const crossTable: Record<string, Record<string, string>> = {};
     teams.forEach((t, idx) => {
-      statsMap[t] = {
+      statsMap[idx + 1] = {
         pos: idx + 1,
         slot: idx + 1,
+        teamId: `${pg.name}:slot${idx + 1}`,
         team: t,
         played: 0,
         won: 0,
@@ -1226,9 +1426,9 @@ export const buildPoolsAndStandings = (config: TournamentPdfConfig): {
         gd: 0,
         pts: 0
       };
-      crossTable[t] = {};
-      teams.forEach((t2) => {
-        crossTable[t][t2] = t === t2 ? 'X' : '';
+      crossTable[String(idx + 1)] = {};
+      teams.forEach((t2, idx2) => {
+        crossTable[String(idx + 1)][String(idx2 + 1)] = idx === idx2 ? 'X' : '';
       });
     });
 
@@ -1243,11 +1443,13 @@ export const buildPoolsAndStandings = (config: TournamentPdfConfig): {
         const s1 = Number(m.score1);
         const s2 = Number(m.score2);
         if (!Number.isNaN(s1) && !Number.isNaN(s2)) {
-          if (crossTable[m.team1]) crossTable[m.team1][m.team2] = `${s1}-${s2}`;
-          if (crossTable[m.team2]) crossTable[m.team2][m.team1] = `${s2}-${s1}`;
+          if (m.slot1 && m.slot2) {
+            if (crossTable[String(m.slot1)]) crossTable[String(m.slot1)][String(m.slot2)] = `${s1}-${s2}`;
+            if (crossTable[String(m.slot2)]) crossTable[String(m.slot2)][String(m.slot1)] = `${s2}-${s1}`;
+          }
 
-          const st1 = statsMap[m.team1];
-          const st2 = statsMap[m.team2];
+          const st1 = m.slot1 ? statsMap[m.slot1] : undefined;
+          const st2 = m.slot2 ? statsMap[m.slot2] : undefined;
           if (st1 && st2) {
             st1.played++;
             st2.played++;
@@ -1278,20 +1480,14 @@ export const buildPoolsAndStandings = (config: TournamentPdfConfig): {
       }
     });
 
-    const anyCompleted = Object.values(statsMap).some((r) => r.played > 0);
-    const standings = Object.values(statsMap)
-      .sort((a, b) => {
-        if (!anyCompleted) {
-          return (a.slot ?? a.pos) - (b.slot ?? b.pos);
-        }
-        return (
-          b.pts - a.pts ||
-          b.gd - a.gd ||
-          b.gf - a.gf ||
-          (a.slot ?? a.pos) - (b.slot ?? b.pos)
-        );
-      })
-      .map((row, idx) => ({ ...row, pos: idx + 1 }));
+    const standings = sortStandingsWithHeadToHead(
+      Object.values(statsMap),
+      poolMatches,
+      (row) => row.teamId || `${pg.name}:slot${row.slot}`,
+      winPts,
+      drawPts,
+      lossPts
+    ).map((row, idx) => ({ ...row, pos: idx + 1 }));
 
     pools.push({
       poolName: pg.name,
@@ -1320,23 +1516,19 @@ export const buildTeamSchedulesAndOrderOfPlay = (config: TournamentPdfConfig): {
   teamSchedules: TeamScheduleGroup[];
   masterOrderOfPlay: UnifiedMatch[];
 } => {
-  const cleanTeams = (config.teamsList && config.teamsList.length >= 2
-    ? config.teamsList
-    : Array.from({ length: 8 }, (_, i) => `Team ${i + 1}`)
-  ).slice(0, 64);
+  const cleanTeams = assertValidTournamentTeams(config.teamsList);
 
   let allMatches: UnifiedMatch[] = [];
-  const teamTagMap: Record<string, string> = {};
+  // Identity is seed/pool-slot based, never the display name, so duplicate
+  // names (and a team named "BYE") each get their own schedule.
+  const roster: Array<{ teamId: string; teamName: string; seedOrPool: string }> = [];
 
   if (config.format === 'knockout') {
     const tree = buildSeededKnockoutDraw(config);
     allMatches = [...tree.allPlayableMatches];
-    tree.slots.forEach((s) => {
-      if (!s.isBye) {
-        teamTagMap[s.teamName] = `Seed #${s.seed}`;
-      }
+    cleanTeams.forEach((teamName, idx) => {
+      roster.push({ teamId: `seed-${idx + 1}`, teamName, seedOrPool: `Seed #${idx + 1}` });
     });
-    // Also add Round 1 Bye automatic advancement rows for teams with Round 1 Byes so they see their reporting round
     tree.rounds[0]?.matches.forEach((m) => {
       if (m.isBye && m.advancesTeam) {
         allMatches.push({
@@ -1344,7 +1536,9 @@ export const buildTeamSchedulesAndOrderOfPlay = (config: TournamentPdfConfig): {
           matchCode: 'BYE',
           stage: 'Round 1 (Bye Advance)',
           team1: m.advancesTeam,
+          team1Id: m.advancesSeed ? `seed-${m.advancesSeed}` : undefined,
           team2: 'BYE (Advances to R2)',
+          team2Id: undefined,
           court: 'No R1 Match',
           time: 'Auto Advance',
           timeMinutes: m.timeMinutes
@@ -1354,8 +1548,12 @@ export const buildTeamSchedulesAndOrderOfPlay = (config: TournamentPdfConfig): {
   } else {
     const { pools, playoffTree } = buildPoolsAndStandings(config);
     pools.forEach((pool) => {
-      pool.teams.forEach((t, idx) => {
-        teamTagMap[t] = pools.length > 1 ? `${pool.poolName} • Slot ${idx + 1}` : `League • #${idx + 1}`;
+      pool.teams.forEach((teamName, idx) => {
+        roster.push({
+          teamId: `${pool.poolName}:slot${idx + 1}`,
+          teamName,
+          seedOrPool: pools.length > 1 ? `${pool.poolName} • Slot ${idx + 1}` : `League • #${idx + 1}`
+        });
       });
       allMatches.push(...pool.matches);
     });
@@ -1364,22 +1562,16 @@ export const buildTeamSchedulesAndOrderOfPlay = (config: TournamentPdfConfig): {
     }
   }
 
-  // Chronological Master Order of Play (Playable matches only, exclude pure R1 BYEs)
   const masterOrderOfPlay = allMatches
     .filter((m) => !m.isBye)
     .sort((a, b) => a.timeMinutes - b.timeMinutes || a.id - b.id);
 
-  // Build per-team schedule groups in roster order (prefer explicit slotRosters when available)
-  const effectiveRosterTeams =
-    config.format === 'combination' && config.slotRosters && Object.keys(config.slotRosters).length > 0
-      ? Object.values(config.slotRosters).flat().filter(Boolean)
-      : cleanTeams;
-
-  const teamSchedules: TeamScheduleGroup[] = effectiveRosterTeams.map((teamName, idx) => {
+  const teamSchedules: TeamScheduleGroup[] = roster.map(({ teamId, teamName, seedOrPool }) => {
     const matchesForTeam: TeamScheduleEntry[] = [];
     allMatches.forEach((m) => {
-      if (m.team1 === teamName || m.team2 === teamName) {
-        const isTeam1 = m.team1 === teamName;
+      const isTeam1 = m.team1Id ? m.team1Id === teamId : m.team1 === teamName;
+      const isTeam2 = m.team2Id ? m.team2Id === teamId : m.team2 === teamName;
+      if (isTeam1 || isTeam2) {
         const opponent = isTeam1 ? m.team2 : m.team1;
         const scoreDisplay =
           m.completed && m.score1 !== null && m.score2 !== null
@@ -1401,14 +1593,8 @@ export const buildTeamSchedulesAndOrderOfPlay = (config: TournamentPdfConfig): {
         });
       }
     });
-
     matchesForTeam.sort((a, b) => a.timeMinutes - b.timeMinutes);
-
-    return {
-      teamName,
-      seedOrPool: teamTagMap[teamName] || `Seed #${idx + 1}`,
-      matches: matchesForTeam
-    };
+    return { teamId, teamName, seedOrPool, matches: matchesForTeam };
   });
 
   return { teamSchedules, masterOrderOfPlay };

@@ -41,7 +41,8 @@ import {
   formatDisplayDate,
   getRecommendedCombinationPoolCount,
   inferCourtPrefix,
-  resolveCombinationPoolCount
+  resolveCombinationPoolCount,
+  validateTournamentTeams
 } from './tournamentDrawEngine.ts';
 import { buildTournamentVectorPdf } from './TournamentVectorPdf.ts';
 
@@ -340,7 +341,8 @@ export const CombinationTournament: React.FC<CombinationTournamentProps> = ({
   }, [courtsCount, sport, controlledCourtNames]);
 
   const handleNumTeamsChange = (rawCount: number) => {
-    const clean = Math.max(2, Math.min(64, Math.floor(Number.isFinite(rawCount) ? rawCount : 8)));
+    // No silent clamping: out-of-range counts surface as a clear validation error.
+    const clean = Math.max(0, Math.floor(Number.isFinite(rawCount) ? rawCount : 8));
     setNumTeams(clean);
     const currentOrdered =
       Object.keys(slotRosters).length > 0
@@ -468,6 +470,9 @@ export const CombinationTournament: React.FC<CombinationTournamentProps> = ({
 
   // Master Stage 1 + Stage 2 generation from shared tournamentDrawEngine (1:1 parity with PDF, Print & CSV)
   const drawBundle = useMemo(() => {
+    if (!validateTournamentTeams(teamsList).valid) {
+      return { pools: [], playoffTree: null };
+    }
     return buildPoolsAndStandings({
       organizationName,
       tournamentName,
@@ -536,6 +541,8 @@ export const CombinationTournament: React.FC<CombinationTournamentProps> = ({
           matchId: m.matchCode,
           team1: m.team1,
           team2: m.team2,
+          team1Id: m.team1Id,
+          team2Id: m.team2Id,
           slot1: m.slot1,
           slot2: m.slot2,
           time: m.time,
@@ -565,6 +572,8 @@ export const CombinationTournament: React.FC<CombinationTournamentProps> = ({
         matchIndexInRound: idx,
         team1: m.team1,
         team2: m.team2,
+        team1Id: m.team1Id,
+        team2Id: m.team2Id,
         date: startDate,
         time: m.time,
         court: m.court,
@@ -582,7 +591,14 @@ export const CombinationTournament: React.FC<CombinationTournamentProps> = ({
         status: m.completed ? ('completed' as const) : ('upcoming' as const),
         updatedAt: ''
       }));
-      const liveStandings = computeLiveRoundRobinStandings(pool.teams, syntheticMatches, 3, 1, 0);
+      const liveStandings = computeLiveRoundRobinStandings(
+        pool.teams,
+        syntheticMatches,
+        3,
+        1,
+        0,
+        pool.teams.map((_, idx) => `${pool.poolName}:slot${idx + 1}`)
+      );
       const anyMatchPlayed = groupMatches.some((m) => m.completed);
       return {
         shortLabel: pool.poolName,

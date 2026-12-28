@@ -13,7 +13,8 @@ import {
   TournamentPdfConfig,
   UnifiedMatch,
   buildSeededKnockoutDraw,
-  exportTournamentToCsv
+  exportTournamentToCsv,
+  validateTournamentTeams
 } from './tournamentDrawEngine.ts';
 import { buildTournamentVectorPdf } from './TournamentVectorPdf.ts';
 
@@ -152,7 +153,25 @@ export const ClassicSheetBracket: React.FC<ClassicSheetBracketProps> = ({
   );
 
   // Unified Draw Engine: Guarantees identical pairings & timings across Classic Sheet, Cards, Table & PDF!
-  const drawTree = useMemo(() => buildSeededKnockoutDraw(pdfConfig), [pdfConfig]);
+  const drawTree = useMemo(
+    () =>
+      validateTournamentTeams(effectiveTeamsList).valid
+        ? buildSeededKnockoutDraw(pdfConfig)
+        : {
+            N: effectiveTeamsList.length,
+            P: 2,
+            byesCount: 0,
+            totalRounds: 0,
+            slots: [],
+            rounds: [],
+            thirdPlaceMatch: null,
+            losersRounds: [],
+            grandFinalMatch: null,
+            grandFinalResetMatch: null,
+            allPlayableMatches: []
+          },
+    [pdfConfig, effectiveTeamsList]
+  );
 
   const slots: ClassicSlot[] = useMemo(
     () =>

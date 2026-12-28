@@ -44,6 +44,8 @@ export interface LiveTournamentMatch {
   matchIndexInRound: number;
   team1: string;
   team2: string;
+  team1Id?: string;
+  team2Id?: string;
   seed1?: number | null;
   seed2?: number | null;
   sourceMatchCode1?: string | null;
@@ -75,6 +77,7 @@ export interface ResolvedLiveMatch extends LiveTournamentMatch {
 export interface LiveStandingRow {
   pos: number;
   slot?: number;
+  teamId?: string;
   team: string;
   played: number;
   won: number;
@@ -257,10 +260,24 @@ export const resolveCombinationLiveMatches = (
     if (groupMatches.length === 0) return;
     const allCompleted = groupMatches.every((m) => m.status === 'completed');
     if (!allCompleted) return;
-    const poolTeams = Array.from(
-      new Set(groupMatches.flatMap((m) => [stripSeedPrefix(m.team1), stripSeedPrefix(m.team2)]).filter(Boolean))
-    );
-    const table = computeLiveRoundRobinStandings(poolTeams, groupMatches, winPoints, drawPoints, lossPoints);
+    const seenIds = new Set<string>();
+    const poolTeams: string[] = [];
+    const poolTeamIds: string[] = [];
+    groupMatches.forEach((m) => {
+      const pairs: Array<[string, string | undefined]> = [
+        [stripSeedPrefix(m.team1), m.team1Id],
+        [stripSeedPrefix(m.team2), m.team2Id]
+      ];
+      pairs.forEach(([name, id]) => {
+        if (!name) return;
+        const key = id || `name:${name.toLowerCase()}`;
+        if (seenIds.has(key)) return;
+        seenIds.add(key);
+        poolTeams.push(name);
+        poolTeamIds.push(id || key);
+      });
+    });
+    const table = computeLiveRoundRobinStandings(poolTeams, groupMatches, winPoints, drawPoints, lossPoints, poolTeamIds);
     poolQualifiers.set(poolKey, {
       winner: table[0]?.team || null,
       runnerUp: table[1]?.team || null
@@ -305,16 +322,19 @@ export const computeLiveRoundRobinStandings = (
   matches: LiveTournamentMatch[],
   winPoints = 3,
   drawPoints = 1,
-  lossPoints = 0
+  lossPoints = 0,
+  teamIds?: string[]
 ): LiveStandingRow[] => {
-  const tableMap: Record<string, LiveStandingRow> = {};
-
+  // Identity by unique id/slot, never display name alone: duplicate names
+  // remain separate rows when ids are supplied.
+  const rows: LiveStandingRow[] = [];
   teamsList.forEach((teamName, idx) => {
     const clean = stripSeedPrefix(teamName);
     if (!clean) return;
-    tableMap[clean] = {
+    rows.push({
       pos: idx + 1,
       slot: idx + 1,
+      teamId: teamIds?.[idx] || `team-${idx + 1}`,
       team: clean,
       played: 0,
       won: 0,
@@ -324,68 +344,101 @@ export const computeLiveRoundRobinStandings = (
       ga: 0,
       gd: 0,
       pts: 0
-    };
+    });
   });
+  const byId = new Map(rows.map((r) => [r.teamId as string, r]));
+  const findRow = (id: string | undefined, name: string, exclude?: LiveStandingRow) =>
+    (id && byId.get(id)) || rows.find((r) => r.team === name && r !== exclude);
 
-  matches.forEach((m) => {
-    if (m.status !== 'completed' || m.score1 === null || m.score2 === null) return;
+  const completed = matches.filter(
+    (m) => m.status === 'completed' && m.score1 !== null && m.score2 !== null
+  );
+  completed.forEach((m) => {
     const s1 = Number(m.score1);
     const s2 = Number(m.score2);
     if (Number.isNaN(s1) || Number.isNaN(s2)) return;
-
-    const name1 = stripSeedPrefix(m.team1);
-    const name2 = stripSeedPrefix(m.team2);
-    if (!tableMap[name1]) {
-      tableMap[name1] = { pos: 0, team: name1, played: 0, won: 0, drawn: 0, lost: 0, gf: 0, ga: 0, gd: 0, pts: 0 };
-    }
-    if (!tableMap[name2]) {
-      tableMap[name2] = { pos: 0, team: name2, played: 0, won: 0, drawn: 0, lost: 0, gf: 0, ga: 0, gd: 0, pts: 0 };
-    }
-
-    const r1 = tableMap[name1];
-    const r2 = tableMap[name2];
+    const r1 = findRow(m.team1Id, stripSeedPrefix(m.team1));
+    const r2 = findRow(m.team2Id, stripSeedPrefix(m.team2), r1);
+    if (!r1 || !r2) return;
     r1.played += 1;
     r2.played += 1;
     r1.gf += s1;
     r1.ga += s2;
     r2.gf += s2;
     r2.ga += s1;
-
     if (s1 > s2) {
       r1.won += 1;
-      r2.lost += 1;
       r1.pts += winPoints;
+      r2.lost += 1;
       r2.pts += lossPoints;
     } else if (s2 > s1) {
       r2.won += 1;
-      r1.lost += 1;
       r2.pts += winPoints;
+      r1.lost += 1;
       r1.pts += lossPoints;
     } else {
       r1.drawn += 1;
-      r2.drawn += 1;
       r1.pts += drawPoints;
+      r2.drawn += 1;
       r2.pts += drawPoints;
     }
-
     r1.gd = r1.gf - r1.ga;
     r2.gd = r2.gf - r2.ga;
   });
 
-  const anyPlayed = Object.values(tableMap).some((r) => r.played > 0);
-  return Object.values(tableMap)
-    .sort((a, b) => {
-      if (!anyPlayed) {
-        return (a.slot ?? a.pos) - (b.slot ?? b.pos);
-      }
-      return (
-        b.pts - a.pts ||
-        b.gd - a.gd ||
-        b.gf - a.gf ||
-        a.team.localeCompare(b.team, undefined, { numeric: true, sensitivity: 'base' })
-      );
-    })
-    .map((row, idx) => ({ ...row, pos: idx + 1 }));
+  const anyPlayed = rows.some((r) => r.played > 0);
+  if (!anyPlayed) {
+    return rows
+      .sort((a, b) => (a.slot ?? a.pos) - (b.slot ?? b.pos))
+      .map((row, idx) => ({ ...row, pos: idx + 1 }));
+  }
+
+  // Tie-break: Points -> Head-to-Head (mini-league among tied teams)
+  // -> Goal Diff -> Goals Scored -> slot order.
+  const byPoints = [...rows].sort(
+    (a, b) => b.pts - a.pts || (a.slot ?? a.pos) - (b.slot ?? b.pos)
+  );
+  const result: LiveStandingRow[] = [];
+  let i = 0;
+  while (i < byPoints.length) {
+    let j = i;
+    while (j < byPoints.length && byPoints[j].pts === byPoints[i].pts) j++;
+    const group = byPoints.slice(i, j);
+    if (group.length > 1) {
+      const ids = new Set(group.map((r) => r.teamId));
+      const h2h = new Map<string, { pts: number; gd: number; gf: number }>();
+      group.forEach((r) => h2h.set(r.teamId as string, { pts: 0, gd: 0, gf: 0 }));
+      completed.forEach((m) => {
+        const r1 = findRow(m.team1Id, stripSeedPrefix(m.team1));
+        const r2 = findRow(m.team2Id, stripSeedPrefix(m.team2), r1);
+        if (!r1 || !r2 || !ids.has(r1.teamId) || !ids.has(r2.teamId)) return;
+        const s1 = Number(m.score1);
+        const s2 = Number(m.score2);
+        const a = h2h.get(r1.teamId as string)!;
+        const b = h2h.get(r2.teamId as string)!;
+        a.gf += s1; a.gd += s1 - s2;
+        b.gf += s2; b.gd += s2 - s1;
+        if (s1 > s2) { a.pts += winPoints; b.pts += lossPoints; }
+        else if (s2 > s1) { b.pts += winPoints; a.pts += lossPoints; }
+        else { a.pts += drawPoints; b.pts += drawPoints; }
+      });
+      group.sort((a, b) => {
+        const ha = h2h.get(a.teamId as string)!;
+        const hb = h2h.get(b.teamId as string)!;
+        return (
+          hb.pts - ha.pts ||
+          hb.gd - ha.gd ||
+          hb.gf - ha.gf ||
+          b.gd - a.gd ||
+          b.gf - a.gf ||
+          (a.slot ?? a.pos) - (b.slot ?? b.pos)
+        );
+      });
+    }
+    result.push(...group);
+    i = j;
+  }
+  return result.map((row, idx) => ({ ...row, pos: idx + 1 }));
 };
 
 /**

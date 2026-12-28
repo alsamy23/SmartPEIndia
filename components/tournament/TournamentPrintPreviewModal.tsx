@@ -25,7 +25,8 @@ import {
   computeKnockoutPaginationPlan,
   exportTournamentToCsv,
   truncateText,
-  formatDisplayDate
+  formatDisplayDate,
+  validateTournamentTeams
 } from './tournamentDrawEngine.ts';
 import { buildTournamentVectorPdf } from './TournamentVectorPdf.ts';
 
@@ -254,8 +255,10 @@ export const TournamentPrintPreviewModal: React.FC<TournamentPrintPreviewModalPr
   );
 
   // Build exact paginated sheets list matching the Vector PDF Engine 1:1
+  const teamValidation = validateTournamentTeams(teamsList);
   const previewPages: PreviewPageDescriptor[] = useMemo(() => {
     const pages: PreviewPageDescriptor[] = [];
+    if (!validateTournamentTeams(teamsList).valid) return pages;
     const includePrimary =
       viewMode === 'full-bracket' ||
       viewMode === 'round-robin-pools' ||
@@ -394,6 +397,22 @@ export const TournamentPrintPreviewModal: React.FC<TournamentPrintPreviewModalPr
   }, [pdfConfig, format, viewMode, paperSize, eliminationType]);
 
   if (!isOpen) return null;
+
+  if (!teamValidation.valid) {
+    return (
+      <div className="fixed inset-0 z-[100] bg-slate-900/70 flex items-center justify-center p-4" role="alertdialog" aria-label="Tournament team list error">
+        <div className="bg-white rounded-2xl max-w-md w-full p-6 space-y-3">
+          <h3 className="font-black text-rose-800">Please fix the team list first</h3>
+          {teamValidation.errors.map((err) => (
+            <p key={err} className="text-sm font-semibold text-slate-700">{err}</p>
+          ))}
+          <button type="button" onClick={onClose} className="min-h-[44px] px-4 py-2 bg-[#0D2B52] text-white rounded-xl text-xs font-black uppercase">
+            Back to editing
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   const formattedDate = formatDisplayDate(startDate);
   const primaryOrientation = previewPages[0]?.orientation || 'landscape';
@@ -1186,7 +1205,7 @@ const LosersBracketPreview: React.FC<{ tree: KnockoutDrawTree }> = ({ tree }) =>
     <div
       className="grid gap-3 items-stretch"
       style={{
-        gridTemplateColumns: `repeat(${tree.losersRounds.length + (tree.grandFinalMatch ? 1 : 0)}, minmax(0, 1fr))`
+        gridTemplateColumns: `repeat(${tree.losersRounds.length + (tree.grandFinalMatch ? 1 : 0) + (tree.grandFinalResetMatch ? 1 : 0)}, minmax(0, 1fr))`
       }}
     >
       {tree.losersRounds.map((lr) => (
@@ -1207,8 +1226,16 @@ const LosersBracketPreview: React.FC<{ tree: KnockoutDrawTree }> = ({ tree }) =>
             Grand Final
           </div>
           <MatchCardSvgPreview match={tree.grandFinalMatch} highlightGold />
+        </div>
+      )}
+      {tree.grandFinalResetMatch && (
+        <div className="flex flex-col justify-center">
+          <div className="bg-[#D4A017] text-[#0D2B52] text-[10px] font-black uppercase text-center py-1 rounded mb-2">
+            GF Reset (if needed)
+          </div>
+          <MatchCardSvgPreview match={tree.grandFinalResetMatch} highlightGold />
           <div className="text-[9px] italic text-slate-500 text-center mt-2">
-            Bracket Reset match applies if Losers Bracket finalist wins GF.
+            Only if Losers Bracket champion wins the Grand Final.
           </div>
         </div>
       )}
@@ -1295,7 +1322,7 @@ const PoolSheetPreview: React.FC<{ pool: PoolData }> = ({ pool }) => (
                       rIdx === cIdx ? 'bg-slate-300' : 'bg-white text-[#0D2B52]'
                     }`}
                   >
-                    {rIdx === cIdx ? '' : pool.crossTable[rt]?.[ct] || ''}
+                    {rIdx === cIdx ? '' : pool.crossTable[String(rIdx + 1)]?.[String(cIdx + 1)] || ''}
                   </td>
                 ))}
               </tr>

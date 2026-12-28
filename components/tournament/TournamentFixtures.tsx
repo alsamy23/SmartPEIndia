@@ -21,7 +21,8 @@ import { LiveTournament } from './liveBracketResolver.ts';
 import {
   CombinationPoolSelection,
   MatchManualOverride,
-  inferCourtPrefix
+  inferCourtPrefix,
+  validateTournamentTeams
 } from './tournamentDrawEngine.ts';
 import {
   StudentPrivacyNotice,
@@ -340,6 +341,8 @@ export const TournamentFixtures: React.FC<TournamentFixturesProps> = ({
     setCombinationPoolCount(2);
   };
 
+  const teamValidation = useMemo(() => validateTournamentTeams(teamsList), [teamsList]);
+
   const missingItems = useMemo(() => {
     const items: string[] = [];
     if (!tournamentName.trim()) items.push('Tournament title');
@@ -551,6 +554,22 @@ https://smartpeindia.app/school-tournament-fixture-generator`;
                 </button>
               ))}
           </div>
+        </div>
+      )}
+
+      {!teamValidation.valid && (
+        <div role="alert" className="bg-rose-50 border-2 border-rose-300 text-rose-900 rounded-2xl p-4 text-sm font-bold space-y-1">
+          {teamValidation.errors.map((err) => (
+            <p key={err}>⚠ {err}</p>
+          ))}
+          <p className="font-semibold">Fixtures are paused until this is fixed — no teams have been added, removed, or changed automatically.</p>
+        </div>
+      )}
+      {teamValidation.valid && teamValidation.warnings.length > 0 && (
+        <div role="status" className="bg-amber-50 border-2 border-amber-300 text-amber-900 rounded-2xl p-4 text-sm font-bold">
+          {teamValidation.warnings.map((w) => (
+            <p key={w}>⚠ {w}</p>
+          ))}
         </div>
       )}
 

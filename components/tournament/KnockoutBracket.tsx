@@ -42,7 +42,8 @@ import {
   exportTournamentToCsv,
   formatDisplayDate,
   formatMinutesToTime,
-  parseTimeToMinutes
+  parseTimeToMinutes,
+  validateTournamentTeams
 } from './tournamentDrawEngine.ts';
 import { buildTournamentVectorPdf } from './TournamentVectorPdf.ts';
 
@@ -519,8 +520,7 @@ Generated via SmartPE India Tournament Studio.`;
   };
 
   const buildKnockoutBrackets = () => {
-    const N = teamsList.length;
-    if (N < 2) return;
+    if (!validateTournamentTeams(teamsList).valid) return;
 
     const baseTree = buildSeededKnockoutDraw(buildUnifiedConfig({}));
 
@@ -698,6 +698,27 @@ Generated via SmartPE India Tournament Studio.`;
           time: gf.time,
           timeMinutes: gf.timeMinutes,
           court: gf.court
+        });
+      }
+      if (finalTree.grandFinalResetMatch) {
+        const rs = finalTree.grandFinalResetMatch;
+        const rsIdx = finalTree.rounds.length + finalTree.losersRounds.length;
+        publishList.push({
+          id: rs.id,
+          matchCode: rs.matchCode,
+          stage: rs.stage,
+          roundIndex: rsIdx,
+          roundNumber: rsIdx + 1,
+          matchIndexInRound: 1,
+          team1: rs.team1,
+          team2: rs.team2,
+          seed1: null,
+          seed2: null,
+          isThirdPlace: false,
+          date: rs.date,
+          time: rs.time,
+          timeMinutes: rs.timeMinutes,
+          court: rs.court
         });
       }
     }
@@ -907,6 +928,9 @@ Generated via SmartPE India Tournament Studio.`;
             />
             {numTeams < 2 && (
               <p className="text-xs font-bold text-rose-700 mt-1">Please add at least 2 teams.</p>
+            )}
+            {numTeams > 64 && (
+              <p className="text-xs font-bold text-rose-700 mt-1">Maximum 64 teams supported. Please remove {numTeams - 64} team(s) — extra teams are never silently dropped.</p>
             )}
           </div>
 
