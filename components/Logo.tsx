@@ -49,10 +49,10 @@ const Logo: React.FC<LogoProps> = ({
   };
 
   const taglineSizes = {
-    sm: 'text-[8.5px] sm:text-[9px]',
-    md: 'text-[9px] sm:text-[10px]',
-    lg: 'text-[10px] sm:text-[11px]',
-    xl: 'text-xs'
+    sm: 'text-[8px] min-[360px]:text-[8.5px] sm:text-[9px]',
+    md: 'text-[8.5px] min-[360px]:text-[9px] sm:text-[10px]',
+    lg: 'text-[9.5px] min-[360px]:text-[10px] sm:text-[11px]',
+    xl: 'text-[11px] sm:text-xs'
   };
 
   const emblemPixels = {
@@ -116,7 +116,7 @@ const Logo: React.FC<LogoProps> = ({
             {displayName}
           </div>
           {showTagline && (
-            <p className={`font-extrabold uppercase tracking-[0.04em] sm:tracking-wider mt-0.5 leading-snug truncate ${taglineSizes[size]} ${isLight ? 'text-[#D4A017]' : 'text-[#0D2B52]'}`}>
+            <p className={`font-extrabold uppercase tracking-[0.02em] min-[400px]:tracking-[0.04em] sm:tracking-wider mt-0.5 leading-snug whitespace-nowrap ${taglineSizes[size]} ${isLight ? 'text-[#D4A017]' : 'text-[#0D2B52]'}`}>
               {customSchoolName ? 'Your Digital PE Department' : 'PLAN SMARTER. TEACH BETTER.'}
             </p>
           )}

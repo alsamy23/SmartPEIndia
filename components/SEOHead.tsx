@@ -89,7 +89,7 @@ export const SEOHead: React.FC<SEOHeadProps> = ({
   const ogTitle = seoToolPage?.title || routeOverride.ogTitle || fullTitle;
   const ogDescription = seoToolPage?.description || routeOverride.ogDescription || metaDescription;
   const ogImage = seoToolPage?.shareImage || routeOverride.ogImage || `${CANONICAL_ORIGIN}/logo.png`;
-  const ogImageAlt = seoToolPage?.shareImageAlt || 'SmartPE India Logo - Plan Smarter Teach Better';
+  const ogImageAlt = seoToolPage?.shareImageAlt || 'SmartPE India Logo - Plan Smarter. Teach Better.';
 
   const isPrivateTab = [
     'school-students',

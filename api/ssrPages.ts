@@ -293,7 +293,7 @@ function renderTopNavHtml(currentPath: string): string {
     const active = item.href === currentPath ? ' class="ssr-nav-link is-active"' : ' class="ssr-nav-link"';
     return `<a href="${escapeHtml(item.href)}"${active}>${escapeHtml(item.label)}</a>`;
   }).join("");
-  return `<nav aria-label="Primary Site Navigation" class="ssr-nav"><div class="ssr-wrap ssr-nav-row">${linksHtml}</div></nav>`;
+  return `<nav aria-label="Primary Site Navigation" class="ssr-nav"><div class="ssr-wrap ssr-nav-row"><a href="/" class="ssr-brand" aria-label="SmartPE India Home"><img src="/icon-192.png" alt="SmartPE India Logo - Plan Smarter. Teach Better." width="40" height="40" class="ssr-brand-img"><span class="ssr-brand-text"><span class="ssr-brand-name">SmartPE India</span><span class="ssr-brand-tagline">PLAN SMARTER. TEACH BETTER.</span></span></a>${linksHtml}</div></nav>`;
 }
 
 
@@ -365,7 +365,7 @@ function renderFooterHtml(): string {
     <footer class="ssr-footer">
       <div class="ssr-wrap ssr-footer-inner">
         <div class="ssr-footer-brand">
-          <p class="ssr-footer-title">SmartPE India - Plan Smarter. Teach Better.</p>
+          <a href="/" class="ssr-brand" aria-label="SmartPE India Home"><img src="/icon-192.png" alt="SmartPE India Logo - Plan Smarter. Teach Better." width="40" height="40" class="ssr-brand-img"><span class="ssr-brand-text"><span class="ssr-brand-name">SmartPE India</span><span class="ssr-brand-tagline">PLAN SMARTER. TEACH BETTER.</span></span></a>
           <p class="ssr-footer-sub">Your Digital PE Department</p>
         </div>
         <div class="ssr-footer-links"><strong>Quick Links:</strong> ${quickLinks}</div>
@@ -1203,6 +1203,12 @@ const SSR_INLINE_STYLES = `<style id="smartpe-ssr-style">
   .ssr-nav-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
   .ssr-nav-link { color: #FFFFFF; text-decoration: none; font-size: 13px; font-weight: 700; padding: 8px 12px; border-radius: 8px; }
   .ssr-nav-link.is-active { background: #FFFFFF; color: #0D2B52; }
+  .ssr-brand { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; min-width: 0; margin-right: 6px; }
+  .ssr-brand-img { width: 40px; height: 40px; border-radius: 10px; border: 2px solid #D4A017; background: #FFFFFF; object-fit: contain; flex-shrink: 0; }
+  .ssr-brand-text { display: flex; flex-direction: column; line-height: 1.2; min-width: 0; }
+  .ssr-brand-name { color: #FFFFFF; font-size: 16px; font-weight: 900; letter-spacing: -0.01em; white-space: nowrap; }
+  .ssr-brand-tagline { color: #D4A017; font-size: 9px; font-weight: 800; letter-spacing: 0.04em; white-space: nowrap; }
+  @media (max-width: 400px) { .ssr-brand-tagline { font-size: 8.5px; letter-spacing: 0.02em; } .ssr-hero { padding: 20px; } .ssr-hero-tagline { font-size: 12px; letter-spacing: 0.05em; } .ssr-hero h1, .ssr-hero-brand { font-size: 28px; } }
   .ssr-main { padding-top: 24px; padding-bottom: 32px; display: flex; flex-direction: column; gap: 24px; }
   .ssr-hero { background: #0D2B52; color: #FFFFFF; border: 2px solid #D4A017; border-radius: 16px; padding: 32px; }
   .ssr-hero h1, .ssr-hero-brand { font-size: 36px; font-weight: 900; margin: 4px 0; color: #FFFFFF; line-height: 1.15; }
@@ -1267,7 +1273,7 @@ export function renderSsrPageHtml(templateHtml: string, rawPath: string): string
   const guide = meta.guideKey ? PAGE_EDITORIAL_GUIDES[meta.guideKey] : undefined;
   const canonicalUrl = `${CANONICAL_ORIGIN}${meta.canonicalPath === "/" ? "/" : meta.canonicalPath}`;
   const shareImageUrl = meta.shareImage || SEO_SHARE_IMAGE_URL;
-  const shareImageAlt = meta.shareImageAlt || "SmartPE India Logo - Plan Smarter Teach Better";
+  const shareImageAlt = meta.shareImageAlt || "SmartPE India Logo - Plan Smarter. Teach Better.";
 
   const safeTitle = escapeHtml(meta.title);
   const safeDesc = escapeHtml(meta.description);

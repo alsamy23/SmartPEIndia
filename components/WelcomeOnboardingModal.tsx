@@ -44,6 +44,9 @@ export const WelcomeOnboardingModal: React.FC<WelcomeOnboardingModalProps> = ({
               <h2 className="text-2xl md:text-3xl font-black text-slate-900 uppercase font-display mt-1">
                 Welcome, {userName}!
               </h2>
+              <p className="text-[11px] sm:text-xs font-extrabold uppercase tracking-[0.06em] sm:tracking-widest text-[#B8860B] mt-1">
+                PLAN SMARTER. TEACH BETTER.
+              </p>
             </div>
           </div>
 

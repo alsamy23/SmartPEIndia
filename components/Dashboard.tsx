@@ -143,7 +143,7 @@ const Dashboard: React.FC<DashboardProps> = ({ onNavigate, mobileBelowHeroSearch
             Plan CBSE PE lessons in 60 seconds
           </h1>
 
-          <p className="text-xs sm:text-base font-extrabold uppercase tracking-widest text-[#D4A017]">
+          <p className="text-[11px] min-[400px]:text-xs sm:text-base font-extrabold uppercase tracking-[0.06em] sm:tracking-widest text-[#D4A017]">
             PLAN SMARTER. TEACH BETTER.
           </p>
 

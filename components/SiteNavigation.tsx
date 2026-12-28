@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { ChevronDown, Instagram, MessageCircle, Sparkles, Youtube } from 'lucide-react';
 import { trackEvent } from '../services/analytics.ts';
 import { SOCIAL_LINKS, whatsappUrl } from '../utils/socialLinks.ts';
+import Logo from './Logo.tsx';
 
 export interface TopMenuLink {
   id: string;
@@ -360,10 +361,8 @@ export const SiteFooter: React.FC<SiteFooterProps> = ({ onNavigate }) => {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-5">
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-b border-white/15 pb-5">
           <div>
-            <p className="text-base sm:text-lg font-black tracking-tight text-white">
-              SmartPE India - Plan Smarter. Teach Better.
-            </p>
-            <p className="text-sm font-semibold text-[#D4A017] mt-0.5">
+            <Logo variant="light" size="lg" />
+            <p className="text-sm font-semibold text-[#D4A017] mt-1.5">
               Your Digital PE Department
             </p>
           </div>

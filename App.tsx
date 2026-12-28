@@ -493,9 +493,8 @@ interface MobileHeaderProps {
   setIsSidebarOpen: (open: boolean) => void;
   schoolName?: string | null;
   schoolLogo?: string | null;
-  hideTagline?: boolean;
 }
-const MobileHeader: React.FC<MobileHeaderProps> = React.memo(({ isSidebarOpen, setIsSidebarOpen, schoolName, schoolLogo, hideTagline = false }) => {
+const MobileHeader: React.FC<MobileHeaderProps> = React.memo(({ isSidebarOpen, setIsSidebarOpen, schoolName, schoolLogo }) => {
   return (
     <header className="lg:hidden sticky top-0 bg-white/95 backdrop-blur-xl text-slate-900 px-3 sm:px-4 py-2.5 flex items-center justify-between gap-2 z-30 border-b border-slate-200 shadow-sm overflow-hidden print:hidden">
       <div className="flex items-center gap-2.5 min-w-0 flex-1 overflow-hidden">
@@ -509,7 +508,7 @@ const MobileHeader: React.FC<MobileHeaderProps> = React.memo(({ isSidebarOpen, s
           {isSidebarOpen ? <X size={20} /> : <Menu size={20} />}
         </button>
         <div className="min-w-0 flex-1 overflow-hidden flex items-center">
-          <Logo variant="color" size="md" showTagline={!hideTagline} customLogoUrl={schoolLogo} customSchoolName={schoolName} />
+          <Logo variant="color" size="md" showTagline={true} customLogoUrl={schoolLogo} customSchoolName={schoolName} />
         </div>
       </div>
     </header>
@@ -2017,7 +2016,6 @@ const App: React.FC = () => {
           setIsSidebarOpen={setIsSidebarOpen} 
           schoolName={user ? schoolBranding.schoolName : null}
           schoolLogo={user ? schoolBranding.schoolLogo : null}
-          hideTagline={isHomePage}
         />
 
         {/* Mobile & Tablet Sidebar Backdrop */}
