@@ -180,6 +180,30 @@
       "destination": "/terms/index.html"
     },
     {
+      "source": "/resources",
+      "destination": "/resources/index.html"
+    },
+    {
+      "source": "/resources/cbse-class-12-pe-viva-questions",
+      "destination": "/resources/cbse-class-12-pe-viva-questions/index.html"
+    },
+    {
+      "source": "/resources/cbse-class-12-pe-practical-file-format",
+      "destination": "/resources/cbse-class-12-pe-practical-file-format/index.html"
+    },
+    {
+      "source": "/resources/khelo-india-fitness-test-guide",
+      "destination": "/resources/khelo-india-fitness-test-guide/index.html"
+    },
+    {
+      "source": "/resources/cbse-hpe-strands-explained",
+      "destination": "/resources/cbse-hpe-strands-explained/index.html"
+    },
+    {
+      "source": "/resources/cbse-pe-lesson-plan-format",
+      "destination": "/resources/cbse-pe-lesson-plan-format/index.html"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }

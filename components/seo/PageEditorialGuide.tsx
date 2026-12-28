@@ -15,6 +15,8 @@ import { toast } from '../../services/toast.ts';
 import { trackEvent } from '../../services/analytics.ts';
 import { FreeDownloads } from '../FreeDownloads.tsx';
 import type { FreeDownload } from '../../utils/freeDownloads.ts';
+import { RelatedResources } from './ResourcesPage.tsx';
+import { RELATED_RESOURCES_BY_PAGE } from './resourcesData.ts';
 
 const GUIDE_DOWNLOADS: Record<string, FreeDownload['id'][]> = {
   compliance: ['hpe-checklist'],
@@ -230,6 +232,8 @@ export const PageEditorialGuide: React.FC<PageEditorialGuideProps> = ({
       </section>
 
       {GUIDE_DOWNLOADS[guide.key] && <FreeDownloads ids={GUIDE_DOWNLOADS[guide.key]} />}
+
+      <RelatedResources slugs={RELATED_RESOURCES_BY_PAGE[guide.key] || []} onNavigate={onNavigate} />
 
       {/* FAQ with 5 Questions */}
       <section className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 space-y-5">

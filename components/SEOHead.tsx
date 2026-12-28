@@ -8,6 +8,7 @@ import {
   SEO_SHARE_IMAGE_HEIGHT,
   SeoToolPageSlug
 } from './seo/seoToolPagesData.ts';
+import { RESOURCE_PAGES_BY_SLUG, RESOURCES_HUB, ResourceSlug } from './seo/resourcesData.ts';
 
 interface SEOHeadProps {
   activeTab?: string;
@@ -49,6 +50,10 @@ export const SEOHead: React.FC<SEOHeadProps> = ({
   }, [schoolId]);
 
   const seoToolPage = SEO_TOOL_PAGES_BY_SLUG[activeTab as SeoToolPageSlug];
+  const resourcePage = activeTab.startsWith('resources/')
+    ? RESOURCE_PAGES_BY_SLUG[activeTab.replace('resources/', '') as ResourceSlug]
+    : undefined;
+  const isResourcesHub = activeTab === 'resources';
   const routeOverride = config.routeOverrides?.[activeTab] || DEFAULT_SEO_CONFIG.routeOverrides[activeTab] || {};
   const currentPathname = typeof window !== 'undefined' ? window.location.pathname.toLowerCase() : '/';
   const isDuplicateHome = DUPLICATE_HOME_PATHS.has(currentPathname);
@@ -57,11 +62,11 @@ export const SEOHead: React.FC<SEOHeadProps> = ({
     ? '/'
     : activeTab === 'live-tournament'
       ? '/school-tournament-fixture-generator'
-      : seoToolPage?.path || routeOverride.canonicalPath || (activeTab === 'dashboard' ? '/' : `/${activeTab}`);
+      : seoToolPage?.path || resourcePage?.path || (isResourcesHub ? RESOURCES_HUB.path : routeOverride.canonicalPath) || (activeTab === 'dashboard' ? '/' : `/${activeTab}`);
   const normalizedSubPath = subPath === '/' ? '/' : subPath.startsWith('/') ? subPath : `/${subPath}`;
   const canonicalFullUrl = `${CANONICAL_ORIGIN}${normalizedSubPath}`;
 
-  const pageTitlePart = customTitle || seoToolPage?.title || routeOverride.title;
+  const pageTitlePart = customTitle || seoToolPage?.title || resourcePage?.title || (isResourcesHub ? RESOURCES_HUB.title : routeOverride.title);
   let fullTitle: string;
   if (!pageTitlePart) {
     fullTitle = 'SmartPE India: CBSE PE Lesson Planner, Khelo India & Practical 30M Tools';
@@ -71,10 +76,14 @@ export const SEOHead: React.FC<SEOHeadProps> = ({
     fullTitle = `${pageTitlePart} | SmartPE India`;
   }
 
-  const metaDescription = customDescription || seoToolPage?.description || routeOverride.description || config.metaDescription;
+  const metaDescription = customDescription || seoToolPage?.description || resourcePage?.description || (isResourcesHub ? RESOURCES_HUB.description : routeOverride.description) || config.metaDescription;
   const keywords = seoToolPage?.keywords
     ? `${seoToolPage.keywords}, ${config.keywords}`
-    : routeOverride.keywords
+    : resourcePage?.keywords
+      ? `${resourcePage.keywords}, ${config.keywords}`
+      : isResourcesHub
+        ? `${RESOURCES_HUB.keywords}, ${config.keywords}`
+        : routeOverride.keywords
       ? `${routeOverride.keywords}, ${config.keywords}`
       : config.keywords;
   const ogTitle = seoToolPage?.title || routeOverride.ogTitle || fullTitle;
@@ -151,7 +160,7 @@ export const SEOHead: React.FC<SEOHeadProps> = ({
     }
   ];
 
-  const faqEntities = (seoToolPage?.faqs || guideForPage?.faqs || defaultHomeFaqs).map((item) => ({
+  const faqEntities = (seoToolPage?.faqs || resourcePage?.faqs || guideForPage?.faqs || defaultHomeFaqs).map((item) => ({
     '@type': 'Question',
     name: item.question,
     acceptedAnswer: {

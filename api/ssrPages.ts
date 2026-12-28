@@ -2,6 +2,14 @@ import { PAGE_EDITORIAL_GUIDES, PageEditorialGuideData } from "../components/seo
 import { SOCIAL_LINKS, WHATSAPP_URL } from "../utils/socialLinks.js";
 import { FREE_DOWNLOADS, freeDownloadsByIds, type FreeDownload } from "../utils/freeDownloads.js";
 import {
+  RESOURCE_CATEGORIES,
+  RESOURCE_PAGES,
+  RESOURCE_PAGES_BY_SLUG,
+  RESOURCES_HUB,
+  RELATED_RESOURCES_BY_PAGE,
+  ResourcePageData
+} from "../components/seo/resourcesData.js";
+import {
   SEO_TOOL_PAGES,
   SEO_TOOL_PAGES_BY_SLUG,
   SEO_SHARE_IMAGE_URL,
@@ -18,6 +26,8 @@ export interface SsrRouteMetadata {
   keywords: string;
   guideKey?: string;
   isHome?: boolean;
+  isResourcesHub?: boolean;
+  resourcePage?: ResourcePageData;
   seoToolPage?: SeoToolPageData;
   shareImage?: string;
   shareImageAlt?: string;
@@ -30,6 +40,7 @@ const TOP_MENU_LINKS = [
   { href: "/cbse-class-12-pe-practical", label: "Class 11-12 Practical" },
   { href: "/compliance", label: "HPE + SEWA" },
   { href: "/principal-dashboard", label: "Principal Dashboard" },
+  { href: "/resources", label: "Resources" },
   { href: "/pricing", label: "Pricing / Pilot" },
   { href: "/contact", label: "Contact" }
 ];
@@ -85,6 +96,26 @@ const SSR_ROUTE_MAP: Record<string, SsrRouteMetadata> = {
       "SmartPE India, Digital PE Department, CBSE PE lesson planner, Khelo India calculator, Class 11-12 PE practical 30 marks, CBSE HPE Strands 1-4, SEWA guide, Principal Dashboard"
   },
   ...SEO_TOOL_SSR_ROUTES,
+  "/resources": {
+    canonicalPath: "/resources",
+    isResourcesHub: true,
+    title: RESOURCES_HUB.title,
+    description: RESOURCES_HUB.description,
+    keywords: RESOURCES_HUB.keywords
+  },
+  ...RESOURCE_PAGES.reduce(
+    (acc, page) => {
+      acc[page.path] = {
+        canonicalPath: page.path,
+        title: page.title,
+        description: page.description,
+        keywords: page.keywords,
+        resourcePage: page
+      };
+      return acc;
+    },
+    {} as Record<string, SsrRouteMetadata>
+  ),
   "/lesson-planner": {
     canonicalPath: "/cbse-pe-lesson-planner",
     guideKey: "planner",
@@ -317,11 +348,16 @@ function renderFooterHtml(): string {
     ...SEO_TOOL_PAGES.map((p) => ({ href: p.path, label: p.navLabel })),
     { href: "/compliance", label: "HPE + SEWA Compliance" },
     { href: "/principal-dashboard", label: "Principal Dashboard" },
+    { href: "/resources", label: "Free Resources for PE Teachers" },
     { href: "/pricing", label: "Pricing / Pilot" }
   ];
   const quickLinks = footerLinks
     .map((l) => `<a href="${escapeHtml(l.href)}">${escapeHtml(l.label)}</a>`)
     .join(' <span aria-hidden="true">|</span> ');
+
+  const resourceLinks = RESOURCE_PAGES.map(
+    (p) => `<a href="${escapeHtml(p.path)}">${escapeHtml(p.cardTitle)}</a>`
+  ).join(' <span aria-hidden="true">|</span> ');
 
   const legalLinks = [
     { href: "/about", label: "About SmartPE India" },
@@ -345,6 +381,7 @@ function renderFooterHtml(): string {
           <p class="ssr-footer-sub">Your Digital PE Department</p>
         </div>
         <div class="ssr-footer-links"><strong>Quick Links:</strong> ${quickLinks}</div>
+        <div class="ssr-footer-links"><strong>Free Resources:</strong> ${resourceLinks}</div>
         <div class="ssr-footer-links"><strong>About &amp; Legal:</strong> ${legalLinks}</div>
         <nav aria-label="SmartPE India on social media" class="ssr-footer-links"><strong>Follow SmartPE India:</strong> ${socialLinks}</nav>
         <div class="ssr-footer-meta">
@@ -393,6 +430,12 @@ function renderHomeBodyHtml(): string {
         </section>
 
         ${renderDownloadsHtml(FREE_DOWNLOADS)}
+
+        <section class="ssr-box" aria-label="Free Resources for PE Teachers">
+          <h2>Free Resources for PE Teachers in India</h2>
+          <p>Class 12 viva questions, practical file format, Khelo India test guide, HPE strands explained and lesson plan format — free, no login needed.</p>
+          <a href="/resources" class="ssr-btn-navy">Browse Free Resources &rarr;</a>
+        </section>
 
         <section class="ssr-trust" aria-label="Trust and Founder Credentials">
           <h2>Built by L Samy, PE Teacher, 15+ years, Founder and Physical Education Lead</h2>
@@ -521,6 +564,8 @@ function renderGuideBodyHtml(meta: SsrRouteMetadata, guide: PageEditorialGuideDa
         </section>
 
         ${renderDownloadsHtml(freeDownloadsByIds(GUIDE_DOWNLOAD_IDS[guide.key] || []))}
+
+        ${renderRelatedResourcesHtml(RELATED_RESOURCES_BY_PAGE[guide.key] || [])}
 
         <section class="ssr-box">
           <h2>Frequently Asked Questions</h2>
@@ -767,6 +812,8 @@ function renderSeoToolPageBodyHtml(page: SeoToolPageData): string {
 
         ${renderDownloadsHtml(freeDownloadsByIds(SEO_TOOL_DOWNLOAD_IDS[page.slug] || []))}
 
+        ${renderRelatedResourcesHtml(RELATED_RESOURCES_BY_PAGE[page.slug] || [])}
+
         <section class="ssr-box">
           <h2>Frequently Asked Questions</h2>
           <div class="ssr-faq-list">${faqsHtml}</div>
@@ -786,6 +833,221 @@ function renderSeoToolPageBodyHtml(page: SeoToolPageData): string {
       </main>
       ${renderFooterHtml()}
     </div>`;
+}
+
+
+function renderRelatedResourcesHtml(slugs: ResourcePageData["slug"][]): string {
+  if (!slugs.length) return "";
+  const cards = slugs
+    .map((slug) => RESOURCE_PAGES_BY_SLUG[slug])
+    .filter(Boolean)
+    .map(
+      (page) => `
+        <a href="${escapeHtml(page.path)}" class="ssr-link-card">
+          <h3>${escapeHtml(page.cardTitle)} &rarr;</h3>
+          <p>${escapeHtml(page.cardSummary)}</p>
+        </a>`
+    )
+    .join("");
+  return `
+        <section class="ssr-box" aria-label="Related Resources">
+          <h2>Related Resources</h2>
+          <div class="ssr-grid-3">${cards}</div>
+          <p><a href="/resources">All free resources for PE teachers &rarr;</a></p>
+        </section>`;
+}
+
+function renderPilotCtaHtml(): string {
+  return `
+        <section class="ssr-hero" aria-label="Free School Pilot">
+          <h2>Want this for your whole PE department?</h2>
+          <p class="ssr-hero-copy">Schools get a free 1-term pilot, no card needed. Lesson plans, fitness records, practical award sheets and inspection reports in one place.</p>
+          <div class="ssr-cta-row">
+            <a href="${escapeHtml(WHATSAPP_URL)}" target="_blank" rel="noopener noreferrer" class="ssr-btn-gold">Book Free Pilot on WhatsApp</a>
+            <a href="/pricing" class="ssr-btn-white">Pricing / Pilot</a>
+          </div>
+        </section>`;
+}
+
+function renderResourcesHubBodyHtml(): string {
+  const categorySections = RESOURCE_CATEGORIES.map((category) => {
+    const pages = RESOURCE_PAGES.filter((p) => p.category === category);
+    if (!pages.length) return "";
+    const cards = pages
+      .map(
+        (page) => `
+          <article class="ssr-card">
+            <h3><a href="${escapeHtml(page.path)}" class="ssr-card-title-link">${escapeHtml(page.cardTitle)}</a></h3>
+            <p>${escapeHtml(page.cardSummary)}</p>
+            <p class="ssr-muted">Free guide &middot; No login</p>
+            <a href="${escapeHtml(page.path)}" class="ssr-btn-navy">Read Free Guide &rarr;</a>
+          </article>`
+      )
+      .join("");
+    return `
+        <section class="ssr-section" aria-label="${escapeHtml(category)}">
+          <h2>${escapeHtml(category)}</h2>
+          <div class="ssr-grid-3">${cards}</div>
+        </section>`;
+  }).join("");
+
+  return `
+    <div class="smartpe-ssr-shell">
+      ${renderTopNavHtml("/resources")}
+      <main class="ssr-wrap ssr-main">
+        <nav aria-label="Breadcrumb" class="ssr-breadcrumb">
+          <a href="/">Home</a> <span aria-hidden="true">/</span> <span>Resources</span>
+        </nav>
+        <header class="ssr-hero">
+          <p class="ssr-hero-brand">SmartPE India</p>
+          <p class="ssr-hero-tagline">PLAN SMARTER. TEACH BETTER.</p>
+          <p class="ssr-hero-descriptor">Your Digital PE Department</p>
+          <h1>${escapeHtml(RESOURCES_HUB.h1)}</h1>
+          <p class="ssr-hero-copy">${escapeHtml(RESOURCES_HUB.subtitle)}</p>
+          <p class="ssr-hero-copy">By L Samy, PE teacher, 15+ years &middot; Free &middot; No login needed</p>
+        </header>
+
+        ${renderDownloadsHtml(FREE_DOWNLOADS)}
+        ${categorySections}
+        ${renderPilotCtaHtml()}
+      </main>
+      ${renderFooterHtml()}
+    </div>`;
+}
+
+function renderResourceArticleBodyHtml(page: ResourcePageData): string {
+  const introHtml = page.introParagraphs.map((p) => `<p>${escapeHtml(p)}</p>`).join("");
+  const sectionsHtml = page.sections
+    .map((section) => {
+      const paragraphs = (section.paragraphs || []).map((p) => `<p>${escapeHtml(p)}</p>`).join("");
+      let table = "";
+      if (section.table) {
+        const head = section.table.headers.map((h) => `<th scope="col">${escapeHtml(h)}</th>`).join("");
+        const rows = section.table.rows
+          .map(
+            (row) => `<tr><th scope="row">${escapeHtml(row[0])}</th><td>${escapeHtml(row[1])}</td><td>${escapeHtml(row[2])}</td></tr>`
+          )
+          .join("");
+        table = `<table class="ssr-table ssr-table-3"><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table>`;
+      }
+      const list = section.list
+        ? `<ul class="ssr-list">${section.list.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}</ul>`
+        : "";
+      const qa = section.qaItems
+        ? `<div class="ssr-faq-list">${section.qaItems
+            .map(
+              (item) => `<article class="ssr-faq-item"><h3>Q. ${escapeHtml(item.question)}</h3><p><strong>Answer:</strong> ${escapeHtml(item.answer)}</p></article>`
+            )
+            .join("")}</div>`
+        : "";
+      return `
+        <section class="ssr-box">
+          <h2>${escapeHtml(section.heading)}</h2>
+          ${paragraphs}${table}${list}${qa}
+        </section>`;
+    })
+    .join("");
+  const faqsHtml = page.faqs
+    .map(
+      (faq) => `<article class="ssr-faq-item"><h3>${escapeHtml(faq.question)}</h3><p>${escapeHtml(faq.answer)}</p></article>`
+    )
+    .join("");
+
+  return `
+    <div class="smartpe-ssr-shell">
+      ${renderTopNavHtml("/resources")}
+      <main class="ssr-wrap ssr-main">
+        <nav aria-label="Breadcrumb" class="ssr-breadcrumb">
+          <a href="/">Home</a> <span aria-hidden="true">/</span> <a href="/resources">Resources</a> <span aria-hidden="true">/</span> <span>${escapeHtml(page.cardTitle)}</span>
+        </nav>
+        <header class="ssr-hero">
+          <p class="ssr-hero-brand">SmartPE India</p>
+          <p class="ssr-hero-tagline">PLAN SMARTER. TEACH BETTER.</p>
+          <p class="ssr-hero-descriptor">Your Digital PE Department</p>
+          <h1>${escapeHtml(page.h1)}</h1>
+          <p class="ssr-hero-copy">${escapeHtml(page.subtitle)}</p>
+          <p class="ssr-hero-copy">By L Samy, PE teacher, 15+ years &middot; Free &middot; No login needed</p>
+          <div class="ssr-cta-row">
+            <a href="${escapeHtml(page.toolLink.href)}" class="ssr-btn-gold">${escapeHtml(page.toolLink.label)}</a>
+            <a href="${escapeHtml(WHATSAPP_URL)}" target="_blank" rel="noopener noreferrer" class="ssr-btn-white">WhatsApp Us</a>
+          </div>
+        </header>
+
+        <article class="ssr-box">
+          ${introHtml}
+          <div class="ssr-disclaimer" role="note"><p>${escapeHtml(page.disclaimer)}</p></div>
+        </article>
+
+        ${sectionsHtml}
+
+        <section class="ssr-box" aria-label="Free Tool">
+          <p class="ssr-kicker">Free Tool</p>
+          <h2>${escapeHtml(page.toolLink.label)}</h2>
+          <p>${escapeHtml(page.toolLink.summary)}</p>
+          <a href="${escapeHtml(page.toolLink.href)}" class="ssr-btn-navy">Open Free Tool &rarr;</a>
+        </section>
+
+        ${renderDownloadsHtml(freeDownloadsByIds(page.downloadIds))}
+
+        <section class="ssr-box">
+          <h2>Frequently Asked Questions</h2>
+          <div class="ssr-faq-list">${faqsHtml}</div>
+        </section>
+
+        ${renderRelatedResourcesHtml([...page.relatedSlugs])}
+        ${renderPilotCtaHtml()}
+      </main>
+      ${renderFooterHtml()}
+    </div>`;
+}
+
+function buildResourceJsonLd(meta: SsrRouteMetadata, canonicalUrl: string): string {
+  const breadcrumb = {
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: "Home", item: `${CANONICAL_ORIGIN}/` },
+      { "@type": "ListItem", position: 2, name: "Resources", item: `${CANONICAL_ORIGIN}/resources` },
+      ...(meta.resourcePage
+        ? [{ "@type": "ListItem", position: 3, name: meta.resourcePage.cardTitle, item: canonicalUrl }]
+        : [])
+    ]
+  };
+  const graph: Record<string, unknown>[] = [breadcrumb];
+  if (meta.resourcePage) {
+    graph.unshift(
+      {
+        "@type": "Article",
+        headline: meta.resourcePage.h1,
+        description: meta.resourcePage.description,
+        url: canonicalUrl,
+        isAccessibleForFree: true,
+        author: { "@type": "Person", name: "L Samy", jobTitle: "PE Teacher, Founder and Physical Education Lead" },
+        publisher: { "@type": "Organization", name: "SmartPE India", url: `${CANONICAL_ORIGIN}/` }
+      },
+      {
+        "@type": "FAQPage",
+        mainEntity: meta.resourcePage.faqs.map((faq) => ({
+          "@type": "Question",
+          name: faq.question,
+          acceptedAnswer: { "@type": "Answer", text: faq.answer }
+        }))
+      }
+    );
+  } else {
+    graph.unshift({
+      "@type": "CollectionPage",
+      name: RESOURCES_HUB.h1,
+      description: RESOURCES_HUB.description,
+      url: canonicalUrl,
+      isAccessibleForFree: true,
+      hasPart: RESOURCE_PAGES.map((page) => ({
+        "@type": "Article",
+        headline: page.h1,
+        url: `${CANONICAL_ORIGIN}${page.path}`
+      }))
+    });
+  }
+  return JSON.stringify({ "@context": "https://schema.org", "@graph": graph }).replace(/<\/script/gi, "<\\/script");
 }
 
 function buildSeoToolPageJsonLd(page: SeoToolPageData, canonicalUrl: string): string {
@@ -925,8 +1187,12 @@ export function renderSsrPageHtml(templateHtml: string, rawPath: string): string
   const safeImage = escapeHtml(shareImageUrl);
   const safeImageAlt = escapeHtml(shareImageAlt);
 
-  const bodyContent = meta.seoToolPage
-    ? renderSeoToolPageBodyHtml(meta.seoToolPage)
+  const bodyContent = meta.isResourcesHub
+    ? renderResourcesHubBodyHtml()
+    : meta.resourcePage
+      ? renderResourceArticleBodyHtml(meta.resourcePage)
+      : meta.seoToolPage
+        ? renderSeoToolPageBodyHtml(meta.seoToolPage)
     : meta.canonicalPath === "/about"
       ? renderAboutBodyHtml()
       : meta.canonicalPath === "/privacy"
@@ -1020,7 +1286,16 @@ export function renderSsrPageHtml(templateHtml: string, rawPath: string): string
     );
   }
 
-  if (meta.seoToolPage) {
+  if (meta.isResourcesHub || meta.resourcePage) {
+    const jsonLd = buildResourceJsonLd(meta, canonicalUrl);
+    const schemaTag = `<script type="application/ld+json" id="smartpe-ssr-page-schema">${jsonLd}</script>`;
+    const homeFaqPattern = /<!--\s*Schema\.org FAQPage\s*-->\s*<script\s+type="application\/ld\+json">[\s\S]*?<\/script>/i;
+    if (homeFaqPattern.test(html)) {
+      html = replaceTag(html, homeFaqPattern, schemaTag);
+    } else {
+      html = html.replace("</head>", () => `${schemaTag}\n</head>`);
+    }
+  } else if (meta.seoToolPage) {
     const jsonLd = buildSeoToolPageJsonLd(meta.seoToolPage, canonicalUrl);
     const schemaTag = `<script type="application/ld+json" id="smartpe-ssr-page-schema">${jsonLd}</script>`;
     const homeFaqPattern = /<!--\s*Schema\.org FAQPage\s*-->\s*<script\s+type="application\/ld\+json">[\s\S]*?<\/script>/i;

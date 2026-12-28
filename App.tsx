@@ -60,6 +60,8 @@ import KheloIndiaFitnessPage from './components/seo/KheloIndiaFitnessPage.tsx';
 import AiLessonPlannerPage from './components/seo/AiLessonPlannerPage.tsx';
 import PeAssessmentPage from './components/seo/PeAssessmentPage.tsx';
 import { SeoToolLandingPage } from './components/seo/SeoToolLandingPage.tsx';
+import { ResourcesPage } from './components/seo/ResourcesPage.tsx';
+import type { ResourceSlug } from './components/seo/resourcesData.ts';
 import { GlobalSearch } from './components/GlobalSearch.tsx';
 import { UserSupportModal } from './components/UserSupportModal.tsx';
 import TeacherFeedbackModal from './components/TeacherFeedbackModal.tsx';
@@ -128,7 +130,7 @@ import { purgeLegacyAcademyDemoStorage } from './utils/academyDemoPurge.ts';
 const isVerifiedSuperAdminUser = (u?: FirebaseUser | null): boolean =>
   Boolean(u && u.emailVerified === true && isBrandSuperAdmin(u.email));
 
-type Tab = 'dashboard' | 'super-admin-dashboard' | 'cbse-physical-education' | 'khelo-india-fitness-assessment' | 'ai-pe-lesson-planner' | 'physical-education-assessment' | 'cbse-class-12-pe-practical' | 'khelo-india-fitness-test-calculator' | 'cbse-pe-lesson-planner' | 'cbse-pe-record-file' | 'school-tournament-fixture-generator' | 'planner' | 'yearly' | 'weekly-planner' | 'skillmastery' | 'workload-planner' | 'compliance' | 'tools' | 'theory' | 'khelo' | 'ai-camera-fitness' | 'rules' | 'fitness' | 'cbse-practical' | 'physical-development' | 'coaching-assessment' | 'coaching-academy' | 'testpaper' | 'tournament-fixtures' | 'parentletters' | 'widgets' | 'school-results' | 'school-students' | 'school-teams' | 'school-overview' | 'school-admin' | 'skill-analysis' | 'logs' | 'fitness-reports' | 'about' | 'contact' | 'privacy' | 'terms' | 'principal-dashboard' | 'department-office' | 'brand-welcome' | 'subscription-plans';
+type Tab = 'dashboard' | 'super-admin-dashboard' | 'cbse-physical-education' | 'khelo-india-fitness-assessment' | 'ai-pe-lesson-planner' | 'physical-education-assessment' | 'cbse-class-12-pe-practical' | 'khelo-india-fitness-test-calculator' | 'cbse-pe-lesson-planner' | 'cbse-pe-record-file' | 'school-tournament-fixture-generator' | 'planner' | 'yearly' | 'weekly-planner' | 'skillmastery' | 'workload-planner' | 'compliance' | 'tools' | 'theory' | 'khelo' | 'ai-camera-fitness' | 'rules' | 'fitness' | 'cbse-practical' | 'physical-development' | 'coaching-assessment' | 'coaching-academy' | 'testpaper' | 'tournament-fixtures' | 'parentletters' | 'widgets' | 'school-results' | 'school-students' | 'school-teams' | 'school-overview' | 'school-admin' | 'skill-analysis' | 'logs' | 'fitness-reports' | 'about' | 'contact' | 'privacy' | 'terms' | 'principal-dashboard' | 'department-office' | 'brand-welcome' | 'subscription-plans' | 'resources' | 'resources/cbse-class-12-pe-viva-questions' | 'resources/cbse-class-12-pe-practical-file-format' | 'resources/khelo-india-fitness-test-guide' | 'resources/cbse-hpe-strands-explained' | 'resources/cbse-pe-lesson-plan-format';
 
 const CANONICAL_TAB_MAP: Partial<Record<Tab, Tab>> = {
   'planner': 'cbse-pe-lesson-planner',
@@ -190,6 +192,12 @@ const TAB_ROUTES: Record<Tab, string> = {
   'terms': '/terms',
   'about': '/about',
   'contact': '/contact',
+  'resources': '/resources',
+  'resources/cbse-class-12-pe-viva-questions': '/resources/cbse-class-12-pe-viva-questions',
+  'resources/cbse-class-12-pe-practical-file-format': '/resources/cbse-class-12-pe-practical-file-format',
+  'resources/khelo-india-fitness-test-guide': '/resources/khelo-india-fitness-test-guide',
+  'resources/cbse-hpe-strands-explained': '/resources/cbse-hpe-strands-explained',
+  'resources/cbse-pe-lesson-plan-format': '/resources/cbse-pe-lesson-plan-format',
 };
 
 const PROTECTED_ROUTE_COPY: Record<string, { title: string; subtitle: string; badge: string }> = {
@@ -270,6 +278,12 @@ const getInitialTab = (): Tab => {
     'khelo-india-fitness-assessment': 'khelo-india-fitness-test-calculator',
     'ai-pe-lesson-planner': 'cbse-pe-lesson-planner',
     'physical-education-assessment': 'physical-education-assessment',
+    'resources': 'resources',
+    'resources/cbse-class-12-pe-viva-questions': 'resources/cbse-class-12-pe-viva-questions',
+    'resources/cbse-class-12-pe-practical-file-format': 'resources/cbse-class-12-pe-practical-file-format',
+    'resources/khelo-india-fitness-test-guide': 'resources/khelo-india-fitness-test-guide',
+    'resources/cbse-hpe-strands-explained': 'resources/cbse-hpe-strands-explained',
+    'resources/cbse-pe-lesson-plan-format': 'resources/cbse-pe-lesson-plan-format',
   };
 
   const hashToTab: Record<string, Tab> = {
@@ -436,7 +450,8 @@ const getSectionHeaderMeta = (tab: Tab): { title: string; section: string } => {
     'cbse-physical-education': { title: 'CBSE Physical Education', section: 'Curriculum Guide' },
     'khelo-india-fitness-assessment': { title: 'Khelo India Assessment', section: 'Curriculum Guide' },
     'ai-pe-lesson-planner': { title: 'AI PE Lesson Planner', section: 'Curriculum Guide' },
-    'physical-education-assessment': { title: 'PE Assessment Guide', section: 'Curriculum Guide' }
+    'physical-education-assessment': { title: 'PE Assessment Guide', section: 'Curriculum Guide' },
+    'resources': { title: 'Free Resources', section: 'Resources' }
   };
   if (explicit[canonical]) return explicit[canonical]!;
 
@@ -1805,6 +1820,13 @@ const App: React.FC = () => {
           openAuth();
         }
       }} onTryDemo={() => handleTabChange('fitness')} />;
+      case 'resources': return <ResourcesPage onNavigate={handleTabChange} />;
+      case 'resources/cbse-class-12-pe-viva-questions':
+      case 'resources/cbse-class-12-pe-practical-file-format':
+      case 'resources/khelo-india-fitness-test-guide':
+      case 'resources/cbse-hpe-strands-explained':
+      case 'resources/cbse-pe-lesson-plan-format':
+        return <ResourcesPage slug={activeTab.replace('resources/', '') as ResourceSlug} onNavigate={handleTabChange} />;
       case 'about': return <About onNavigate={handleTabChange} />;
       case 'contact': return <Contact onNavigate={handleTabChange} />;
       default: return renderDashboard();

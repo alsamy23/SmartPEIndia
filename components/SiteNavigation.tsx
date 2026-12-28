@@ -16,6 +16,7 @@ export const TOP_MENU_ITEMS: TopMenuLink[] = [
   { id: 'cbse-class-12-pe-practical', label: 'Class 11-12 Practical', href: '/cbse-class-12-pe-practical' },
   { id: 'compliance', label: 'HPE + SEWA', href: '/compliance' },
   { id: 'principal-dashboard', label: 'Principal Dashboard', href: '/principal-dashboard' },
+  { id: 'resources', label: 'Resources', href: '/resources' },
   { id: 'subscription-plans', label: 'Pricing / Pilot', href: '/pricing' },
   { id: 'contact', label: 'Contact', href: '/contact' }
 ];
@@ -40,6 +41,7 @@ export const FOOTER_QUICK_LINKS: TopMenuLink[] = [
   { id: 'coaching-academy', label: 'Coaching & Academy', href: '/coaching-academy' },
   { id: 'compliance', label: 'HPE + SEWA Compliance', href: '/compliance' },
   { id: 'principal-dashboard', label: 'Principal Dashboard', href: '/principal-dashboard' },
+  { id: 'resources', label: 'Free Resources for PE Teachers', href: '/resources' },
   { id: 'subscription-plans', label: 'Pricing / Pilot', href: '/pricing' }
 ];
 
@@ -127,7 +129,10 @@ export const SiteTopNav: React.FC<SiteTopNavProps> = ({
   }, [moreOpen]);
 
   const isItemActive = (itemId: string) =>
-    isAcademy ? activeAcademyTab === itemId : normalizedActiveTab === normalizeNavTab(itemId);
+    isAcademy
+      ? activeAcademyTab === itemId
+      : normalizedActiveTab === normalizeNavTab(itemId) ||
+        (itemId === 'resources' && normalizedActiveTab.startsWith('resources/'));
 
   const hasActiveOverflow = overflowItems.some((item) => isItemActive(item.id));
 

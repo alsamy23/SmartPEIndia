@@ -293,6 +293,23 @@ const Dashboard: React.FC<DashboardProps> = ({ onNavigate, mobileBelowHeroSearch
 
       <FreeDownloads />
 
+      <section aria-label="Free Resources for PE Teachers" className="bg-[#0D2B52] text-white border-2 border-[#D4A017] rounded-2xl p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4 print:hidden">
+        <div className="space-y-1">
+          <h2 className="text-xl sm:text-2xl font-black font-display">Free Resources for PE Teachers in India</h2>
+          <p className="text-sm text-slate-200 leading-relaxed">
+            Class 12 viva questions, practical file format, Khelo India test guide, HPE strands explained and lesson plan format — free, no login.
+          </p>
+        </div>
+        <a
+          href="/resources"
+          onClick={(e) => { if (!(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)) { e.preventDefault(); onNavigate?.('resources'); } }}
+          className="min-h-[44px] px-5 py-3 bg-[#D4A017] hover:bg-[#b98d14] text-[#0D2B52] font-extrabold text-sm rounded-xl inline-flex items-center justify-center gap-2 transition-colors shrink-0"
+        >
+          <span>Browse Free Resources</span>
+          <ArrowRight size={16} />
+        </a>
+      </section>
+
       {/* 1 Trust Section */}
       <section
         aria-label="Trust and Founder Credentials"

@@ -7,6 +7,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { SEO_TOOL_PAGES } from '../components/seo/seoToolPagesData.ts';
+import { RESOURCE_PAGES } from '../components/seo/resourcesData.ts';
 import { renderSsrPageHtml } from '../api/ssrPages.ts';
 
 const distDir = path.resolve(process.cwd(), 'dist');
@@ -45,7 +46,9 @@ for (const legacySlug of REDIRECTED_LEGACY_SLUGS) {
 
 const ALL_SLUGS = [
   ...SEO_TOOL_PAGES.map((p) => p.slug),
-  ...EXTRA_PUBLIC_SLUGS
+  ...EXTRA_PUBLIC_SLUGS,
+  'resources',
+  ...RESOURCE_PAGES.map((p) => `resources/${p.slug}`)
 ];
 
 for (const slug of ALL_SLUGS) {
