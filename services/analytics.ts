@@ -378,6 +378,31 @@ export interface AnalyticsEventParams {
     topic?: string;
     [key: string]: any;
   };
+  free_plan_generated: {
+    tool_name: string;
+    free_plans_used?: number;
+    free_plans_remaining?: number;
+    route_path?: string;
+    [key: string]: any;
+  };
+  soft_prompt_shown: {
+    tool_name: string;
+    free_plans_used?: number;
+    route_path?: string;
+    [key: string]: any;
+  };
+  soft_prompt_clicked: {
+    tool_name: string;
+    route_path?: string;
+    [key: string]: any;
+  };
+  login_gate_shown: {
+    tool_name: string;
+    reason?: string;
+    free_plans_used?: number;
+    route_path?: string;
+    [key: string]: any;
+  };
 }
 
 /**

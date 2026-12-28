@@ -12,6 +12,18 @@ import { safeOpenExternal } from '../utils/safeBrowser.ts';
 import { PageEditorialGuide } from './seo/PageEditorialGuide.tsx';
 import { PAGE_EDITORIAL_GUIDES } from './seo/pageGuidesData.ts';
 import { DualActionButtons } from './SiteNavigation.tsx';
+import { onAuthStateChanged, User as FirebaseUser } from 'firebase/auth';
+import { auth } from '../services/firebase.ts';
+import {
+  FREE_LESSON_PLAN_LIMIT,
+  freePlansRemaining,
+  getFreePlansUsed,
+  markSoftPromptShown,
+  recordFreePlanGenerated,
+  shouldGateGeneration,
+  shouldShowSoftPrompt
+} from '../utils/softGate.ts';
+import { SoftLoginGate, SoftSavePrompt, SoftGateReason } from './SoftLoginGate.tsx';
 import {
   StudentPrivacyNotice,
   ToolEmptyState,
@@ -70,6 +82,12 @@ const AIPlanner: React.FC<AIPlannerProps> = ({ onNavigate, onOpenAuth, hideEdito
   const [showOfflineModal, setShowOfflineModal] = useState(false);
   const [isExample, setIsExample] = useState(false);
   const [draftSaved, setDraftSaved] = useState(Boolean(initialDraft));
+  const [currentUser, setCurrentUser] = useState<FirebaseUser | null>(null);
+  const [authChecked, setAuthChecked] = useState(false);
+  const [freePlansUsed, setFreePlansUsed] = useState(() => getFreePlansUsed());
+  const [showSoftPrompt, setShowSoftPrompt] = useState(false);
+  const [gateReason, setGateReason] = useState<SoftGateReason | null>(null);
+  const pendingSaveRef = useRef(false);
   const isFirstRenderRef = useRef(true);
   const savedUserStateRef = useRef<(LessonPlannerDraft & { plan: LessonPlan | null; isSaved: boolean }) | null>(null);
 
@@ -78,6 +96,22 @@ const AIPlanner: React.FC<AIPlannerProps> = ({ onNavigate, onOpenAuth, hideEdito
       tool_name: 'cbse_pe_lesson_planner',
       route_path: '/cbse-pe-lesson-planner'
     });
+  }, []);
+
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(
+      auth,
+      (user) => {
+        setCurrentUser(user);
+        setAuthChecked(true);
+        if (user) {
+          setShowSoftPrompt(false);
+          setGateReason(null);
+        }
+      },
+      () => setAuthChecked(true)
+    );
+    return () => unsubscribe();
   }, []);
 
   useEffect(() => {
@@ -215,7 +249,7 @@ const AIPlanner: React.FC<AIPlannerProps> = ({ onNavigate, onOpenAuth, hideEdito
     });
   };
 
-  const handleSaveToHistory = () => {
+  const savePlanToHistory = () => {
     if (!plan || isExample) return;
     storageService.saveItem({
       type: 'Lesson Plan',
@@ -227,9 +261,82 @@ const AIPlanner: React.FC<AIPlannerProps> = ({ onNavigate, onOpenAuth, hideEdito
     setTimeout(() => setIsSaved(false), 3000);
   };
 
+  const handleSaveToHistory = () => {
+    if (!plan || isExample) return;
+    if (authChecked && !currentUser) {
+      pendingSaveRef.current = true;
+      setGateReason('save');
+      trackEvent('login_gate_shown', {
+        tool_name: 'cbse_pe_lesson_planner',
+        reason: 'save',
+        free_plans_used: freePlansUsed,
+        route_path: '/cbse-pe-lesson-planner'
+      });
+      return;
+    }
+    savePlanToHistory();
+  };
+
+  // Opening login replaces this page, so keep the generated plan in
+  // sessionStorage and restore it when the teacher comes back.
+  const stashPlanForLogin = () => {
+    if (!plan || isExample) return;
+    try {
+      sessionStorage.setItem(
+        'smartpe_pending_plan_save',
+        JSON.stringify({ plan, sport, topic, grade, date })
+      );
+    } catch {
+      // storage unavailable — login still works, teacher can regenerate
+    }
+  };
+
+  useEffect(() => {
+    try {
+      const raw = sessionStorage.getItem('smartpe_pending_plan_save');
+      if (!raw) return;
+      const saved = JSON.parse(raw);
+      if (saved?.plan) {
+        setPlan(saved.plan);
+        if (saved.sport) setSport(saved.sport);
+        if (saved.topic) setTopic(saved.topic);
+        if (saved.grade) setGrade(saved.grade);
+        if (saved.date) setDate(saved.date);
+        pendingSaveRef.current = true;
+      }
+    } catch {
+      // ignore malformed stash
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // If the teacher logs in from the save gate, finish the save for them.
+  useEffect(() => {
+    if (currentUser && pendingSaveRef.current && plan && !isExample) {
+      pendingSaveRef.current = false;
+      try {
+        sessionStorage.removeItem('smartpe_pending_plan_save');
+      } catch {
+        // ignore
+      }
+      savePlanToHistory();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentUser, plan]);
+
   const handleGenerate = async () => {
     if (!sport.trim() || !topic.trim()) {
       setError({ message: 'Please enter a sport and topic first.', type: 'generic' });
+      return;
+    }
+    if (authChecked && shouldGateGeneration(Boolean(currentUser), getFreePlansUsed())) {
+      setGateReason('generate');
+      trackEvent('login_gate_shown', {
+        tool_name: 'cbse_pe_lesson_planner',
+        reason: 'generate',
+        free_plans_used: getFreePlansUsed(),
+        route_path: '/cbse-pe-lesson-planner'
+      });
       return;
     }
     if (isExample) {
@@ -261,6 +368,26 @@ const AIPlanner: React.FC<AIPlannerProps> = ({ onNavigate, onOpenAuth, hideEdito
         duration: duration
       });
       setPlan(normalizedPlan);
+
+      if (!currentUser) {
+        const usedAfter = recordFreePlanGenerated();
+        setFreePlansUsed(usedAfter);
+        trackEvent('free_plan_generated', {
+          tool_name: 'cbse_pe_lesson_planner',
+          free_plans_used: usedAfter,
+          free_plans_remaining: freePlansRemaining(usedAfter),
+          route_path: '/cbse-pe-lesson-planner'
+        });
+        if (shouldShowSoftPrompt(false, usedAfter)) {
+          markSoftPromptShown();
+          setShowSoftPrompt(true);
+          trackEvent('soft_prompt_shown', {
+            tool_name: 'cbse_pe_lesson_planner',
+            free_plans_used: usedAfter,
+            route_path: '/cbse-pe-lesson-planner'
+          });
+        }
+      }
 
       setLoadingStep('Visualizing Drills...');
       
@@ -605,6 +732,16 @@ https://smartpeindia.app/cbse-pe-lesson-planner`;
               <span className="text-sm uppercase tracking-wider">{loading ? loadingStep || 'Processing...' : 'Generate Plan'}</span>
             </button>
 
+            {authChecked && !currentUser && (
+              <p className="text-center text-xs font-bold text-slate-500">
+                {freePlansUsed >= FREE_LESSON_PLAN_LIMIT
+                  ? 'Free plans complete — Google login se 1 year free Founding Pass milega.'
+                  : `${FREE_LESSON_PLAN_LIMIT} free lesson plans, no login needed${
+                      freePlansUsed > 0 ? ` · ${freePlansRemaining(freePlansUsed)} free bache hain` : ''
+                    }`}
+              </p>
+            )}
+
             <button 
               onClick={() => setShowOfflineModal(true)} 
               type="button"
@@ -723,6 +860,21 @@ https://smartpeindia.app/cbse-pe-lesson-planner`;
                      </button>
                    )}
                  </div>
+               )}
+               {showSoftPrompt && !currentUser && (
+                 <SoftSavePrompt
+                   onLogin={() => {
+                     trackEvent('soft_prompt_clicked', {
+                       tool_name: 'cbse_pe_lesson_planner',
+                       route_path: '/cbse-pe-lesson-planner'
+                     });
+                     setShowSoftPrompt(false);
+                     pendingSaveRef.current = true;
+                     stashPlanForLogin();
+                     onOpenAuth?.();
+                   }}
+                   onDismiss={() => setShowSoftPrompt(false)}
+                 />
                )}
                <div className="space-y-4 mb-8 print:hidden">
                  <h2 className="text-2xl md:text-3xl font-black text-slate-800 uppercase tracking-tighter">Plan Preview</h2>
@@ -967,6 +1119,20 @@ https://smartpeindia.app/cbse-pe-lesson-planner`;
              </div>
            )}
         </div>
+
+        <SoftLoginGate
+          open={gateReason !== null}
+          reason={gateReason ?? 'generate'}
+          onClose={() => {
+            setGateReason(null);
+            pendingSaveRef.current = false;
+          }}
+          onLogin={() => {
+            setGateReason(null);
+            stashPlanForLogin();
+            onOpenAuth?.();
+          }}
+        />
 
         {/* Offline Field Templates Modal */}
         <AnimatePresence>

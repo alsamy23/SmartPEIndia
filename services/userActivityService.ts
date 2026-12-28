@@ -2,6 +2,7 @@ import { collection, doc, setDoc, getDoc, getDocs, query, orderBy, limit, onSnap
 import { User as FirebaseUser } from 'firebase/auth';
 import { db } from './firebase.ts';
 import { isBrandSuperAdmin } from '../types.ts';
+import { resolveFoundingPassFields } from '../utils/softGate.ts';
 
 export interface LoginActivityRecord {
   id: string;
@@ -151,6 +152,9 @@ export const userActivityService = {
       const schoolName = extra?.orgName || existingData.schoolName || existingData.academyName || (workspaceType === 'academy' ? 'Sports Academy' : `${cleanName}'s Partner School`);
       const resolvedSchoolId = existingData.schoolId || (workspaceType === 'school' ? `school_${user.uid}` : undefined);
       const resolvedRole = extra?.role || existingData.role || 'admin';
+      // Founding Educator Pass: free 1 year from first login. Set once,
+      // never overwrite an existing start date, no auto-charge.
+      const foundingPass = resolveFoundingPassFields(existingData, new Date(nowIso));
 
       // 2. Update user profile with latest activity timestamps & guaranteed core fields
       await setDoc(userRef, {
@@ -170,6 +174,7 @@ export const userActivityService = {
           ? { academyName: schoolName }
           : { schoolName, ...(resolvedSchoolId ? { schoolId: resolvedSchoolId } : {}) }),
         role: resolvedRole,
+        ...(foundingPass ? foundingPass : {}),
         ...(extra?.privacyAcceptedAt ? {
           privacyAcceptedAt: extra.privacyAcceptedAt,
           privacyVersion: extra.privacyVersion || '2026-11'
@@ -335,6 +340,7 @@ export const userActivityService = {
         !data.displayName ||
         !data.createdAt ||
         data.emailVerified !== Boolean(user.emailVerified) ||
+        (!isSuperAdmin && (!data.planStartedAt || !data.planExpiresAt)) ||
         (isSuperAdmin && data.role !== 'super_admin');
 
       if (recentlyLoggedIn && !needsFieldBackfill) {

@@ -107,7 +107,9 @@ const SuperAdminDashboard = lazy(() => import('./components/SuperAdminDashboard.
 import { logError } from './services/logService.ts';
 import { fitnessService } from './services/fitnessService.ts';
 import { offlineCacheService, type IdleTimeoutMinutes } from './services/offlineCacheService.ts';
-import { auth } from './services/firebase.ts';
+import { auth, db } from './services/firebase.ts';
+import { doc, getDoc } from 'firebase/firestore';
+import { formatPassDate } from './utils/softGate.ts';
 import { onAuthStateChanged, User as FirebaseUser, signOut } from 'firebase/auth';
 import {
   trackEvent,
@@ -971,6 +973,7 @@ const App: React.FC = () => {
   const [highlightStudentId, setHighlightStudentId] = useState<string | null>(null);
   const [isFeedbackModalOpen, setIsFeedbackModalOpen] = useState(false);
   const [showOnboardingModal, setShowOnboardingModal] = useState(false);
+  const [foundingPassExpiresAt, setFoundingPassExpiresAt] = useState<string | null>(null);
   const [liveTournamentId, setLiveTournamentId] = useState<string | null>(() => getLiveTournamentIdFromLocation());
   const liveTournamentIdRef = useRef<string | null>(liveTournamentId);
   useEffect(() => {
@@ -1188,6 +1191,12 @@ const App: React.FC = () => {
           workspace: storedWorkspace
         });
         userActivityService.ensureUserProfileAndSession(currentUser).catch(() => {});
+        getDoc(doc(db, 'users', currentUser.uid))
+          .then((snap) => {
+            const expires = snap.exists() ? formatPassDate(snap.data()?.planExpiresAt) : null;
+            setFoundingPassExpiresAt(expires);
+          })
+          .catch(() => setFoundingPassExpiresAt(null));
 
         const activeLiveId = liveTournamentIdRef.current;
         let landedOnSuperAdmin = false;
@@ -2110,6 +2119,7 @@ const App: React.FC = () => {
             onClose={() => setShowOnboardingModal(false)}
             userName={user?.displayName || user?.email?.split('@')[0] || 'Educator'}
             schoolName={schoolBranding.schoolName}
+            foundingPassExpiresAt={foundingPassExpiresAt}
             onNavigateTab={handleTabChange}
           />
 

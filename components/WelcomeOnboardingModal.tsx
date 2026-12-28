@@ -7,6 +7,7 @@ interface WelcomeOnboardingModalProps {
   onClose: () => void;
   userName?: string | null;
   schoolName?: string | null;
+  foundingPassExpiresAt?: string | null;
   onNavigateTab: (tab: any) => void;
 }
 
@@ -15,6 +16,7 @@ export const WelcomeOnboardingModal: React.FC<WelcomeOnboardingModalProps> = ({
   onClose,
   userName = 'Educator',
   schoolName = 'SmartPE India Partner School',
+  foundingPassExpiresAt = null,
   onNavigateTab
 }) => {
   if (!isOpen) return null;
@@ -52,6 +54,11 @@ export const WelcomeOnboardingModal: React.FC<WelcomeOnboardingModalProps> = ({
             </div>
             <p className="text-sm font-medium leading-relaxed text-slate-200">
               Your workspace for <strong className="text-white">{schoolName || 'your institution'}</strong> is active with 365-day free educator access to AI lesson planning, Khelo India &amp; SAI-aligned fitness assessments, and CBSE paper tools.
+            </p>
+            <p className="text-sm font-bold text-[#D4A017]">
+              {foundingPassExpiresAt
+                ? `Founding Pass free until ${foundingPassExpiresAt} · No card, no auto-charge`
+                : 'Founding Pass free for 1 year from today · No card, no auto-charge'}
             </p>
           </div>
 
