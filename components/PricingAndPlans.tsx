@@ -33,7 +33,6 @@ export const PricingAndPlans: React.FC<PricingAndPlansProps> = ({
   onSelectPlan,
   onNavigate
 }) => {
-  const [billingCycle, setBillingCycle] = useState<'annual' | 'monthly'>('annual');
   const [selectedPlanModal, setSelectedPlanModal] = useState<string | null>(null);
   const [schoolName, setSchoolName] = useState('');
   const [phone, setPhone] = useState('');
@@ -49,8 +48,6 @@ export const PricingAndPlans: React.FC<PricingAndPlansProps> = ({
       name: 'Founding Educator Pass',
       tagline: '1-Year Complimentary Full Access for Indian PE Teachers',
       priceAnnual: '₹0',
-      priceMonthly: '₹0',
-      originalPrice: '₹2,999/year',
       popular: true,
       badge: '100% FREE FOR 1 YEAR',
       features: [
@@ -61,16 +58,14 @@ export const PricingAndPlans: React.FC<PricingAndPlansProps> = ({
         'AI Game Rules Bot & PE Classroom Timers',
         'Founding Educator Certificate Badge'
       ],
-      buttonText: 'Active Free Pass',
+      buttonText: 'Start Free — Try the Tools',
       buttonVariant: 'primary' as const
     },
     {
       id: 'teacher_pro',
       name: 'PE Teacher Pro',
-      tagline: 'For Individual Physical Education Professionals & Coaches',
+      tagline: 'Optional, after your free founding year — for individual PE professionals & coaches',
       priceAnnual: '₹299/year',
-      priceMonthly: '₹49/month',
-      originalPrice: '₹1,200/year',
       popular: false,
       badge: 'AFFORDABLE INDIVIDUAL PASS',
       features: [
@@ -81,16 +76,14 @@ export const PricingAndPlans: React.FC<PricingAndPlansProps> = ({
         'Parent Letter Drafter & School Notices',
         'Priority AI Response & Support (Within 24 Working Hours)'
       ],
-      buttonText: 'Upgrade to Pro Pass',
+      buttonText: 'Ask About Pro — ₹299/year',
       buttonVariant: 'secondary' as const
     },
     {
       id: 'school_unlimited',
       name: 'School / Institution Pass',
-      tagline: 'Complete PE Department Suite for Schools & Management',
+      tagline: 'Whole school, after a free 1-term pilot — complete PE department suite',
       priceAnnual: '₹1,999/year',
-      priceMonthly: '₹249/month',
-      originalPrice: '₹8,000/year',
       popular: false,
       badge: 'FOR ENTIRE PE DEPARTMENT',
       features: [
@@ -101,13 +94,18 @@ export const PricingAndPlans: React.FC<PricingAndPlansProps> = ({
         'School Purchase Order & Tax Invoice Support',
         'Dedicated Onboarding Assistance by Founder L Samy'
       ],
-      buttonText: 'Get School Pass',
+      buttonText: 'Book Free 1-Term Pilot',
       buttonVariant: 'outline' as const
     }
   ];
 
   const handlePlanClick = (planId: string, planName: string) => {
     trackEvent('resource_viewed', { resource_name: planName, category: 'subscription_plans' });
+    if (planId === 'founding_pass') {
+      // Free pass is active automatically on signup — no form, no payment.
+      navigateSafe('cbse-pe-lesson-planner');
+      return;
+    }
     trackEvent('pilot_enquiry', { source: 'pricing_plan_click', plan_name: planName });
     setSelectedPlanModal(planName);
   };
@@ -115,11 +113,16 @@ export const PricingAndPlans: React.FC<PricingAndPlansProps> = ({
   const handleInvoiceSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedPlanModal || isSubmitting) return;
+    const cleanPhone = phone.replace(/[^0-9]/g, '');
+    if (phone.trim() && (cleanPhone.length < 10 || cleanPhone.length > 15)) {
+      toast.error('Please enter a valid WhatsApp/phone number, or leave it blank.');
+      return;
+    }
     setIsSubmitting(true);
     try {
       const result = await submitSchoolInvoiceRequest({
         planName: selectedPlanModal,
-        billingCycle,
+        billingCycle: 'annual',
         schoolName: schoolName.trim(),
         phone: phone.trim(),
         contactEmail: userEmail || undefined
@@ -153,7 +156,7 @@ export const PricingAndPlans: React.FC<PricingAndPlansProps> = ({
           Pricing + Free Pilot for Schools - SmartPE India
         </h1>
         <p className="text-slate-200 font-medium text-sm sm:text-base leading-relaxed max-w-3xl mx-auto">
-          Every PE educator gets free core access and every school can book a 1-Term Free Pilot with SmartPE India. Upgrade anytime for unlimited CBSE question papers, school logo headers, and official purchase order invoices.
+          One simple story: PE teachers get a free Founding Educator Pass for 1 year — active automatically on signup, no card, no payment. After that, Pro is optional at ₹299/year. Schools start with a free 1-term pilot (no card), then optionally ₹1,999/year for the whole school. No auto-charge for the free pass or pilot.
         </p>
         <DualActionButtons
           onNavigate={navigateSafe}
@@ -163,27 +166,6 @@ export const PricingAndPlans: React.FC<PricingAndPlansProps> = ({
           className="justify-center pt-2 max-w-xl mx-auto"
         />
 
-        {/* Billing Toggle */}
-        <div id="pricing-plans-toggle" className="pt-4 flex items-center justify-center space-x-4 scroll-mt-24">
-          <span className={`text-xs font-black uppercase tracking-wider ${billingCycle === 'annual' ? 'text-[#D4A017]' : 'text-slate-300'}`}>
-            Annual Billing (Save 60%)
-          </span>
-          <button
-            type="button"
-            onClick={() => setBillingCycle(billingCycle === 'annual' ? 'monthly' : 'annual')}
-            aria-label="Toggle annual or monthly billing"
-            className="relative w-14 h-8 bg-white/15 border border-[#D4A017] rounded-full p-1 transition-colors cursor-pointer"
-          >
-            <div
-              className={`w-6 h-6 bg-[#D4A017] rounded-full transition-transform ${
-                billingCycle === 'monthly' ? 'translate-x-6' : 'translate-x-0'
-              }`}
-            ></div>
-          </button>
-          <span className={`text-xs font-black uppercase tracking-wider ${billingCycle === 'monthly' ? 'text-[#D4A017]' : 'text-slate-300'}`}>
-            Monthly Billing
-          </span>
-        </div>
       </header>
 
       {/* Plan Cards Grid */}
@@ -210,12 +192,10 @@ export const PricingAndPlans: React.FC<PricingAndPlansProps> = ({
               <div className="space-y-1 min-w-0">
                 <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
                   <span className="text-3xl xl:text-4xl font-black text-slate-900 tracking-tight break-words">
-                    {billingCycle === 'annual' ? plan.priceAnnual : plan.priceMonthly}
-                  </span>
-                  <span className="text-xs font-bold text-slate-400 line-through whitespace-nowrap">{plan.originalPrice}</span>
-                </div>
+                    {plan.priceAnnual}
+                  </span>                </div>
                 <p className="text-[11px] font-black uppercase tracking-wider text-emerald-600">
-                  {plan.id === 'founding_pass' ? 'Active automatically for all accounts' : 'School Purchase Order & Invoice available'}
+                  {plan.id === 'founding_pass' ? 'Free for 1 year · active automatically on signup · no card, no payment' : plan.id === 'teacher_pro' ? 'Optional after founding year · no auto-charge' : 'Free 1-term pilot first · no card for pilot · PO/invoice available'}
                 </p>
               </div>
 
@@ -247,6 +227,16 @@ export const PricingAndPlans: React.FC<PricingAndPlansProps> = ({
         ))}
       </div>
 
+      {/* One clear timeline */}
+      <div className="bg-[#F5F7FA] rounded-[2rem] border-2 border-[#0D2B52]/10 p-6 md:p-8 text-center space-y-2">
+        <h2 className="text-lg md:text-xl font-black uppercase font-display text-[#0D2B52]">How pricing works</h2>
+        <p className="text-sm font-semibold text-slate-700 leading-relaxed">
+          Teachers: free tools now → Founding Educator Pass free for 1 year → optional Pro ₹299/year.
+          Schools: free 1-term pilot → optional ₹1,999/year for the whole school.
+          No card needed for the free pass or pilot, and no auto-charge.
+        </p>
+      </div>
+
       {/* School Purchase Order / GST Invoice Section */}
       <div className="bg-slate-900 text-white rounded-[2.5rem] p-8 md:p-12 border-4 border-slate-900 shadow-xl flex flex-col md:flex-row items-center justify-between gap-8">
         <div className="space-y-3 max-w-xl">
@@ -262,11 +252,11 @@ export const PricingAndPlans: React.FC<PricingAndPlansProps> = ({
 
         <div className="flex flex-col sm:flex-row gap-4 w-full md:w-auto">
           <button
-            onClick={() => setSelectedPlanModal('School Institutional Pass')}
+            onClick={() => setSelectedPlanModal('School / Institution Pass — Free 1-Term Pilot')}
             className="px-8 py-4 bg-primary text-white font-black text-xs uppercase tracking-widest rounded-2xl hover:bg-primary-container transition-all shadow-lg flex items-center justify-center space-x-2"
           >
             <FileText size={16} />
-            <span>Request School Invoice</span>
+            <span>Book Free Pilot / Request Invoice</span>
           </button>
           <a
             href="mailto:contact@smartpeindia.app?subject=School%20Purchase%20Order%20Inquiry"
@@ -284,7 +274,7 @@ export const PricingAndPlans: React.FC<PricingAndPlansProps> = ({
           <div className="bg-white max-w-md w-full rounded-[2.5rem] border-4 border-slate-900 p-8 shadow-2xl relative space-y-6">
             <div className="flex justify-between items-center">
               <div>
-                <p className="text-[10px] font-black uppercase tracking-widest text-[#0D2B52]">SmartPE India Subscription</p>
+                <p className="text-[10px] font-black uppercase tracking-widest text-[#0D2B52]">Book free pilot / Talk to us</p>
                 <h3 className="text-2xl font-black text-slate-900 uppercase font-display">{selectedPlanModal}</h3>
               </div>
               <button
@@ -296,7 +286,7 @@ export const PricingAndPlans: React.FC<PricingAndPlansProps> = ({
             </div>
 
             <p className="text-xs text-slate-600 font-medium">
-              Enter your details below to activate your pass, request an official GST Invoice for your school, or receive instant UPI payment options.
+              No payment is taken here. Tell us your school and how to reach you — we will confirm your free 1-term pilot, or send a quote/invoice if you choose a paid plan later.
             </p>
 
             <form onSubmit={handleInvoiceSubmit} className="space-y-4">
@@ -316,11 +306,10 @@ export const PricingAndPlans: React.FC<PricingAndPlansProps> = ({
 
               <div>
                 <label className="block text-[10px] font-black uppercase tracking-widest text-slate-700 mb-1">
-                  WhatsApp / Phone Number
+                  WhatsApp / Phone Number (optional)
                 </label>
                 <input
                   type="tel"
-                  required
                   placeholder="+91 98765 43210"
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
@@ -331,10 +320,10 @@ export const PricingAndPlans: React.FC<PricingAndPlansProps> = ({
               <div className="bg-emerald-50 border-2 border-emerald-200 p-4 rounded-2xl space-y-2">
                 <p className="text-xs font-black text-emerald-900 uppercase tracking-wide flex items-center space-x-1.5">
                   <CheckCircle2 size={14} className="text-emerald-600" />
-                  <span>Instant UPI / QR Code Direct Pay</span>
+                  <span>No payment now</span>
                 </p>
                 <p className="text-[11px] text-emerald-800 font-medium">
-                  Support UPI Apps (GPay / PhonePe / Paytm / BHIM) or Bank Wire Transfer.
+                  Free pilot and founding pass need no card and no payment. Paid plans are confirmed by quote, purchase order and invoice first.
                 </p>
               </div>
 
@@ -344,7 +333,7 @@ export const PricingAndPlans: React.FC<PricingAndPlansProps> = ({
                 className="w-full py-4 bg-primary text-white border-2 border-slate-900 rounded-2xl font-black text-xs uppercase tracking-widest hover:bg-primary-container transition-all shadow-[4px_4px_0px_0px_rgba(15,23,42,1)] disabled:opacity-60 flex items-center justify-center gap-2"
               >
                 {isSubmitting ? <Loader2 size={16} className="animate-spin" /> : null}
-                <span>{isSubmitting ? 'Sending Request...' : 'Submit & Request Invoice'}</span>
+                <span>{isSubmitting ? 'Sending Request...' : 'Send Enquiry — No Payment Now'}</span>
               </button>
             </form>
           </div>

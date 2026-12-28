@@ -697,7 +697,7 @@ export const PAGE_EDITORIAL_GUIDES: Record<string, PageEditorialGuideData> = {
         stepNumber: '01',
         title: 'Start with Founding Educator Free Access',
         description:
-          'Individual PE teachers unlock 60-second CBSE Lesson Planning, Khelo India Calculator, and Classroom Timers at ₹0.'
+          'Individual PE teachers get the Founding Educator Pass free for 1 year — active automatically on signup, no card and no payment — for 60-second CBSE Lesson Planning, Khelo India Calculator, and Classroom Timers. After the founding year, Pro is optional at ₹299/year.'
       },
       {
         stepNumber: '02',
@@ -755,7 +755,7 @@ export const PAGE_EDITORIAL_GUIDES: Record<string, PageEditorialGuideData> = {
       {
         question: 'Do teachers have to pay to generate CBSE PE lesson plans?',
         answer:
-          'No. Individual PE teachers can sign in with the Founding Educator Pass at ₹0 to build lesson plans, use the Khelo India Calculator, and organize weekly sessions.'
+          'No. The Founding Educator Pass is free for 1 year and active automatically on signup — no card, no payment, no UPI needed to activate. After that year, Pro is optional at ₹299/year with no auto-charge.'
       },
       {
         question: 'Does SmartPE India provide formal school invoices for management approval?',

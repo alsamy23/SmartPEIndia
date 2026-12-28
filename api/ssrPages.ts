@@ -144,7 +144,7 @@ const SSR_ROUTE_MAP: Record<string, SsrRouteMetadata> = {
     guideKey: "subscription-plans",
     title: "Pricing + Free Pilot for Schools - SmartPE India",
     description:
-      "Start a free 1-term pilot for your CBSE school with SmartPE India. Compare teacher and whole-school PE pricing for lesson planning, testing, and reports.",
+      "Founding Educator Pass free for 1 year for PE teachers, active automatically on signup with no card or payment; optional Pro ₹299/year after. Schools: free 1-term pilot, then optional ₹1,999/year whole school.",
     keywords: "SmartPE India pricing, free 1 term pilot for schools, CBSE PE subscription"
   },
   "/contact": {

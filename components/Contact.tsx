@@ -339,7 +339,7 @@ const Contact: React.FC<ContactProps> = ({ onNavigate }) => {
           {[
             {
               q: "Is SmartPE India really free?",
-              a: "Yes — the core toolkit including physical fitness calculators, lesson builders, and progression lists is 100% free for all PE teachers. Optional school workspace plans fund our databases, meaning teachers never see ads."
+              a: "PE teachers get a Founding Educator Pass free for 1 year, active automatically on signup with no card or payment. After that, Pro is optional at ₹299/year. Schools start with a free 1-term pilot, then optionally ₹1,999/year for the whole school. No auto-charge for the free pass or pilot."
             },
             {
               q: "How fast will I get a reply?",

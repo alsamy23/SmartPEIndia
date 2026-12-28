@@ -225,35 +225,21 @@ export const SEOHead: React.FC<SEOHeadProps> = ({
                   name: 'Founding Educator Pass',
                   price: '0',
                   priceCurrency: 'INR',
-                  description: '1-Year Complimentary Full Access for Indian PE Teachers'
+                  description: 'Free for 1 year for individual PE teachers, active automatically on signup, no card or payment needed'
                 },
                 {
                   '@type': 'Offer',
                   name: 'PE Teacher Pro (Annual)',
                   price: '299',
                   priceCurrency: 'INR',
-                  description: 'Annual individual pass for PE professionals and coaches'
-                },
-                {
-                  '@type': 'Offer',
-                  name: 'PE Teacher Pro (Monthly)',
-                  price: '49',
-                  priceCurrency: 'INR',
-                  description: 'Monthly individual pass for PE professionals and coaches'
+                  description: 'Optional individual Pro pass at 299 INR per year after the free founding year'
                 },
                 {
                   '@type': 'Offer',
                   name: 'School / Institution Pass (Annual)',
                   price: '1999',
                   priceCurrency: 'INR',
-                  description: 'Annual whole-school PE department suite with unlimited teacher accounts'
-                },
-                {
-                  '@type': 'Offer',
-                  name: 'School / Institution Pass (Monthly)',
-                  price: '249',
-                  priceCurrency: 'INR',
-                  description: 'Monthly whole-school PE department suite with unlimited teacher accounts'
+                  description: 'Whole-school pass at 1999 INR per year after a free 1-term pilot, purchase order and invoice available'
                 }
               ]
             }
