@@ -1,5 +1,5 @@
 import { PAGE_EDITORIAL_GUIDES, PageEditorialGuideData } from "../components/seo/pageGuidesData.js";
-import { SOCIAL_LINKS } from "../utils/socialLinks.js";
+import { SOCIAL_LINKS, WHATSAPP_URL } from "../utils/socialLinks.js";
 import {
   SEO_TOOL_PAGES,
   SEO_TOOL_PAGES_BY_SLUG,
@@ -337,16 +337,18 @@ function renderHomeBodyHtml(): string {
       <main class="ssr-wrap ssr-main">
         <section class="ssr-hero">
           <p class="ssr-brand-overline">FOR CBSE SCHOOLS IN INDIA &middot; PE Teachers &middot; HODs &middot; Principals</p>
-          <h1>SmartPE India</h1>
+          <p class="ssr-hero-brand">SmartPE India</p>
+          <h1>Plan CBSE PE lessons in 60 seconds</h1>
           <p class="ssr-hero-tagline">PLAN SMARTER. TEACH BETTER.</p>
           <p class="ssr-hero-descriptor">Your Digital PE Department</p>
           <p class="ssr-hero-copy">
             Plan PE lessons in 60 seconds, assess fitness, and generate inspection-ready reports for CBSE schools.
           </p>
           <div class="ssr-cta-row">
-            <a href="/contact" class="ssr-btn-gold">WhatsApp Us</a>
-            <a href="#quick-tools" class="ssr-btn-white">Explore Tools</a>
+            <a href="/cbse-pe-lesson-planner" class="ssr-btn-gold">Try 1 Free Lesson Plan</a>
+            <a href="${escapeHtml(WHATSAPP_URL)}" target="_blank" rel="noopener noreferrer" class="ssr-btn-white">WhatsApp Us</a>
           </div>
+          <p class="ssr-hero-copy">Built by L Samy, PE teacher with 15+ years experience &middot; Free 1-term school pilot &middot; No card needed</p>
         </section>
 
         <section id="quick-tools" class="ssr-section" aria-label="Quick Tools">
@@ -442,7 +444,7 @@ function renderGuideBodyHtml(meta: SsrRouteMetadata, guide: PageEditorialGuideDa
                     ? "View School Plans"
                     : "Try 1 Free Lesson Plan"
             )}</a>
-            <a href="/contact" class="ssr-btn-white">WhatsApp Us</a>
+            <a href="${escapeHtml(WHATSAPP_URL)}" target="_blank" rel="noopener noreferrer" class="ssr-btn-white">WhatsApp Us</a>
           </div>
         </header>
 
@@ -686,7 +688,7 @@ function renderSeoToolPageBodyHtml(page: SeoToolPageData): string {
           <p class="ssr-hero-copy">${escapeHtml(page.subtitle)}</p>
           <div class="ssr-cta-row">
             <a href="#interactive-tool" class="ssr-btn-gold">${escapeHtml(page.freeToolButtonLabel)}</a>
-            <a href="/contact" class="ssr-btn-white">WhatsApp Us</a>
+            <a href="${escapeHtml(WHATSAPP_URL)}" target="_blank" rel="noopener noreferrer" class="ssr-btn-white">WhatsApp Us</a>
           </div>
         </header>
 
@@ -737,7 +739,7 @@ function renderSeoToolPageBodyHtml(page: SeoToolPageData): string {
           <div class="ssr-grid-3">${relatedLinksHtml}</div>
           <div class="ssr-disclaimer ssr-disclaimer-row" role="note">
             <p>${escapeHtml(page.disclaimer)}</p>
-            <a href="/contact" class="ssr-btn-navy">WhatsApp Us</a>
+            <a href="${escapeHtml(WHATSAPP_URL)}" target="_blank" rel="noopener noreferrer" class="ssr-btn-navy">WhatsApp Us</a>
           </div>
         </section>
       </main>

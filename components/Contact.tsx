@@ -93,7 +93,7 @@ const Contact: React.FC<ContactProps> = ({ onNavigate }) => {
       }, 4000);
     } catch (err: any) {
       console.error('Contact form submission failed:', err);
-      toast.error('Could not submit message right now. Please email us directly.');
+      toast.error(err?.message || 'Could not submit message right now. Please tap WhatsApp Us or email us directly.');
     } finally {
       setIsSubmitting(false);
     }

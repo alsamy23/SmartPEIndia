@@ -8,7 +8,6 @@ import {
   Award,
   Layers,
   MessageCircle,
-  Wrench,
   FileCheck2,
   Trophy,
   Users
@@ -136,8 +135,11 @@ const Dashboard: React.FC<DashboardProps> = ({ onNavigate, mobileBelowHeroSearch
         </div>
 
         <div className="max-w-3xl space-y-2.5 sm:space-y-3">
-          <h1 className="text-2xl sm:text-4xl lg:text-5xl font-black font-display tracking-tight leading-tight text-white">
+          <p className="text-sm sm:text-base font-extrabold text-white">
             SmartPE India
+          </p>
+          <h1 className="text-2xl sm:text-4xl lg:text-5xl font-black font-display tracking-tight leading-tight text-white">
+            Plan CBSE PE lessons in 60 seconds
           </h1>
 
           <p className="text-xs sm:text-base font-extrabold uppercase tracking-widest text-[#D4A017]">
@@ -153,28 +155,29 @@ const Dashboard: React.FC<DashboardProps> = ({ onNavigate, mobileBelowHeroSearch
           </p>
 
           <div className="grid grid-cols-2 gap-2.5 sm:gap-3.5 max-w-lg pt-2">
+            <a
+              href="/cbse-pe-lesson-planner"
+              onClick={(e) => handleLinkClick(e, 'cbse-pe-lesson-planner')}
+              className="min-h-[46px] sm:min-h-[48px] px-2 min-[360px]:px-3 sm:px-5 py-3 bg-[#D4A017] hover:bg-[#BE8E14] text-[#0D2B52] font-extrabold text-[11.5px] min-[360px]:text-xs sm:text-sm rounded-xl inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-colors shadow-sm min-w-0"
+            >
+              <Sparkles size={15} className="shrink-0" />
+              <span className="whitespace-nowrap">Try 1 Free Lesson Plan</span>
+            </a>
+
             <button
               type="button"
-              onClick={() =>
-                openOfficialWhatsApp(
-                  'Hello SmartPE India, I would like a Free 1-Term Pilot / CBSE PE walkthrough for our school.'
-                )
-              }
-              className="min-h-[46px] sm:min-h-[48px] px-2 min-[360px]:px-3 sm:px-5 py-3 bg-[#D4A017] hover:bg-[#BE8E14] text-[#0D2B52] font-extrabold text-[11.5px] min-[360px]:text-xs sm:text-sm rounded-xl inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-colors shadow-sm cursor-pointer min-w-0"
+              onClick={() => openOfficialWhatsApp()}
+              className="min-h-[46px] sm:min-h-[48px] px-2 min-[360px]:px-3 sm:px-5 py-3 bg-white hover:bg-slate-50 text-[#0D2B52] font-extrabold text-[11.5px] min-[360px]:text-xs sm:text-sm rounded-xl border border-slate-200 hover:border-slate-300 inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-colors shadow-sm cursor-pointer min-w-0"
             >
-              <MessageCircle size={15} className="shrink-0" />
+              <MessageCircle size={15} className="shrink-0 text-[#0D2B52]" />
               <span className="whitespace-nowrap">WhatsApp Us</span>
             </button>
-
-            <a
-              href="/tools"
-              onClick={(e) => handleLinkClick(e, 'tools')}
-              className="min-h-[46px] sm:min-h-[48px] px-2 min-[360px]:px-3 sm:px-5 py-3 bg-white hover:bg-slate-50 text-[#0D2B52] font-extrabold text-[11.5px] min-[360px]:text-xs sm:text-sm rounded-xl border border-slate-200 hover:border-slate-300 inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-colors shadow-sm min-w-0"
-            >
-              <Wrench size={15} className="shrink-0 text-[#0D2B52]" />
-              <span className="whitespace-nowrap">Explore Tools</span>
-            </a>
           </div>
+
+          <p className="text-xs sm:text-sm text-slate-200 pt-1">
+            Built by <strong className="text-white">L Samy, PE teacher with 15+ years</strong> experience
+            &middot; Free 1-term school pilot &middot; No card needed
+          </p>
         </div>
       </section>
 

@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { ChevronDown, Instagram, MessageCircle, Sparkles, Youtube } from 'lucide-react';
 import { trackEvent } from '../services/analytics.ts';
-import { SOCIAL_LINKS } from '../utils/socialLinks.ts';
+import { SOCIAL_LINKS, whatsappUrl } from '../utils/socialLinks.ts';
 
 export interface TopMenuLink {
   id: string;
@@ -61,22 +61,18 @@ const NAV_TAB_CANONICAL_MAP: Record<string, string> = {
 const normalizeNavTab = (tabId: string): string => NAV_TAB_CANONICAL_MAP[tabId] || tabId;
 
 /**
- * Opens the private in-app WhatsApp Support drawer without exposing admin phone numbers publicly.
+ * Opens a real WhatsApp chat (wa.me click-to-chat) with a pre-filled
+ * message. The visitor presses send in their own WhatsApp, so the message
+ * genuinely reaches the SmartPE India number. Number lives in
+ * utils/socialLinks.ts (WHATSAPP_NUMBER).
  */
 export const openOfficialWhatsApp = (customMessage?: string) => {
   if (typeof window === 'undefined') return;
   trackEvent('whatsapp_click', {
-    source: 'whatsapp_support_drawer',
+    source: 'whatsapp_click_to_chat',
     route_path: window.location.pathname
   });
-  window.dispatchEvent(
-    new CustomEvent('smartpe:open_support', {
-      detail: {
-        tab: 'whatsapp',
-        prefill: customMessage || ''
-      }
-    })
-  );
+  window.open(whatsappUrl(customMessage), '_blank', 'noopener,noreferrer');
 };
 
 interface SiteTopNavProps {

@@ -244,8 +244,11 @@ export const sendPrivateSupportMessage = async (
   });
 
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    throw new Error(data?.error || 'Could not deliver support message.');
+  if (!res.ok || data?.success === false) {
+    throw new Error(
+      data?.error ||
+        'We could not deliver your message right now. Please tap WhatsApp Us to chat with us directly, or email contact@smartpeindia.app.'
+    );
   }
   return {
     success: true,

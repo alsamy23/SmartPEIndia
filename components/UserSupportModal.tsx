@@ -22,6 +22,7 @@ import {
 } from '../services/telemetryService';
 import { motion, AnimatePresence } from 'motion/react';
 import { safeCopyToClipboard } from '../utils/safeBrowser';
+import { WHATSAPP_URL, whatsappUrl } from '../utils/socialLinks.ts';
 
 export const UserSupportModal: React.FC = () => {
   const [isOpen, setIsOpen] = useState(false);
@@ -110,13 +111,12 @@ export const UserSupportModal: React.FC = () => {
           }).catch(() => null)
         ]);
       } else {
-        await sendPrivateSupportMessage({
-          message: userNote,
-          senderContact: userContact,
-          topic: 'WhatsApp Support',
-          channel: 'whatsapp',
-          recentIncident
-        });
+        // Real WhatsApp click-to-chat: opens the visitor's own WhatsApp
+        // with the message pre-filled; they press send, so it truly arrives.
+        const text = userContact.trim()
+          ? `${userNote.trim()}\n\n(My contact: ${userContact.trim()})`
+          : userNote.trim();
+        window.open(whatsappUrl(text), '_blank', 'noopener,noreferrer');
       }
 
       setSubmitted(true);
@@ -277,7 +277,12 @@ export const UserSupportModal: React.FC = () => {
                       </div>
 
                       {submitError && (
-                        <p className="text-xs font-bold text-rose-600">{submitError}</p>
+                        <p className="text-xs font-bold text-rose-600">
+                          {submitError}{' '}
+                          <a href={WHATSAPP_URL} target="_blank" rel="noopener noreferrer" className="underline">
+                            Chat on WhatsApp instead
+                          </a>
+                        </p>
                       )}
 
                       <button
@@ -291,7 +296,7 @@ export const UserSupportModal: React.FC = () => {
 
                       <p className="text-[11px] text-center text-slate-400 flex items-center justify-center gap-1 font-medium">
                         <Lock size={11} />
-                        <span>Private delivery — admin numbers stay protected</span>
+                        <span>Opens your WhatsApp with the message ready — you press send</span>
                       </p>
                     </form>
                   )}
@@ -327,7 +332,12 @@ export const UserSupportModal: React.FC = () => {
                       </div>
 
                       {submitError && (
-                        <p className="text-xs font-bold text-rose-600">{submitError}</p>
+                        <p className="text-xs font-bold text-rose-600">
+                          {submitError}{' '}
+                          <a href={WHATSAPP_URL} target="_blank" rel="noopener noreferrer" className="underline">
+                            Chat on WhatsApp instead
+                          </a>
+                        </p>
                       )}
 
                       <button

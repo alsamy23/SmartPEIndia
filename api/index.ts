@@ -951,8 +951,8 @@ interface TelemetryConfig {
 
 const telemetryConfig: TelemetryConfig = {
   adminAlertEmail: process.env.ADMIN_ALERT_EMAIL || "contact@smartpeindia.app",
-  adminWhatsAppNumber: (process.env.ADMIN_WHATSAPP_NUMBER || "919443389025").replace(/[^0-9]/g, ""),
-  personalWhatsAppNumber: (process.env.ADMIN_PERSONAL_WHATSAPP || "919004629506").replace(/[^0-9]/g, ""),
+  adminWhatsAppNumber: (process.env.ADMIN_WHATSAPP_NUMBER || "").replace(/[^0-9]/g, ""),
+  personalWhatsAppNumber: (process.env.ADMIN_PERSONAL_WHATSAPP || "").replace(/[^0-9]/g, ""),
   emailAlertsEnabled: true
 };
 
@@ -1209,6 +1209,19 @@ apiRouter.post("/support/message", optionalAuth, async (req: AuthenticatedReques
       } catch (emailErr: any) {
         console.warn("Support notification email warning:", emailErr?.message || "unknown");
       }
+    }
+
+    // Honest delivery: only claim success if something actually dispatched.
+    // Incidents are in-memory only, so an undelivered message is NOT saved.
+    if (!emailDispatched && waResult.sentCount === 0) {
+      return res.status(502).json({
+        success: false,
+        incidentId,
+        delivered: { email: false, whatsappCount: 0 },
+        error:
+          "We could not deliver your message right now. Please tap WhatsApp Us to chat with us directly, or email contact@smartpeindia.app.",
+        timestamp
+      });
     }
 
     // Never return admin phone numbers or WhatsApp URLs to callers
