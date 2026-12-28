@@ -175,7 +175,7 @@ export interface FitnessAssessment {
     testName: string;
     score: string;
     percentile: string;
-    rating: 'Needs Improvement' | 'Average' | 'Good' | 'Excellent' | 'Elite';
+    rating: 'Needs Improvement' | 'Average' | 'Good' | 'Excellent' | 'Elite' | 'Not Tested';
     recommendation: string;
   }[];
   overallSummary: string;

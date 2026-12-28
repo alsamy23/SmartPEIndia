@@ -2,7 +2,7 @@ import { BoardType, LessonPlan, YearlyPlan, TheoryContent, Language, FitnessAsse
 import { auth } from "./firebase.ts";
 import { reportAIFailure } from "./telemetryService.ts";
 import { redactFreeTextPII, sanitizePromptParams } from "../utils/privacyRedaction.ts";
-import { calculateExactBMI } from "../utils/bmiUtils.ts";
+import { scoreKheloBattery } from "../utils/kheloScoring.ts";
 import { getComprehensiveMindMapFallback, getComprehensiveTheoryFallback } from "./cbseTheoryDatabase.ts";
 import {
   buildGamesRubricFallback,
@@ -12,37 +12,11 @@ import {
   buildLessonPlanFallback,
   buildStateComplianceFallback,
   buildSkillProgressionFallback,
-  buildSingleFitnessTestFallback,
-  buildKheloIndiaFallback,
   buildBiomechanicsFallback,
   buildSportsRuleFallback,
   buildParentLetterFallback,
   buildWeeklyAcademicPlanFallback
 } from "./toolFallbacks.ts";
-
-function getKheloIndiaAgeBand(age: string | number): string {
-  const n = Number(age);
-  if (!Number.isFinite(n) || n <= 0) return '9-14';
-  if (n <= 8) return '5-8';
-  if (n <= 11) return '9-11';
-  if (n <= 14) return '12-14';
-  return '15-18';
-}
-
-function sanitizeFitnessTestInput(testName: string, value: string): string {
-  const lowerName = String(testName || '').toLowerCase();
-  const rawVal = String(value || '').trim();
-  const isBmiInput =
-    lowerName.includes('bmi') ||
-    (lowerName.includes('height') && lowerName.includes('weight')) ||
-    /^\d+(?:\.\d+)?\s*[/,]\s*\d+(?:\.\d+)?$/.test(rawVal);
-
-  if (isBmiInput) {
-    const bmiRes = calculateExactBMI(rawVal);
-    return bmiRes.bmi > 0 ? `BMI Category: ${bmiRes.category}` : 'BMI Category: Not Recorded';
-  }
-  return redactFreeTextPII(rawVal);
-}
 
 function escapeXmlText(value: unknown): string {
   return String(value ?? '')
@@ -2031,159 +2005,24 @@ export const getStateRegulationInsights = async (state: string, board: BoardType
   return buildStateComplianceFallback(state, board);
 };
 
+/**
+ * Fitness scoring is DETERMINISTIC (norm tables in utils/kheloScoring.ts).
+ * AI never generates scores/percentiles and missing tests are never
+ * estimated — they are reported as "Not tested". Same result online/offline.
+ */
 export const evaluateFitnessTests = async (
   age: string,
   gender: string,
-  category: string,
+  _category: string,
   testName: string,
   value: string
-): Promise<FitnessAssessment> => {
-  const schema = {
-    type: "OBJECT",
-    properties: {
-      age: { type: "NUMBER" },
-      gender: { type: "STRING" },
-      overallSummary: { type: "STRING" },
-      tests: {
-        type: "ARRAY",
-        items: {
-          type: "OBJECT",
-          properties: {
-            testName: { type: "STRING" },
-            score: { type: "STRING" },
-            percentile: { type: "STRING" },
-            rating: { type: "STRING", enum: ['Needs Improvement', 'Average', 'Good', 'Excellent', 'Elite'] },
-            recommendation: { type: "STRING" },
-          },
-          required: ["testName", "score", "percentile", "rating", "recommendation"]
-        }
-      }
-    },
-    required: ["age", "gender", "tests", "overallSummary"]
-  };
-
-  const ageBand = getKheloIndiaAgeBand(age);
-  const safeTestName = redactFreeTextPII(testName);
-  const safeCategory = redactFreeTextPII(category);
-  const safeGender = redactFreeTextPII(gender);
-  const minimizedValue = sanitizeFitnessTestInput(safeTestName, value);
-
-  try {
-    const response = await callAIBase({
-      model: 'gemini-3.7-flash',
-      contents: `Assess fitness test result. 
-      Category: ${safeCategory}.
-      Test: ${safeTestName}.
-      Result: ${minimizedValue}.
-      Student: Age Band ${ageBand} years, ${safeGender}.`,
-      config: {
-        thinkingConfig: { thinkingLevel: "LOW" },
-        systemInstruction: `You are a professional Sports Scientist and Fitness Assessor specializing in CBSE Physical Education & Khelo India Fitness Test (KIFT) protocols. 
-        Be decisive and do not ask for clarification.
-        Task: Compare the provided test result to CBSE/Khelo India standards and international norms (ACSM, NSCA, SAI).
-        Speed & Sprint Guidelines (e.g. for schools with compact grounds without 100m tracks):
-        - 25m Race / Sprint: Measures explosive start & acceleration (Ages 5-8: 4.8s-6.8s; Ages 9-14: 4.0s-5.6s; Ages 15-18: 3.4s-4.8s).
-        - 30m Race / Sprint: Standard compact track sprint metric (Ages 5-8: 5.8s-7.8s; Ages 9-14: 4.6s-6.5s; Ages 15-18: 3.9s-5.4s).
-        - 50m Sprint / Dash: Standard linear speed metric (Ages 9-14: 7.5s-10.8s; Ages 15-18: 6.4s-9.2s).
-        Strength & Core Norms for Middle School (Class 6, 7, 8 / Ages 11-14) & Secondary:
-        - Push-Ups (Boys): 60s trial (Class 6-8: Needs Imp <12, Avg 12-18, Good 19-27, Excellent 28-35, Elite >35).
-        - Modified Push-Ups (Girls on knees): 60s trial (Class 6-8: Needs Imp <10, Avg 10-16, Good 17-25, Excellent 26-32, Elite >32).
-        - Sit-Ups / Partial Curl-Ups: 60s trial (Class 6-8: Needs Imp <15, Avg 15-24, Good 25-38, Excellent 39-48, Elite >48).
-        Output JSON must be fully populated.
-        Calculate percentile and rating strictly based on standard age-band/gender norms.`,
-        responseMimeType: "application/json",
-        responseSchema: schema
-      }
-    });
-    const parsed = safeParseJson(response.text || response);
-    const numericAge = Number(age);
-    if (parsed && typeof parsed === 'object' && Array.isArray(parsed.tests) && parsed.tests.length > 0) {
-      if (Number.isFinite(numericAge) && numericAge > 0) {
-        parsed.age = numericAge;
-      }
-      return parsed;
-    }
-  } catch (err: any) {
-    console.warn("Live AI fitness test assessment unavailable, applying local SAI percentile benchmark:", err?.message || err);
-  }
-  return buildSingleFitnessTestFallback(age, gender, category, testName, value);
-};
+): Promise<FitnessAssessment> => scoreKheloBattery(age, gender, [{ name: testName, value }]);
 
 export const evaluateKheloIndiaScores = async (
   age: string,
   gender: string,
   tests: { name: string; value: string }[]
-): Promise<FitnessAssessment> => {
-  const schema = {
-    type: "OBJECT",
-    properties: {
-      age: { type: "NUMBER" },
-      gender: { type: "STRING" },
-      overallSummary: { type: "STRING" },
-      tests: {
-        type: "ARRAY",
-        items: {
-          type: "OBJECT",
-          properties: {
-            testName: { type: "STRING" },
-            score: { type: "STRING" },
-            percentile: { type: "STRING" },
-            rating: { type: "STRING", enum: ['Needs Improvement', 'Average', 'Good', 'Excellent', 'Elite'] },
-            recommendation: { type: "STRING" },
-          },
-          required: ["testName", "score", "percentile", "rating", "recommendation"]
-        }
-      }
-    },
-    required: ["age", "gender", "tests", "overallSummary"]
-  };
-
-  const ageBand = getKheloIndiaAgeBand(age);
-  const safeGender = redactFreeTextPII(gender);
-  const safeTests = (Array.isArray(tests) ? tests : []).map((t) => ({
-    name: redactFreeTextPII(t.name),
-    value: sanitizeFitnessTestInput(t.name, t.value)
-  }));
-
-  try {
-    const response = await callAIBase({
-      model: 'gemini-3.7-flash',
-      contents: `Assess fitness based on Khelo India Norms. 
-      Student: Age Band ${ageBand} years, ${safeGender}.
-      Tests Provided: ${JSON.stringify(safeTests)}.`,
-      config: {
-        thinkingConfig: { thinkingLevel: "LOW" },
-        systemInstruction: `You are an experienced Khelo India & CBSE Physical Education Fitness Assessor. 
-        Be decisive and do not ask for clarification.
-        Task: Compare scores to Indian National Fitness Protocols (Sports Authority of India & CBSE guidelines).
-        Speed & Sprint Metric Reference (supports schools without standard 100m tracks):
-        - 25m Race / Sprint: Acceleration and explosive speed (Ages 5-8: 4.8s-6.8s; Ages 9-14: 4.0s-5.6s; Ages 15-18: 3.4s-4.8s).
-        - 30m Race / Sprint: Standard compact ground sprint metric (Ages 5-8: 5.8s-7.8s; Ages 9-14: 4.6s-6.5s; Ages 15-18: 3.9s-5.4s).
-        - 50m Dash: Standard track sprint (Ages 9-14: 7.5s-10.8s; Ages 15-18: 6.4s-9.2s).
-        Strength & Core Norms for Middle School (Class 6-8, Ages 11-14) & Secondary:
-        - Push-Ups (Boys): 60s trial (Class 6-8: Needs Imp <12, Avg 12-18, Good 19-27, Excellent 28-35, Elite >35).
-        - Modified Push-Ups (Girls on knees): 60s trial (Class 6-8: Needs Imp <10, Avg 10-16, Good 17-25, Excellent 26-32, Elite >32).
-        - Sit-Ups / Partial Curl-Ups: 60s trial (Class 6-8: Needs Imp <15, Avg 15-24, Good 25-38, Excellent 39-48, Elite >48).
-        CRITICAL: If test scores are missing or empty in the input, ESTIMATE typical scores for a student of this age band/gender who is 'Average' and label them as (Estimated).
-        Output JSON must be fully populated. Do not return empty strings for recommendations or ratings.
-        Calculate percentiles strictly.`,
-        responseMimeType: "application/json",
-        responseSchema: schema
-      }
-    });
-    const parsed = safeParseJson(response.text || response);
-    const numericAge = Number(age);
-    if (parsed && typeof parsed === 'object' && Array.isArray(parsed.tests) && parsed.tests.length > 0) {
-      if (Number.isFinite(numericAge) && numericAge > 0) {
-        parsed.age = numericAge;
-      }
-      return parsed;
-    }
-  } catch (err: any) {
-    console.warn("Live AI Khelo India evaluation unavailable, applying local SAI percentile calculator:", err?.message || err);
-  }
-  return buildKheloIndiaFallback(age, gender, tests);
-};
+): Promise<FitnessAssessment> => scoreKheloBattery(age, gender, tests);
 
 export const generateTestPaper = async (
   grade: string,

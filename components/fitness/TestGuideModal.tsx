@@ -54,9 +54,9 @@ const TEST_DETAILS_MAP: Record<string, TestDetailMetadata> = {
       'Two yellow circular discs (20cm diameter) are spaced 60cm apart (centers 80cm apart) with a 30x20cm rectangle between them.',
       'Student places the non-preferred hand on the center rectangle plate.',
       'On the command "Ready... GO!", student moves the preferred hand back and forth between the two discs as quickly as possible over the non-preferred hand.',
-      'One cycle = touching disc A and disc B. Count total successful plate taps in 30 seconds.'
+      'One cycle = touching disc A and disc B. Complete 25 cycles (50 taps) as fast as possible.'
     ],
-    scoringDetails: 'Record total completed taps in 30 seconds. Higher count indicates faster upper extremity limb velocity.',
+    scoringDetails: 'Record time in seconds for 25 cycles (50 taps). Lower time indicates faster upper extremity limb velocity.',
     equipment: ['Plate Tapping Table with 2 Yellow Discs & Center Plate', 'Stopwatch'],
     safetyNotes: 'Ensure the table surface is stable and discs are firmly secured to avoid sliding.'
   },
@@ -122,7 +122,7 @@ const TEST_DETAILS_MAP: Record<string, TestDetailMetadata> = {
       'Arms are straight and resting on thighs or beside body, with fingers touching the nearest edge of a 10cm masking tape strip on the mat.',
       'Student curls the head and shoulders smoothly forward, sliding fingers across the 10cm strip until the far edge is reached.',
       'Lower shoulders smoothly until shoulder blades touch the mat before starting the next rep.',
-      'Count total valid curl-ups completed within the allotted time limit (30s for Khelo India Grades 6-10 / 60s for CBSE Class 11-12 Practical).'
+      'Count total valid curl-ups completed in 30 seconds.'
     ],
     scoringDetails: 'Total valid repetitions completed within time limit (30s Khelo India count or 60s CBSE board exam count).',
     equipment: ['Gym Mat with 10cm / 4.5 inch Measuring Strip', 'Stopwatch or Cadence Audio'],
@@ -310,7 +310,7 @@ export const TestGuideModal: React.FC<TestGuideModalProps> = ({ test, categoryNa
               </p>
               <p className="text-slate-600 text-[11px] font-medium mt-1 leading-relaxed">
                 {test.id === 'pushups' && '60s continuous trial. Count valid repetitions (Boys: full plank; Girls: modified knee support).'}
-                {test.id === 'curl_ups' && '30s standard for Grades 6-10 / 60s for Senior Secondary Board practicals.'}
+                {test.id === 'curl_ups' && '30 seconds standard for all grades in this app.'}
                 {(test.id === 'shuttle_4x10' || test.id === 'shuttle_run') && 'Timed sprint agility test recorded in seconds to 0.01s accuracy.'}
                 {test.id === 'plate_tapping' && 'Conduct over exactly 30 seconds.'}
                 {test.id === 'flamingo' && 'Pause timer during falls until 60 seconds of cumulative balance is achieved.'}

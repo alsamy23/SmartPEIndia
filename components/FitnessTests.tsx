@@ -55,6 +55,8 @@ import { FitnessAssessment, KIFTBattery, KIFTTest, FitnessResult } from '../type
 import { storageService } from '../services/storageService.ts';
 import { fitnessService, Student, KIFT_BATTERIES } from '../services/fitnessService.ts';
 import { calculateExactBMI, parseFitnessValue, getDescriptiveFieldInfo } from '../utils/bmiUtils.ts';
+import { detectKheloTestKind, validateKheloValue } from '../utils/kheloScoring.ts';
+import { calculateTestScoreAndLevel, getTestDefinition } from '../services/physicalDevelopmentEngine.ts';
 import { auth } from '../services/firebase.ts';
 import { toast } from '../services/toast.ts';
 import { reportFitnessTestFailure } from '../services/telemetryService.ts';
@@ -856,6 +858,12 @@ const FitnessTests: React.FC<FitnessTestsProps> = ({
       return;
     }
 
+    const kind = detectKheloTestKind(selectedTest.name) || detectKheloTestKind(selectedTest.id);
+    const validationError = kind ? validateKheloValue(kind, testValue) : null;
+    if (validationError) {
+      setError(validationError);
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
@@ -875,13 +883,15 @@ const FitnessTests: React.FC<FitnessTestsProps> = ({
     const student = students.find(s => s.id === selectedStudentId);
     const schoolId = student?.schoolId || userProfile?.schoolId || `personal_${auth.currentUser.uid}`;
 
+    const studentForScore = student || ({ age: Number(age) || 12, gender: gender === 'Female' ? 'Female' : 'Male' } as Student);
+    const checked = validateAndScoreCell(studentForScore, selectedTest, testValue);
+    if (checked.error) {
+      setError(checked.error);
+      return;
+    }
     setLoading(true);
     try {
-      let directRating = 'Recorded';
-      if (selectedTest.id === 'bmi' || selectedTest.name.toLowerCase().includes('bmi')) {
-        const bmiRes = calculateExactBMI(testValue);
-        directRating = bmiRes.category;
-      }
+      const directRating = checked.rating;
 
       const existing = findSavedResult(selectedStudentId || 'manual_entry', selectedTest.id, selectedTest.name, selectedTerm, allResults);
       const resultId = existing ? existing.id : (selectedStudentId ? `${selectedStudentId}_${selectedTest.id}_${selectedTerm.replace(/\s+/g, '_')}` : Math.random().toString(36).substr(2, 9));
@@ -898,7 +908,7 @@ const FitnessTests: React.FC<FitnessTestsProps> = ({
         date: new Date().toISOString(),
         term: selectedTerm,
         rating: directRating,
-        percentile: 0
+        percentile: checked.percentile
       });
 
       setIsSaved(true);
@@ -950,7 +960,7 @@ const FitnessTests: React.FC<FitnessTestsProps> = ({
           date: new Date().toISOString(),
           term: selectedTerm,
           rating: result.tests[0]?.rating,
-          percentile: parseFloat(result.tests[0]?.percentile)
+          percentile: Number.isFinite(parseFloat(result.tests[0]?.percentile)) ? parseFloat(result.tests[0]?.percentile) : 0
         });
       }
 
@@ -992,6 +1002,23 @@ const FitnessTests: React.FC<FitnessTestsProps> = ({
     }
   };
 
+
+  // Validate + score one entered cell. Invalid values are NEVER saved.
+  const validateAndScoreCell = (student: Student, testItem: KIFTTest, val: string) => {
+    const kind = detectKheloTestKind(testItem.name) || detectKheloTestKind(testItem.id);
+    const err = kind ? validateKheloValue(kind, val) : null;
+    if (err) return { error: err as string | null, rating: 'Recorded', percentile: 0 };
+    const def = getTestDefinition(testItem.id === 'curl_ups' ? 'curlups' : testItem.id);
+    const scored = calculateTestScoreAndLevel(def, val, student.age || 12, student.gender || 'Male');
+    if (scored.rating === 'Not Assessed') {
+      return { error: 'Value looks unusual. Please check before saving.', rating: 'Recorded', percentile: 0 };
+    }
+    const rating = testItem.id === 'bmi' || testItem.name.toLowerCase().includes('bmi')
+      ? calculateExactBMI(val, student.age || undefined, student.gender).category
+      : scored.rating;
+    return { error: null as string | null, rating, percentile: scored.scorePercent };
+  };
+
   const handleBatchSave = async () => {
     if (!auth.currentUser) {
       setError("Please log in before saving class scores.");
@@ -1007,6 +1034,7 @@ const FitnessTests: React.FC<FitnessTestsProps> = ({
     setBatchSaving(true);
     setError(null);
     let savedCount = 0;
+    const invalidCells: string[] = [];
 
     try {
       for (const student of filteredStudentsForSelect) {
@@ -1016,10 +1044,12 @@ const FitnessTests: React.FC<FitnessTestsProps> = ({
           const cellKey = `${student.id}_${testItem.id}`;
           const val = (batchScores[cellKey] || '').trim();
           if (val) {
-            let cellRating = 'Recorded';
-            if (testItem.id === 'bmi' || testItem.name.toLowerCase().includes('bmi')) {
-              cellRating = calculateExactBMI(val).category;
+            const checked = validateAndScoreCell(student, testItem, val);
+            if (checked.error) {
+              invalidCells.push(`${student.name} · ${testItem.name}: ${checked.error}`);
+              continue;
             }
+            const cellRating = checked.rating;
 
             const existing = findSavedResult(student.id, testItem.id, testItem.name, selectedTerm, allResults);
             const resultId = existing ? existing.id : `${student.id}_${testItem.id}_${selectedTerm.replace(/\s+/g, '_')}`;
@@ -1036,7 +1066,7 @@ const FitnessTests: React.FC<FitnessTestsProps> = ({
               date: new Date().toISOString(),
               term: selectedTerm,
               rating: cellRating,
-              percentile: 0
+              percentile: checked.percentile
             });
 
             dirtyCellsRef.current.delete(`${selectedTerm}::${cellKey}`);
@@ -1049,8 +1079,11 @@ const FitnessTests: React.FC<FitnessTestsProps> = ({
         }
       }
 
+      if (invalidCells.length > 0) {
+        setError(`Not saved (invalid values): ${invalidCells.slice(0, 3).join(' | ')}${invalidCells.length > 3 ? ` and ${invalidCells.length - 3} more` : ''}`);
+      }
       if (savedCount === 0) {
-        setError("Please enter scores in the field boxes before clicking save.");
+        if (invalidCells.length === 0) setError("Please enter scores in the field boxes before clicking save.");
         return;
       }
 
@@ -1078,10 +1111,12 @@ const FitnessTests: React.FC<FitnessTestsProps> = ({
         const cellKey = `${student.id}_${t.id}`;
         const val = (batchScores[cellKey] || '')?.trim();
         if (val) {
-          let singleRating = 'Recorded';
-          if (t.id === 'bmi' || t.name.toLowerCase().includes('bmi')) {
-            singleRating = calculateExactBMI(val).category;
+          const checked = validateAndScoreCell(student, t, val);
+          if (checked.error) {
+            toast.error(`${t.name}: ${checked.error}`);
+            continue;
           }
+          const singleRating = checked.rating;
 
           const existing = findSavedResult(student.id, t.id, t.name, selectedTerm, allResults);
           const resultId = existing ? existing.id : `${student.id}_${t.id}_${selectedTerm.replace(/\s+/g, '_')}`;
@@ -1098,7 +1133,7 @@ const FitnessTests: React.FC<FitnessTestsProps> = ({
             date: new Date().toISOString(),
             term: selectedTerm,
             rating: singleRating,
-            percentile: 0
+            percentile: checked.percentile
           });
 
           dirtyCellsRef.current.delete(`${selectedTerm}::${cellKey}`);
@@ -3111,18 +3146,14 @@ const FitnessTests: React.FC<FitnessTestsProps> = ({
                                   <span className="font-black text-xs text-amber-950 uppercase tracking-tight">
                                     {selectedTest.name} &bull; {
                                       selectedTest.id === 'curl_ups'
-                                        ? (isSenior ? '60 Seconds (1 Minute CBSE Board)' : isMiddle ? '30 Seconds (Khelo India Protocol)' : '30s Khelo India / 60s CBSE Cadence')
+                                        ? '30 Seconds (Khelo India Protocol)'
                                         : (selectedTest.duration || 'Standard Trial')
                                     }
                                   </span>
                                 </div>
                                 <p className="text-xs text-amber-900/80 font-medium leading-relaxed">
                                   {selectedTest.id === 'curl_ups'
-                                    ? (isSenior 
-                                        ? 'CBSE Senior Secondary (Grades 11 & 12) Physical Education protocol: Count total completed valid repetitions in 60 seconds (1 minute).'
-                                        : isMiddle 
-                                          ? 'Khelo India Middle School (Grades 6–8) protocol: Count total valid curl-ups completed in 30 seconds sliding fingers across 10cm measuring strip.'
-                                          : 'Secondary (Grades 9–10): Count total valid curl-ups in 30 seconds (Khelo India Protocol) or 60 seconds (CBSE Cadence).')
+                                    ? 'Count total valid curl-ups completed in 30 seconds sliding fingers across 10cm measuring strip.'
                                     : (selectedTest.scoringGuide || selectedTest.description)}
                                 </p>
                               </div>
@@ -3142,11 +3173,11 @@ const FitnessTests: React.FC<FitnessTestsProps> = ({
                                   <span className={`px-2 py-0.5 rounded font-extrabold text-[10px] uppercase ${
                                     isSenior ? 'bg-amber-200 text-amber-900' : 'bg-indigo-100 text-indigo-900'
                                   }`}>
-                                    {isSenior ? '60s CBSE Board Practical' : isMiddle ? '30s Khelo India (10cm strip)' : '30s KIFT / 60s Cadence'}
+                                    '30s Khelo India (10cm strip)'
                                   </span>
                                 </div>
                                 <span className="text-slate-500 font-semibold">
-                                  Target Range: <strong className="text-slate-800">{isSenior ? '20–48 reps (60s)' : '12–26 reps (30s)'}</strong>
+                                  Target Range: <strong className="text-slate-800">'12–26 reps (30s)'</strong>
                                 </span>
                               </div>
                             )}
@@ -3157,7 +3188,7 @@ const FitnessTests: React.FC<FitnessTestsProps> = ({
                       {/* Live BMI Gauge Visualization if test is BMI or value is provided */}
                       {(selectedTest.id === 'bmi' || selectedTest.name.toLowerCase().includes('bmi')) && testValue && (
                         <BMISpectrumGauge 
-                          bmiResult={calculateExactBMI(testValue)}
+                          bmiResult={calculateExactBMI(testValue, Number(age) || undefined, gender)}
                           studentName={students.find(s => s.id === selectedStudentId)?.name}
                         />
                       )}

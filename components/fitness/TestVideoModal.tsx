@@ -67,7 +67,7 @@ const TEST_DEMO_REGISTRY: Record<string, TestDemoData> = {
     idealCadence: '25-35 valid reps/min for high-percentile benchmark'
   },
   curl_ups: {
-    title: 'Sit-Ups / Partial Curl-Ups (30s Khelo India / 60s CBSE) Form Protocol',
+    title: 'Sit-Ups / Partial Curl-Ups (30 seconds) Form Protocol',
     youtubeId: '2yOFvV-K-5s',
     embedUrl: 'https://www.youtube-nocookie.com/embed/2yOFvV-K-5s?autoplay=1&rel=0&modestbranding=1',
     durationLabel: '30s (Khelo India) / 60s (CBSE Senior Board)',
@@ -672,11 +672,10 @@ export const TestVideoModal: React.FC<TestVideoModalProps> = ({
               {currentTest.id === 'curl_ups' && (
                 <div className="p-4 bg-amber-50 border-2 border-amber-200 rounded-2xl text-xs space-y-1.5">
                   <p className="font-black text-amber-950 uppercase tracking-wider">
-                    ⏱️ Timing Rule Notice (CBSE vs Khelo India):
+                    ⏱️ Timing Rule Notice:
                   </p>
                   <p className="text-amber-900 font-medium leading-relaxed">
-                    • <strong>Grades 6–10 (Khelo India Protocol):</strong> 30 Seconds timed trial with 10cm sliding strip.<br />
-                    • <strong>Grades 11–12 (CBSE Board Practical):</strong> 60 Seconds (1 Minute) continuous abdominal test.
+                    • <strong>All grades in this app:</strong> 30 Seconds timed trial with 10cm sliding strip.
                   </p>
                 </div>
               )}

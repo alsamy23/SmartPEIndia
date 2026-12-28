@@ -11,7 +11,9 @@ import {
   Student,
   FitnessResult
 } from '../types.ts';
-import { parseFitnessValue } from '../utils/bmiUtils.ts';
+import { parseFitnessValue, calculateExactBMI } from '../utils/bmiUtils.ts';
+import { evaluateSAIScore, type SAITestType } from './saiBenchmarkEngine.ts';
+import { compactSprintPercentile, parseStrictNumber, parseTimeToSecondsStrict, validateKheloValue, type KheloTestKind } from '../utils/kheloScoring.ts';
 import { db, auth } from './firebase.ts';
 import { collection, doc, setDoc, getDocs, query, where, deleteDoc } from 'firebase/firestore';
 
@@ -187,13 +189,13 @@ export const MASTER_TEST_DEFINITIONS: TestDefinition[] = [
     domain: 'fitness',
     component: 'Limb Speed & Coordination',
     classGrades: ['1', '2', '3', '4', '5'],
-    unit: 'count',
+    unit: 'seconds',
     measurementType: 'numeric',
-    direction: 'higher_is_better',
+    direction: 'lower_is_better',
     scoringMethod: 'benchmark',
-    description: 'Measures upper-limb movement velocity over 30 seconds.',
+    description: 'Measures upper-limb movement velocity: time for 25 cycles (50 taps).',
     equipment: ['Tapping Board', 'Stopwatch'],
-    protocol: 'Tap between two discs as fast as possible for 30s. Record total taps.'
+    protocol: 'Tap between two discs for 25 cycles (50 taps). Record total seconds; lower is better.'
   },
   {
     id: 'pushups',
@@ -219,9 +221,9 @@ export const MASTER_TEST_DEFINITIONS: TestDefinition[] = [
     measurementType: 'numeric',
     direction: 'higher_is_better',
     scoringMethod: 'benchmark',
-    description: 'Controlled 60-second partial curl-ups measuring abdominal endurance.',
+    description: 'Controlled 30-second partial curl-ups measuring abdominal endurance.',
     equipment: ['Exercise Mat', 'Measuring Strip', 'Stopwatch'],
-    protocol: 'Controlled curl-ups sliding fingers 10cm forward on mat in 60s.'
+    protocol: 'Controlled curl-ups sliding fingers 10cm forward on mat in 30 seconds.'
   },
   {
     id: 'shuttle_4x10',
@@ -592,155 +594,91 @@ export function calculateTestScoreAndLevel(
   gender: 'Male' | 'Female' = 'Male'
 ): { parsedNumeric: number; scorePercent: number; level: DevelopmentLevel; rating: string } {
   const clean = (rawValue || '').toString().trim();
-  if (!clean) {
-    return { parsedNumeric: 0, scorePercent: 0, level: 'Beginning', rating: 'Not Assessed' };
-  }
+  const notAssessed = { parsedNumeric: 0, scorePercent: 0, level: 'Beginning' as DevelopmentLevel, rating: 'Not Assessed' };
+  if (!clean) return notAssessed;
+  const safeAge = Math.max(5, Math.min(18, Math.round(age) || 12));
+  const safeGender: 'Male' | 'Female' = gender === 'Female' ? 'Female' : 'Male';
 
-  // 1. BMI Calculation
+  // BMI: pediatric age-wise norms only
   if (testDef.id === 'bmi' || testDef.measurementType === 'composite_bmi') {
-    const bmiVal = parseFitnessValue(clean);
-    let scorePercent = 50;
-    let level: DevelopmentLevel = 'Developing';
-    let rating = 'Healthy Range';
-
-    if (bmiVal <= 0) {
-      return { parsedNumeric: 0, scorePercent: 0, level: 'Beginning', rating: 'Not Assessed' };
-    }
-
-    if (bmiVal >= 18.5 && bmiVal <= 24.9) {
-      scorePercent = 88;
-      level = 'Proficient';
-      rating = 'Healthy Stature';
-    } else if ((bmiVal >= 17.0 && bmiVal < 18.5) || (bmiVal > 24.9 && bmiVal <= 27.5)) {
-      scorePercent = 70;
-      level = 'Progressing';
-      rating = bmiVal < 18.5 ? 'Developing Stature' : 'Active Growth Phase';
-    } else if ((bmiVal >= 15.0 && bmiVal < 17.0) || (bmiVal > 27.5 && bmiVal <= 30.0)) {
-      scorePercent = 55;
-      level = 'Developing';
-      rating = bmiVal < 17.0 ? 'Lower Stature Range' : 'Higher Stature Range';
-    } else {
-      scorePercent = 40;
-      level = 'Beginning';
-      rating = bmiVal < 15.0 ? 'Support Recommended' : 'Physical Activity Focus';
-    }
-
-    return { parsedNumeric: bmiVal, scorePercent, level, rating };
+    const bmiRes = calculateExactBMI(clean, safeAge, safeGender);
+    if (!(bmiRes.bmi > 0)) return notAssessed;
+    const scorePercent = bmiRes.category === 'Healthy Weight' ? 85 : bmiRes.category === 'Underweight' || bmiRes.category === 'Overweight' ? 55 : 35;
+    return { parsedNumeric: bmiRes.bmi, scorePercent, level: scoreToDevelopmentLevel(scorePercent), rating: bmiRes.category };
   }
 
-  // 2. Rubric Calculations (1 to 4 or 1 to 5)
+  // Rubric (1-5), strict parse
   if (testDef.measurementType === 'rubric' || testDef.direction === 'rubric') {
-    const rubricVal = parseFloat(clean);
-    if (!isNaN(rubricVal) && rubricVal >= 1 && rubricVal <= 5) {
-      let scorePercent = 25;
-      let level: DevelopmentLevel = 'Beginning';
-      if (rubricVal >= 4) {
-        scorePercent = 95;
-        level = 'Advanced';
-      } else if (rubricVal >= 3) {
-        scorePercent = 75;
-        level = 'Proficient';
-      } else if (rubricVal >= 2) {
-        scorePercent = 55;
-        level = 'Progressing';
-      } else if (rubricVal >= 1.5) {
-        scorePercent = 40;
-        level = 'Developing';
-      } else {
-        scorePercent = 25;
-        level = 'Beginning';
-      }
-      return { parsedNumeric: rubricVal, scorePercent, level, rating: level };
-    }
-  }
-
-  // 3. Time mm:ss (e.g. 600m or 800m run)
-  if (testDef.id === 'run_600m' || testDef.id === 'run_long' || testDef.measurementType === 'time_mm_ss' || clean.includes(':')) {
-    const minutes = parseFitnessValue(clean);
-    let scorePercent = 60;
-    if (minutes > 0) {
-      // 600m benchmarks: ~2.5m is great, >4.5m needs development
-      if (minutes <= 2.5) scorePercent = 92;
-      else if (minutes <= 3.2) scorePercent = 78;
-      else if (minutes <= 4.0) scorePercent = 64;
-      else if (minutes <= 5.0) scorePercent = 50;
-      else scorePercent = 35;
-    }
+    const rubricVal = parseStrictNumber(clean);
+    if (rubricVal === null || rubricVal < 1 || rubricVal > 5) return notAssessed;
+    const scorePercent = rubricVal >= 4 ? 95 : rubricVal >= 3 ? 75 : rubricVal >= 2 ? 55 : rubricVal >= 1.5 ? 40 : 25;
     const level = scoreToDevelopmentLevel(scorePercent);
-    return { parsedNumeric: minutes, scorePercent, level, rating: level };
+    return { parsedNumeric: rubricVal, scorePercent, level, rating: level };
   }
 
-  // 4. Standard Numeric (Sprint, sit reach, broad jump, pushups)
-  const numVal = parseFitnessValue(clean);
-  let scorePercent = 50;
+  // Known Khelo tests: single shared norm engine (age + gender aware)
+  const saiMap: Record<string, SAITestType> = {
+    sprint_50m: 'dash_50m', run_600m: 'run_600m', sit_reach: 'sit_reach_bmi',
+    pushups: 'pushups', curlups: 'curl_ups', plate_tapping: 'plate_tapping', flamingo: 'flamingo',
+  };
+  const kindMap: Record<string, KheloTestKind> = {
+    sprint_25m: 'sprint_25m', sprint_30m: 'sprint_30m', sprint_50m: 'sprint_50m',
+    run_600m: 'run_600m', sit_reach: 'sit_reach', pushups: 'pushups', curlups: 'curlups',
+    plate_tapping: 'plate_tapping', flamingo: 'flamingo',
+  };
+  const kind = kindMap[testDef.id];
+  if (kind && validateKheloValue(kind, clean)) return notAssessed;
 
-  if (testDef.id.includes('sprint') || testDef.direction === 'lower_is_better') {
-    // Sprints (lower is better)
-    if (testDef.id === 'sprint_20m' || testDef.id === 'sprint_25m') {
-      if (numVal <= 4.2) scorePercent = 90;
-      else if (numVal <= 5.0) scorePercent = 78;
-      else if (numVal <= 5.8) scorePercent = 65;
-      else if (numVal <= 6.8) scorePercent = 50;
-      else scorePercent = 35;
-    } else if (testDef.id === 'sprint_30m') {
-      if (numVal <= 4.9) scorePercent = 92;
-      else if (numVal <= 5.7) scorePercent = 78;
-      else if (numVal <= 6.6) scorePercent = 65;
-      else if (numVal <= 7.6) scorePercent = 50;
-      else scorePercent = 35;
-    } else if (testDef.id === 'sprint_50m') {
-      if (numVal <= 7.5) scorePercent = 92;
-      else if (numVal <= 8.5) scorePercent = 80;
-      else if (numVal <= 9.8) scorePercent = 65;
-      else if (numVal <= 11.2) scorePercent = 50;
-      else scorePercent = 35;
-    } else if (testDef.id === 'shuttle_4x10' || testDef.id.includes('shuttle')) {
-      if (numVal <= 10.5) scorePercent = 90;
-      else if (numVal <= 12.0) scorePercent = 78;
-      else if (numVal <= 13.5) scorePercent = 65;
-      else if (numVal <= 15.5) scorePercent = 50;
-      else scorePercent = 35;
-    } else if (testDef.id === 'flamingo') {
-      // Stumble count in 60s
-      if (numVal <= 2) scorePercent = 92;
-      else if (numVal <= 5) scorePercent = 78;
-      else if (numVal <= 9) scorePercent = 62;
-      else if (numVal <= 14) scorePercent = 48;
-      else scorePercent = 30;
-    } else {
-      scorePercent = Math.max(20, Math.min(95, 100 - (numVal * 5)));
-    }
+  if (testDef.id === 'sprint_25m' || testDef.id === 'sprint_30m') {
+    const secs = parseStrictNumber(clean);
+    if (secs === null) return notAssessed;
+    const scorePercent = compactSprintPercentile(testDef.id, secs, safeAge, safeGender);
+    const level = scoreToDevelopmentLevel(scorePercent);
+    return { parsedNumeric: secs, scorePercent, level, rating: level };
+  }
+
+  const saiType = saiMap[testDef.id];
+  if (saiType) {
+    const numeric = testDef.id === 'run_600m' ? parseTimeToSecondsStrict(clean) : parseStrictNumber(clean);
+    if (numeric === null) return notAssessed;
+    const evalRes = evaluateSAIScore({ testType: saiType, rawScore: numeric, age: safeAge, gender: safeGender });
+    if (evalRes.isUnmeasured) return notAssessed;
+    const level = scoreToDevelopmentLevel(evalRes.percentile);
+    return { parsedNumeric: numeric, scorePercent: evalRes.percentile, level, rating: level };
+  }
+
+  // Remaining tests (broad jump, shuttle, long run, generic): strict parse +
+  // age/gender-adjusted thresholds. Invalid/zero timed values never score.
+  const isTime = testDef.measurementType === 'time_mm_ss' || clean.includes(':');
+  const numVal = isTime ? parseTimeToSecondsStrict(clean) : parseStrictNumber(clean);
+  if (numVal === null || numVal < 0) return notAssessed;
+  if ((testDef.direction === 'lower_is_better' || isTime) && numVal <= 0) return notAssessed;
+
+  // Older students expected to do more; girls' thresholds slightly adjusted
+  // where physiology differs. factor scales higher-is-better thresholds.
+  const ageFactor = 0.75 + (safeAge - 5) * 0.035; // 0.75 @5y -> ~1.2 @18y
+  const genderFactor = safeGender === 'Female' ? 0.92 : 1;
+  let scorePercent: number;
+  if (testDef.id === 'broad_jump') {
+    const t = [170, 140, 115, 90].map(v => v * ageFactor * genderFactor);
+    scorePercent = numVal >= t[0] ? 92 : numVal >= t[1] ? 78 : numVal >= t[2] ? 65 : numVal >= t[3] ? 50 : 35;
+  } else if (testDef.id === 'shuttle_4x10' || testDef.id.includes('shuttle')) {
+    const adj = (18 - safeAge) * 0.25 + (safeGender === 'Female' ? 0.6 : 0);
+    scorePercent = numVal <= 10.5 + adj ? 90 : numVal <= 12 + adj ? 78 : numVal <= 13.5 + adj ? 65 : numVal <= 15.5 + adj ? 50 : 35;
+  } else if (testDef.id === 'sprint_20m') {
+    const adj = (14 - safeAge) * 0.18 + (safeGender === 'Female' ? 0.25 : 0);
+    scorePercent = numVal <= 3.6 + adj ? 90 : numVal <= 4.3 + adj ? 78 : numVal <= 5.0 + adj ? 65 : numVal <= 5.9 + adj ? 50 : 35;
+  } else if (testDef.id === 'run_long') {
+    // 800m girls / 1000m boys, seconds
+    const base = safeGender === 'Female' ? [190, 220, 260, 310] : [210, 250, 290, 350];
+    const adj = (16 - safeAge) * 8;
+    scorePercent = numVal <= base[0] + adj ? 92 : numVal <= base[1] + adj ? 78 : numVal <= base[2] + adj ? 64 : numVal <= base[3] + adj ? 50 : 35;
+  } else if (testDef.direction === 'lower_is_better') {
+    return notAssessed; // unknown timed test: do not invent a score
   } else {
-    // Higher is better (sit reach, broad jump, plate tapping, pushups, curlups)
-    if (testDef.id === 'sit_reach') {
-      if (numVal >= 25) scorePercent = 92;
-      else if (numVal >= 18) scorePercent = 80;
-      else if (numVal >= 12) scorePercent = 65;
-      else if (numVal >= 6) scorePercent = 50;
-      else scorePercent = 35;
-    } else if (testDef.id === 'broad_jump') {
-      if (numVal >= 170) scorePercent = 92;
-      else if (numVal >= 140) scorePercent = 78;
-      else if (numVal >= 115) scorePercent = 65;
-      else if (numVal >= 90) scorePercent = 50;
-      else scorePercent = 35;
-    } else if (testDef.id === 'plate_tapping') {
-      if (numVal >= 35) scorePercent = 92;
-      else if (numVal >= 28) scorePercent = 80;
-      else if (numVal >= 22) scorePercent = 65;
-      else if (numVal >= 16) scorePercent = 50;
-      else scorePercent = 35;
-    } else if (testDef.id === 'pushups' || testDef.id === 'curlups') {
-      if (numVal >= 30) scorePercent = 92;
-      else if (numVal >= 22) scorePercent = 78;
-      else if (numVal >= 14) scorePercent = 64;
-      else if (numVal >= 8) scorePercent = 50;
-      else scorePercent = 35;
-    } else {
-      scorePercent = Math.max(25, Math.min(95, numVal * 2.5));
-    }
+    if (numVal <= 0) return notAssessed;
+    scorePercent = Math.max(25, Math.min(95, (numVal / (ageFactor * genderFactor)) * 2.5));
   }
-
   const level = scoreToDevelopmentLevel(scorePercent);
   return { parsedNumeric: numVal, scorePercent, level, rating: level };
 }

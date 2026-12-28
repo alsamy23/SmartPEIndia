@@ -3,6 +3,8 @@
  * determining age/gender appropriate BMI levels, and calculating dynamic test trends.
  */
 
+import { evaluateBMI } from '../services/saiBenchmarkEngine.ts';
+
 export interface BMICalculationResult {
   bmi: number;               // e.g. 14.3
   weightKg?: number;         // e.g. 28
@@ -17,143 +19,119 @@ export interface BMICalculationResult {
 }
 
 /**
- * Safely parses any raw string input (like "28/140", "3:15", "12.5", "8/10") into a numeric value.
+ * Strictly parses a fitness value. Returns 0 for empty/invalid input
+ * ("abc8", "8abc", "3:75" are invalid — never partially parsed).
+ * - "2:45" (mm:ss) -> 165 (seconds)
+ * - "28/140" (weight kg / height cm) -> BMI 14.3
+ * - "8.4", "8.4s", "18 cm" -> 8.4 / 18 (known unit suffix allowed)
  */
 export function parseFitnessValue(val: string | number): number {
   if (val === undefined || val === null || val === '') return 0;
-  if (typeof val === 'number') return isNaN(val) ? 0 : val;
-
+  if (typeof val === 'number') return Number.isFinite(val) ? val : 0;
   const clean = val.toString().trim();
   if (!clean) return 0;
 
-  // Handle mm:ss time formats (e.g., 3:15 -> 3.25 minutes)
   if (clean.includes(':')) {
-    const parts = clean.split(':').map(Number);
-    if (parts.length === 2 && !isNaN(parts[0]) && !isNaN(parts[1])) {
-      return parts[0] + parts[1] / 60;
-    }
+    const m = clean.match(/^(\d{1,2}):([0-5]\d)(?:\.(\d{1,2}))?$/);
+    if (!m) return 0;
+    return Number(m[1]) * 60 + Number(m[2]) + (m[3] ? Number(`0.${m[3]}`) : 0);
   }
 
-  // Handle height/weight slash or comma format e.g. "28/140" or "28 / 140" or "28,140"
-  if (clean.includes('/') || (clean.includes(',') && clean.split(',').length === 2)) {
-    const parts = clean.split(/[\/,]/).map(p => parseFloat(p.trim()));
-    if (parts.length >= 2 && !isNaN(parts[0]) && !isNaN(parts[1]) && parts[0] > 0 && parts[1] > 0) {
-      const weight = parts[0]; // kg
-      const heightCm = parts[1]; // cm
-      if (heightCm > 30) {
-        const heightM = heightCm / 100;
-        const computedBmi = weight / (heightM * heightM);
-        return parseFloat(computedBmi.toFixed(1));
-      }
+  const slash = clean.match(/^(\d+(?:\.\d+)?)\s*(?:kg)?\s*[/,]\s*(\d+(?:\.\d+)?)\s*(?:cm)?$/i);
+  if (slash) {
+    const weight = Number(slash[1]);
+    const heightCm = Number(slash[2]);
+    if (weight > 0 && heightCm > 30) {
+      return parseFloat((weight / Math.pow(heightCm / 100, 2)).toFixed(1));
     }
+    return 0;
   }
 
-  const parsed = parseFloat(clean);
-  return isNaN(parsed) ? 0 : parsed;
+  if (!/^[+-]?\d+(?:\.\d+)?\s*(s|sec|secs|seconds|cm|kg|reps?|falls?|taps?)?$/i.test(clean)) return 0;
+  const parsed = Number(clean.replace(/\s*[a-z]+$/i, ''));
+  return Number.isFinite(parsed) ? parsed : 0;
 }
 
 /**
- * Calculates exact BMI value and categorizes level based on standard school student guidelines (Khelo India / WHO / CBSE norms).
- * Supports standard thresholds: <18.5 (Underweight), 18.5–24.9 (Normal), 25.0–29.9 (Overweight), 30.0–34.9 (Obese Class I), >=35.0 (Obese Class II).
+ * Calculates BMI and, ONLY when age is known, categorises it with
+ * age-wise pediatric (IAP) norms — never adult cut-offs for children.
+ * Without age, returns the BMI number with "Add age for category".
  */
-export function calculateExactBMI(val: string | number): BMICalculationResult {
+export function calculateExactBMI(
+  val: string | number,
+  age?: number,
+  _gender?: string
+): BMICalculationResult {
   const clean = (val ?? '').toString().trim();
   let weightKg: number | undefined;
   let heightCm: number | undefined;
   let bmi = 0;
 
-  if (clean.includes('/') || (clean.includes(',') && clean.split(',').length === 2)) {
-    const parts = clean.split(/[\/,]/).map(p => parseFloat(p.trim()));
-    if (parts.length >= 2 && !isNaN(parts[0]) && !isNaN(parts[1]) && parts[0] > 0 && parts[1] > 0) {
-      weightKg = parts[0];
-      heightCm = parts[1];
-      const heightM = heightCm / 100;
-      bmi = parseFloat((weightKg / (heightM * heightM)).toFixed(1));
+  const slash = clean.match(/^(\d+(?:\.\d+)?)\s*(?:kg)?\s*[/,]\s*(\d+(?:\.\d+)?)\s*(?:cm)?$/i);
+  if (slash) {
+    weightKg = Number(slash[1]);
+    heightCm = Number(slash[2]);
+    if (weightKg > 0 && heightCm > 0) {
+      bmi = parseFloat((weightKg / Math.pow(heightCm / 100, 2)).toFixed(1));
     }
   }
+  if (bmi === 0) bmi = parseFitnessValue(clean);
 
-  if (bmi === 0) {
-    bmi = parseFitnessValue(clean);
-  }
-
-  if (bmi <= 0) {
+  if (!(bmi > 0) || bmi < 8 || bmi > 60) {
     return {
       bmi: 0,
       category: 'Not Recorded',
       level: 'Level 0: Unspecified',
       rating: 'Satisfactory',
       formattedDisplay: 'N/A',
-      details: 'No weight or height measurements provided.',
+      details: 'No valid weight/height measurements provided.',
       badgeBg: 'bg-slate-100 text-slate-600',
       gaugePercent: 0
     };
   }
 
-  // CBSE & WHO Pediatric & General BMI Thresholds
-  let category = 'Normal Weight';
-  let level = 'Level 2: Healthy Weight (18.5 - 24.9)';
-  let rating: 'Excellent' | 'Satisfactory' | 'Needs Improvement' = 'Excellent';
-  let details = 'Optimal body-mass index for physical development and athletic endurance under CBSE HPE standards.';
-  let badgeBg = 'bg-emerald-100 text-emerald-800 border-emerald-300';
-  let gaugePercent = 50;
+  const gaugePercent = Math.max(5, Math.min(98, ((bmi - 12) / (35 - 12)) * 100));
+  const suffix = weightKg !== undefined && heightCm !== undefined ? ` • [${weightKg}kg / ${heightCm}cm]` : '';
 
-  if (bmi < 16.5) {
-    category = 'Severe Underweight';
-    level = 'Level 1A: Severe Underweight (< 16.5)';
-    rating = 'Needs Improvement';
-    details = 'BMI is significantly below recommended guidelines (< 16.5). Nutrient-dense high-protein meal planning and medical consultation advised.';
-    badgeBg = 'bg-amber-100 text-amber-900 border-amber-300';
-    gaugePercent = Math.max(5, Math.min(25, (bmi / 18.5) * 25));
-  } else if (bmi < 18.5) {
-    category = 'Underweight';
-    level = 'Level 1B: Mild Underweight (16.5 - 18.4)';
-    rating = 'Needs Improvement';
-    details = 'BMI is below age-recommended standard (< 18.5). Balanced nutrition and progressive strength training recommended.';
-    badgeBg = 'bg-blue-100 text-blue-900 border-blue-300';
-    gaugePercent = 20 + ((bmi - 16.5) / 2) * 10;
-  } else if (bmi <= 24.9) {
-    category = 'Normal Weight';
-    level = 'Level 2: Healthy Weight (18.5 - 24.9)';
-    rating = 'Excellent';
-    details = 'Outstanding physical stature! Ideal body-mass index for healthy growth and high-performance physical play under CBSE Khelo India benchmarks.';
-    badgeBg = 'bg-emerald-100 text-emerald-800 border-emerald-300';
-    gaugePercent = 30 + ((bmi - 18.5) / 6.4) * 25;
-  } else if (bmi <= 29.9) {
-    category = 'Overweight';
-    level = 'Level 3: Overweight (25.0 - 29.9)';
-    rating = 'Needs Improvement';
-    details = 'BMI is above normal range (25.0 - 29.9). Daily structured cardio activity, active physical play, and dietary moderation advised.';
-    badgeBg = 'bg-orange-100 text-orange-900 border-orange-300';
-    gaugePercent = 55 + ((bmi - 25.0) / 4.9) * 20;
-  } else if (bmi <= 34.9) {
-    category = 'Obese Class I';
-    level = 'Level 4: Obese Class I (30.0 - 34.9)';
-    rating = 'Needs Improvement';
-    details = 'BMI exceeds standard range (30.0 - 34.9). Daily 45-minute moderate cardio play, HPE teacher guidance, and lifestyle adjustments recommended.';
-    badgeBg = 'bg-red-100 text-red-900 border-red-300';
-    gaugePercent = 75 + ((bmi - 30.0) / 4.9) * 15;
-  } else {
-    category = 'Obese Class II';
-    level = 'Level 5: Obese Class II / Severe (≥ 35.0)';
-    rating = 'Needs Improvement';
-    details = 'BMI significantly exceeds normal levels (≥ 35.0). Tailored low-impact exercise (swimming, walking) and clinical nutrition support recommended.';
-    badgeBg = 'bg-purple-100 text-purple-900 border-purple-300';
-    gaugePercent = Math.min(98, 90 + ((bmi - 35) / 10) * 8);
+  if (!age || !Number.isFinite(age) || age <= 0) {
+    return {
+      bmi,
+      weightKg,
+      heightCm,
+      category: 'Add age for category',
+      level: 'BMI category needs student age (child norms are age-wise)',
+      rating: 'Satisfactory',
+      formattedDisplay: `${bmi} kg/m² (add age for category)${suffix}`,
+      details: 'BMI number only. Add student age to see the age-wise child category.',
+      badgeBg: 'bg-slate-100 text-slate-700 border-slate-300',
+      gaugePercent
+    };
   }
 
-  let formattedDisplay = `${bmi} kg/m² (${category})`;
-  if (weightKg !== undefined && heightCm !== undefined) {
-    formattedDisplay = `${bmi} kg/m² (${category}) • [${weightKg}kg / ${heightCm}cm]`;
-  }
+  const evalRes =
+    weightKg && heightCm ? evaluateBMI(weightKg, heightCm, age) : evaluateBMI(bmi, 100, age);
+  const category = evalRes.category; // Underweight | Healthy Weight | Overweight | Obese (pediatric)
+  const rating: BMICalculationResult['rating'] =
+    category === 'Healthy Weight' ? 'Excellent' : 'Needs Improvement';
+  const details =
+    category === 'Healthy Weight'
+      ? `Healthy BMI range for age ${Math.round(age)} is ${evalRes.healthyRange}. Keep daily active play and balanced meals.`
+      : `Healthy BMI range for age ${Math.round(age)} is ${evalRes.healthyRange}. Track each term; if concerned, discuss with school health staff.`;
+  const badgeBg =
+    category === 'Healthy Weight'
+      ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
+      : category === 'Underweight'
+        ? 'bg-blue-100 text-blue-900 border-blue-300'
+        : 'bg-amber-100 text-amber-900 border-amber-300';
 
   return {
-    bmi,
+    bmi: evalRes.bmi,
     weightKg,
     heightCm,
     category,
-    level,
+    level: `${category} for age ${Math.round(age)} (healthy ${evalRes.healthyRange})`,
     rating,
-    formattedDisplay,
+    formattedDisplay: `${evalRes.bmi} kg/m² (${category})${suffix}`,
     details,
     badgeBg,
     gaugePercent
@@ -305,51 +283,25 @@ export function getDescriptiveFieldInfo(
     };
   }
 
-  // 3. Curl-ups / Partial Curl-ups (Contextualized by Category/Age)
-  if (id === 'curl_ups' || name.includes('curl-up') || name.includes('curl up') || name.includes('sit-up')) {
-    if (isSeniorSec) {
-      return {
-        label: 'Abdominal Curl-Up / Sit-Up Reps (60s / 1 Min)',
-        shortLabel: 'Reps (60s / 1 Min)',
-        placeholder: 'e.g. 34 reps in 60s',
-        hint: 'CBSE Senior Secondary PE Practical Protocol: Count total completed valid repetitions in 1 minute (60 seconds)',
-        unitBadge: 'Reps (60s)'
-      };
-    } else if (isSecondary) {
-      return {
-        label: 'Partial Curl-Up Reps (30s KIFT / 60s CBSE)',
-        shortLabel: 'Reps (30s/60s)',
-        placeholder: 'e.g. 22 (30s) or 36 (60s)',
-        hint: 'Secondary PE Protocol: Count valid curl-ups sliding fingers 10cm forward (30s Khelo India / 60s CBSE Cadence)',
-        unitBadge: 'Reps (30s/60s)'
-      };
-    } else if (isMiddleSchool) {
-      return {
-        label: 'Partial Curl-Up Repetitions (30s Timed)',
-        shortLabel: 'Reps (30s)',
-        placeholder: 'e.g. 18 reps in 30s',
-        hint: 'Khelo India 30-Second Protocol: Count total valid repetitions in 30 seconds sliding fingers across 10cm strip',
-        unitBadge: 'Reps (30s)'
-      };
-    }
-
+  // 3. Curl-ups / Partial Curl-ups — one protocol everywhere: 30 seconds
+  if (id === 'curl_ups' || id === 'curlups' || name.includes('curl-up') || name.includes('curl up') || name.includes('sit-up')) {
     return {
-      label: 'Curl-Up Repetitions (30s KIFT / 60s CBSE)',
-      shortLabel: 'Reps (30s/60s)',
-      placeholder: 'e.g. 18 reps (30s) or 32 (60s)',
-      hint: 'Count total valid partial curl-ups (Khelo India: 30 seconds; CBSE Board: 60s cadence)',
-      unitBadge: 'Reps'
+      label: 'Partial Curl-Up Repetitions (30 seconds)',
+      shortLabel: 'Reps (30s)',
+      placeholder: 'e.g. 15 reps in 30s',
+      hint: 'Count total valid partial curl-ups in 30 seconds, sliding fingers 10cm forward',
+      unitBadge: 'Reps in 30s'
     };
   }
 
-  // 4. Plate Tapping
+  // 4. Plate Tapping — one protocol everywhere: seconds for 25 cycles (50 taps)
   if (id === 'plate_tapping' || name.includes('plate tap') || name.includes('tapping')) {
     return {
-      label: 'Completed Disc Taps (30s)',
-      shortLabel: 'Taps (30s)',
-      placeholder: 'e.g. 35 taps in 30s',
-      hint: 'Count total back-and-forth taps between discs in 30 seconds',
-      unitBadge: 'Taps in 30s'
+      label: 'Plate Tapping Time (seconds for 25 cycles)',
+      shortLabel: 'Seconds (25 cycles)',
+      placeholder: 'e.g. 18.5 seconds',
+      hint: 'Time in seconds to complete 25 cycles (50 taps). Lower time is better.',
+      unitBadge: 'Seconds / 25 cycles'
     };
   }
 

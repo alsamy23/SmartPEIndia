@@ -1284,6 +1284,13 @@ export const AICameraFitnessModule: React.FC<AICameraFitnessModuleProps> = ({
       let cloudSynced = false;
       let cloudErrorNote: string | null = null;
 
+      // Demo simulation results are preview only — never saved to school DB.
+      if (step3AuditPayload.simulationMode) {
+        setSaveFeedbackMsg('Demo simulation — preview only. This result was NOT saved to school records.');
+        setTimeout(() => setSaveFeedbackMsg(null), 5000);
+        setIsSaving(false);
+        return;
+      }
       if (currentUid && matchedStudent) {
         const effectiveSchoolId =
           matchedStudent.schoolId ||

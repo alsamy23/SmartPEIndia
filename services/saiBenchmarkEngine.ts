@@ -256,31 +256,31 @@ const PUSHUPS_FEMALE: Record<number, CutoffTuple> = {
   18: [9, 14, 18, 23, 28, 34],
 };
 
-// Partial Curl-Ups (60s/30s standard SAI battery) Ages 9-18
+// Partial Curl-Ups in 30 seconds (single protocol everywhere) Ages 9-18
 const CURLUPS_MALE: Record<number, CutoffTuple> = {
-  9: [8, 12, 17, 22, 27, 33],
-  10: [9, 14, 19, 24, 30, 36],
-  11: [10, 15, 21, 26, 32, 38],
-  12: [12, 17, 23, 29, 35, 42],
-  13: [14, 19, 25, 31, 38, 45],
-  14: [15, 21, 27, 34, 41, 48],
-  15: [17, 23, 29, 36, 43, 50],
-  16: [18, 24, 31, 38, 45, 52],
-  17: [19, 25, 32, 40, 47, 55],
-  18: [20, 26, 34, 42, 49, 57],
+  9: [4, 7, 9, 12, 15, 18],
+  10: [5, 8, 10, 13, 16, 20],
+  11: [6, 8, 12, 14, 18, 21],
+  12: [7, 9, 13, 16, 19, 23],
+  13: [8, 10, 14, 17, 21, 25],
+  14: [8, 12, 15, 19, 23, 26],
+  15: [9, 13, 16, 20, 24, 28],
+  16: [10, 13, 17, 21, 25, 29],
+  17: [10, 14, 18, 22, 26, 30],
+  18: [11, 14, 19, 23, 27, 31],
 };
 
 const CURLUPS_FEMALE: Record<number, CutoffTuple> = {
-  9: [7, 11, 15, 20, 25, 30],
-  10: [8, 12, 17, 22, 27, 33],
-  11: [9, 14, 18, 24, 29, 35],
-  12: [10, 15, 20, 25, 31, 37],
-  13: [11, 16, 21, 27, 33, 39],
-  14: [12, 17, 23, 29, 35, 41],
-  15: [13, 18, 24, 30, 36, 43],
-  16: [13, 19, 25, 31, 38, 45],
-  17: [14, 20, 26, 32, 39, 46],
-  18: [14, 21, 27, 33, 40, 48],
+  9: [4, 6, 8, 11, 14, 16],
+  10: [4, 7, 9, 12, 15, 18],
+  11: [5, 8, 10, 13, 16, 19],
+  12: [6, 8, 11, 14, 17, 20],
+  13: [6, 9, 12, 15, 18, 21],
+  14: [7, 9, 13, 16, 19, 23],
+  15: [7, 10, 13, 16, 20, 24],
+  16: [7, 10, 14, 17, 21, 25],
+  17: [8, 11, 14, 18, 21, 25],
+  18: [8, 12, 15, 18, 22, 26],
 };
 
 // 50m Dash (seconds, lower is better) Ages 9-18
@@ -516,7 +516,18 @@ export function evaluateSAIScore(params: {
   const testTitle = gender === 'Female' && meta.femaleTitle ? meta.femaleTitle : meta.title;
 
   if (params.testType === 'bmi') {
-    const bmiVal = params.rawScore > 0 ? Number(params.rawScore.toFixed(1)) : 18.0;
+    // Empty/invalid BMI is Not Recorded — never default to a healthy-looking 18.0
+    const hasBmi = (params.weightKg && params.heightCm && params.weightKg > 0 && params.heightCm > 0) ||
+      (Number.isFinite(params.rawScore) && params.rawScore >= 8 && params.rawScore <= 60);
+    if (!hasBmi) {
+      return {
+        testType: 'bmi', testTitle, age, gender, rawScore: 0, unit: meta.unit,
+        saiLevel: 'L1', levelLabel: 'Not Recorded', points: 0, percentile: 0,
+        percentileOrdinal: 'Pending', badgeBg: '#334155', badgeText: '#E2E8F0',
+        isUnmeasured: true,
+      };
+    }
+    const bmiVal = params.rawScore > 0 ? Number(params.rawScore.toFixed(1)) : 0;
     const norm = BMI_NORMS[age] || BMI_NORMS[12];
     const evalRes = params.weightKg && params.heightCm
       ? evaluateBMI(params.weightKg, params.heightCm, age)
@@ -557,7 +568,8 @@ export function evaluateSAIScore(params: {
     (params.testType === 'plate_tapping' || params.testType === 'dash_50m' || params.testType === 'run_600m') &&
     raw <= 0;
 
-  if (isTimedZero) {
+  const isInvalidNegative = raw < 0 && params.testType !== 'sit_reach_bmi';
+  if (isInvalidNegative || isTimedZero) {
     return {
       testType: params.testType,
       testTitle,
@@ -767,7 +779,8 @@ export async function persistAssessmentRecord(
     }
   }
 
-  if (onSaveAssessment) {
+  // Demo simulation must never enter school records: local preview only.
+  if (onSaveAssessment && !payload.simulationMode) {
     await onSaveAssessment(payload);
   }
 
@@ -818,6 +831,7 @@ export function buildFirestoreResultsFromAICamera(params: {
   heightCm?: number;
 }): FitnessResult[] {
   const { payload, studentId, teacherId, schoolId } = params;
+  if (payload.simulationMode) return []; // Demo simulation is never a real record
   const term = (params.term || payload.term || 'Baseline').trim() || 'Baseline';
   const termSlug = term.replace(/\s+/g, '_');
   const effectiveSchoolId = schoolId || `personal_${teacherId}`;

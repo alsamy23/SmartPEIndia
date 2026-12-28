@@ -76,7 +76,7 @@ const EXAMPLE_STATE: KheloDraftState = {
     { name: '50m Dash', value: '8.4' },
     { name: '600m Run/Walk', value: '2:45' },
     { name: 'Sit & Reach', value: '18' },
-    { name: 'Sit-Ups / Partial Curl Up', value: '28' },
+    { name: 'Sit-Ups / Partial Curl Up', value: '16' },
     { name: 'Push-Ups (Boys)', value: '22' }
   ]
 };
@@ -116,9 +116,9 @@ const EXAMPLE_RESULT: FitnessAssessment = {
     },
     {
       testName: 'Sit-Ups / Partial Curl Up',
-      score: '28 repetitions',
-      percentile: '80',
-      rating: 'Excellent',
+      score: '16 reps in 30 seconds',
+      percentile: '72',
+      rating: 'Good',
       recommendation: 'Strong core muscles. Keep steady, controlled movement on each repetition.'
     },
     {
@@ -158,9 +158,9 @@ const getTestFieldMeta = (
   if (lower.includes('600m') || lower.includes('run')) {
     return {
       kind: 'run_600m',
-      unitLabel: 'seconds',
-      placeholder: 'e.g. 165 or 2:45',
-      hint: 'Enter time in seconds (e.g. 165) or minutes:seconds (e.g. 2:45).',
+      unitLabel: 'min:sec',
+      placeholder: 'e.g. 2:45',
+      hint: '600m run time as minutes:seconds (e.g. 2:45) or total seconds (e.g. 165).',
       inputMode: 'text'
     };
   }
@@ -176,17 +176,17 @@ const getTestFieldMeta = (
   if (lower.includes('push')) {
     return {
       kind: 'pushups',
-      unitLabel: 'repetitions',
+      unitLabel: 'reps in 60 seconds',
       placeholder: 'e.g. 20',
-      hint: 'Enter total clean push-ups completed (repetitions).',
+      hint: 'Push-ups completed in 60 seconds.',
       inputMode: 'numeric'
     };
   }
   return {
     kind: 'curlups',
-    unitLabel: 'repetitions',
-    placeholder: 'e.g. 25',
-    hint: 'Enter total clean sit-ups or curl-ups completed (repetitions).',
+    unitLabel: 'reps in 30 seconds',
+    placeholder: 'e.g. 15',
+    hint: 'Partial curl-ups completed in 30 seconds.',
     inputMode: 'numeric'
   };
 };
@@ -254,7 +254,7 @@ const KheloIndia: React.FC<KheloIndiaProps> = ({ onNavigate, hideEditorialGuide 
 
   const liveBmi = useMemo(() => {
     if (!heightCm.trim() || !weightKg.trim() || heightError || weightError) return null;
-    const res = calculateExactBMI(`${weightKg}/${heightCm}`);
+    const res = calculateExactBMI(`${weightKg}/${heightCm}`, Number(age) || undefined, gender);
     return res.bmi > 0 ? res : null;
   }, [heightCm, weightKg, heightError, weightError]);
 
@@ -422,8 +422,7 @@ const KheloIndia: React.FC<KheloIndiaProps> = ({ onNavigate, hideEditorialGuide 
     const categoryLabel = `Age ${age} (${gender === 'Male' ? 'Boy' : 'Girl'})`;
     const examplePrefix = isExample ? ' (Example)' : '';
     const text = result
-      ? `Khelo India Fitness Level${examplePrefix}\nCategory: ${categoryLabel}\nTests checked: ${result.tests?.length || 0}\n${result.tests
-          .slice(0, 6)
+      ? `Khelo India Fitness Level${examplePrefix}\nCategory: ${categoryLabel}\nTests checked: ${result.tests?.filter(t => t.rating !== 'Not Tested').length || 0} (blank tests shown as Not tested, never estimated)\n${result.tests
           .map(t => `- ${t.testName}: ${t.score} (${t.rating})`)
           .join('\n')}\n\nCheck fitness levels free on SmartPE India:\nhttps://smartpeindia.app/khelo-india-fitness-test-calculator`
       : `Free Khelo India Fitness Calculator\nCheck fitness levels for BMI, 50m/30m/25m sprint, 600m run, sit & reach, sit-ups and push-ups.\n\nTry it on SmartPE India:\nhttps://smartpeindia.app/khelo-india-fitness-test-calculator`;

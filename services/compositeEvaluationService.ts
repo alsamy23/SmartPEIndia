@@ -230,6 +230,7 @@ export function computeFitnessContribution(
       student.age || 12,
       student.gender || 'Male'
     );
+    if (scorePercent <= 0) return; // Not assessed / invalid: never count as a score
     testsSummary.push({
       testId: r.testId,
       testName: r.testName || def.name,

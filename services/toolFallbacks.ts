@@ -1,6 +1,5 @@
 import { BiomechanicsConcept, FitnessAssessment, TestPaper } from '../types.ts';
-import { evaluateSAIScore, SAITestType } from './saiBenchmarkEngine.ts';
-import { calculateExactBMI, parseFitnessValue } from '../utils/bmiUtils.ts';
+import { scoreKheloBattery } from '../utils/kheloScoring.ts';
 
 /**
  * High-Yield CBSE Practical Assessment Rubric Fallback
@@ -1402,139 +1401,19 @@ export const buildSkillProgressionFallback = (sport: string, skill: string) => {
   };
 };
 
-function mapSAITestType(name: string): SAITestType {
-  const lower = (name || '').toLowerCase();
-  if (lower.includes('flamingo') || lower.includes('balance')) return 'flamingo';
-  if (lower.includes('plate') || lower.includes('tap')) return 'plate_tapping';
-  if (lower.includes('push')) return 'pushups';
-  if (lower.includes('curl') || lower.includes('sit-up') || lower.includes('sit up')) return 'curl_ups';
-  if (lower.includes('50m') || lower.includes('sprint') || lower.includes('dash') || lower.includes('25m') || lower.includes('30m')) return 'dash_50m';
-  if (lower.includes('600m') || lower.includes('run')) return 'run_600m';
-  if (lower.includes('reach') || lower.includes('flex')) return 'sit_reach_bmi';
-  return 'bmi';
-}
-
-function mapLevelToRating(
-  level: string
-): 'Needs Improvement' | 'Average' | 'Good' | 'Excellent' | 'Elite' {
-  switch (level) {
-    case 'L7':
-      return 'Elite';
-    case 'L6':
-      return 'Excellent';
-    case 'L4':
-    case 'L5':
-      return 'Good';
-    case 'L3':
-      return 'Average';
-    default:
-      return 'Needs Improvement';
-  }
-}
-
 export const buildSingleFitnessTestFallback = (
   age: string,
   gender: string,
   _category: string,
   testName: string,
   value: string
-): FitnessAssessment => {
-  const numericAge = Number(age) > 0 ? Number(age) : 12;
-  const cleanGender: 'Male' | 'Female' = String(gender).toLowerCase().startsWith('f') ? 'Female' : 'Male';
-  const testType = mapSAITestType(testName);
-
-  if (testType === 'bmi') {
-    const bmiEval = calculateExactBMI(value);
-    const rating: 'Needs Improvement' | 'Average' | 'Good' | 'Excellent' | 'Elite' =
-      bmiEval.rating === 'Excellent'
-        ? 'Excellent'
-        : bmiEval.rating === 'Satisfactory'
-        ? 'Average'
-        : 'Needs Improvement';
-    return {
-      age: numericAge,
-      gender: cleanGender,
-      overallSummary: `Khelo India IAP Pediatric BMI screening completed: ${bmiEval.bmi > 0 ? `${bmiEval.bmi} kg/m² (${bmiEval.category})` : 'Enter height/weight or BMI value for exact category.'}`,
-      tests: [
-        {
-          testName: testName || 'Body Mass Index (BMI)',
-          score: bmiEval.bmi > 0 ? `${bmiEval.bmi} kg/m² (${bmiEval.category})` : value || 'Not Recorded',
-          percentile: bmiEval.rating === 'Excellent' ? '75th Percentile' : '40th Percentile',
-          rating,
-          recommendation:
-            bmiEval.category === 'Normal Weight'
-              ? 'Maintain balanced nutrition, hydration, and 60 minutes of daily moderate-to-vigorous play.'
-              : 'Follow age-appropriate active outdoor play, structured nutrition guidance, and periodic BMI tracking.'
-        }
-      ]
-    };
-  }
-
-  const numericScore = parseFitnessValue(value);
-  const evalRes = evaluateSAIScore({
-    testType,
-    age: numericAge,
-    gender: cleanGender,
-    rawScore: numericScore
-  });
-  const rating = evalRes.isUnmeasured ? 'Average' : mapLevelToRating(evalRes.saiLevel);
-
-  return {
-    age: numericAge,
-    gender: cleanGender,
-    overallSummary: `Evaluated ${testName} (${value}) against Sports Authority of India (SAI) Khelo India benchmarks for ${numericAge}-year-old ${cleanGender} students (${evalRes.percentileOrdinal} — ${rating}).`,
-    tests: [
-      {
-        testName: testName || evalRes.testTitle,
-        score: value || `${evalRes.rawScore} ${evalRes.unit}`,
-        percentile: evalRes.isUnmeasured ? 'Estimated Benchmark' : evalRes.percentileOrdinal,
-        rating,
-        recommendation:
-          rating === 'Elite' || rating === 'Excellent'
-            ? 'Outstanding benchmark performance. Progress toward inter-school varsity conditioning and tactical agility drills.'
-            : rating === 'Good' || rating === 'Average'
-            ? 'Solid baseline fitness. Add 3 weekly sessions of progressive technique and pacing work to reach Excellent/L6.'
-            : 'Focus on fundamental movement mechanics, daily 15-minute mobility/core work, and gradual endurance buildup.'
-      }
-    ]
-  };
-};
+): FitnessAssessment => scoreKheloBattery(age, gender, [{ name: testName, value }]);
 
 export const buildKheloIndiaFallback = (
   age: string,
   gender: string,
   tests: { name: string; value: string }[]
-): FitnessAssessment => {
-  const numericAge = Number(age) > 0 ? Number(age) : 12;
-  const cleanGender: 'Male' | 'Female' = String(gender).toLowerCase().startsWith('f') ? 'Female' : 'Male';
-
-  const evaluated = (Array.isArray(tests) ? tests : [])
-    .filter((t) => String(t?.value || '').trim() !== '')
-    .map((t) => {
-      const single = buildSingleFitnessTestFallback(
-        String(numericAge),
-        cleanGender,
-        'Khelo India',
-        t.name,
-        t.value
-      );
-      return single.tests[0];
-    });
-
-  const safeList =
-    evaluated.length > 0
-      ? evaluated
-      : [
-          buildSingleFitnessTestFallback(String(numericAge), cleanGender, 'Khelo India', '50m Dash', '8.2s').tests[0]
-        ];
-
-  return {
-    age: numericAge,
-    gender: cleanGender,
-    overallSummary: `SAI Khelo India battery evaluated across ${safeList.length} test${safeList.length === 1 ? '' : 's'} for Age ${numericAge} (${cleanGender}) using SAI national percentile cutoffs.`,
-    tests: safeList
-  };
-};
+): FitnessAssessment => scoreKheloBattery(age, gender, tests);
 
 export const buildBiomechanicsFallback = (
   sport: string,

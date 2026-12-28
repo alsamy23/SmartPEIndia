@@ -117,7 +117,7 @@ export const KIFT_BATTERIES: KIFTBattery[] = [
         description: 'Tests speed and limb coordination of upper extremities.',
         duration: '30 Seconds',
         equipment: ['Table with 2 Yellow Disc Plates (20cm dia) & 1 Rectangle Plate (30x20cm)', 'Stopwatch'],
-        scoringGuide: 'Record total number of taps completed in 30 seconds.',
+        scoringGuide: 'Record time in seconds to complete 25 cycles (50 taps). Lower time is better.',
         protocol: 'Student places non-preferred hand on center rectangle plate. Moves preferred hand back and forth touching two yellow discs as fast as possible. 1 tap = touching disc A and disc B.'
       },
       { 
@@ -194,8 +194,8 @@ export const KIFT_BATTERIES: KIFTBattery[] = [
         description: 'Speed and reaction coordination.',
         duration: '30 Seconds',
         equipment: ['Tapping Board', 'Stopwatch'],
-        scoringGuide: 'Record count of disc taps in 30 seconds.',
-        protocol: 'Rapid hand tapping between two side discs for 30s.'
+        scoringGuide: 'Record time in seconds for 25 cycles (50 taps). Lower time is better.',
+        protocol: 'Rapid hand tapping between two side discs for 25 cycles; record seconds.'
       },
       { 
         id: 'sit_reach', 
@@ -388,8 +388,8 @@ export const KIFT_BATTERIES: KIFTBattery[] = [
         description: 'Abdominal core muscle strength & endurance for Secondary School (Class 9-10).',
         duration: '30s (KIFT) / 60s (CBSE)',
         equipment: ['Exercise Mat', 'Measuring Strip (10cm wide)', 'Stopwatch'],
-        scoringGuide: 'Enter total valid curl-up repetitions completed. (Khelo India protocol: 30 seconds; CBSE 60s cadence supported).',
-        protocol: 'Student lies flat on back with knees bent at 140 degrees, feet flat on floor. Arms extended at sides touching measuring strip. Curl upper body until fingers slide across 10cm strip. Lower down until head touches mat. Record valid repetitions in 30s (Khelo India Protocol) or 60s (CBSE Practical Cadence).'
+        scoringGuide: 'Enter total valid curl-up repetitions completed in 30 seconds.',
+        protocol: 'Student lies flat on back with knees bent at 140 degrees, feet flat on floor. Arms extended at sides touching measuring strip. Curl upper body until fingers slide across 10cm strip. Lower down until head touches mat. Record valid repetitions in 30 seconds.'
       },
       { 
         id: 'sit_reach', 
@@ -496,7 +496,7 @@ export const KIFT_BATTERIES: KIFTBattery[] = [
         duration: '60 Seconds (1 Minute CBSE Board)',
         equipment: ['Mat', 'Measuring Strip (10cm)', 'Stopwatch'],
         scoringGuide: 'Enter total valid repetitions completed in 60 seconds (1 Minute) for CBSE Senior Secondary Board Practical.',
-        protocol: 'Student lies flat on back with knees bent, feet flat on floor. Execute controlled curl-ups sliding fingers 10cm forward on mat. Record total valid completed repetitions in 60 seconds (1 Minute).'
+        protocol: 'Student lies flat on back with knees bent, feet flat on floor. Execute controlled curl-ups sliding fingers 10cm forward on mat. Record total valid completed repetitions in 30 seconds.'
       },
       { 
         id: 'sit_reach', 

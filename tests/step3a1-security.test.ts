@@ -856,26 +856,24 @@ describe("SmartPE Step 3A.1 Targeted Security & AI Privacy Suite", () => {
         assert.ok(pdPrompt.includes("12-14 years"));
         assert.ok(pdPrompt.includes("Normal Weight"));
 
+        // Fitness scoring is deterministic local norm-table code: no AI
+        // prompt is sent at all, so no student data leaves the device.
+        const bodiesBeforeFitness = sentBodies.length;
         const fitRes = await evaluateFitnessTests("13", "Boy", "Middle", "BMI (Height & Weight)", "48/150");
-        const fitPrompt = sentBodies[1];
-        assert.ok(!fitPrompt.includes("48/150"));
-        assert.ok(!fitPrompt.includes("21.3"));
-        assert.ok(!fitPrompt.includes("Age 13"));
-        assert.ok(fitPrompt.includes("12-14 years"));
-        assert.ok(fitPrompt.includes("Normal Weight"));
+        assert.equal(sentBodies.length, bodiesBeforeFitness);
         assert.equal(fitRes.age, 13);
 
         const kiftRes = await evaluateKheloIndiaScores("13", "Boy", [
           { name: "BMI", value: "48/150" },
-          { name: "50m Dash", value: "7.8s" }
+          { name: "50m Dash", value: "7.8s" },
+          { name: "600m Run/Walk", value: "" }
         ]);
-        const kiftPrompt = sentBodies[2];
-        assert.ok(!kiftPrompt.includes("48/150"));
-        assert.ok(kiftPrompt.includes("7.8s"));
+        assert.equal(sentBodies.length, bodiesBeforeFitness);
         assert.equal(kiftRes.age, 13);
+        assert.equal(kiftRes.tests[2].rating, "Not Tested");
 
         const weeklyRes = await generateWeeklyAcademicPlan("Grade 7", "Emerald-B", "4", "Jun 1", "Basketball");
-        const weeklyPrompt = sentBodies[3];
+        const weeklyPrompt = sentBodies[bodiesBeforeFitness];
         assert.ok(!weeklyPrompt.includes("Emerald-B"));
         assert.equal(weeklyRes.section, "Emerald-B");
       } finally {

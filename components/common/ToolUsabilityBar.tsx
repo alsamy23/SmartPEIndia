@@ -12,6 +12,7 @@ import {
   X
 } from 'lucide-react';
 import { trackEvent } from '../../services/analytics.ts';
+import { parseStrictNumber, parseTimeToSecondsStrict, validateKheloValue } from '../../utils/kheloScoring.ts';
 
 export const TOOL_DRAFT_PREFIX = 'smartpe_draft_';
 
@@ -70,23 +71,6 @@ export type FitnessMeasurementKind =
   | 'pushups'
   | 'age';
 
-const parseTimeToSeconds = (raw: string): number | null => {
-  const clean = raw.trim().toLowerCase().replace(/\s+/g, '');
-  if (!clean) return null;
-  if (clean.includes(':')) {
-    const parts = clean.split(':');
-    if (parts.length !== 2) return NaN;
-    const mins = Number(parts[0]);
-    const secs = Number(parts[1].replace(/[a-z]+$/, ''));
-    if (Number.isNaN(mins) || Number.isNaN(secs) || secs < 0 || secs >= 60) return NaN;
-    return mins * 60 + secs;
-  }
-  const numeric = Number(clean.replace(/[a-z]+$/, ''));
-  if (Number.isNaN(numeric)) return NaN;
-  if (clean.endsWith('m') || clean.endsWith('min')) return numeric * 60;
-  return numeric;
-};
-
 /**
  * Returns a plain-English warning/error if a fitness measurement looks out of range.
  * Returns null when empty or within a reasonable school range.
@@ -97,62 +81,15 @@ export function validateFitnessMeasurement(
 ): string | null {
   const text = String(rawValue ?? '').trim();
   if (!text) return null;
-
-  if (kind === 'run_600m') {
-    const secs = parseTimeToSeconds(text);
-    if (secs === null) return null;
-    if (Number.isNaN(secs)) return 'Please enter time as seconds (e.g. 165) or min:sec (e.g. 2:45).';
-    if (secs <= 0) return '600m run time must be greater than 0. Please check.';
-    if (secs < 75) return '600m run time looks too fast. Please check.';
-    if (secs > 900) return '600m run time looks high. Please check.';
+  if (kind === 'height' || kind === 'weight' || kind === 'age') {
+    const num = parseStrictNumber(text);
+    if (num === null) return 'Please enter numbers only.';
+    if (kind === 'height' && (num < 70 || num > 230)) return 'Height looks unusual. Please check cm.';
+    if (kind === 'weight' && (num < 10 || num > 180)) return 'Weight looks unusual. Please check kg.';
+    if (kind === 'age' && (num < 4 || num > 25)) return 'Age looks unusual. Please check.';
     return null;
   }
-
-  const num = Number(text.replace(/[^0-9.\-]/g, ''));
-  if (Number.isNaN(num)) {
-    return 'Please enter numbers only.';
-  }
-
-  switch (kind) {
-    case 'pushups':
-      if (num < 0) return 'Push-ups number cannot be below 0. Please check.';
-      if (num > 120) return 'Push-ups number looks high. Please check.';
-      return null;
-    case 'curlups':
-      if (num < 0) return 'Sit-ups number cannot be below 0. Please check.';
-      if (num > 120) return 'Sit-ups number looks high. Please check.';
-      return null;
-    case 'sprint_50m':
-      if (num < 5) return '50m time looks too fast. Please check seconds.';
-      if (num > 30) return '50m time looks high. Please check seconds.';
-      return null;
-    case 'sprint_30m':
-      if (num < 3) return '30m time looks too fast. Please check seconds.';
-      if (num > 20) return '30m time looks high. Please check seconds.';
-      return null;
-    case 'sprint_25m':
-      if (num < 2.5) return '25m time looks too fast. Please check seconds.';
-      if (num > 18) return '25m time looks high. Please check seconds.';
-      return null;
-    case 'sit_reach':
-      if (num < -25) return 'Sit & Reach looks too low. Please check cm.';
-      if (num > 65) return 'Sit & Reach number looks high. Please check cm.';
-      return null;
-    case 'height':
-      if (num < 70) return 'Height looks too low. Please check cm.';
-      if (num > 230) return 'Height looks high. Please check cm.';
-      return null;
-    case 'weight':
-      if (num < 10) return 'Weight looks too low. Please check kg.';
-      if (num > 180) return 'Weight looks high. Please check kg.';
-      return null;
-    case 'age':
-      if (num < 4) return 'Age looks too low. Please check.';
-      if (num > 25) return 'Age looks high. Please check.';
-      return null;
-    default:
-      return null;
-  }
+  return validateKheloValue(kind, text);
 }
 
 export function validateUnitMeasurement(
@@ -162,8 +99,14 @@ export function validateUnitMeasurement(
 ): string | null {
   const text = String(rawValue ?? '').trim();
   if (!text) return null;
-  const num = Number(text);
-  if (Number.isNaN(num)) return 'Please enter a valid number.';
+  if (text.includes(':')) {
+    const secs = parseTimeToSecondsStrict(text);
+    if (secs === null) return 'Enter time as minutes:seconds (e.g. 2:45).';
+    if (secs <= 0 || secs > 3600) return 'Time looks unusual. Please check.';
+    return null;
+  }
+  const num = parseStrictNumber(text);
+  if (num === null) return 'Please enter numbers only.';
   const u = (unit || '').toLowerCase();
   const n = (testName || '').toLowerCase();
   if (n.includes('push-up') || n.includes('push up') || n.includes('pushup')) {

@@ -59,6 +59,7 @@ interface TermComparisonPoint {
   studentGrowthPct: number; // vs baseline
   classGrowthPct: number; // vs baseline
   sampleSize: number;
+  hasClassData: boolean;
 }
 
 export const StudentGrowthComparisonChart: React.FC<StudentGrowthComparisonChartProps> = ({
@@ -195,22 +196,19 @@ export const StudentGrowthComparisonChart: React.FC<StudentGrowthComparisonChart
         classPeers.some(p => p.id === r.studentId)
       );
 
+      // Real class average only from real peer records (min 3). Otherwise
+      // show the CBSE benchmark flat and label it — never invent a cohort.
+      const validPeerVals = peerResultsForTerm
+        .map(r => parseFitnessValue(r.value))
+        .filter(v => v > 0);
+      const hasClassData = validPeerVals.length >= 3;
       let computedClassAvg: number;
-      let sampleSize = peerResultsForTerm.length;
-
-      if (peerResultsForTerm.length > 0) {
-        const sum = peerResultsForTerm.reduce((acc, r) => acc + parseFitnessValue(r.value), 0);
-        computedClassAvg = parseFloat((sum / peerResultsForTerm.length).toFixed(2));
+      let sampleSize = validPeerVals.length;
+      if (hasClassData) {
+        const sum = validPeerVals.reduce((acc, v) => acc + v, 0);
+        computedClassAvg = parseFloat((sum / validPeerVals.length).toFixed(2));
       } else {
-        // Fallback: If no other peer records exist yet in Firestore (e.g. single-student prototype),
-        // use realistic CBSE/SAI grade benchmark with realistic cohort progress curve
-        const baseNorm = cbseAverageNorm || (isLowerBetter ? studentVal * 1.08 : studentVal * 0.92);
-        // Cohorts naturally improve ~2.5% per term across academic year
-        const cohortImprovementFactor = isLowerBetter 
-          ? (1 - index * 0.025) 
-          : (1 + index * 0.025);
-        computedClassAvg = parseFloat((baseNorm * cohortImprovementFactor).toFixed(2));
-        sampleSize = Math.max(classPeers.length, 1);
+        computedClassAvg = cbseAverageNorm ?? studentVal;
       }
 
       if (baselineClassScore === null) {
@@ -237,7 +235,7 @@ export const StudentGrowthComparisonChart: React.FC<StudentGrowthComparisonChart
       }
 
       let classGrowthPct = 0;
-      if (baselineClassScore && baselineClassScore !== 0) {
+      if (hasClassData && baselineClassScore && baselineClassScore !== 0) {
         classGrowthPct = isLowerBetter
           ? parseFloat((((baselineClassScore - computedClassAvg) / baselineClassScore) * 100).toFixed(1))
           : parseFloat((((computedClassAvg - baselineClassScore) / baselineClassScore) * 100).toFixed(1));
@@ -257,7 +255,8 @@ export const StudentGrowthComparisonChart: React.FC<StudentGrowthComparisonChart
         isBetterThanClass,
         studentGrowthPct,
         classGrowthPct,
-        sampleSize
+        sampleSize,
+        hasClassData
       });
     });
 
@@ -279,7 +278,9 @@ export const StudentGrowthComparisonChart: React.FC<StudentGrowthComparisonChart
     let standingTier = 'At Class Average';
     let standingBg = 'bg-slate-100 text-slate-700 border-slate-300';
 
-    if (latest.isBetterThanClass) {
+    if (!latest.hasClassData) {
+      standingTier = 'Not enough class data';
+    } else if (latest.isBetterThanClass) {
       if (Math.abs(latest.deltaPct) >= 12) {
         standingTier = 'Top 10% Tier (Exceptional)';
         standingBg = 'bg-emerald-100 text-emerald-900 border-emerald-300';
@@ -310,7 +311,8 @@ export const StudentGrowthComparisonChart: React.FC<StudentGrowthComparisonChart
       leadAmount: Math.abs(latest.delta),
       leadPct: Math.abs(latest.deltaPct),
       termsCount: comparisonSeries.length,
-      sampleSize: latest.sampleSize
+      sampleSize: latest.sampleSize,
+      hasClassData: latest.hasClassData
     };
   }, [comparisonSeries, activeTest.unit]);
 
@@ -519,7 +521,7 @@ export const StudentGrowthComparisonChart: React.FC<StudentGrowthComparisonChart
           <div className="p-4 bg-emerald-50/70 border border-emerald-200 rounded-2xl space-y-1">
             <span className="text-[10px] font-black uppercase tracking-widest text-emerald-700 flex items-center gap-1">
               <Users size={12} />
-              <span>Class Cohort Average</span>
+              <span>{summaryMetrics.hasClassData ? 'Class Cohort Average' : 'CBSE Benchmark (not class data)'}</span>
             </span>
             <div className="text-2xl font-black text-emerald-950 font-display">
               {summaryMetrics.latestClassAvg} <span className="text-xs font-bold text-emerald-700">{summaryMetrics.unit}</span>
@@ -527,7 +529,7 @@ export const StudentGrowthComparisonChart: React.FC<StudentGrowthComparisonChart
             <p className="text-[11px] font-bold text-emerald-900/80 flex items-center gap-1">
               <span>Grade {student.grade}{student.section ? `-${student.section}` : ''}</span>
               <span className="text-slate-400">•</span>
-              <span>{summaryMetrics.sampleSize} Peers Evaluated</span>
+              <span>{summaryMetrics.hasClassData ? `${summaryMetrics.sampleSize} Peers Evaluated` : 'Not enough peer records yet'}</span>
             </p>
           </div>
 
@@ -560,8 +562,10 @@ export const StudentGrowthComparisonChart: React.FC<StudentGrowthComparisonChart
               {summaryMetrics.standingTier}
             </div>
             <p className="text-[10px] font-bold opacity-90">
-              {summaryMetrics.isBetterNow 
-                ? `${summaryMetrics.leadAmount} ${summaryMetrics.unit} ahead of class mean` 
+              {!summaryMetrics.hasClassData
+                ? 'Add at least 3 classmates\' scores for class comparison'
+                : summaryMetrics.isBetterNow
+                ? `${summaryMetrics.leadAmount} ${summaryMetrics.unit} ahead of class mean`
                 : `${summaryMetrics.leadAmount} ${summaryMetrics.unit} behind class mean`}
             </p>
           </div>
@@ -742,7 +746,11 @@ export const StudentGrowthComparisonChart: React.FC<StudentGrowthComparisonChart
           </div>
           <div>
             <span className="font-black text-slate-900 uppercase tracking-wide mr-1">PE Educator Coaching Note:</span>
-            {summaryMetrics?.isBetterNow ? (
+            {!summaryMetrics?.hasClassData ? (
+              <span>
+                Class comparison is not shown yet because fewer than 3 classmates have real scores for this test. The benchmark line is a CBSE reference only, not class data.
+              </span>
+            ) : summaryMetrics?.isBetterNow ? (
               <span>
                 {student.name} demonstrates a superior trajectory in <strong className="text-slate-900">{activeTest.name}</strong>, outpacing the class average by <strong className="text-indigo-700">{summaryMetrics.leadAmount} {summaryMetrics.unit}</strong>. Encourage leadership roles during sport-specific drills.
               </span>
