@@ -27,6 +27,7 @@ import {
   isBrandSuperAdmin
 } from '../types';
 import { reconcileRegisteredUsers } from '../utils/userReconciliation';
+import { normalizePracticalAssessment, hasSavablePracticalMarks } from '../utils/practicalMarks';
 
 export enum OperationType {
   CREATE = 'create',
@@ -1536,7 +1537,13 @@ export const fitnessService = {
   },
 
   // CBSE Practical Assessments (30 Marks System)
-  savePracticalAssessment: async (assessment: PracticalAssessment) => {
+  savePracticalAssessment: async (rawAssessment: PracticalAssessment) => {
+    // Validate caps/decimals and recompute total+status; throws on bad marks.
+    // Blank components stay null (not assessed), never saved as 0.
+    const assessment = normalizePracticalAssessment(rawAssessment);
+    if (!hasSavablePracticalMarks(assessment)) {
+      throw new Error('No practical marks entered for this student — nothing to save.');
+    }
     const path = `practical_assessments/${assessment.id}`;
     if (!assessment.schoolId) {
       assessment.schoolId = `personal_${assessment.teacherId}`;
@@ -1560,7 +1567,12 @@ export const fitnessService = {
     }
   },
 
-  bulkSavePracticalAssessments: async (assessments: PracticalAssessment[]) => {
+  bulkSavePracticalAssessments: async (rawAssessments: PracticalAssessment[]) => {
+    // Normalize/validate every record; untouched (all-blank) records are
+    // dropped instead of being saved as 0. Throws on out-of-range marks.
+    const assessments = rawAssessments
+      .map(normalizePracticalAssessment)
+      .filter(hasSavablePracticalMarks);
     try {
       const stored = localStorage.getItem('smartpe_practical_assessments') || '[]';
       const parsed: PracticalAssessment[] = JSON.parse(stored);

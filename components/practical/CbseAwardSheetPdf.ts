@@ -1,6 +1,7 @@
 import { jsPDF } from 'jspdf';
 import { PracticalAssessment, School } from '../../types.ts';
 import { trackEvent } from '../../services/analytics.ts';
+import { summarizePractical, practicalMarksInWords } from '../../utils/practicalMarks.ts';
 
 interface ExportPdfOptions {
   school?: School | null;
@@ -13,18 +14,6 @@ interface ExportPdfOptions {
   centerCode?: string;
   schoolCode?: string;
 }
-
-const numberToWords = (num: number): string => {
-  const words = [
-    'Zero', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine',
-    'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen',
-    'Twenty', 'Twenty-One', 'Twenty-Two', 'Twenty-Three', 'Twenty-Four', 'Twenty-Five', 'Twenty-Six', 'Twenty-Seven', 'Twenty-Eight', 'Twenty-Nine', 'Thirty'
-  ];
-  if (num >= 0 && num <= 30) {
-    return words[num];
-  }
-  return num.toString();
-};
 
 export const generateCbsePracticalAwardSheetPdf = (
   assessments: PracticalAssessment[],
@@ -193,9 +182,16 @@ export const generateCbsePracticalAwardSheetPdf = (
       curX += width;
     };
 
-    const isAbsent = item.status === 'absent';
-    const totalScore = isAbsent ? 0 : (item.fitnessTestScore + item.yogicPracticesScore + item.gameProficiencyScore + item.recordFileScore + item.vivaVoceScore);
-    const words = isAbsent ? 'ABSENT' : numberToWords(totalScore);
+    const summary = summarizePractical(item);
+    const isAbsent = summary.status === 'absent';
+    const totalScore = summary.total;
+    const words = isAbsent
+      ? 'ABSENT'
+      : summary.isComplete
+      ? practicalMarksInWords(totalScore)
+      : summary.isPartial
+      ? 'PARTIAL'
+      : 'NOT ASSESSED';
 
     drawCell((index + 1).toString(), colWidths.sno, 'center');
     drawCell(item.rollNumber || `PE-${index + 1}`, colWidths.rollNo, 'center', true);
@@ -211,12 +207,17 @@ export const generateCbsePracticalAwardSheetPdf = (
       drawCell('AB', colWidths.totalFig, 'center', true);
       drawCell('ABSENT', colWidths.totalWords, 'center', true);
     } else {
-      drawCell(item.fitnessTestScore.toString(), colWidths.fitness, 'center');
-      drawCell(item.yogicPracticesScore.toString(), colWidths.yoga, 'center');
-      drawCell(item.gameProficiencyScore.toString(), colWidths.game, 'center');
-      drawCell(item.recordFileScore.toString(), colWidths.record, 'center');
-      drawCell(item.vivaVoceScore.toString(), colWidths.viva, 'center');
-      drawCell(totalScore.toString(), colWidths.totalFig, 'center', true);
+      // Blank (not assessed) prints as —, never as 0. Explicit 0 prints as 0.
+      const cell = (v: number | null | undefined) => (v === null || v === undefined ? '—' : String(v));
+      drawCell(cell(item.fitnessTestScore), colWidths.fitness, 'center');
+      drawCell(cell(item.yogicPracticesScore), colWidths.yoga, 'center');
+      drawCell(cell(item.gameProficiencyScore), colWidths.game, 'center');
+      drawCell(cell(item.recordFileScore), colWidths.record, 'center');
+      drawCell(cell(item.vivaVoceScore), colWidths.viva, 'center');
+      drawCell(
+        summary.hasAnyMark ? `${totalScore}${summary.isPartial ? '*' : ''}` : '—',
+        colWidths.totalFig, 'center', true
+      );
       drawCell(words, colWidths.totalWords, 'center', false);
     }
 
@@ -237,6 +238,15 @@ export const generateCbsePracticalAwardSheetPdf = (
   const sigBoxWidth = (pageWidth - margin * 2) / 3;
 
   // 1. Internal Examiner
+  const partialCount = sorted.filter(a => summarizePractical(a).isPartial).length;
+  const notAssessedCount = sorted.filter(a => summarizePractical(a).status === 'draft').length;
+  if (partialCount > 0 || notAssessedCount > 0) {
+    doc.setFont('helvetica', 'bold');
+    doc.text(
+      `* Partial total — components still pending (${partialCount} partial, ${notAssessedCount} not assessed). Blank = not assessed, not zero.`,
+      margin + 3, sigY - 5
+    );
+  }
   doc.text('Certified that practical evaluation was conducted strictly as per CBSE 048 norms.', margin + 3, sigY + 2);
   doc.text('____________________________________', margin + 15, sigY + 12);
   doc.text(`Internal Examiner Signature & Name`, margin + 15, sigY + 16);

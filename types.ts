@@ -339,31 +339,31 @@ export interface PracticalAssessment {
   date: string;
   
   // CBSE 30-Mark Split Breakdown
-  fitnessTestScore: number;         // Max 7 Marks
+  fitnessTestScore: number | null;  // Max 6 Marks; null = not assessed (blank), 0 = explicit zero
   fitnessDetails?: {
     testName?: string;
     rawValue?: string;
     rating?: string;
   };
   
-  yogicPracticesScore: number;      // Max 7 Marks
+  yogicPracticesScore: number | null; // Max 7 Marks; null = not assessed
   yogaAsanasSelected?: string[];
   
-  gameProficiencyScore: number;     // Max 7 Marks
+  gameProficiencyScore: number | null; // Max 7 Marks; null = not assessed
   gameSelected?: string;
   gameSkillsDemonstrated?: string[];
   
-  recordFileScore: number;          // Max 5 Marks
+  recordFileScore: number | null;   // Max 5 Marks; null = not assessed
   recordNotes?: string;
   
-  vivaVoceScore: number;            // Max 5 Marks
+  vivaVoceScore: number | null;     // Max 5 Marks; null = not assessed
   vivaTopics?: string[];
   vivaNotes?: string;
   
-  totalMarks: number;               // Max 30 Marks (Sum of 7+7+7+5+5)
+  totalMarks: number;               // Max 30 Marks (6+7+7+5+5); sum of entered components only
   totalMarksInWords?: string;
   examinerRemarks?: string;
-  status: 'completed' | 'draft' | 'absent';
+  status: 'completed' | 'partial' | 'draft' | 'absent'; // partial = some components entered, rest blank
 }
 
 export interface VivaQuestionPrompt {

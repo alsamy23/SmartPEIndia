@@ -52,6 +52,13 @@ import {
   saveToolDraft
 } from './common/ToolUsabilityBar.tsx';
 import { trackEvent } from '../services/analytics.ts';
+import {
+  parsePracticalScore,
+  summarizePractical,
+  selectPracticalSaveAll,
+  internalPracticalGuideBand,
+  type PracticalScoreField
+} from '../utils/practicalMarks.ts';
 
 export const CBSE_GAMES_LIST = [
   'Basketball',
@@ -83,16 +90,6 @@ export const CBSE_YOGA_ASANAS = [
   { name: 'Ardha Chakrasana (Half Wheel Pose)', category: 'Hypertension / Obesity' }
 ];
 
-const getCbseGradeBand = (total: number): { grade: string; color: string; label: string } => {
-  if (total >= 28) return { grade: 'A1', color: 'bg-emerald-100 text-emerald-800 border-emerald-300', label: 'Outstanding (28-30)' };
-  if (total >= 25) return { grade: 'A2', color: 'bg-emerald-50 text-emerald-700 border-emerald-200', label: 'Excellent (25-27)' };
-  if (total >= 22) return { grade: 'B1', color: 'bg-indigo-100 text-indigo-800 border-indigo-300', label: 'Very Good (22-24)' };
-  if (total >= 19) return { grade: 'B2', color: 'bg-indigo-50 text-indigo-700 border-indigo-200', label: 'Good (19-21)' };
-  if (total >= 16) return { grade: 'C1', color: 'bg-amber-100 text-amber-800 border-amber-300', label: 'Average (16-18)' };
-  if (total >= 13) return { grade: 'C2', color: 'bg-amber-50 text-amber-700 border-amber-200', label: 'Fair (13-15)' };
-  if (total >= 10) return { grade: 'D', color: 'bg-orange-100 text-orange-800 border-orange-300', label: 'Marginal (10-12)' };
-  return { grade: 'E', color: 'bg-rose-100 text-rose-800 border-rose-300', label: 'Needs Improvement (<10)' };
-};
 
 // Helper to match grade variations (e.g., '12', 'Grade 12', 'Class 12', 'XII', '12th')
 export const isGradeMatching = (studentGrade: string | number | undefined, targetGrade: string): boolean => {
@@ -210,14 +207,6 @@ interface PracticalDraftData {
   centerCode?: string;
   unsavedMarks?: Record<string, PracticalAssessment>;
 }
-
-const SCORE_FIELD_LIMITS: Record<string, { max: number; label: string }> = {
-  fitnessTestScore: { max: 6, label: 'Fitness' },
-  yogicPracticesScore: { max: 7, label: 'Yoga' },
-  gameProficiencyScore: { max: 7, label: 'Game / Sport' },
-  recordFileScore: { max: 5, label: 'Record File' },
-  vivaVoceScore: { max: 5, label: 'Viva' }
-};
 
 interface PracticalAssessmentHubProps {
   onNavigate?: (tab: any) => void;
@@ -424,16 +413,29 @@ export const PracticalAssessmentHub: React.FC<PracticalAssessmentHubProps> = ({
     });
   }, [activeStudents, selectedGrade, selectedSection, searchQuery]);
 
+  // Class roster for export/metrics: grade+section scope, search ignored so
+  // searching one student can never shrink Save/Export to that student.
+  const rosterStudents = useMemo(() => {
+    return activeStudents.filter(s => {
+      if (selectedGrade !== 'ALL' && !isGradeMatching(s.grade, selectedGrade)) return false;
+      if (selectedSection !== 'ALL' && s.section !== selectedSection) return false;
+      return true;
+    }).sort((a, b) => {
+      const rA = parseInt(a.rollNumber) || 0;
+      const rB = parseInt(b.rollNumber) || 0;
+      if (rA && rB) return rA - rB;
+      return a.name.localeCompare(b.name);
+    });
+  }, [activeStudents, selectedGrade, selectedSection]);
+
   // Handle Score Updates
   const updateScoreField = (
     student: Student,
-    field: 'fitnessTestScore' | 'yogicPracticesScore' | 'gameProficiencyScore' | 'recordFileScore' | 'vivaVoceScore' | 'gameSelected' | 'status',
+    field: PracticalScoreField | 'gameSelected' | 'status',
     value: any
   ) => {
-    setIsSaved(false);
-    setActiveStudentId(student.id);
     const sourceMap = isExample ? exampleAssessments : assessments;
-    const existing = sourceMap[student.id] || {
+    const existing: PracticalAssessment = sourceMap[student.id] || {
       id: `prac_${student.id}_${selectedExamType.replace(/\s+/g, '_')}`,
       studentId: student.id,
       studentName: student.name,
@@ -446,55 +448,41 @@ export const PracticalAssessmentHub: React.FC<PracticalAssessmentHubProps> = ({
       schoolId: student.schoolId || '',
       teacherId: auth.currentUser?.uid || 'teacher',
       date: new Date().toISOString().split('T')[0],
-      fitnessTestScore: 0,
-      yogicPracticesScore: 0,
-      gameProficiencyScore: 0,
+      // Blank = not assessed (null). Only an explicit typed 0 is zero.
+      fitnessTestScore: null,
+      yogicPracticesScore: null,
+      gameProficiencyScore: null,
       gameSelected: 'Basketball',
       yogaAsanasSelected: ['Bhujangasana (Cobra Pose)', 'Trikonasana (Triangle Pose)'],
-      recordFileScore: 0,
-      vivaVoceScore: 0,
+      recordFileScore: null,
+      vivaVoceScore: null,
       totalMarks: 0,
-      status: 'completed'
+      status: 'draft'
     };
 
-    const limit = SCORE_FIELD_LIMITS[field];
-    if (limit) {
-      const rawNum = Number(value);
-      if (value !== '' && !Number.isNaN(rawNum)) {
-        if (rawNum > limit.max) {
-          setFieldWarning(`${limit.label} marks cannot be more than ${limit.max}. Please check.`);
-        } else if (rawNum < 0) {
-          setFieldWarning(`${limit.label} marks cannot be below 0. Please check.`);
-        } else {
-          setFieldWarning(null);
-        }
-      } else {
-        setFieldWarning(null);
-      }
-    }
+    let updated: PracticalAssessment = { ...existing };
 
-    let updated = { ...existing, [field]: value };
-
-    // Clamping limits (6 + 7 + 7 + 5 + 5 = 30)
-    if (field === 'fitnessTestScore') updated.fitnessTestScore = Math.min(6, Math.max(0, Number(value) || 0));
-    if (field === 'yogicPracticesScore') updated.yogicPracticesScore = Math.min(7, Math.max(0, Number(value) || 0));
-    if (field === 'gameProficiencyScore') updated.gameProficiencyScore = Math.min(7, Math.max(0, Number(value) || 0));
-    if (field === 'recordFileScore') updated.recordFileScore = Math.min(5, Math.max(0, Number(value) || 0));
-    if (field === 'vivaVoceScore') updated.vivaVoceScore = Math.min(5, Math.max(0, Number(value) || 0));
-
-    // Recompute total marks (Sum out of 30)
-    if (updated.status === 'absent') {
-      updated.totalMarks = 0;
+    if (field === 'status') {
+      updated.status = value === 'absent' ? 'absent' : summarizePractical({ ...existing, status: 'draft' }).status;
+    } else if (field === 'gameSelected') {
+      updated.gameSelected = value;
     } else {
-      updated.totalMarks = (
-        updated.fitnessTestScore +
-        updated.yogicPracticesScore +
-        updated.gameProficiencyScore +
-        updated.recordFileScore +
-        updated.vivaVoceScore
-      );
+      const parsed = parsePracticalScore(field, value);
+      if (!parsed.ok) {
+        // Reject, never clamp: keep previous value, tell teacher clearly.
+        setFieldWarning(`${student.name}: ${parsed.error} Mark not saved.`);
+        return;
+      }
+      setFieldWarning(null);
+      updated[field] = parsed.value;
     }
 
+    const summary = summarizePractical(updated);
+    updated.totalMarks = summary.total;
+    updated.status = summary.status;
+
+    setIsSaved(false);
+    setActiveStudentId(student.id);
     if (isExample) {
       setExampleAssessments(prev => ({ ...prev, [student.id]: updated }));
     } else {
@@ -549,40 +537,27 @@ export const PracticalAssessmentHub: React.FC<PracticalAssessmentHubProps> = ({
     setIsSaved(false);
   };
 
-  // Save All Assessments to My school records (never saves example preview)
+  // Save All: EVERY student with entered marks (or absent), regardless of
+  // search/grade/section filters on screen. Untouched students are never
+  // saved as 0. Example preview is never saved.
   const handleSaveAll = async () => {
     if (isExample) {
       toast.info('Example data is for preview only and is not saved to My school records.');
       return;
     }
+    let itemsToSave: PracticalAssessment[];
+    try {
+      itemsToSave = selectPracticalSaveAll(activeStudents, assessments);
+    } catch (e: any) {
+      toast.error(e?.message || 'Some marks are outside the allowed range. Please check and try again.');
+      return;
+    }
+    if (itemsToSave.length === 0) {
+      toast.info('No marks entered yet. Enter marks first — blank students are not saved as zero.');
+      return;
+    }
     setSaving(true);
     try {
-      const itemsToSave = filteredStudents.map(s => {
-        const item = assessments[s.id];
-        if (item) return item;
-        return {
-          id: `prac_${s.id}_${selectedExamType.replace(/\s+/g, '_')}`,
-          studentId: s.id,
-          studentName: s.name,
-          rollNumber: s.rollNumber || '',
-          grade: s.grade,
-          section: s.section,
-          gender: s.gender,
-          academicYear: academicYear,
-          examType: selectedExamType,
-          schoolId: s.schoolId || '',
-          teacherId: auth.currentUser?.uid || 'teacher',
-          date: new Date().toISOString().split('T')[0],
-          fitnessTestScore: 0,
-          yogicPracticesScore: 0,
-          gameProficiencyScore: 0,
-          recordFileScore: 0,
-          vivaVoceScore: 0,
-          totalMarks: 0,
-          status: 'draft'
-        } as PracticalAssessment;
-      });
-
       await fitnessService.bulkSavePracticalAssessments(itemsToSave);
       clearToolDraft(draftKey);
       setUnsavedMarks({});
@@ -593,7 +568,11 @@ export const PracticalAssessmentHub: React.FC<PracticalAssessmentHubProps> = ({
         route_path: isRecordFileMode ? '/cbse-pe-record-file' : '/cbse-class-12-pe-practical',
         method: 'save_marks'
       });
-      toast.success(`Saved marks for ${itemsToSave.length} students in My school records.`);
+      const partialCount = itemsToSave.filter(a => a.status === 'partial').length;
+      toast.success(
+        `Saved marks for ${itemsToSave.length} student${itemsToSave.length === 1 ? '' : 's'} in My school records` +
+        (partialCount ? ` (${partialCount} partial — some components still blank).` : '.')
+      );
     } catch (e) {
       console.error(e);
       toast.error('Could not save marks right now. Please login and try again.');
@@ -602,32 +581,31 @@ export const PracticalAssessmentHub: React.FC<PracticalAssessmentHubProps> = ({
     }
   };
 
-  // Export PDF Award List
-  const handleExportPdf = () => {
-    const listToExport = filteredStudents.map(s => {
-      return activeAssessments[s.id] || {
-        id: `prac_${s.id}`,
-        studentId: s.id,
-        studentName: s.name,
-        rollNumber: s.rollNumber || '',
-        grade: s.grade,
-        section: s.section,
-        gender: s.gender,
-        academicYear,
-        examType: selectedExamType,
-        schoolId: s.schoolId || '',
-        teacherId: 'teacher',
-        date: new Date().toISOString().split('T')[0],
-        fitnessTestScore: 0,
-        yogicPracticesScore: 0,
-        gameProficiencyScore: 0,
-        recordFileScore: 0,
-        vivaVoceScore: 0,
-        totalMarks: 0,
-        status: 'draft'
-      };
-    });
+  const blankAssessmentFor = (s: Student): PracticalAssessment => ({
+    id: `prac_${s.id}_${selectedExamType.replace(/\s+/g, '_')}`,
+    studentId: s.id,
+    studentName: s.name,
+    rollNumber: s.rollNumber || '',
+    grade: s.grade,
+    section: s.section,
+    gender: s.gender,
+    academicYear,
+    examType: selectedExamType,
+    schoolId: s.schoolId || '',
+    teacherId: auth.currentUser?.uid || 'teacher',
+    date: new Date().toISOString().split('T')[0],
+    fitnessTestScore: null,
+    yogicPracticesScore: null,
+    gameProficiencyScore: null,
+    recordFileScore: null,
+    vivaVoceScore: null,
+    totalMarks: 0,
+    status: 'draft'
+  });
 
+  // Export PDF Award List — full class roster (search ignored)
+  const handleExportPdf = () => {
+    const listToExport = rosterStudents.map(s => activeAssessments[s.id] || blankAssessmentFor(s));
     generateCbsePracticalAwardSheetPdf(listToExport, {
       school,
       academicYear,
@@ -638,35 +616,25 @@ export const PracticalAssessmentHub: React.FC<PracticalAssessmentHubProps> = ({
       externalExaminerName: externalExaminer,
       centerCode: centerCode
     });
-
-    toast.success("CBSE Practical Award Sheet (30 Marks) Generated & Downloaded!");
+    toast.success(
+      `CBSE Practical Award Sheet generated for ${listToExport.length} students` +
+      (searchQuery.trim() ? ' (full class list — search filter ignored for export).' : '.')
+    );
   };
 
-  // Export CSV for CBSE OASIS
+  // Export CSV — full class roster (search ignored); blanks stay blank
   const handleExportCsv = () => {
     const headers = [
-      'S.No',
-      'Roll Number',
-      'Student Name',
-      'Gender',
-      'Class',
-      'Section',
-      'Physical Fitness (Max 6)',
-      'Yogic Practices (Max 7)',
-      'Game Proficiency (Max 7)',
-      'Record File (Max 5)',
-      'Viva Voce (Max 5)',
-      'Total Marks (Max 30)',
-      'CBSE Grade',
-      'Status'
+      'S.No', 'Roll Number', 'Student Name', 'Gender', 'Class', 'Section',
+      'Physical Fitness (Max 6)', 'Yogic Practices (Max 7)', 'Game Proficiency (Max 7)',
+      'Record File (Max 5)', 'Viva Voce (Max 5)', 'Total Marks (Max 30)',
+      'Internal Guide Grade (not an official CBSE grade)', 'Status', 'Missing Components'
     ];
-
-    const rows = filteredStudents.map((s, idx) => {
+    const rows = rosterStudents.map((s, idx) => {
       const a = activeAssessments[s.id];
-      const isAbsent = a?.status === 'absent';
-      const tot = isAbsent ? 0 : (a?.totalMarks || 0);
-      const grade = isAbsent ? 'AB' : getCbseGradeBand(tot).grade;
-
+      const summary = summarizePractical(a);
+      const cell = (v: number | null | undefined) =>
+        summary.status === 'absent' ? 'AB' : v === null || v === undefined ? '' : v;
       return [
         idx + 1,
         s.rollNumber || '',
@@ -674,77 +642,70 @@ export const PracticalAssessmentHub: React.FC<PracticalAssessmentHubProps> = ({
         s.gender,
         s.grade,
         s.section,
-        isAbsent ? 'AB' : (a?.fitnessTestScore ?? 0),
-        isAbsent ? 'AB' : (a?.yogicPracticesScore ?? 0),
-        isAbsent ? 'AB' : (a?.gameProficiencyScore ?? 0),
-        isAbsent ? 'AB' : (a?.recordFileScore ?? 0),
-        isAbsent ? 'AB' : (a?.vivaVoceScore ?? 0),
-        isAbsent ? 'AB' : tot,
-        grade,
-        a?.status || 'draft'
+        cell(a?.fitnessTestScore),
+        cell(a?.yogicPracticesScore),
+        cell(a?.gameProficiencyScore),
+        cell(a?.recordFileScore),
+        cell(a?.vivaVoceScore),
+        summary.status === 'absent' ? 'AB' : summary.hasAnyMark ? summary.total : '',
+        summary.status === 'absent' ? 'AB' : summary.isComplete ? internalPracticalGuideBand(summary.total).grade : '',
+        summary.status === 'draft' ? 'not assessed' : summary.status,
+        summary.isPartial ? summary.missing.join(', ') : ''
       ];
     });
-
     downloadCsvFile(
       `CBSE_Practical_Marks_Class_${selectedGrade}_${selectedSection}_${academicYear}.csv`,
       headers,
       rows
     );
-
-    toast.success("Exported CSV successfully for CBSE portal!");
+    toast.success(
+      `Exported CSV for ${rows.length} students` +
+      (searchQuery.trim() ? ' (full class list — search filter ignored for export).' : '.')
+    );
   };
 
-  // Analytics Metrics
+  // Analytics Metrics — full class roster (search ignored).
+  // Completed = all 5 components entered; partial/untouched stay pending.
   const metrics = useMemo(() => {
-    const total = filteredStudents.length;
+    const total = rosterStudents.length;
     let evaluated = 0;
+    let partial = 0;
     let totalScoreSum = 0;
     let absentCount = 0;
-
-    filteredStudents.forEach(s => {
-      const a = activeAssessments[s.id];
-      if (a) {
-        if (a.status === 'absent') {
-          absentCount++;
-          evaluated++;
-        } else if (a.totalMarks > 0 || a.status === 'completed') {
-          evaluated++;
-          totalScoreSum += a.totalMarks;
-        }
-      }
+    rosterStudents.forEach(s => {
+      const summary = summarizePractical(activeAssessments[s.id]);
+      if (summary.status === 'absent') { absentCount++; evaluated++; }
+      else if (summary.isComplete) { evaluated++; totalScoreSum += summary.total; }
+      else if (summary.isPartial) { partial++; }
     });
-
-    const validEvaluated = evaluated - absentCount;
-    const avgScore = validEvaluated > 0 ? (totalScoreSum / validEvaluated).toFixed(1) : '0.0';
-
-    return {
-      total,
-      evaluated,
-      pending: total - evaluated,
-      avgScore,
-      absentCount
-    };
-  }, [filteredStudents, activeAssessments]);
+    const completedCount = evaluated - absentCount;
+    const avgScore = completedCount > 0 ? (totalScoreSum / completedCount).toFixed(1) : '0.0';
+    return { total, evaluated, partial, pending: total - evaluated, avgScore, absentCount };
+  }, [rosterStudents, activeAssessments]);
 
   const missingItems = useMemo(() => {
     const items: string[] = [];
-    if (filteredStudents.length === 0) {
+    if (rosterStudents.length === 0) {
       items.push('No students are in this class list yet');
       return items;
     }
-    if (metrics.pending > 0) {
-      items.push(`${metrics.pending} student${metrics.pending === 1 ? '' : 's'} still missing marks`);
+    if (metrics.partial > 0) {
+      items.push(`${metrics.partial} student${metrics.partial === 1 ? '' : 's'} partially marked — some components still blank`);
+    }
+    const untouched = metrics.pending - metrics.partial;
+    if (untouched > 0) {
+      items.push(`${untouched} student${untouched === 1 ? '' : 's'} not assessed yet`);
     }
     if (!internalExaminer.trim()) items.push('Internal examiner name is blank');
     if (!externalExaminer.trim()) items.push('External examiner name is blank');
     if (!centerCode.trim()) items.push('School / center code is blank');
     return items;
-  }, [filteredStudents.length, metrics.pending, internalExaminer, externalExaminer, centerCode]);
+  }, [rosterStudents.length, metrics.pending, metrics.partial, internalExaminer, externalExaminer, centerCode]);
 
   const currentStep: 1 | 2 | 3 =
-    filteredStudents.length > 0 && isSaved && metrics.pending === 0
+    rosterStudents.length > 0 && isSaved && metrics.pending === 0
       ? 3
-      : filteredStudents.length > 0 && (metrics.evaluated > 0 || Boolean(activeStudentId))
+      : rosterStudents.length > 0 && (metrics.evaluated > 0 || metrics.partial > 0 || Boolean(activeStudentId))
       ? 2
       : 1;
 
@@ -1056,8 +1017,8 @@ export const PracticalAssessmentHub: React.FC<PracticalAssessmentHubProps> = ({
             <button
               type="button"
               onClick={handleSaveAll}
-              disabled={saving || filteredStudents.length === 0 || isExample}
-              title={isExample ? 'Example data is not saved' : 'Save marks to My school records'}
+              disabled={saving || activeStudents.length === 0 || isExample}
+              title={isExample ? 'Example data is not saved' : 'Save all entered marks (search/filter does not limit saving)'}
               className="min-h-[48px] px-5 py-2.5 bg-[#0D2B52] hover:bg-[#164077] text-white border-2 border-[#0D2B52] rounded-xl font-black text-xs sm:text-sm shadow-sm transition-all flex items-center gap-2 cursor-pointer disabled:opacity-50"
             >
               {saving ? (
@@ -1173,33 +1134,31 @@ export const PracticalAssessmentHub: React.FC<PracticalAssessmentHubProps> = ({
                     Total
                     <span className="block text-[9px] text-emerald-400 font-bold">/ 30</span>
                   </th>
-                  <th className="p-3.5 text-center w-20">Grade</th>
+                  <th className="p-3.5 text-center w-20">Guide Grade<span className="block text-[9px] text-[#D4A017] font-bold">internal, not CBSE</span></th>
                   <th className="p-3.5 pr-5 text-right w-24">Quick Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 font-medium text-slate-800">
                 {filteredStudents.map((student, idx) => {
                   const assessment = activeAssessments[student.id] || {
-                    fitnessTestScore: 0,
-                    yogicPracticesScore: 0,
-                    gameProficiencyScore: 0,
+                    fitnessTestScore: null,
+                    yogicPracticesScore: null,
+                    gameProficiencyScore: null,
                     gameSelected: 'Basketball',
-                    recordFileScore: 0,
-                    vivaVoceScore: 0,
+                    recordFileScore: null,
+                    vivaVoceScore: null,
                     totalMarks: 0,
                     status: 'draft'
                   };
 
-                  const isAbsent = assessment.status === 'absent';
-                  const total = isAbsent ? 0 : (
-                    (assessment.fitnessTestScore || 0) +
-                    (assessment.yogicPracticesScore || 0) +
-                    (assessment.gameProficiencyScore || 0) +
-                    (assessment.recordFileScore || 0) +
-                    (assessment.vivaVoceScore || 0)
-                  );
-
-                  const gradeInfo = isAbsent ? { grade: 'AB', color: 'bg-rose-100 text-rose-800 border-rose-300' } : getCbseGradeBand(total);
+                  const summary = summarizePractical(assessment);
+                  const isAbsent = summary.status === 'absent';
+                  const total = summary.total;
+                  const gradeInfo = isAbsent
+                    ? { grade: 'AB', color: 'bg-rose-100 text-rose-800 border-rose-300' }
+                    : summary.isComplete
+                    ? internalPracticalGuideBand(total)
+                    : { grade: summary.isPartial ? 'Partial' : '—', color: 'bg-amber-100 text-amber-800 border-amber-300' };
 
                   return (
                     <tr key={student.id} className={`hover:bg-slate-50/80 transition-colors ${idx % 2 === 1 ? 'bg-slate-50/30' : ''}`}>
@@ -1225,7 +1184,7 @@ export const PracticalAssessmentHub: React.FC<PracticalAssessmentHubProps> = ({
                           min="0"
                           max="6"
                           disabled={isAbsent}
-                          value={isAbsent ? '' : (assessment.fitnessTestScore || '')}
+                          value={isAbsent ? '' : (assessment.fitnessTestScore ?? '')}
                           placeholder="0-6"
                           onChange={e => updateScoreField(student, 'fitnessTestScore', e.target.value)}
                           className="w-20 min-h-[44px] p-2 text-center font-black text-base bg-white border-2 border-slate-300 rounded-xl outline-none focus:border-[#0D2B52] disabled:bg-slate-100"
@@ -1240,7 +1199,7 @@ export const PracticalAssessmentHub: React.FC<PracticalAssessmentHubProps> = ({
                           min="0"
                           max="7"
                           disabled={isAbsent}
-                          value={isAbsent ? '' : (assessment.yogicPracticesScore || '')}
+                          value={isAbsent ? '' : (assessment.yogicPracticesScore ?? '')}
                           placeholder="0-7"
                           onChange={e => updateScoreField(student, 'yogicPracticesScore', e.target.value)}
                           className="w-20 min-h-[44px] p-2 text-center font-black text-base bg-white border-2 border-slate-300 rounded-xl outline-none focus:border-[#0D2B52] disabled:bg-slate-100"
@@ -1255,7 +1214,7 @@ export const PracticalAssessmentHub: React.FC<PracticalAssessmentHubProps> = ({
                           min="0"
                           max="7"
                           disabled={isAbsent}
-                          value={isAbsent ? '' : (assessment.gameProficiencyScore || '')}
+                          value={isAbsent ? '' : (assessment.gameProficiencyScore ?? '')}
                           placeholder="0-7"
                           onChange={e => updateScoreField(student, 'gameProficiencyScore', e.target.value)}
                           className="w-20 min-h-[44px] p-2 text-center font-black text-base bg-white border-2 border-slate-300 rounded-xl outline-none focus:border-[#0D2B52] disabled:bg-slate-100"
@@ -1270,7 +1229,7 @@ export const PracticalAssessmentHub: React.FC<PracticalAssessmentHubProps> = ({
                           min="0"
                           max="5"
                           disabled={isAbsent}
-                          value={isAbsent ? '' : (assessment.recordFileScore || '')}
+                          value={isAbsent ? '' : (assessment.recordFileScore ?? '')}
                           placeholder="0-5"
                           onChange={e => updateScoreField(student, 'recordFileScore', e.target.value)}
                           className="w-20 min-h-[44px] p-2 text-center font-black text-base bg-white border-2 border-slate-300 rounded-xl outline-none focus:border-[#0D2B52] disabled:bg-slate-100"
@@ -1286,7 +1245,7 @@ export const PracticalAssessmentHub: React.FC<PracticalAssessmentHubProps> = ({
                             min="0"
                             max="5"
                             disabled={isAbsent}
-                            value={isAbsent ? '' : (assessment.vivaVoceScore || '')}
+                            value={isAbsent ? '' : (assessment.vivaVoceScore ?? '')}
                             placeholder="0-5"
                             onChange={e => updateScoreField(student, 'vivaVoceScore', e.target.value)}
                             className="w-16 min-h-[44px] p-2 text-center font-black text-base bg-white border-2 border-slate-300 rounded-xl outline-none focus:border-[#0D2B52] disabled:bg-slate-100"
@@ -1310,7 +1269,9 @@ export const PracticalAssessmentHub: React.FC<PracticalAssessmentHubProps> = ({
                         {isAbsent ? (
                           <span className="text-rose-600 font-bold">AB</span>
                         ) : (
-                          <span>{total} <span className="text-[10px] text-slate-400 font-normal">/30</span></span>
+                          <span title={summary.isPartial ? `Partial — missing: ${summary.missing.join(', ')}` : summary.hasAnyMark ? undefined : 'Not assessed yet'}>
+                            {summary.hasAnyMark ? total : '—'} <span className="text-[10px] text-slate-400 font-normal">/30{summary.isPartial ? ' partial' : ''}</span>
+                          </span>
                         )}
                       </td>
 
@@ -1332,7 +1293,7 @@ export const PracticalAssessmentHub: React.FC<PracticalAssessmentHubProps> = ({
                             30M
                           </button>
                           <button
-                            onClick={() => updateScoreField(student, 'status', isAbsent ? 'completed' : 'absent')}
+                            onClick={() => updateScoreField(student, 'status', isAbsent ? 'present' : 'absent')}
                             className={`px-2 py-1 rounded-md text-[10px] font-black uppercase transition-all cursor-pointer ${
                               isAbsent ? 'bg-rose-600 text-white' : 'bg-slate-100 hover:bg-slate-200 text-slate-600'
                             }`}
@@ -1354,26 +1315,25 @@ export const PracticalAssessmentHub: React.FC<PracticalAssessmentHubProps> = ({
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {filteredStudents.map((student, idx) => {
             const assessment = activeAssessments[student.id] || {
-              fitnessTestScore: 0,
-              yogicPracticesScore: 0,
-              gameProficiencyScore: 0,
+              fitnessTestScore: null,
+              yogicPracticesScore: null,
+              gameProficiencyScore: null,
               gameSelected: 'Basketball',
               yogaAsanasSelected: ['Bhujangasana (Cobra Pose)', 'Trikonasana (Triangle Pose)'],
-              recordFileScore: 0,
-              vivaVoceScore: 0,
+              recordFileScore: null,
+              vivaVoceScore: null,
               totalMarks: 0,
               status: 'draft'
             };
 
-            const isAbsent = assessment.status === 'absent';
-            const total = isAbsent ? 0 : (
-              (assessment.fitnessTestScore || 0) +
-              (assessment.yogicPracticesScore || 0) +
-              (assessment.gameProficiencyScore || 0) +
-              (assessment.recordFileScore || 0) +
-              (assessment.vivaVoceScore || 0)
-            );
-            const gradeInfo = isAbsent ? { grade: 'AB', color: 'bg-rose-100 text-rose-800 border-rose-300' } : getCbseGradeBand(total);
+            const summary = summarizePractical(assessment);
+            const isAbsent = summary.status === 'absent';
+            const total = summary.total;
+            const gradeInfo = isAbsent
+              ? { grade: 'AB', color: 'bg-rose-100 text-rose-800 border-rose-300' }
+              : summary.isComplete
+              ? internalPracticalGuideBand(total)
+              : { grade: summary.isPartial ? 'Partial' : 'Not assessed', color: 'bg-amber-100 text-amber-800 border-amber-300' };
 
             return (
               <div
@@ -1393,7 +1353,7 @@ export const PracticalAssessmentHub: React.FC<PracticalAssessmentHubProps> = ({
 
                     <div className="text-right">
                       <span className={`px-2.5 py-1 rounded-lg font-black text-xs border ${gradeInfo.color}`}>
-                        {gradeInfo.grade} ({total}/30)
+                        {gradeInfo.grade}{summary.isComplete ? ` (${total}/30)` : summary.isPartial ? ` (${total}/30 so far)` : ''}
                       </span>
                     </div>
                   </div>
@@ -1409,15 +1369,15 @@ export const PracticalAssessmentHub: React.FC<PracticalAssessmentHubProps> = ({
                       <div className="flex items-center gap-1.5">
                         <button
                           type="button"
-                          onClick={() => updateScoreField(student, 'fitnessTestScore', Math.max(0, (assessment.fitnessTestScore || 0) - 1))}
+                          onClick={() => updateScoreField(student, 'fitnessTestScore', assessment.fitnessTestScore === null || assessment.fitnessTestScore === undefined ? '' : Math.max(0, assessment.fitnessTestScore - 1))}
                           className="w-11 h-11 bg-white hover:bg-slate-200 text-slate-700 rounded-xl flex items-center justify-center font-bold border-2 border-slate-300 cursor-pointer"
                         >
                           <Minus size={12} />
                         </button>
-                        <span className="w-8 text-center font-black text-sm text-indigo-900">{assessment.fitnessTestScore || 0}</span>
+                        <span className="w-8 text-center font-black text-sm text-indigo-900">{assessment.fitnessTestScore ?? '–'}</span>
                         <button
                           type="button"
-                          onClick={() => updateScoreField(student, 'fitnessTestScore', Math.min(6, (assessment.fitnessTestScore || 0) + 1))}
+                          onClick={() => updateScoreField(student, 'fitnessTestScore', Math.min(6, (assessment.fitnessTestScore ?? 0) + 1))}
                           className="w-11 h-11 bg-white hover:bg-slate-200 text-slate-700 rounded-xl flex items-center justify-center font-bold border-2 border-slate-300 cursor-pointer"
                         >
                           <Plus size={12} />
@@ -1434,15 +1394,15 @@ export const PracticalAssessmentHub: React.FC<PracticalAssessmentHubProps> = ({
                       <div className="flex items-center gap-1.5">
                         <button
                           type="button"
-                          onClick={() => updateScoreField(student, 'yogicPracticesScore', Math.max(0, (assessment.yogicPracticesScore || 0) - 1))}
+                          onClick={() => updateScoreField(student, 'yogicPracticesScore', assessment.yogicPracticesScore === null || assessment.yogicPracticesScore === undefined ? '' : Math.max(0, assessment.yogicPracticesScore - 1))}
                           className="w-11 h-11 bg-white hover:bg-slate-200 text-slate-700 rounded-xl flex items-center justify-center font-bold border-2 border-slate-300 cursor-pointer"
                         >
                           <Minus size={12} />
                         </button>
-                        <span className="w-8 text-center font-black text-sm text-indigo-900">{assessment.yogicPracticesScore || 0}</span>
+                        <span className="w-8 text-center font-black text-sm text-indigo-900">{assessment.yogicPracticesScore ?? '–'}</span>
                         <button
                           type="button"
-                          onClick={() => updateScoreField(student, 'yogicPracticesScore', Math.min(7, (assessment.yogicPracticesScore || 0) + 1))}
+                          onClick={() => updateScoreField(student, 'yogicPracticesScore', Math.min(7, (assessment.yogicPracticesScore ?? 0) + 1))}
                           className="w-11 h-11 bg-white hover:bg-slate-200 text-slate-700 rounded-xl flex items-center justify-center font-bold border-2 border-slate-300 cursor-pointer"
                         >
                           <Plus size={12} />
@@ -1460,15 +1420,15 @@ export const PracticalAssessmentHub: React.FC<PracticalAssessmentHubProps> = ({
                         <div className="flex items-center gap-1.5">
                           <button
                             type="button"
-                            onClick={() => updateScoreField(student, 'gameProficiencyScore', Math.max(0, (assessment.gameProficiencyScore || 0) - 1))}
+                            onClick={() => updateScoreField(student, 'gameProficiencyScore', assessment.gameProficiencyScore === null || assessment.gameProficiencyScore === undefined ? '' : Math.max(0, assessment.gameProficiencyScore - 1))}
                             className="w-11 h-11 bg-white hover:bg-slate-200 text-slate-700 rounded-xl flex items-center justify-center font-bold border-2 border-slate-300 cursor-pointer"
                           >
                             <Minus size={12} />
                           </button>
-                          <span className="w-8 text-center font-black text-sm text-indigo-900">{assessment.gameProficiencyScore || 0}</span>
+                          <span className="w-8 text-center font-black text-sm text-indigo-900">{assessment.gameProficiencyScore ?? '–'}</span>
                           <button
                             type="button"
-                            onClick={() => updateScoreField(student, 'gameProficiencyScore', Math.min(7, (assessment.gameProficiencyScore || 0) + 1))}
+                            onClick={() => updateScoreField(student, 'gameProficiencyScore', Math.min(7, (assessment.gameProficiencyScore ?? 0) + 1))}
                             className="w-11 h-11 bg-white hover:bg-slate-200 text-slate-700 rounded-xl flex items-center justify-center font-bold border-2 border-slate-300 cursor-pointer"
                           >
                             <Plus size={12} />
@@ -1497,15 +1457,15 @@ export const PracticalAssessmentHub: React.FC<PracticalAssessmentHubProps> = ({
                       <div className="flex items-center gap-1.5">
                         <button
                           type="button"
-                          onClick={() => updateScoreField(student, 'recordFileScore', Math.max(0, (assessment.recordFileScore || 0) - 1))}
+                          onClick={() => updateScoreField(student, 'recordFileScore', assessment.recordFileScore === null || assessment.recordFileScore === undefined ? '' : Math.max(0, assessment.recordFileScore - 1))}
                           className="w-11 h-11 bg-white hover:bg-slate-200 text-slate-700 rounded-xl flex items-center justify-center font-bold border-2 border-slate-300 cursor-pointer"
                         >
                           <Minus size={12} />
                         </button>
-                        <span className="w-8 text-center font-black text-sm text-indigo-900">{assessment.recordFileScore || 0}</span>
+                        <span className="w-8 text-center font-black text-sm text-indigo-900">{assessment.recordFileScore ?? '–'}</span>
                         <button
                           type="button"
-                          onClick={() => updateScoreField(student, 'recordFileScore', Math.min(5, (assessment.recordFileScore || 0) + 1))}
+                          onClick={() => updateScoreField(student, 'recordFileScore', Math.min(5, (assessment.recordFileScore ?? 0) + 1))}
                           className="w-11 h-11 bg-white hover:bg-slate-200 text-slate-700 rounded-xl flex items-center justify-center font-bold border-2 border-slate-300 cursor-pointer"
                         >
                           <Plus size={12} />
@@ -1534,15 +1494,15 @@ export const PracticalAssessmentHub: React.FC<PracticalAssessmentHubProps> = ({
                         </button>
                         <button
                           type="button"
-                          onClick={() => updateScoreField(student, 'vivaVoceScore', Math.max(0, (assessment.vivaVoceScore || 0) - 1))}
+                          onClick={() => updateScoreField(student, 'vivaVoceScore', assessment.vivaVoceScore === null || assessment.vivaVoceScore === undefined ? '' : Math.max(0, assessment.vivaVoceScore - 1))}
                           className="w-11 h-11 bg-white hover:bg-slate-200 text-slate-700 rounded-xl flex items-center justify-center font-bold border-2 border-slate-300 cursor-pointer"
                         >
                           <Minus size={12} />
                         </button>
-                        <span className="w-8 text-center font-black text-sm text-indigo-900">{assessment.vivaVoceScore || 0}</span>
+                        <span className="w-8 text-center font-black text-sm text-indigo-900">{assessment.vivaVoceScore ?? '–'}</span>
                         <button
                           type="button"
-                          onClick={() => updateScoreField(student, 'vivaVoceScore', Math.min(5, (assessment.vivaVoceScore || 0) + 1))}
+                          onClick={() => updateScoreField(student, 'vivaVoceScore', Math.min(5, (assessment.vivaVoceScore ?? 0) + 1))}
                           className="w-11 h-11 bg-white hover:bg-slate-200 text-slate-700 rounded-xl flex items-center justify-center font-bold border-2 border-slate-300 cursor-pointer"
                         >
                           <Plus size={12} />
@@ -1567,7 +1527,7 @@ export const PracticalAssessmentHub: React.FC<PracticalAssessmentHubProps> = ({
                     Good 25M
                   </button>
                   <button
-                    onClick={() => updateScoreField(student, 'status', isAbsent ? 'completed' : 'absent')}
+                    onClick={() => updateScoreField(student, 'status', isAbsent ? 'present' : 'absent')}
                     className={`px-2.5 min-h-[40px] py-1.5 font-black text-xs uppercase rounded-lg transition-all cursor-pointer ${
                       isAbsent ? 'bg-rose-600 text-white' : 'bg-slate-100 hover:bg-slate-200 text-slate-600'
                     }`}
@@ -1580,6 +1540,12 @@ export const PracticalAssessmentHub: React.FC<PracticalAssessmentHubProps> = ({
           })}
         </div>
       )}
+
+      <p className="text-xs font-semibold text-slate-500 px-1 print:hidden">
+        Guide Grade is a school/internal guide only — CBSE does not publish grade bands for the 30-mark practical alone.
+        Blank components stay blank (not zero); totals marked “partial” still have components pending.
+        Save All and Export always cover the full class list, even while searching.
+      </p>
 
       {/* Examiner Details & Final Actions Bar */}
       <div className="bg-white border border-slate-200 rounded-2xl p-5 space-y-4 print:hidden">
