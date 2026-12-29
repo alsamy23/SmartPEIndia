@@ -16,6 +16,47 @@ export interface LessonPlanSourceInfo {
   fallbackReason?: LessonPlanFallbackReason;
   requestedLanguage?: string;
   planLanguage?: string;
+  /** Small sanitized support code shown in the banner so an owner
+   *  screenshot identifies the true failure (code/status/kind only). */
+  fallbackSupportCode?: string;
+}
+
+function supportToken(value: unknown): string | null {
+  if (typeof value !== 'string' && typeof value !== 'number') return null;
+  const token = String(value).trim().toUpperCase();
+  return /^[A-Z0-9][A-Z0-9_.-]{1,47}$/.test(token) ? token : null;
+}
+
+/**
+ * Build a screenshot-safe support code from an AI error, e.g.
+ * "TRIAL_UNAVAILABLE · 503 · UPSTREAM" or "AUTH_REQUIRED · 401".
+ * Only enum-like code/status/kind tokens survive — never raw messages,
+ * prompts, or key material.
+ */
+export function buildLessonPlanSupportCode(err: any): string | undefined {
+  const parts: string[] = [];
+  const code = supportToken(err?.code);
+  if (code) parts.push(code);
+  const status = supportToken(err?.status);
+  if (status && status !== code) parts.push(status);
+  const kind =
+    supportToken(err?.diagnostics?.upstreamKind) || supportToken(err?.diagnostics?.kind);
+  if (kind && !parts.includes(kind)) parts.push(kind);
+  const upstream = supportToken(err?.diagnostics?.upstreamCode);
+  if (upstream && !parts.includes(upstream)) parts.push(upstream);
+  if (parts.length === 0) {
+    if (err?.isNetworkError) return 'NETWORK';
+    if (/timeout|timed out|abort/i.test(String(err?.message || ''))) return 'TIMEOUT';
+    return undefined;
+  }
+  return parts.join(' · ').slice(0, 96);
+}
+
+/** Sanitize a support code arriving from saved/stashed plan data. */
+export function sanitizeLessonPlanSupportCode(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const clean = value.replace(/[^A-Z0-9_.\-· ]/gi, '').replace(/\s+/g, ' ').trim().slice(0, 96);
+  return clean || undefined;
 }
 
 /** Classify an AI failure by its true cause. Order matters: quota and
@@ -23,13 +64,18 @@ export interface LessonPlanSourceInfo {
  *  checked before the generic auth branch. */
 export function classifyLessonPlanError(err: any): LessonPlanFallbackReason {
   const message = String(err?.message || '');
+  const code = String(err?.code || '').toUpperCase();
   if (
     err?.status === 429 ||
+    code.includes('QUOTA') ||
     /quota|resource_exhausted|rate.?limit|too many requests/i.test(message)
   ) {
     return 'quota';
   }
-  if (/api_key_invalid|api key not valid|upstream ai service credentials/i.test(message)) {
+  if (
+    code.includes('UPSTREAM_CONFIG') ||
+    /api_key_invalid|api key not valid|upstream ai service credentials/i.test(message)
+  ) {
     return 'key';
   }
   if (

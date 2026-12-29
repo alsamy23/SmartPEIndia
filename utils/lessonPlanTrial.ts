@@ -71,20 +71,130 @@ function canonical(value: unknown, allowed: readonly string[]): string | null {
   return match ?? null;
 }
 
-function cleanEquipment(value: unknown): string | null {
+export const TRIAL_FALLBACK_EQUIPMENT = 'Standard PE equipment';
+
+/**
+ * Equipment is a hint for the prompt, never a reason to reject the whole
+ * request (2026-12-29: persisted drafts / template teaching-aid labels like
+ * "Station Marker Cones" or "Visual Technique Cue Cards" are not in the
+ * allowlist and silently turned real AI plans into templates). Unknown
+ * labels map to Standard PE equipment; the raw unknown text never reaches
+ * the prompt, so injection guards stay intact.
+ */
+export function mapTrialEquipment(value: unknown): string {
   const parts = Array.isArray(value)
     ? value
     : typeof value === 'string'
       ? value.split(',')
-      : null;
-  if (!parts || parts.length === 0 || parts.length > TRIAL_EQUIPMENT.length) return null;
+      : [];
   const cleaned: string[] = [];
-  for (const part of parts) {
-    const item = canonical(part, TRIAL_EQUIPMENT);
-    if (!item) return null;
+  for (const part of parts.slice(0, 24)) {
+    const item = canonical(part, TRIAL_EQUIPMENT) ?? TRIAL_FALLBACK_EQUIPMENT;
     if (!cleaned.includes(item)) cleaned.push(item);
   }
-  return cleaned.join(', ');
+  // "None" plus real items is contradictory; real items win.
+  const withoutNone = cleaned.filter((item) => item !== 'None');
+  const finalItems = withoutNone.length > 0 ? withoutNone : cleaned;
+  return finalItems.length > 0 ? finalItems.join(', ') : TRIAL_FALLBACK_EQUIPMENT;
+}
+
+function cleanEquipment(value: unknown): string {
+  return mapTrialEquipment(value);
+}
+
+/**
+ * Client-side label sanitizer: make any sport/topic the teacher typed (or an
+ * old persisted draft restored) pass the server label rules instead of
+ * failing validation into a template. Strips URLs/emails/markup/redaction
+ * brackets and blocked instruction words; truncates to the server limit.
+ */
+export function sanitizeTrialLabel(value: unknown, fallback: string): string {
+  let text = typeof value === 'string' ? value : '';
+  text = text
+    .replace(/https?:\/\/\S+/gi, ' ')
+    .replace(/\bwww\.\S+/gi, ' ')
+    .replace(/\S+@\S+/g, ' ')
+    .replace(/\[[^\]]*\]/g, ' ')
+    .replace(/[<>{}`\\|]/g, ' ')
+    .replace(
+      /\b(ignore|disregard|override|system prompt|prompt|instruction|instructions|password|api key|secret|token|jailbreak|act as|you are now)\b/gi,
+      ' '
+    )
+    .replace(/[^\p{L}\p{N} &/'().,:+\-–—]/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/^[^ \p{L}\p{N}]+/u, '')
+    .trim();
+  if (text.length > TRIAL_FIELD_MAX_CHARS) {
+    text = text.slice(0, TRIAL_FIELD_MAX_CHARS).replace(/\s+\S*$/, '').trim();
+  }
+  if (text.length < 2 || !/\p{L}/u.test(text) || BLOCKED_TEXT.test(text) || !LABEL_TEXT.test(text)) {
+    return fallback;
+  }
+  return text;
+}
+
+function canonicalDuration(value: unknown): string {
+  const direct = canonical(value, TRIAL_DURATIONS);
+  if (direct) return direct;
+  const minutes = typeof value === 'string' ? value.match(/\d{1,3}/) : null;
+  if (minutes) {
+    const byMinutes = canonical(`${Number.parseInt(minutes[0], 10)} min`, TRIAL_DURATIONS);
+    if (byMinutes) return byMinutes;
+  }
+  return '40 min';
+}
+
+function canonicalBoard(value: unknown): string {
+  const direct = canonical(value, TRIAL_BOARDS);
+  if (direct) return direct;
+  if (typeof value === 'string' && /state/i.test(value)) return 'State Board';
+  return 'CBSE';
+}
+
+function canonicalLanguage(value: unknown): string {
+  const direct = canonical(value, TRIAL_LANGUAGES);
+  if (direct) return direct;
+  // Hinglish drafts from older builds: Hindi is the closest trial language.
+  if (typeof value === 'string' && /hinglish|hindi/i.test(value)) return 'Hindi';
+  return 'English';
+}
+
+function canonicalGrade(value: unknown): string {
+  const raw = typeof value === 'number' ? String(value) : value;
+  if (typeof raw === 'string') {
+    const match = raw.match(/\d{1,2}/);
+    if (match) {
+      const grade = Number.parseInt(match[0], 10);
+      if (grade >= 1 && grade <= 12) return String(grade);
+    }
+  }
+  return '6';
+}
+
+/**
+ * Build a trial payload that always passes validateLessonPlanTrialRequest,
+ * whatever the UI state / restored draft contains. Shared by the anonymous
+ * path and the logged-in-failure trial fallback.
+ */
+export function buildLessonPlanTrialFields(input: {
+  board?: unknown;
+  grade?: unknown;
+  sport?: unknown;
+  topic?: unknown;
+  duration?: unknown;
+  language?: unknown;
+  equipment?: unknown;
+}): LessonPlanTrialFields {
+  return {
+    board: canonicalBoard(input.board),
+    grade: canonicalGrade(input.grade),
+    sport: sanitizeTrialLabel(input.sport, 'Physical Education'),
+    topic: sanitizeTrialLabel(input.topic, 'Skill practice'),
+    duration: canonicalDuration(input.duration),
+    language: canonicalLanguage(input.language),
+    equipment: mapTrialEquipment(input.equipment),
+  };
 }
 
 /** Strict validation: exact keys, allowlisted enums, label-only free text. */

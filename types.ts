@@ -87,6 +87,7 @@ export interface LessonPlan {
   // Honest provenance: 'ai' only when live AI produced the plan.
   source?: 'ai' | 'template';
   fallbackReason?: 'auth' | 'quota' | 'network' | 'key' | 'blocked' | 'generic';
+  fallbackSupportCode?: string;
   requestedLanguage?: string;
   planLanguage?: string;
 }
