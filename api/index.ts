@@ -55,6 +55,12 @@ import {
   trialDiagnostics,
   trialErrorCode
 } from "../utils/aiPipeline.js";
+import {
+  callGroqLessonPlan,
+  cleanGroqKey,
+  resolveGroqModel,
+  validateLessonPlanJson
+} from "../utils/groqLessonPlan.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -2469,6 +2475,133 @@ async function runGeminiPipeline(args: {
   };
 }
 
+
+/**
+ * Lesson-plan provider chain (reliability retune 2026-12-29):
+ * Gemini hydrogen ONCE with a 20s cap, then Groq (25s cap) when
+ * GROQ_API_KEY is configured. Never a second Gemini model — slow
+ * Gemini + second model burned the full budget (Tennis Volley
+ * TRIAL_TIMEOUT attempts=2 elapsedMs=51700). Both providers get the
+ * same server-built prompt/schema instructions and must return
+ * validated lesson-plan JSON. Overall deadline 52s < 60s limit.
+ */
+type LessonPlanProviderResult =
+  | { ok: true; text: string; provider: "gemini" | "groq"; model: string; attempts: number; elapsedMs: number; providersTried: string[] }
+  | { ok: false; lastError: any; info: ReturnType<typeof classifyGeminiError> | null; noKeys: boolean; keysConfigured: number; lastModel?: string; provider?: string; attempts: number; elapsedMs: number; providersTried: string[] };
+
+async function runLessonPlanProviders(args: {
+  req: express.Request;
+  contents: string;
+  systemInstruction: string;
+  geminiConfig: Record<string, any>;
+}): Promise<LessonPlanProviderResult> {
+  const startedAt = Date.now();
+  const deadlineMs = TRIAL_GENERATION.deadlineMs;
+  const providersTried: string[] = ["gemini"];
+  let attempts = 0;
+
+  const gemini = await runGeminiPipeline({
+    req: args.req,
+    models: [...TRIAL_GENERATION.models],
+    contents: args.contents,
+    config: args.geminiConfig,
+    timeoutMs: TRIAL_GENERATION.perAttemptTimeoutMs,
+    firstKeyOnly: true,
+    maxAttemptsPerModel: 1,
+    deadlineMs: TRIAL_GENERATION.perAttemptTimeoutMs + 2000,
+    fastFailFallbackMs: TRIAL_GENERATION.fastFailFallbackMs
+  });
+  attempts += gemini.attempts;
+
+  if (gemini.ok) {
+    const validated = validateLessonPlanJson(gemini.text);
+    if (validated) {
+      return {
+        ok: true,
+        text: validated,
+        provider: "gemini",
+        model: gemini.model,
+        attempts,
+        elapsedMs: Date.now() - startedAt,
+        providersTried
+      };
+    }
+    // Invalid/incomplete JSON from Gemini: fall through to Groq.
+    console.warn("[AI LessonPlan] Gemini returned invalid lesson-plan JSON, trying Groq fallback");
+  }
+
+  const geminiInfo = gemini.ok
+    ? { kind: "empty" as const, code: "EMPTY_RESPONSE" }
+    : classifyGeminiError(gemini.lastError);
+  const keysConfigured = gemini.ok ? 1 : gemini.keysConfigured;
+  const noGeminiKeys = !gemini.ok && gemini.noKeys;
+
+  const groqKey = cleanGroqKey(process.env.GROQ_API_KEY);
+  const remainingMs = deadlineMs - (Date.now() - startedAt);
+  if (!groqKey || remainingMs < 5000) {
+    return {
+      ok: false,
+      lastError: gemini.ok ? new Error("EMPTY_RESPONSE") : gemini.lastError,
+      info: geminiInfo,
+      noKeys: noGeminiKeys && !groqKey,
+      keysConfigured,
+      lastModel: gemini.ok ? gemini.model : gemini.lastModel,
+      provider: "gemini",
+      attempts,
+      elapsedMs: Date.now() - startedAt,
+      providersTried
+    };
+  }
+
+  providersTried.push("groq");
+  attempts += 1;
+  const groqModel = resolveGroqModel(process.env);
+  const groq = await callGroqLessonPlan({
+    apiKey: groqKey,
+    model: groqModel,
+    systemInstruction: args.systemInstruction,
+    contents: args.contents,
+    timeoutMs: Math.min(TRIAL_GENERATION.groqTimeoutMs, Math.max(1000, remainingMs - 1000)),
+    maxOutputTokens: TRIAL_GENERATION.maxOutputTokens
+  });
+  if (groq.ok) {
+    return {
+      ok: true,
+      text: groq.text,
+      provider: "groq",
+      model: groq.model,
+      attempts,
+      elapsedMs: Date.now() - startedAt,
+      providersTried
+    };
+  }
+  console.warn(
+    `[AI LessonPlan] Groq fallback failed kind=${groq.info.kind} status=${groq.info.status || "error"} code=${groq.info.code || "none"}`
+  );
+  const groqErr: any = new Error(
+    groq.info.kind === "timeout"
+      ? "Groq request timed out (abort)"
+      : groq.info.kind === "quota"
+        ? "Groq quota resource_exhausted"
+        : groq.info.kind === "key"
+          ? "Groq api_key_invalid"
+          : "Groq upstream unavailable"
+  );
+  if (groq.info.kind === "timeout") groqErr.name = "AbortError";
+  return {
+    ok: false,
+    lastError: groqErr,
+    info: groq.info,
+    noKeys: false,
+    keysConfigured,
+    lastModel: groq.model,
+    provider: "groq",
+    attempts,
+    elapsedMs: Date.now() - startedAt,
+    providersTried
+  };
+}
+
 // AI Generation Endpoint (Authenticated Users Only, Per-User Rate Limiting, Approved Gemini Provider Only)
 apiRouter.post("/ai/generate", requireAuth, async (req: AuthenticatedRequest, res) => {
   try {
@@ -2549,28 +2682,43 @@ apiRouter.post("/ai/generate", requireAuth, async (req: AuthenticatedRequest, re
       delete generateConfig.candidateCount;
     }
 
-    const pipeline = await runGeminiPipeline({
-      req,
-      models: authenticatedModels(resolvedModel, lessonPlan),
-      contents: redactedContents,
-      config: generateConfig,
-      timeoutMs:
-        !lessonPlan && generateConfig.maxOutputTokens > AUTHENTICATED_GENERATION.maxOutputTokens
-          ? 40000
-          : AUTHENTICATED_GENERATION.perAttemptTimeoutMs,
-      firstKeyOnly: AUTHENTICATED_GENERATION.firstKeyOnly,
-      maxAttemptsPerModel: AUTHENTICATED_GENERATION.maxAttemptsPerModel,
-      deadlineMs: AUTHENTICATED_GENERATION.deadlineMs,
-      // Lesson plans only: 3.8-flash fallback on fast hydrogen
-      // failure (<10s, non-timeout); slow generations get the full
-      // 45s attempt instead of a doomed second model.
-      fastFailFallbackMs: lessonPlan ? AUTHENTICATED_GENERATION.fastFailFallbackMs : undefined
-    });
+    // Lesson plans: Gemini hydrogen once (20s) -> Groq fallback (25s).
+    // Other tools: Gemini only, fast-fail gate so a slow/timed-out
+    // first model never triggers a second full generation.
+    const pipeline: LessonPlanProviderResult | Awaited<ReturnType<typeof runGeminiPipeline>> =
+      lessonPlan
+        ? await runLessonPlanProviders({
+            req,
+            contents: extractPromptText(redactedContents),
+            systemInstruction:
+              typeof generateConfig.systemInstruction === "string" && generateConfig.systemInstruction
+                ? generateConfig.systemInstruction
+                : "You are an expert Physical Education Curriculum Designer. Be concise and complete every schema field.",
+            geminiConfig: {
+              ...generateConfig,
+              responseMimeType: "application/json",
+              responseSchema: generateConfig.responseSchema || LESSON_PLAN_RESPONSE_SCHEMA
+            }
+          })
+        : await runGeminiPipeline({
+            req,
+            models: authenticatedModels(resolvedModel, false),
+            contents: redactedContents,
+            config: generateConfig,
+            timeoutMs:
+              generateConfig.maxOutputTokens > AUTHENTICATED_GENERATION.maxOutputTokens
+                ? 40000
+                : AUTHENTICATED_GENERATION.perAttemptTimeoutMs,
+            firstKeyOnly: AUTHENTICATED_GENERATION.firstKeyOnly,
+            maxAttemptsPerModel: AUTHENTICATED_GENERATION.maxAttemptsPerModel,
+            deadlineMs: AUTHENTICATED_GENERATION.deadlineMs,
+            fastFailFallbackMs: AUTHENTICATED_GENERATION.fastFailFallbackMs
+          });
 
     if (pipeline.ok) {
       return res.json({
         text: pipeline.text,
-        provider: "gemini",
+        provider: (pipeline as any).provider || "gemini",
         model: pipeline.model
       });
     }
@@ -2584,14 +2732,17 @@ apiRouter.post("/ai/generate", requireAuth, async (req: AuthenticatedRequest, re
 
     const lastError = pipeline.lastError;
 
-    const info = classifyGeminiError(lastError);
+    const pipelineAny = pipeline as any;
+    const info = pipelineAny.info || classifyGeminiError(lastError);
     const diagnostics = trialDiagnostics({
       info,
       model: pipeline.lastModel,
       keysConfigured: pipeline.keysConfigured,
       noKeys: pipeline.noKeys,
       attempts: pipeline.attempts,
-      elapsedMs: pipeline.elapsedMs
+      elapsedMs: pipeline.elapsedMs,
+      providersTried: pipelineAny.providersTried || ["gemini"],
+      provider: pipelineAny.provider || "gemini"
     });
     console.error(
       `[AI Core] Gemini pipeline exhausted for /api/ai/generate lessonPlan=${lessonPlan} kind=${info.kind} status=${info.status || "error"} upstreamCode=${info.code || "none"} attempts=${pipeline.attempts} elapsedMs=${pipeline.elapsedMs}`
@@ -2678,41 +2829,32 @@ apiRouter.post("/ai/lesson-plan-trial", async (req, res) => {
     if (!globalDaily.allowed) return quotaError(globalDaily.retryAfter);
 
     const { contents, systemInstruction } = buildLessonPlanTrialPrompt(validation.fields);
-    // Latency-bounded trial (see TRIAL_GENERATION): first key only,
-    // hydrogen gets one 45s attempt (generation regularly exceeds
-    // 25s), 3.8-flash only on fast (<10s, non-timeout) hydrogen
-    // failure, LOW thinking, hard 52s deadline under the 60s
-    // function limit. Worst case returns honest 503 TRIAL_TIMEOUT,
-    // never a platform 504.
-    const pipeline = await runGeminiPipeline({
+    // Provider chain: Gemini hydrogen once (20s cap) -> Groq fallback
+    // (25s cap, GROQ_API_KEY). Never a second Gemini model. Overall
+    // 52s deadline under the 60s function limit; worst case returns
+    // honest 503 TRIAL_TIMEOUT, never a platform 504.
+    const pipeline = await runLessonPlanProviders({
       req,
-      models: [...TRIAL_GENERATION.models],
       contents,
-      config: {
+      systemInstruction,
+      geminiConfig: {
         systemInstruction,
         thinkingConfig: { thinkingLevel: TRIAL_GENERATION.thinkingLevel },
         responseMimeType: "application/json",
         responseSchema: LESSON_PLAN_RESPONSE_SCHEMA,
-        // 6144 with bounded LOW thinking + concise prompt: complete
-        // schema fields with shorter, faster generations.
         maxOutputTokens: TRIAL_GENERATION.maxOutputTokens
-      },
-      timeoutMs: TRIAL_GENERATION.perAttemptTimeoutMs,
-      firstKeyOnly: TRIAL_GENERATION.firstKeyOnly,
-      maxAttemptsPerModel: TRIAL_GENERATION.maxAttemptsPerModel,
-      deadlineMs: TRIAL_GENERATION.deadlineMs,
-      fastFailFallbackMs: TRIAL_GENERATION.fastFailFallbackMs
+      }
     });
 
     if (pipeline.ok && pipeline.text.trim()) {
-      // No provider/model internals in the anonymous response.
+      // No provider/model internals in the anonymous success response.
       return res.json({ text: pipeline.text, source: "ai", trial: true });
     }
 
-    const info = pipeline.ok ? null : classifyGeminiError(pipeline.lastError);
+    const info = pipeline.ok ? null : pipeline.info;
     const code = trialErrorCode(info, !pipeline.ok && pipeline.noKeys);
     console.error(
-      `[AI Trial] failed code=${code} kind=${info?.kind || "none"} status=${info?.status || "error"} upstreamCode=${info?.code || "none"} attempts=${pipeline.attempts} elapsedMs=${pipeline.elapsedMs}`
+      `[AI Trial] failed code=${code} kind=${info?.kind || "none"} status=${info?.status || "error"} upstreamCode=${info?.code || "none"} providers=${pipeline.providersTried.join(">")} attempts=${pipeline.attempts} elapsedMs=${pipeline.elapsedMs}`
     );
     if (code === "TRIAL_QUOTA") {
       return quotaError(60);
@@ -2720,7 +2862,7 @@ apiRouter.post("/ai/lesson-plan-trial", async (req, res) => {
     return res.status(503).json({
       error: "The AI service is temporarily unavailable. Please try again shortly.",
       code,
-      // Safe diagnostics only: status/enum code/model/key count.
+      // Safe diagnostics only: status/enum code/model/providers tried.
       // Never key material, prompt, or raw provider message.
       diagnostics: trialDiagnostics({
         info,
@@ -2728,7 +2870,9 @@ apiRouter.post("/ai/lesson-plan-trial", async (req, res) => {
         keysConfigured: pipeline.ok ? 0 : pipeline.keysConfigured,
         noKeys: !pipeline.ok && pipeline.noKeys,
         attempts: pipeline.attempts,
-        elapsedMs: pipeline.elapsedMs
+        elapsedMs: pipeline.elapsedMs,
+        providersTried: pipeline.providersTried,
+        provider: pipeline.ok ? pipeline.provider : pipeline.provider
       })
     });
   } catch (error: any) {

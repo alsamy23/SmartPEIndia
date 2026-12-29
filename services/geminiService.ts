@@ -607,8 +607,8 @@ export const generateLessonPlan = async (
         responseSchema: schema,
         maxOutputTokens: 6144
       }
-      // No client retries: server gives hydrogen one 45s attempt
-      // inside a 52s deadline (3.8-flash only on fast failure);
+      // No client retries: server tries Gemini hydrogen once (20s)
+      // then Groq fallback (25s) inside a 52s deadline;
       // retrying repeats the whole generation and guarantees a
       // template fallback on slow generations.
     }, 0, 65000);
@@ -1579,7 +1579,7 @@ export const generateYearlyPlan = async (
         responseSchema: schema,
         maxOutputTokens: 8192
       }
-      // No client retries: server already tries hydrogen -> 3.8-flash
+      // No client retries: server already bounds model fallback
       // inside a 50s deadline; retrying repeats the whole sweep and
       // guarantees a template fallback on slow generations.
     }, 0, 65000);
@@ -1678,7 +1678,7 @@ export const generateMindMap = async (grade: string, chapter: string, board: Boa
         responseSchema: schema,
         maxOutputTokens: 8192
       }
-      // No client retries: server already tries hydrogen -> 3.8-flash
+      // No client retries: server already bounds model fallback
       // inside a 50s deadline; retrying repeats the whole sweep and
       // guarantees a template fallback on slow generations.
     }, 0, 65000);
@@ -1756,7 +1756,7 @@ FORMATTING GUIDELINES BY CONTENT TYPE:
         responseSchema: schema,
         maxOutputTokens: 8192
       }
-      // No client retries: server already tries hydrogen -> 3.8-flash
+      // No client retries: server already bounds model fallback
       // inside a 50s deadline; retrying repeats the whole sweep and
       // guarantees a template fallback on slow generations.
     }, 0, 65000);
@@ -1833,7 +1833,7 @@ Provide a structured output matching the schema:`;
         responseSchema: schema,
         maxOutputTokens: 8192
       }
-      // No client retries: server already tries hydrogen -> 3.8-flash
+      // No client retries: server already bounds model fallback
       // inside a 50s deadline; retrying repeats the whole sweep and
       // guarantees a template fallback on slow generations.
     }, 0, 65000);
@@ -1928,7 +1928,7 @@ Output strictly valid JSON matching the schema.`,
         responseSchema: schema,
         maxOutputTokens: 8192
       }
-      // No client retries: server already tries hydrogen -> 3.8-flash
+      // No client retries: server already bounds model fallback
       // inside a 50s deadline; retrying repeats the whole sweep and
       // guarantees a template fallback on slow generations.
     }, 0, 65000);
@@ -1989,7 +1989,7 @@ export const generateAIToolContent = async (toolId: string, params: any) => {
         responseSchema: schema,
         maxOutputTokens: 8192
       }
-      // No client retries: server already tries hydrogen -> 3.8-flash
+      // No client retries: server already bounds model fallback
       // inside a 50s deadline; retrying repeats the whole sweep and
       // guarantees a template fallback on slow generations.
     }, 0, 65000);
@@ -2077,7 +2077,7 @@ export const generateSkillProgression = async (sport: string, skill: string) => 
         responseSchema: schema,
         maxOutputTokens: 8192
       }
-      // No client retries: server already tries hydrogen -> 3.8-flash
+      // No client retries: server already bounds model fallback
       // inside a 50s deadline; retrying repeats the whole sweep and
       // guarantees a template fallback on slow generations.
     }, 0, 65000);
@@ -2385,7 +2385,7 @@ MARKING SCHEME:
         responseMimeType: "application/json",
         responseSchema: schema
               }
-      // No client retries: server already tries hydrogen -> 3.8-flash
+      // No client retries: server already bounds model fallback
       // inside a 50s deadline; retrying repeats the whole sweep and
       // guarantees a template fallback on slow generations.
     }, 0, 65000);
@@ -2431,7 +2431,7 @@ export const explainBiomechanics = async (
         responseSchema: schema,
         maxOutputTokens: 8192
       }
-      // No client retries: server already tries hydrogen -> 3.8-flash
+      // No client retries: server already bounds model fallback
       // inside a 50s deadline; retrying repeats the whole sweep and
       // guarantees a template fallback on slow generations.
     }, 0, 65000);
@@ -2597,7 +2597,7 @@ Make sure descriptions are realistic, detailed, and professional. Language: ${la
         responseSchema: schema,
         maxOutputTokens: 8192
       }
-      // No client retries: server already tries hydrogen -> 3.8-flash
+      // No client retries: server already bounds model fallback
       // inside a 50s deadline; retrying repeats the whole sweep and
       // guarantees a template fallback on slow generations.
     }, 0, 65000);
