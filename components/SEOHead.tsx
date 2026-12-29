@@ -102,6 +102,7 @@ export const SEOHead: React.FC<SEOHeadProps> = ({
     'brand-welcome',
     'login',
     'live-tournament',
+    'parent-report',
     'not-found'
   ].includes(activeTab);
 

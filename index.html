@@ -118,17 +118,22 @@
           }
         };
         var isLiveTournament = /^\/live(\/|$)/.test(path) || /[?&]live=[^&]+/i.test(window.location.search || '');
+        var isParentReport = /^\/parent-report(\/|$)/.test(path);
         var isLoginPath = path === '/login';
         var canonicalPath = isLiveTournament
           ? '/school-tournament-fixture-generator'
-          : (duplicateHomePaths[path] ? '/' : (aliasCanonicalPaths[path] || path));
+          : isParentReport
+            ? '/parent-report'
+            : (duplicateHomePaths[path] ? '/' : (aliasCanonicalPaths[path] || path));
         var canonicalUrl = ORIGIN + (canonicalPath === '/' ? '/' : canonicalPath);
         var link = document.querySelector('link[rel="canonical"]');
         if (link) link.setAttribute('href', canonicalUrl);
-        if (isLiveTournament || isLoginPath) {
-          document.title = isLiveTournament
-            ? 'Live Tournament Match Center | SmartPE India'
-            : 'Sign In | SmartPE India';
+        if (isLiveTournament || isLoginPath || isParentReport) {
+          document.title = isParentReport
+            ? 'Parent Fitness Report | SmartPE India'
+            : isLiveTournament
+              ? 'Live Tournament Match Center | SmartPE India'
+              : 'Sign In | SmartPE India';
           var robotsMeta = document.querySelector('meta[name="robots"]');
           if (robotsMeta) robotsMeta.setAttribute('content', 'noindex, nofollow');
           var googlebotMeta = document.querySelector('meta[name="googlebot"]');

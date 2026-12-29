@@ -179,6 +179,7 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
     heading: "7. Sharing you choose to do",
     bullets: [
       "Share buttons (for example WhatsApp share, email, print, PDF/Word/CSV download) send or save exactly what you choose, to the recipient or file you choose. A shared report may contain a child's name and scores, so check the recipient carefully before sending, and only share with people authorised by the school/parent.",
+      "Parent QR fitness report links: when a teacher generates one, a minimal snapshot for that one student (name, class/section, school name, baseline and latest fitness results and improvement status — no date of birth or medical details) is stored behind a secure random link that anyone holding the link can open without login until it expires or the teacher revokes/regenerates it. Send each link only to that student's parent/guardian, and revoke it if it is sent to the wrong person.",
       "Downloads and exports on a device are outside our control once saved. Store them under your school's data-handling rules and delete copies you no longer need.",
       "We may disclose data if required by Indian law or a lawful order, or to protect the security of the platform and its users. We do not sell personal data.",
     ],

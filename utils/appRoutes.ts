@@ -48,6 +48,9 @@ export const SPA_ONLY_PATHS: string[] = [
 /** Live tournament viewer: /live/<id> */
 export const LIVE_TOURNAMENT_PATH_PATTERN = /^\/live\/[a-zA-Z0-9_-]+\/?$/;
 
+/** Parent QR fitness report: /parent-report/<token> (public, noindex) */
+export const PARENT_REPORT_PATH_PATTERN = /^\/parent-report\/[a-zA-Z0-9_-]+\/?$/;
+
 /**
  * Permanent redirects for legacy aliases and likely mistypes.
  * Mirrored in vercel.json "redirects" (plus the www host redirect).
@@ -95,8 +98,10 @@ const normalizePath = (rawPath: string): string => {
   return lower || '/';
 };
 
-/** True for canonical SPA-only routes and /live/<id> (trailing slash ok). */
+/** True for canonical SPA-only routes, /live/<id> and /parent-report/<token>. */
 export function isSpaOnlyPath(rawPath: string): boolean {
   const normalized = normalizePath(rawPath);
-  return SPA_ONLY_PATHS.includes(normalized) || LIVE_TOURNAMENT_PATH_PATTERN.test(normalized);
+  return SPA_ONLY_PATHS.includes(normalized)
+    || LIVE_TOURNAMENT_PATH_PATTERN.test(normalized)
+    || PARENT_REPORT_PATH_PATTERN.test(normalized);
 }
