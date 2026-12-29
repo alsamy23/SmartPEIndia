@@ -1311,39 +1311,39 @@ export const buildStateComplianceFallback = (state: string, board: string): stri
   const cleanBoard = (board || 'CBSE').trim();
   const stateSpecificNotes: Record<string, string> = {
     Maharashtra:
-      'Maharashtra State Education Dept & SCERT mandate 2–3 compulsory weekly PT/PE periods, annual school sports week participation, and Khelo India fitness data syncing.',
+      'Many Maharashtra schools schedule 2–3 weekly PT/PE periods alongside annual sports week participation and Khelo India fitness records — confirm current expectations with your education office.',
     Delhi:
-      'Directorate of Education (DoE) Delhi mandates daily Morning Assembly physical drills, 1 compulsory PE period per day, and annual Zonal/State Athletic Championships.',
+      'Many Delhi schools include morning assembly physical drills, a daily PE period, and zonal/state athletics participation — confirm current DoE expectations for your school.',
     Karnataka:
-      'Karnataka DSERT & PU Board mandate mandatory Physical & Health Education periods, yoga integration, and annual Taluk/District level sports participation records.',
+      'Karnataka schools commonly timetable Physical & Health Education periods with yoga integration and taluk/district sports participation records — verify current board guidance.',
     'Tamil Nadu':
-      'Tamil Nadu School Education Dept allocates dedicated PET hours, Republic Day / Bharathiyar Day Sports Meet tracking, and compulsory Yoga/PT records.',
+      'Tamil Nadu schools commonly allocate dedicated PET hours with sports meet tracking and Yoga/PT records — verify current department guidance.',
     Kerala:
-      'Kerala SCERT mandates Health & Physical Education modules, Sports Grace Marks documentation, and annual Sub-District School Kalolsavam/Sports Fest.',
+      'Kerala schools commonly run Health & Physical Education modules with sports documentation and sub-district sports fest participation — verify current SCERT guidance.',
     Gujarat:
-      'Gujarat GCERT & Khel Mahakumbh require compulsory annual fitness registration, school sports house records, and structured daily PT sessions.',
+      'Gujarat schools commonly join Khel Mahakumbh fitness activities, keep house sports records, and run structured PT sessions — verify current GCERT guidance.',
     Punjab:
-      'Punjab PSEB & State Sports Dept emphasize Khedan Watan Punjab Diyan participation, structured athletics periods, and physical literacy logs.',
+      'Punjab schools commonly join Khedan Watan Punjab Diyan, timetable athletics periods, and keep physical literacy logs — verify current board guidance.',
     'Uttar Pradesh':
-      'UP Madhyamik Shiksha Parishad & Basic Education Dept require daily PT/Yoga assemblies, district sports registers, and annual fitness evaluations.',
+      'UP schools commonly run PT/Yoga assemblies, keep district sports registers, and hold annual fitness evaluations — verify current board guidance.',
     'West Bengal':
-      'WBBSE & WBCHSE align Health & Physical Education with compulsory hygiene, yoga, and co-curricular school sports participation logs.',
+      'West Bengal schools commonly align Health & Physical Education with hygiene, yoga, and co-curricular sports participation logs — verify current board guidance.',
     'Andhra Pradesh':
-      'AP SCERT prescribes structured PE & Yoga hours alongside Fit India School Week and annual inter-school tournament participation.'
+      'Andhra Pradesh schools commonly timetable structured PE & Yoga hours alongside Fit India School Week and inter-school tournaments — verify current SCERT guidance.'
   };
 
   const stateNote =
     stateSpecificNotes[cleanState] ||
-    `${cleanState} schools must maintain dedicated weekly Health & Physical Education periods, safety equipment logs, and Fit India / Khelo India annual student screening.`;
+    `${cleanState} schools commonly maintain dedicated weekly Health & Physical Education periods, safety equipment logs, and Fit India / Khelo India annual student screening — verify current local guidance.`;
 
   const isCbse = cleanBoard.toUpperCase().includes('CBSE');
 
   return [
-    `${cleanState} — ${cleanBoard} Physical Education Compliance Guide`,
+    `Template guidance (not live or official data) — ${cleanState} ${cleanBoard} Physical Education Compliance Guide. Verify with the latest board circular and your school policy.`,
     ``,
-    `1. Mandatory PE Hours & Daily Schedule:`,
+    `1. Suggested PE Hours & Daily Schedule (guidance):`,
     isCbse
-      ? `• Under CBSE Mainstreaming Health & Physical Education (HPE), every school (Classes I to XII) must allocate 1 full period (40–45 minutes) of PE/Sports per day across all working days.`
+      ? `• The CBSE Mainstreaming Health & Physical Education (HPE) framework encourages regular daily PE/Sports time (many schools schedule one 40–45 minute period per day for Classes I to XII). Confirm the current period allocation in the latest CBSE circular and your school timetable policy.`
       : `• Allocate a minimum of 3 to 5 structured Physical Education & Yoga periods per week (150–200+ minutes weekly) aligned with NEP-2020 Foundational, Preparatory, Middle, and Secondary stages.`,
     `• ${stateNote}`,
     ``,
@@ -1351,10 +1351,10 @@ export const buildStateComplianceFallback = (state: string, board: string): stri
     `• Strand 1 (Games / Sports — 50% time): Athletics, Team Games, Indigenous Games, Martial Arts, or Gymnastics with active station rotation.`,
     `• Strand 2 (Health & Fitness — 25% time): Khelo India battery (50m/600m/Push-ups/Curl-ups/Sit & Reach), Yoga, and aerobic conditioning.`,
     `• Strand 3 (SEWA — 25% time): Social Empowerment through Work Education & Action (community hygiene, tree plantation, sports volunteering, mentor logs).`,
-    `• Strand 4 (Health & Activity Card): Compulsory annual student record capturing BMI, posture checks, and fitness scores prior to board registration.`,
+    `• Strand 4 (Health & Activity Card): Annual student record capturing BMI, posture checks, and fitness scores — keep it updated through the year.`,
     ``,
     `3. Examination Marks Weightage & Assessment:`,
-    `• Classes I–X: Continuous Internal Assessment & Grades (A–E) across HPE Strands 1–4; mandatory completion for Board Exam Admit Card clearance under CBSE.`,
+    `• Classes I–X: Continuous internal assessment across HPE Strands 1–4, recorded as per your school and board assessment policy.`,
     `• Classes XI–XII (CBSE Subject Code 048 — 100 Marks): 70 Marks Theory Exam + 30 Marks Practical (Physical Fitness Test 6 Marks, Proficiency in Games/Skill 7 Marks, Yogic Practices 7 Marks, Record File 5 Marks, Viva-Voce 5 Marks).`,
     ``,
     `4. Inspection-Ready Checklist for Principals & HODs:`,

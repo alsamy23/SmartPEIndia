@@ -433,15 +433,15 @@ export const PAGE_EDITORIAL_GUIDES: Record<string, PageEditorialGuideData> = {
       'Complete CBSE Mainstreaming Health & Physical Education (HPE) Strands 1–4 and SEWA documentation guide — keep Games, Health & Fitness, SEWA projects, and Health Cards inspection-ready.',
     problemTitle: 'Why Schools Struggle During CBSE HPE & SEWA Inspections',
     problemParagraphs: [
-      'CBSE made Health and Physical Education (HPE) mandatory across Classes 1 to 12 with one dedicated daily period and strict record-keeping across four strands: Strand 1 (Games & Sports), Strand 2 (Health & Fitness), Strand 3 (SEWA — Social Empowerment through Work Education and Action), and Strand 4 (Health and Activity Card).',
+      'The CBSE Mainstreaming Health and Physical Education (HPE) framework covers Classes 1 to 12 across four strands: Strand 1 (Games & Sports), Strand 2 (Health & Fitness), Strand 3 (SEWA — Social Empowerment through Work Education and Action), and Strand 4 (Health and Activity Card). Many schools schedule a dedicated daily PE period; period allocation and record requirements should be verified with the latest CBSE circular and school policy.',
       'In practice, many CBSE schools treat PE as a single unstructured games period without documenting how all four strands are balanced across Term 1 and Term 2, how SEWA community hours are logged, or how annual Health Cards are archived before CBSE board registration.',
-      'Furthermore, state education departments (Maharashtra, Delhi, Tamil Nadu, Karnataka, Kerala, UP, Gujarat) periodically issue specific physical education period mandates and NEP 2020 fitness circulars that Principals ask HODs to verify before school inspections.'
+      'State education departments also update physical education expectations from time to time, so Principals ask HODs to verify current circulars before school inspections.'
     ],
     solutionTitle: 'How SmartPE India Organizes CBSE HPE Strands 1-4 & SEWA Records',
     solutionParagraphs: [
-      'SmartPE India turns CBSE HPE compliance from scattered folders into one organized department framework. Inside the HPE + SEWA guide and Compliance Finder, educators select their state and board to check active PE mandates, review exact hour allocations across Strands 1 to 4, and download structured SEWA activity logs.',
+      'SmartPE India turns HPE documentation from scattered folders into one organized department framework. Inside the HPE + SEWA guide and Compliance Finder, educators select their state and board for AI/template guidance, review suggested hour allocations across Strands 1 to 4, and download structured SEWA activity logs. This is guidance only, not official CBSE advice.',
       'Teachers can plan Strand 1 athletic/sports units and Strand 2 yoga/nutrition lessons directly in the Lesson Planner, track Strand 3 student leadership & hygiene drives, and generate Strand 4 student Health & Activity Cards automatically from saved fitness tests.',
-      'Built by L Samy (15+ years PE experience), the guide translates dense CBSE circulars into simple term checklists for PE Teachers, HODs, and Principals, ensuring board registration and CBSE affiliation renewal inspections run smoothly.'
+      'Built by L Samy (15+ years PE experience), the guide turns the HPE framework into simple term checklists for PE Teachers, HODs, and Principals. Always verify requirements with the latest CBSE circular and your school policy before inspections.'
     ],
     stepsTitle: 'How It Works in 3 Steps',
     steps: [
@@ -449,13 +449,13 @@ export const PAGE_EDITORIAL_GUIDES: Record<string, PageEditorialGuideData> = {
         stepNumber: '01',
         title: 'Select Your State & Board Rules',
         description:
-          'Choose CBSE or your State Education Board inside the Compliance Finder to view daily period mandates and NEP 2020 alignments.'
+          'Choose CBSE or your State Education Board inside the Compliance Finder for guidance on suggested daily PE time and NEP 2020 alignment — then verify with the latest circular.'
       },
       {
         stepNumber: '02',
         title: 'Map Strands 1–4 & SEWA Hours',
         description:
-          'Follow our CBSE Strand weightage matrix covering Games & Sports (50%), Health & Fitness (25%), SEWA Projects (25%), and annual Health Cards.'
+          'Follow our planning matrix (Games & Sports ~50%, Health & Fitness ~25%, SEWA Projects ~25%, annual Health Cards) as a term-balancing guide, not an official mandate.'
       },
       {
         stepNumber: '03',
@@ -481,7 +481,7 @@ export const PAGE_EDITORIAL_GUIDES: Record<string, PageEditorialGuideData> = {
       { label: 'Strand 2: Health & Fitness (~25% Time)', value: 'Yoga Asanas, Pranayama, Mass PT, Nutrition Awareness & Injury First Aid' },
       { label: 'Strand 3: SEWA (~25% Time)', value: 'Student House Duties, Hygiene Drives, Sports Day Volunteering, Peer Safety' },
       { label: 'Strand 4: Health & Activity Card', value: 'Ongoing Height/Weight BMI, Vision/Posture note & Khelo India battery log' },
-      { label: 'Mandatory Weekly Cadence', value: '1 HPE Period Daily (40–45 mins) across Classes I–XII before Board Registration' },
+      { label: 'Suggested Weekly Cadence (guidance)', value: 'Many schools schedule 1 HPE period daily (40–45 mins) across Classes I–XII — verify with latest CBSE circular and school policy' },
       { label: 'SEWA Verification Output', value: 'Project title, hours logged, student reflection, and PE Teacher/Principal sign-off' }
     ],
     sampleDownloadFilename: 'SmartPE_India_Sample_CBSE_HPE_SEWA_Guide.html',
@@ -500,19 +500,19 @@ export const PAGE_EDITORIAL_GUIDES: Record<string, PageEditorialGuideData> = {
     `,
     faqs: [
       {
-        question: 'What are the 4 CBSE HPE Strands required for school compliance?',
+        question: 'What are the 4 CBSE HPE Strands?',
         answer:
-          'The 4 mandatory CBSE strands are Strand 1 (Games & Sports), Strand 2 (Health & Fitness), Strand 3 (SEWA — Social Empowerment through Work Education and Action), and Strand 4 (Health and Activity Card).'
+          'The 4 CBSE HPE strands are Strand 1 (Games & Sports), Strand 2 (Health & Fitness), Strand 3 (SEWA — Social Empowerment through Work Education and Action), and Strand 4 (Health and Activity Card). Verify current record requirements with the latest CBSE circular.'
       },
       {
         question: 'Are Class 9 to 12 students required to complete SEWA projects before board exams?',
         answer:
-          'Yes. CBSE requires schools to maintain internal assessment records of HPE participation and SEWA hours for Classes 9 to 12 prior to final board mark submission.'
+          'Schools commonly maintain internal records of HPE participation and SEWA hours for Classes 9 to 12. Check the latest CBSE circular and your school assessment policy for exactly what must be submitted.'
       },
       {
         question: 'Does SmartPE India check state-level PE rules alongside CBSE?',
         answer:
-          'Yes. You can select major states such as Maharashtra, Delhi, Tamil Nadu, Karnataka, Kerala, UP, Gujarat, and Punjab inside the Compliance Finder to review board circulars.'
+          'You can select major states such as Maharashtra, Delhi, Tamil Nadu, Karnataka, Kerala, UP, Gujarat, and Punjab inside the Compliance Finder for AI/template guidance. It is not live or official data — always verify with the latest board circular.'
       },
       {
         question: 'How does Strand 4 Health Card work inside SmartPE India?',
