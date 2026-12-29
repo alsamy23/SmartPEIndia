@@ -45,6 +45,7 @@ import { downloadBlobFile, parseCsvLine } from '../utils/safeBrowser.ts';
 import { ConsentGateBanner, useConsentGate, LOCAL_DEVICE_SCHOOL_ID } from './privacy/ConsentGateBanner.tsx';
 import { classKey } from '../utils/consentGate.ts';
 import { formatAgeLabel, resolveAge } from '../utils/studentAge.ts';
+import { buildStudentsFromNames, parsePastedNames } from '../utils/teacherFlow.ts';
 
 interface StudentManagementProps {
   onNavigate?: (tab: any) => void;
@@ -63,6 +64,11 @@ const StudentManagement: React.FC<StudentManagementProps> = ({ onNavigate, onSel
   const [selectedSection, setSelectedSection] = useState<string>('all');
   const [isAdding, setIsAdding] = useState(false);
   const [isImporting, setIsImporting] = useState(false);
+  const [isPastingNames, setIsPastingNames] = useState(false);
+  const [pasteGrade, setPasteGrade] = useState('6');
+  const [pasteSection, setPasteSection] = useState('A');
+  const [pasteText, setPasteText] = useState('');
+  const [pasteSaving, setPasteSaving] = useState(false);
   const [userProfile, setUserProfile] = useState<SchoolMember | null>(null);
   const [isSearchFocused, setIsSearchFocused] = useState(false);
   const [selectedStudentIds, setSelectedStudentIds] = useState<Set<string>>(new Set());
@@ -364,6 +370,46 @@ EXAMPLE - Delete This Row,EXAMPLE-001,5,A,Female,10`;
     } catch (err: any) {
       console.error(err);
       toast.error(formatFitnessError(err));
+    }
+  };
+
+  // Easiest register entry: paste names one per line, roll numbers automatic.
+  const handlePasteNames = async () => {
+    if (!auth.currentUser) return;
+    const names = parsePastedNames(pasteText);
+    if (names.length === 0) {
+      toast.error('Paste student names, one name per line.');
+      return;
+    }
+    if (!consentGate.guard('add_student', classKey(pasteGrade, pasteSection))) return;
+    setPasteSaving(true);
+    try {
+      const schoolId = userProfile?.schoolId || `personal_${auth.currentUser.uid}`;
+      const existingInClass = students.filter(
+        (s) => classKey(s.grade, s.section) === classKey(pasteGrade, pasteSection),
+      );
+      const { students: created, skippedDuplicates } = buildStudentsFromNames({
+        names,
+        grade: pasteGrade,
+        section: pasteSection,
+        teacherId: auth.currentUser.uid,
+        schoolId,
+        existingInClass,
+      });
+      if (created.length > 0) await fitnessService.bulkSaveStudents(created);
+      toast.success(
+        `${created.length} students added to Class ${pasteGrade}-${pasteSection}` +
+          (skippedDuplicates.length ? ` (${skippedDuplicates.length} already present, skipped)` : '') +
+          '.',
+      );
+      setPasteText('');
+      setIsPastingNames(false);
+      setSelectedGrade(pasteGrade);
+      setSelectedSection(pasteSection);
+    } catch (err: any) {
+      toast.error(err?.message || 'Could not add students. Check internet and try again.');
+    } finally {
+      setPasteSaving(false);
     }
   };
 
@@ -979,6 +1025,13 @@ EXAMPLE - Delete This Row,EXAMPLE-001,5,A,Female,10`;
             <span className="hidden sm:inline">Export CSV</span>
           </button>
           <button
+            onClick={() => { if (consentGate.guard('add_student')) setIsPastingNames((v) => !v); }}
+            className="px-6 py-3 bg-emerald-600 text-white border-2 border-slate-900 rounded-2xl font-black text-xs uppercase tracking-widest hover:bg-emerald-700 transition-all shadow-[4px_4px_0px_0px_rgba(15,23,42,1)] flex items-center gap-2"
+          >
+            <ClipboardCheck size={16} />
+            <span>Paste Names</span>
+          </button>
+          <button
             onClick={() => { if (consentGate.guard('import_students')) setIsImporting(true); }}
             className="px-6 py-3 bg-white border-2 border-slate-900 rounded-2xl font-black text-xs uppercase tracking-widest hover:bg-slate-50 transition-all shadow-[4px_4px_0px_0px_rgba(15,23,42,1)] flex items-center gap-2"
           >
@@ -1001,6 +1054,65 @@ EXAMPLE - Delete This Row,EXAMPLE-001,5,A,Female,10`;
         requiredScopes={['student_records', 'fitness_recording']}
         existingStudentCount={students.length}
       />
+
+      {/* Paste names: easiest way to create a class register */}
+      {isPastingNames && (
+        <div className="bg-white border-2 border-emerald-600 rounded-3xl p-5 space-y-4">
+          <div>
+            <h3 className="text-lg font-black text-slate-900">Paste student names</h3>
+            <p className="text-sm text-slate-600">
+              One name per line. Roll numbers automatic. No date of birth, no medical details.
+            </p>
+          </div>
+          <div className="grid grid-cols-2 gap-3 max-w-md">
+            <label className="text-sm font-bold text-slate-700">
+              Class
+              <select
+                value={pasteGrade}
+                onChange={(e) => setPasteGrade(e.target.value)}
+                className="mt-1 w-full min-h-[48px] border-2 border-slate-300 rounded-xl px-3 font-black"
+              >
+                {['1','2','3','4','5','6','7','8','9','10','11','12'].map((g) => (
+                  <option key={g} value={g}>Class {g}</option>
+                ))}
+              </select>
+            </label>
+            <label className="text-sm font-bold text-slate-700">
+              Section
+              <select
+                value={pasteSection}
+                onChange={(e) => setPasteSection(e.target.value)}
+                className="mt-1 w-full min-h-[48px] border-2 border-slate-300 rounded-xl px-3 font-black"
+              >
+                {['A','B','C','D','E'].map((s) => (
+                  <option key={s} value={s}>{s}</option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <textarea
+            value={pasteText}
+            onChange={(e) => setPasteText(e.target.value)}
+            rows={8}
+            placeholder={'Aarav Sharma\nMeera Nair\nKabir Singh'}
+            aria-label="Student names, one per line"
+            className="w-full border-2 border-slate-300 focus:border-emerald-500 rounded-2xl p-4 text-base font-medium outline-none"
+          />
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              disabled={pasteSaving || parsePastedNames(pasteText).length === 0}
+              onClick={() => void handlePasteNames()}
+              className="min-h-[52px] px-6 py-3 bg-emerald-600 hover:bg-emerald-500 text-white rounded-2xl font-black cursor-pointer disabled:opacity-50"
+            >
+              {pasteSaving ? 'Adding…' : `Add ${parsePastedNames(pasteText).length || ''} students to Class ${pasteGrade}-${pasteSection}`}
+            </button>
+            <span className="text-xs font-bold text-slate-500">
+              Numbered lists (1. Name) also work. Duplicates are skipped.
+            </span>
+          </div>
+        </div>
+      )}
 
       {/* Database Isolation Architecture Banner */}
       <div className="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white px-6 py-3.5 rounded-2xl border-2 border-slate-900 flex flex-wrap items-center justify-between gap-3 text-xs shadow-md">

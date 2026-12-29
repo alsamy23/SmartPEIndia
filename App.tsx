@@ -1685,6 +1685,7 @@ const App: React.FC = () => {
         onTestConnection={handleTestConnection}
         isTesting={isTesting}
         onNavigate={handleTabChange}
+        user={user}
         mobileBelowHeroSearch={
           user ? (
             <GlobalSearch

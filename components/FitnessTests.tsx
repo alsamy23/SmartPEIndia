@@ -74,6 +74,8 @@ import { D3StudentProgressChart } from './fitness/D3StudentProgressChart.tsx';
 import { AICameraFitnessModule } from './fitness/AICameraFitnessModule.tsx';
 import { ConsentGateBanner, useConsentGate, LOCAL_DEVICE_SCHOOL_ID } from './privacy/ConsentGateBanner.tsx';
 import { classKey } from '../utils/consentGate.ts';
+import { defaultSessionForDate } from '../utils/teacherFlow.ts';
+import { QuickTestEntry } from './fitness/QuickTestEntry.tsx';
 
 const ADMIN_EMAILS = ['admin@smartpeindia.app', 'contact@smartpeindia.app', 'info@smartpeindia.app'];
 const isAdminUser = (email?: string | null) => {
@@ -117,7 +119,9 @@ const FitnessTests: React.FC<FitnessTestsProps> = ({
   const [batchScores, setBatchScores] = useState<{ [studentId: string]: string }>({});
   const [batchSaving, setBatchSaving] = useState(false);
   const [batchSavedStatus, setBatchSavedStatus] = useState<{ [studentId: string]: boolean }>({});
-  const [selectedTerm, setSelectedTerm] = useState('Baseline');
+  // Default session from the academic calendar; teacher can change it.
+  const [selectedTerm, setSelectedTerm] = useState(() => defaultSessionForDate().value);
+  const [showQuickEntry, setShowQuickEntry] = useState(false);
   const [userProfile, setUserProfile] = useState<any>(() => sharedUserProfile ?? null);
   const [studentResults, setStudentResults] = useState<FitnessResult[]>([]);
   const [allResults, setAllResults] = useState<FitnessResult[]>(() => sharedResults || []);
@@ -1532,6 +1536,34 @@ const FitnessTests: React.FC<FitnessTestsProps> = ({
             requiredScopes={['fitness_recording', 'student_records']}
             existingStudentCount={students.length}
           />
+
+          {/* Easiest path first: one-tap class entry with big number pad */}
+          <div className="bg-[#0D2B52] text-white rounded-3xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h3 className="text-lg font-black">Quick test entry — easiest way</h3>
+              <p className="text-sm text-slate-200">
+                Pick class, pick test, student by student on a big number pad. Session defaults
+                to {defaultSessionForDate().label} for this term.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowQuickEntry(true)}
+              className="min-h-[52px] px-6 py-3 bg-[#D4A017] hover:bg-[#BE8E14] text-[#0D2B52] rounded-2xl font-black cursor-pointer shrink-0"
+            >
+              Start quick entry
+            </button>
+          </div>
+          {showQuickEntry && (
+            <QuickTestEntry
+              students={students}
+              results={allResults}
+              userProfile={userProfile}
+              consentGate={consentGate}
+              initialSession={selectedTerm}
+              onClose={() => setShowQuickEntry(false)}
+            />
+          )}
 
           {/* School Setup Warning */}
           {!userProfile?.schoolId && (
