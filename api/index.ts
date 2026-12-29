@@ -56,9 +56,9 @@ import {
   trialErrorCode
 } from "../utils/aiPipeline.js";
 import {
-  callGroqLessonPlan,
+  callGroqLessonPlanWithFallback,
   cleanGroqKey,
-  resolveGroqModel,
+  resolveGroqModels,
   validateLessonPlanJson
 } from "../utils/groqLessonPlan.js";
 
@@ -2554,16 +2554,17 @@ async function runLessonPlanProviders(args: {
   }
 
   providersTried.push("groq");
-  attempts += 1;
-  const groqModel = resolveGroqModel(process.env);
-  const groq = await callGroqLessonPlan({
+  // Model candidates: env GROQ_MODEL (or default) first, then
+  // fallbacks on 404/model_not_found, all inside the 25s Groq budget.
+  const groq = await callGroqLessonPlanWithFallback({
     apiKey: groqKey,
-    model: groqModel,
+    models: resolveGroqModels(process.env),
     systemInstruction: args.systemInstruction,
     contents: args.contents,
     timeoutMs: Math.min(TRIAL_GENERATION.groqTimeoutMs, Math.max(1000, remainingMs - 1000)),
     maxOutputTokens: TRIAL_GENERATION.maxOutputTokens
   });
+  attempts += groq.attempts;
   if (groq.ok) {
     return {
       ok: true,
@@ -2576,7 +2577,7 @@ async function runLessonPlanProviders(args: {
     };
   }
   console.warn(
-    `[AI LessonPlan] Groq fallback failed kind=${groq.info.kind} status=${groq.info.status || "error"} code=${groq.info.code || "none"}`
+    `[AI LessonPlan] Groq fallback failed kind=${groq.info.kind} status=${groq.info.status || "error"} code=${groq.info.code || "none"} model=${groq.model} attempts=${groq.attempts}`
   );
   const groqErr: any = new Error(
     groq.info.kind === "timeout"
