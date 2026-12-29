@@ -7,6 +7,11 @@ import { buildLessonPlanSupportCode, classifyLessonPlanError, LessonPlanFallback
 import { buildLessonPlanTrialFields, LESSON_PLAN_RESPONSE_SCHEMA, LessonPlanTrialFields } from "../utils/lessonPlanTrial.ts";
 import { lessonDiagramDataUrl } from "../utils/lessonDiagram.ts";
 import { getComprehensiveMindMapFallback, getComprehensiveTheoryFallback } from "./cbseTheoryDatabase.ts";
+// Honest labelling (additive): every tool result below carries an explicit
+// source tag ('ai' | 'template') + true fallback reason, so components can
+// never present template fallback content as AI-generated. See
+// utils/contentSource.ts.
+import { classifyContentError, isUsableSkillProgression, type ContentFallbackReason, type ContentSourceInfo } from "../utils/contentSource.ts";
 import {
   buildGamesRubricFallback,
   buildUnitPlanFallback,
@@ -667,7 +672,7 @@ export const buildComprehensiveYearlyPlanFallback = (
   planTrack: 'integrated' | 'theory' | 'practical' = 'integrated',
   term1Game: string = 'Football & Athletics',
   term2Game: string = 'Basketball & Volleyball'
-): YearlyPlan => {
+): YearlyPlan & ContentSourceInfo => {
   const cleanGrade = (grade || '12').trim();
   const lowerGrade = cleanGrade.toLowerCase();
   const isSenior12 = lowerGrade.includes('12') || lowerGrade.includes('xii');
@@ -1449,6 +1454,8 @@ export const buildComprehensiveYearlyPlanFallback = (
   });
 
   return {
+    // Honest labelling: template plan, never AI-generated.
+    source: 'template',
     grade: cleanGrade,
     board: String(board),
     academicYear: '2025-2026',
@@ -1471,7 +1478,8 @@ export const generateYearlyPlan = async (
   planTrack: 'integrated' | 'theory' | 'practical' = 'integrated',
   term1Game: string = 'Football & Athletics',
   term2Game: string = 'Basketball & Volleyball'
-): Promise<YearlyPlan> => {
+): Promise<YearlyPlan & ContentSourceInfo> => {
+  let fallbackReason: ContentFallbackReason | undefined;
   try {
     const safeCalendarText = redactFreeTextPII(calendarText ? calendarText.substring(0, 1500) : "No calendar.");
     const safeTerm1Focus = redactFreeTextPII(term1Focus);
@@ -1612,8 +1620,9 @@ export const generateYearlyPlan = async (
             });
           });
         });
-        return { 
-          ...parsed, 
+        return {
+          ...parsed,
+          source: 'ai' as const,
           grade: parsed.grade || grade, 
           board: parsed.board || board,
           duration: duration,
@@ -1624,11 +1633,17 @@ export const generateYearlyPlan = async (
       }
     }
   } catch (err) {
+    fallbackReason = classifyContentError(err);
     console.warn("AI generation for yearly plan failed, activating comprehensive syllabus fallback:", err);
   }
 
-  // Guaranteed fallback ensures no teacher ever receives an empty plan
-  return buildComprehensiveYearlyPlanFallback(grade, board, duration, term1Focus, term2Focus, planTrack, term1Game, term2Game);
+  // Guaranteed fallback ensures no teacher ever receives an empty plan.
+  // Labelled template with the true reason (guest/auth, quota, malformed…).
+  return {
+    ...buildComprehensiveYearlyPlanFallback(grade, board, duration, term1Focus, term2Focus, planTrack, term1Game, term2Game),
+    source: 'template' as const,
+    fallbackReason: fallbackReason ?? 'malformed',
+  };
 };
 
 export const generateMindMap = async (grade: string, chapter: string, board: BoardType): Promise<{
@@ -1638,7 +1653,7 @@ export const generateMindMap = async (grade: string, chapter: string, board: Boa
     description: string;
     subTopics?: string[];
   }[];
-}> => {
+} & ContentSourceInfo> => {
   const schema = {
     type: "OBJECT",
     properties: {
@@ -1660,6 +1675,7 @@ export const generateMindMap = async (grade: string, chapter: string, board: Boa
   };
 
   const safeChapter = redactFreeTextPII(chapter);
+  let fallbackReason: ContentFallbackReason | undefined;
   try {
     const response = await callAIBase({
       model: 'gemini-3.1-flash-lite',
@@ -1686,17 +1702,23 @@ export const generateMindMap = async (grade: string, chapter: string, board: Boa
     
     const parsed = safeParseJson(response.text || response);
     if (parsed && Array.isArray(parsed.branches) && parsed.branches.length > 0) {
-      return parsed;
+      return { ...parsed, source: 'ai' as const };
     }
   } catch (err) {
+    fallbackReason = classifyContentError(err);
     console.warn("AI generation for mind map failed, activating official CBSE syllabus fallback:", err);
   }
 
-  // Guaranteed fallback ensures no teacher ever receives a blank screen or generation failure
-  return getComprehensiveMindMapFallback(grade, chapter);
+  // Guaranteed fallback ensures no teacher ever receives a blank screen or
+  // generation failure — labelled template with the true reason.
+  return {
+    ...getComprehensiveMindMapFallback(grade, chapter),
+    source: 'template' as const,
+    fallbackReason: fallbackReason ?? 'malformed',
+  };
 };
 
-export const generateTheoryContent = async (grade: string, topic: string, board: BoardType, contentType: string, language: Language): Promise<TheoryContent> => {
+export const generateTheoryContent = async (grade: string, topic: string, board: BoardType, contentType: string, language: Language): Promise<TheoryContent & ContentSourceInfo> => {
   const schema = {
     type: "OBJECT",
     properties: {
@@ -1720,6 +1742,7 @@ export const generateTheoryContent = async (grade: string, topic: string, board:
   };
 
   const safeTopic = redactFreeTextPII(topic);
+  let fallbackReason: ContentFallbackReason | undefined;
   try {
     const response = await callAIBase({
       model: 'gemini-3.1-flash-lite',
@@ -1763,14 +1786,20 @@ FORMATTING GUIDELINES BY CONTENT TYPE:
     }, 0, 65000);
     const parsed = safeParseJson(response.text || response);
     if (parsed && parsed.content && parsed.title) {
-      return parsed;
+      return { ...parsed, source: 'ai' as const };
     }
   } catch (err) {
+    fallbackReason = classifyContentError(err);
     console.warn("AI generation for theory content failed, activating official CBSE syllabus fallback:", err);
   }
 
-  // Guaranteed fallback ensures instant high-yield notes, MCQs, or case studies
-  return getComprehensiveTheoryFallback(grade, topic, contentType as any, language);
+  // Guaranteed fallback ensures instant high-yield notes, MCQs, or case
+  // studies — labelled template with the true reason.
+  return {
+    ...getComprehensiveTheoryFallback(grade, topic, contentType as any, language),
+    source: 'template' as const,
+    fallbackReason: fallbackReason ?? 'malformed',
+  };
 };
 
 export const generateGamesRubric = async (
@@ -2043,6 +2072,7 @@ export const generateSkillProgression = async (sport: string, skill: string) => 
     required: ["skillName", "phases"]
   };
 
+  let fallbackReason: ContentFallbackReason | undefined;
   try {
     const response = await callAIBase({
       model: 'gemini-4-hydrogen',
@@ -2059,13 +2089,21 @@ export const generateSkillProgression = async (sport: string, skill: string) => 
       // guarantees a template fallback on slow generations.
     }, 0, 65000);
     const parsed = safeParseJson(response.text || response);
-    if (parsed && Array.isArray(parsed.phases) && parsed.phases.length > 0) {
-      return parsed;
+    if (isUsableSkillProgression(parsed)) {
+      return { ...parsed, source: 'ai' as const };
     }
+    // Malformed/empty AI output: fall through to the labelled template
+    // instead of returning an empty progression with no explanation.
+    fallbackReason = 'malformed';
   } catch (err: any) {
+    fallbackReason = classifyContentError(err);
     console.warn("Live AI skill progression unavailable, serving tailored fallback:", err?.message || err);
   }
-  return buildSkillProgressionFallback(sport, skill);
+  return {
+    ...buildSkillProgressionFallback(sport, skill),
+    source: 'template' as const,
+    fallbackReason: fallbackReason ?? 'malformed',
+  };
 };
 
 export type ComplianceInsightsResult = { text: string; source: 'ai' | 'template' };
@@ -2115,7 +2153,7 @@ export const generateTestPaper = async (
   timeAllowed: string,
   maxMarks: number,
   language: Language
-): Promise<TestPaper> => {
+): Promise<TestPaper & ContentSourceInfo> => {
   const schema = {
     type: "OBJECT",
     properties: {
@@ -2204,10 +2242,14 @@ export const generateTestPaper = async (
   };
 
   const cleanGrade = String(grade || '12').replace(/\D/g, '') || '12';
+  let fallbackReason: ContentFallbackReason | undefined;
   const isBoardPattern70 = Number(maxMarks) >= 50;
   const fallbackPaper = buildTestPaperFallback(grade, topic, testType, timeAllowed, maxMarks, language);
 
-  const normalizeGeneratedPaper = (candidate: any): TestPaper => {
+  // Count questions/answers silently filled from the template bank where
+  // the AI output had gaps, so the label can disclose the mix honestly.
+  let templateFillCount = 0;
+  const normalizeGeneratedPaper = (candidate: any): TestPaper & ContentSourceInfo => {
     const rawSections: any[] = Array.isArray(candidate?.sections) ? candidate.sections : [];
     const expectedSectionDefs = isBoardPattern70
       ? [
@@ -2237,6 +2279,7 @@ export const generateTestPaper = async (
       const filledQs = fbSec.questions.map((fbQ, qIdx) => {
         const aiQ = rawQs[qIdx];
         if (!aiQ || typeof aiQ.question !== 'string' || !aiQ.question.trim()) {
+          templateFillCount += 1;
           return fbQ;
         }
         const normalizedSubQs =
@@ -2270,6 +2313,7 @@ export const generateTestPaper = async (
       const items = fbMs.items.map((fbItem, itemIdx) => {
         const aiItem = rawItems.find((it) => String(it?.qNo || '').replace(/\D/g, '') === String(fbItem.qNo).replace(/\D/g, '')) || rawItems[itemIdx];
         if (!aiItem || !aiItem.answer || !String(aiItem.answer).trim()) {
+          templateFillCount += 1;
           return fbItem;
         }
         return {
@@ -2285,6 +2329,8 @@ export const generateTestPaper = async (
     });
 
     return {
+      source: 'ai',
+      ...(templateFillCount > 0 ? { templateFillCount } : {}),
       title: candidate?.title || fallbackPaper.title,
       grade: `Class ${cleanGrade}`,
       displayGrade: `Class ${cleanGrade}`,
@@ -2370,11 +2416,14 @@ MARKING SCHEME:
     if (parsed && Array.isArray(parsed.sections) && parsed.sections.length > 0) {
       return normalizeGeneratedPaper(parsed);
     }
+    fallbackReason = 'malformed';
   } catch (err) {
+    fallbackReason = classifyContentError(err);
     console.warn("AI test paper generation unavailable, serving CBSE 2026-27 pattern paper:", err);
   }
 
-  return fallbackPaper;
+  // Template-bank paper — labelled template with the true reason.
+  return { ...fallbackPaper, source: 'template', fallbackReason: fallbackReason ?? 'malformed' };
 };
 
 export const explainBiomechanics = async (
@@ -2441,16 +2490,19 @@ export const getSportsRule = async (sport: string, query: string, language: Lang
   return buildSportsRuleFallback(sport, query);
 };
 
-export const generateParentLetter = async (
+export type ParentLetterResult = { text: string } & ContentSourceInfo;
+
+export const generateParentLetterWithSource = async (
   studentName: string,
   teacherName: string,
   purpose: string,
   details: string,
   language: Language
-): Promise<string> => {
+): Promise<ParentLetterResult> => {
   // Redact personal identifiers from free-text purpose/details before AI draft generation;
   // placeholders are populated locally on the device (regex redaction reduces PII exposure
   // but does not guarantee formal anonymisation).
+  let fallbackReason: ContentFallbackReason | undefined;
   const safePurpose = redactFreeTextPII(purpose, studentName) || 'Physical Education Progress Update';
   const safeDetails = redactFreeTextPII(details, studentName) || 'Regular semester PE and fitness evaluation';
 
@@ -2481,16 +2533,39 @@ export const generateParentLetter = async (
     const rawText = (response?.text || '').trim();
     if (rawText) {
       // Fill in the actual names locally on the device without sending student identifiers in template fields
-      return rawText
-        .replace(/\{\{STUDENT_NAME\}\}/g, studentName || 'Student')
-        .replace(/\{\{TEACHER_NAME\}\}/g, teacherName || 'Physical Education Teacher')
-        .replace(/\[Student Name\]/gi, studentName || 'Student')
-        .replace(/\[Teacher Name\]/gi, teacherName || 'Physical Education Teacher');
+      return {
+        source: 'ai',
+        text: rawText
+          .replace(/\{\{STUDENT_NAME\}\}/g, studentName || 'Student')
+          .replace(/\{\{TEACHER_NAME\}\}/g, teacherName || 'Physical Education Teacher')
+          .replace(/\[Student Name\]/gi, studentName || 'Student')
+          .replace(/\[Teacher Name\]/gi, teacherName || 'Physical Education Teacher'),
+      };
     }
+    fallbackReason = 'malformed';
   } catch (err: any) {
+    fallbackReason = classifyContentError(err);
     console.warn("Live AI parent letter draft unavailable, using formatted school letter template:", err?.message || err);
   }
-  return buildParentLetterFallback(studentName, teacherName, safePurpose, safeDetails);
+  // Template letter — labelled template with the true reason.
+  return {
+    source: 'template',
+    fallbackReason: fallbackReason ?? 'malformed',
+    text: buildParentLetterFallback(studentName, teacherName, safePurpose, safeDetails),
+  };
+};
+
+/** Back-compat string-only wrapper; prefer generateParentLetterWithSource
+ *  so the letter can be labelled AI vs template honestly. */
+export const generateParentLetter = async (
+  studentName: string,
+  teacherName: string,
+  purpose: string,
+  details: string,
+  language: Language
+): Promise<string> => {
+  const result = await generateParentLetterWithSource(studentName, teacherName, purpose, details, language);
+  return result.text;
 };
 
 export interface WeeklyAcademicPlanRow {

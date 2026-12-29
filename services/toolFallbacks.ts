@@ -1,5 +1,6 @@
 import { BiomechanicsConcept, FitnessAssessment, TestPaper } from '../types.ts';
 import { scoreKheloBattery } from '../utils/kheloScoring.ts';
+import type { ContentSourceInfo } from '../utils/contentSource.ts';
 
 /**
  * High-Yield CBSE Practical Assessment Rubric Fallback
@@ -288,7 +289,7 @@ export const buildTestPaperFallback = (
   timeAllowed: string = '3 Hours',
   maxMarks: number = 70,
   _language: string = 'English'
-): TestPaper => {
+): TestPaper & ContentSourceInfo => {
   const cleanGrade = (grade || '12').replace(/\D/g, '') || '12';
   const isClass11 = cleanGrade === '11';
   const isBoard70 = Number(maxMarks) >= 50;
@@ -998,6 +999,8 @@ export const buildTestPaperFallback = (
     }));
 
     return {
+      // Honest labelling: this is template-bank content, never AI-generated.
+      source: 'template',
       title: `CBSE Sample Pattern Examination — Class ${cleanGrade} Physical Education (048)`,
       grade: `Class ${cleanGrade}`,
       displayGrade: `Class ${cleanGrade}`,
@@ -1144,6 +1147,8 @@ export const buildTestPaperFallback = (
   ];
 
   return {
+    // Honest labelling: this is template-bank content, never AI-generated.
+    source: 'template',
     title: `CBSE Class ${cleanGrade} Physical Education (048) Unit Assessment`,
     grade: `Class ${cleanGrade}`,
     displayGrade: `Class ${cleanGrade}`,
@@ -1370,6 +1375,8 @@ export const buildSkillProgressionFallback = (sport: string, skill: string) => {
   const cleanSport = (sport || 'General Sport').trim();
   const cleanSkill = (skill || 'Core Skill').trim();
   return {
+    // Honest labelling: this is template content, never AI-generated.
+    source: 'template' as const,
     skillName: `${cleanSport}: ${cleanSkill}`,
     level: 'School Progressive Pathway (Beginner to Match-Ready)',
     phases: [
@@ -1447,6 +1454,8 @@ export const buildSportsRuleFallback = (sport: string, query: string): string =>
   ].join('\n');
 };
 
+// NOTE: plain-string template — callers MUST label it as a template letter
+// (not AI-generated) via utils/contentSource.ts; it cannot carry a tag itself.
 export const buildParentLetterFallback = (
   studentName: string,
   teacherName: string,

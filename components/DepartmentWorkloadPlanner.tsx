@@ -33,6 +33,12 @@ import { auth, db } from '../services/firebase.ts';
 import { doc, setDoc, getDoc, collection, query, where, getDocs, deleteDoc } from 'firebase/firestore';
 import { toast } from '../services/toast.ts';
 import { callAIBase } from '../services/geminiService.ts';
+import {
+  classifyTimetableFile,
+  parseTimetableText as parseCoachTimetableText,
+  sanitizeTimetableSlots,
+  TIMETABLE_MANUAL_ENTRY_HINT,
+} from '../utils/timetableIngest.ts';
 
 interface Workload {
   id: string;
@@ -106,62 +112,91 @@ const SETUP_SCHOOL_PROFILE: SchoolProfile = {
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
 const PERIODS = [1, 2, 3, 4, 5, 6, 7, 8];
 
-// Text pasting parser helper
-const parseTimetableText = (text: string): Record<string, string> => {
-  const result: Record<string, string> = {};
-  if (!text) return result;
+// Honest timetable ingestion for one teacher's allotments.
+//
+// There is NO PDF / Word (.doc/.docx) / image OCR reader in this app, so
+// those uploads are never read and never produce slots (see
+// classifyTimetableFile in utils/timetableIngest.ts). Slots only ever come
+// from text the teacher really supplied (.txt/.csv upload or pasted text),
+// from the manual grid, or from the AI *text* parser fallback below, whose
+// output is sanitized so missing fields are dropped, never invented.
+// Zero parsed slots is a failure: callers must leave existing rows untouched
+// and must not present it as success.
 
-  const parts = text.split(/[,\n;]+/).map(p => p.trim()).filter(Boolean);
-  const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
-  
-  let currentDay = 'Monday';
-  
-  parts.forEach(part => {
-    // Detect Day
-    for (const d of days) {
+const normalizeCoachName = (name: string): string =>
+  name.trim().toLowerCase().replace(/^(coach|instructor)\s+/, '');
+
+// Deterministic parser for the per-teacher formats:
+//   Monday Period 1: Class 9A Football, Tuesday P2: Class 10B Yoga
+// plus the shared coach-heading / CSV formats from timetableIngest:
+//   COACH Priya Sharma:  /  Monday Period 3: Grade 10B - Yoga
+//   Priya Sharma, Monday, Period 3, Grade 10B - Yoga
+// A day and an explicit period marker must both be present in the text;
+// neither is defaulted or guessed from a class number, and an entry with
+// no class/activity is skipped rather than filled in.
+const parseWorkloadTimetableText = (text: string, teacherName?: string): Record<string, string> => {
+  const result: Record<string, string> = {};
+  if (!text || !text.trim()) return result;
+
+  // Shared documented formats first. When this editor is for a known
+  // teacher, only that teacher's slots are taken from a multi-coach text.
+  const coachSlots = parseCoachTimetableText(text).filter((slot) => DAYS.includes(slot.day));
+  if (coachSlots.length > 0) {
+    const mine = teacherName
+      ? coachSlots.filter((slot) => {
+          const a = normalizeCoachName(slot.coach);
+          const b = normalizeCoachName(teacherName);
+          return a === b || a.includes(b) || b.includes(a);
+        })
+      : coachSlots;
+    if (mine.length > 0) {
+      mine.forEach((slot) => {
+        result[`${slot.day}_${slot.period}`] = slot.assignment;
+      });
+      return result;
+    }
+    // Slots exist but none belong to this teacher (or the "coach" heading
+    // was really a day heading): fall through to the per-teacher parser,
+    // which still requires an explicit day + period + activity per entry.
+  }
+
+  const parts = text.split(/[,\n;]+/).map((part) => part.trim()).filter(Boolean);
+  let currentDay: string | null = null;
+
+  parts.forEach((part) => {
+    for (const d of DAYS) {
       if (part.toLowerCase().includes(d.toLowerCase())) {
         currentDay = d;
         break;
       }
     }
-    
-    // Find Period Number (regex searches for word boundaries, period numbers, P1, Period 1)
-    const periodMatch = part.match(/(?:period|p|slot|time)\s*([1-8])/i) || 
-                        part.match(/([1-8])(?:st|nd|rd|th)\s*(?:period|slot)?/i) || 
-                        part.match(/\b([1-8])\b/);
-    
-    let periodNum = null;
-    if (periodMatch) {
-      periodNum = parseInt(periodMatch[1], 10);
+    if (!currentDay) return;
+
+    const periodMatch =
+      part.match(/\b(?:period|slot|p)\s*([1-8])\b/i) ||
+      part.match(/\b([1-8])(?:st|nd|rd|th)\s*(?:period|slot)\b/i);
+    if (!periodMatch) return;
+    const periodNum = parseInt(periodMatch[1], 10);
+
+    let activity = part;
+    DAYS.forEach((d) => {
+      activity = activity.replace(new RegExp(d, 'gi'), '');
+    });
+    activity = activity.replace(/\b(?:period|slot|p)\s*\d+\b/gi, '');
+    activity = activity.replace(/\b\d+(?:st|nd|rd|th)\s*(?:period|slot)\b/gi, '');
+
+    const colonIndex = activity.indexOf(':');
+    if (colonIndex !== -1) {
+      activity = activity.substring(colonIndex + 1);
     }
-    
-    if (periodNum && periodNum >= 1 && periodNum <= 8) {
-      // Find what class/subject activity
-      let activity = part;
-      days.forEach(d => {
-        activity = activity.replace(new RegExp(d, 'gi'), '');
-      });
-      activity = activity.replace(/(?:period|p|slot|time)\s*\d+/gi, '');
-      activity = activity.replace(/\d+(?:st|nd|rd|th)\s*(?:period|slot)?/gi, '');
-      
-      const colonIndex = activity.indexOf(':');
-      if (colonIndex !== -1) {
-        activity = activity.substring(colonIndex + 1);
-      }
-      
-      activity = activity.replace(/^[:\-–=,\s]+/, '').replace(/[:\-–=,\s]+$/, '').trim();
-      
-      if (!activity) {
-        activity = "P.E. Lesson";
-      }
-      
-      const lowerAct = activity.toLowerCase();
-      if (lowerAct !== 'empty' && lowerAct !== 'free' && lowerAct !== 'no period' && lowerAct !== 'nil') {
-        result[`${currentDay}_${periodNum}`] = activity;
-      }
+    activity = activity.replace(/^[:\-\u2013=,\s]+/, '').replace(/[:\-\u2013=,\s]+$/, '').trim();
+
+    const lowerAct = activity.toLowerCase();
+    if (activity && lowerAct !== 'empty' && lowerAct !== 'free' && lowerAct !== 'no period' && lowerAct !== 'nil') {
+      result[`${currentDay}_${periodNum}`] = activity;
     }
   });
-  
+
   return result;
 };
 
@@ -170,7 +205,7 @@ const getTimetable = (w: Workload): Record<string, string> => {
   if (w.timetable && Object.keys(w.timetable).length > 0) {
     return w.timetable;
   }
-  return parseTimetableText(w.timetableText || '');
+  return parseWorkloadTimetableText(w.timetableText || '', w.teacherName);
 };
 
 // Convert structured grid to comma-separated text
@@ -228,7 +263,7 @@ const DepartmentWorkloadPlanner: React.FC = () => {
           if ((!w.timetable || Object.keys(w.timetable).length === 0) && w.timetableText) {
             return {
               ...w,
-              timetable: parseTimetableText(w.timetableText)
+              timetable: parseWorkloadTimetableText(w.timetableText, w.teacherName)
             };
           }
           return w;
@@ -295,14 +330,6 @@ const DepartmentWorkloadPlanner: React.FC = () => {
     localStorage.setItem('smartpe_school_profile', JSON.stringify(schoolProfile));
   }, [schoolProfile]);
 
-  const ocrTimersRef = React.useRef<number[]>([]);
-  useEffect(() => {
-    return () => {
-      ocrTimersRef.current.forEach(id => window.clearTimeout(id));
-      ocrTimersRef.current = [];
-    };
-  }, []);
-
   // Sync state to Firestore on change if logged in
   const syncToFirestore = async (updatedWorkloads: Workload[]) => {
     if (auth.currentUser && userProfile) {
@@ -346,9 +373,9 @@ const DepartmentWorkloadPlanner: React.FC = () => {
   const [editorTimetable, setEditorTimetable] = useState<Record<string, string>>({});
   const [editorPasteText, setEditorPasteText] = useState('');
   
-  // OCR Ingestion Progress UI
-  const [ocrProgIndex, setOcrProgIndex] = useState(-1);
-  const [ocrLogs, setOcrLogs] = useState<string[]>([]);
+  // Timetable text-import state (truthful status only, no simulated scan)
+  const [ingestBusy, setIngestBusy] = useState(false);
+  const [ingestLogs, setIngestLogs] = useState<string[]>([]);
 
   // HOD Board Interaction States
   const [selectedCellDay, setSelectedCellDay] = useState<string>('Monday');
@@ -433,6 +460,7 @@ const DepartmentWorkloadPlanner: React.FC = () => {
   const [selectedWorkloadId, setSelectedWorkloadId] = useState<string>('');
   const [suggestProgress, setSuggestProgress] = useState<string>('');
   const [uploadSuccess, setUploadSuccess] = useState<string | null>(null);
+  const [uploadError, setUploadError] = useState<string | null>(null);
 
   // Alert/Notification dispatched log feed
   const [notificationLogs, setNotificationLogs] = useState<string[]>([]);
@@ -473,12 +501,12 @@ const DepartmentWorkloadPlanner: React.FC = () => {
                     parsedTimetable = JSON.parse(data.timetableData);
                   }
                   if (Object.keys(parsedTimetable).length === 0 && data.timetableText) {
-                    parsedTimetable = parseTimetableText(data.timetableText);
+                    parsedTimetable = parseWorkloadTimetableText(data.timetableText, data.teacherName);
                   }
                 } catch(err) {
                   console.error(err);
                   if (data.timetableText) {
-                    parsedTimetable = parseTimetableText(data.timetableText);
+                    parsedTimetable = parseWorkloadTimetableText(data.timetableText, data.teacherName);
                   }
                 }
                 return {
@@ -518,7 +546,11 @@ const DepartmentWorkloadPlanner: React.FC = () => {
     e.preventDefault();
     if (!newTeacherName) return;
 
-    const parsedTimetable = parseTimetableText(timetableInput);
+    const parsedTimetable = parseWorkloadTimetableText(timetableInput, newTeacherName);
+    if (timetableInput.trim() && Object.keys(parsedTimetable).length === 0) {
+      toast.error('No timetable slots could be read from that text, so the coach was not added. Use a format like "Monday Period 1: Class 9A Football", or clear the schedule box and add slots in the timetable editor after registering.');
+      return;
+    }
     const compiledTimetableText = serializeTimetable(parsedTimetable);
 
     const newWorkload: Workload = {
@@ -546,7 +578,8 @@ const DepartmentWorkloadPlanner: React.FC = () => {
     setTimetableInput('');
 
     // Trigger Notification
-    const log = `New Hire Registered: Coach ${newTeacherName} added to ${newCurriculum} syllabus for ${newGrades}. Timetable parsed successfully.`;
+    const slotCount = Object.keys(parsedTimetable).length;
+    const log = `New Hire Registered: Coach ${newTeacherName} added to ${newCurriculum} syllabus for ${newGrades}. ${slotCount > 0 ? `${slotCount} timetable slot(s) parsed from the text entered.` : 'No timetable slots entered yet.'}`;
     setNotificationLogs(prev => [log, ...prev]);
   };
 
@@ -569,59 +602,137 @@ const DepartmentWorkloadPlanner: React.FC = () => {
     );
   };
 
-  // Drag and Drop simulated OCR Timetable
+  // Timetable import — honest paths only.
+  // PDF / Word / image files are NOT read (no OCR/document parser exists in
+  // this app): they produce an unsupported message and zero slots, the
+  // editor's existing rows are left untouched, and nothing from them can
+  // be saved. Only .txt/.csv files and pasted text are really read.
   const handleDrag = (e: React.DragEvent) => {
     e.preventDefault();
     e.stopPropagation();
   };
 
-  const simulateOCRFileIngestion = (fileName: string) => {
-    ocrTimersRef.current.forEach(id => window.clearTimeout(id));
-    ocrTimersRef.current = [];
-    setOcrProgIndex(0);
-    setOcrLogs(["Uploading schedule document to AI module..."]);
-    
-    const t1 = window.setTimeout(() => {
-      setOcrProgIndex(1);
-      setOcrLogs(prev => [...prev, "Extracting text nodes & resolving handwriting variables..."]);
-      
-      const t2 = window.setTimeout(() => {
-        setOcrProgIndex(2);
-        setOcrLogs(prev => [...prev, "Matching slot days with Greenwood Period tables..."]);
-        
-        const t3 = window.setTimeout(() => {
-          setOcrProgIndex(3);
-          const ocrTimetable = {
-            'Monday_1': 'Grade 9A Football',
-            'Wednesday_3': 'Grade 10B Yoga',
-            'Thursday_5': 'Grade 11S Athletics',
-            'Friday_2': 'Grade 8C Badminton'
-          };
-          setEditorTimetable(ocrTimetable);
-          setEditorPasteText(serializeTimetable(ocrTimetable));
-          setOcrProgIndex(-1);
-          setUploadSuccess(`Successfully decoded "${fileName}" via AI OCR! 4 teaching slots extracted.`);
-          setNotificationLogs(prev => [`AI OCR extraction: Parsed timetable file "${fileName}" successfully.`, ...prev]);
-        }, 1200);
-        ocrTimersRef.current.push(t3);
-      }, 1000);
-      ocrTimersRef.current.push(t2);
-    }, 1000);
-    ocrTimersRef.current.push(t1);
+  const failTimetableImport = (message: string) => {
+    setUploadError(message);
+    setUploadSuccess(null);
+    setIngestLogs((prev) => [...prev, message]);
+  };
+
+  const acceptParsedTimetable = (parsed: Record<string, string>, sourceLabel: string) => {
+    const count = Object.keys(parsed).length;
+    setEditorTimetable(parsed);
+    setEditorPasteText(serializeTimetable(parsed));
+    setUploadError(null);
+    setUploadSuccess(`Parsed ${count} teaching slot(s) from ${sourceLabel}. Review them in the Manual Grid Editor, then save — nothing is saved yet.`);
+    setIngestLogs((prev) => [...prev, `Parsed ${count} slot(s) from ${sourceLabel}. Review every slot before saving.`]);
+    setNotificationLogs((prev) => [`Timetable import: parsed ${count} slot(s) from ${sourceLabel} for review (not saved yet).`, ...prev]);
+  };
+
+  // Parse text the teacher really supplied (uploaded .txt/.csv or pasted).
+  // Deterministic formats first; the AI text parser is only a fallback for
+  // free-form text, is told to return only slots present in that text, and
+  // its output is sanitized so incomplete rows are dropped, not invented.
+  // Zero slots from either path is a failure and leaves the editor as-is.
+  const parseSuppliedTimetableText = async (text: string, sourceLabel: string) => {
+    const teacherName = workloads.find((w) => w.id === editingTimetableTeacherId)?.teacherName;
+    if (!text.trim()) {
+      failTimetableImport(`No timetable text was found in ${sourceLabel}, so no slots were created and your existing slots were left unchanged. ${TIMETABLE_MANUAL_ENTRY_HINT}`);
+      return;
+    }
+
+    const deterministic = parseWorkloadTimetableText(text, teacherName);
+    if (Object.keys(deterministic).length > 0) {
+      acceptParsedTimetable(deterministic, sourceLabel);
+      return;
+    }
+
+    setIngestBusy(true);
+    setIngestLogs((prev) => [...prev, 'No slots matched the documented text format. Sending the text you supplied to the AI text parser...']);
+    try {
+      const resData = await callAIBase({
+        model: 'gemini-3.1-flash-lite',
+        contents: `You are a physical education timetable text parser.
+Analyze the following timetable text supplied by a school admin for one teacher. Identify the day of week (Monday, Tuesday, Wednesday, Thursday or Friday), period index (1 to 8), and the class assignment (e.g., "9A - Football").
+Only return slots that are actually present in the text. Do not invent days, periods or assignments. If no complete slots are present, return [].
+
+Return ONLY a valid JSON array block with this structure, without any extra text, headings, or explanation:
+[
+  { "day": "Monday", "period": 1, "assignment": "9A - Football" }
+]
+
+Timetable text to parse:
+${text}`
+      }, 1);
+
+      const responseText = resData?.text || '';
+      const jsonMatch = responseText.match(/```json\s*([\s\S]*?)\s*```/) || responseText.match(/```\s*([\s\S]*?)\s*```/);
+      const jsonStr = jsonMatch ? jsonMatch[1].trim() : responseText.trim();
+      const rawSlots = JSON.parse(jsonStr);
+      const slots = sanitizeTimetableSlots(
+        Array.isArray(rawSlots)
+          ? rawSlots.map((slot: any) => ({ ...slot, coach: teacherName || 'Teacher' }))
+          : rawSlots
+      ).filter((slot) => DAYS.includes(slot.day));
+
+      if (slots.length === 0) {
+        failTimetableImport(`Could not find any complete timetable slots (day, period, class) in ${sourceLabel}, so no slots were created and your existing slots were left unchanged. ${TIMETABLE_MANUAL_ENTRY_HINT}`);
+        return;
+      }
+      const parsed: Record<string, string> = {};
+      slots.forEach((slot) => {
+        parsed[`${slot.day}_${slot.period}`] = slot.assignment;
+      });
+      acceptParsedTimetable(parsed, sourceLabel);
+    } catch (err) {
+      console.warn('AI timetable text parse failed: ', err);
+      failTimetableImport(`Timetable parsing failed for ${sourceLabel}, so no slots were created and your existing slots were left unchanged. ${TIMETABLE_MANUAL_ENTRY_HINT}`);
+    } finally {
+      setIngestBusy(false);
+    }
+  };
+
+  const handleTimetableFile = async (file: File) => {
+    setUploadSuccess(null);
+    setUploadError(null);
+    setIngestLogs([`Selected file: "${file.name}" (${(file.size / 1024).toFixed(1)} KB)`]);
+
+    const classification = classifyTimetableFile(file);
+    if (classification.kind !== 'text') {
+      // Unsupported (PDF/Word/image/other) or empty: the file is not read,
+      // no sample is substituted, existing editor rows are kept, and
+      // nothing from this file can be saved.
+      failTimetableImport(classification.message);
+      return;
+    }
+
+    setIngestBusy(true);
+    setIngestLogs((prev) => [...prev, 'Reading the text file you uploaded...']);
+    let text: string;
+    try {
+      text = await file.text();
+    } catch (err) {
+      console.warn('Timetable text file read failed: ', err);
+      setIngestBusy(false);
+      failTimetableImport(`"${file.name}" could not be read, so no slots were created and your existing slots were left unchanged. ${TIMETABLE_MANUAL_ENTRY_HINT}`);
+      return;
+    }
+    setIngestBusy(false);
+    await parseSuppliedTimetableText(text, `"${file.name}"`);
   };
 
   const handleFileDrop = (e: React.DragEvent) => {
     e.preventDefault();
     e.stopPropagation();
     if (e.dataTransfer.files && e.dataTransfer.files[0]) {
-      simulateOCRFileIngestion(e.dataTransfer.files[0].name);
+      void handleTimetableFile(e.dataTransfer.files[0]);
     }
   };
 
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
-      simulateOCRFileIngestion(e.target.files[0].name);
+      void handleTimetableFile(e.target.files[0]);
     }
+    e.target.value = '';
   };
 
   const handleSaveSchool = () => {
@@ -642,26 +753,33 @@ const DepartmentWorkloadPlanner: React.FC = () => {
     setEditorPasteText(teacher.timetableText || serializeTimetable(tt));
     setEditorTab('grid');
     setUploadSuccess(null);
+    setUploadError(null);
+    setIngestLogs([]);
   };
 
   const handleApplyPasteParser = () => {
-    const parsed = parseTimetableText(editorPasteText);
-    setEditorTimetable(parsed);
-    setUploadSuccess(`Text parsed! Matches found: ${Object.keys(parsed).length} teaching slots.`);
+    setUploadSuccess(null);
+    setUploadError(null);
+    setIngestLogs(['Parsing the timetable text you pasted...']);
+    void parseSuppliedTimetableText(editorPasteText, 'the pasted text');
   };
 
   const handleSaveTeacherTimetable = () => {
     if (!editingTimetableTeacherId) return;
-    
-    const compiledText = serializeTimetable(editorTimetable);
+
+    const cleanedTimetable: Record<string, string> = {};
+    Object.entries(editorTimetable).forEach(([key, value]) => {
+      if (value.trim()) cleanedTimetable[key] = value.trim();
+    });
+    const compiledText = serializeTimetable(cleanedTimetable);
     
     const updated = workloads.map(w => {
       if (w.id === editingTimetableTeacherId) {
         return {
           ...w,
           timetableText: compiledText,
-          timetable: editorTimetable,
-          periodsCount: Object.keys(editorTimetable).length || w.periodsCount
+          timetable: cleanedTimetable,
+          periodsCount: Object.keys(cleanedTimetable).length || w.periodsCount
         };
       }
       return w;
@@ -672,7 +790,7 @@ const DepartmentWorkloadPlanner: React.FC = () => {
     
     // Create log
     const teacherName = workloads.find(w => w.id === editingTimetableTeacherId)?.teacherName || "Coach";
-    setNotificationLogs(prev => [`Timetable updated for ${teacherName}. New slots capacity: ${Object.keys(editorTimetable).length} periods.`, ...prev]);
+    setNotificationLogs(prev => [`Timetable updated for ${teacherName}. New slots capacity: ${Object.keys(cleanedTimetable).length} periods.`, ...prev]);
     
     setEditingTimetableTeacherId(null);
   };
@@ -864,7 +982,7 @@ Generate exactly ${totalPeriodsActive > 0 ? totalPeriodsActive : 3} period struc
             PE Department Scheduler & HOD Board
           </h1>
           <p className="text-sm md:text-base text-slate-300 leading-relaxed font-medium">
-            Manage your physical education teacher roster, digest class schedules via drag-and-drop OCR text parsing, and inspect daily coverages. Select any class timeslot to locate free substitutes instantly.
+            Manage your physical education teacher roster, import class schedules from text/CSV files or pasted text (PDF, Word and photo timetables cannot be read yet — there is no OCR reader), and inspect daily coverages. Select any class timeslot to locate free substitutes instantly.
           </p>
         </div>
       </div>
@@ -1914,7 +2032,7 @@ Generate exactly ${totalPeriodsActive > 0 ? totalPeriodsActive : 3} period struc
                 <h3 className="text-lg font-black text-slate-800 uppercase tracking-tight">
                   PE Allotments editor: {workloads.find(w => w.id === editingTimetableTeacherId)?.teacherName}
                 </h3>
-                <p className="text-slate-400 text-xs font-semibold">Deploy physical timeslots using physical grid buttons, text input parsers, or document OCR simulators.</p>
+                <p className="text-slate-400 text-xs font-semibold">Enter timeslots in the manual grid, paste timetable text, or upload a plain-text (.txt/.csv) timetable. PDF, Word and photo/image files cannot be read yet.</p>
               </div>
               <button 
                 onClick={() => setEditingTimetableTeacherId(null)}
@@ -1927,22 +2045,22 @@ Generate exactly ${totalPeriodsActive > 0 ? totalPeriodsActive : 3} period struc
             {/* Modal Internal Tabs */}
             <div className="flex border-b border-slate-150 bg-slate-50 px-6">
               <button 
-                onClick={() => { setEditorTab('grid'); setUploadSuccess(null); }}
+                onClick={() => { setEditorTab('grid'); setUploadSuccess(null); setUploadError(null); }}
                 className={`py-3 px-4 text-xs font-black uppercase tracking-widest border-b-2 ${editorTab === 'grid' ? 'border-[#FF6B00] text-slate-950' : 'border-transparent text-slate-400'}`}
               >
                 Manual Grid Editor
               </button>
               <button 
-                onClick={() => { setEditorTab('paste'); setUploadSuccess(null); }}
+                onClick={() => { setEditorTab('paste'); setUploadSuccess(null); setUploadError(null); }}
                 className={`py-3 px-4 text-xs font-black uppercase tracking-widest border-b-2 ${editorTab === 'paste' ? 'border-[#FF6B00] text-slate-950' : 'border-transparent text-slate-400'}`}
               >
                 Pasted text Parser
               </button>
               <button 
-                onClick={() => { setEditorTab('upload'); setUploadSuccess(null); }}
+                onClick={() => { setEditorTab('upload'); setUploadSuccess(null); setUploadError(null); }}
                 className={`py-3 px-4 text-xs font-black uppercase tracking-widest border-b-2 ${editorTab === 'upload' ? 'border-[#FF6B00] text-slate-950' : 'border-transparent text-slate-400'}`}
               >
-                Timetable PDF/Word OCR Ingest
+                Upload Text / CSV Timetable
               </button>
             </div>
 
@@ -1951,6 +2069,12 @@ Generate exactly ${totalPeriodsActive > 0 ? totalPeriodsActive : 3} period struc
                 <div className="mb-4 p-3.5 bg-emerald-50 text-emerald-800 border border-emerald-150 rounded-xl flex items-start gap-2">
                   <CheckCircle2 size={16} className="mt-0.5 text-emerald-600 flex-shrink-0" />
                   <p className="text-[11px] font-bold leading-tight">{uploadSuccess}</p>
+                </div>
+              )}
+              {uploadError && (
+                <div className="mb-4 p-3.5 bg-red-50 text-red-800 border border-red-200 rounded-xl flex items-start gap-2" role="alert">
+                  <AlertCircle size={16} className="mt-0.5 text-red-600 flex-shrink-0" />
+                  <p className="text-[11px] font-bold leading-tight">{uploadError}</p>
                 </div>
               )}
 
@@ -2011,7 +2135,10 @@ Generate exactly ${totalPeriodsActive > 0 ? totalPeriodsActive : 3} period struc
                       <span>Smart Departmental Paste Parsing Instructions:</span>
                     </h5>
                     <p className="mt-1">
-                      Write or paste the schedule raw inputs using comma blocks. E.g.: "Monday Period 1: Class 9A Football, Tuesday Period 2: Class 10B Yoga, Thursday Period 5: Class 11S Athletics".
+                      Paste this teacher's schedule as text. E.g.: "Monday Period 1: Class 9A Football, Tuesday Period 2: Class 10B Yoga". CSV rows also work: "Teacher Name, Monday, Period 1, Class 9A - Football".
+                    </p>
+                    <p className="mt-1">
+                      If the text does not match these formats, it is sent to the AI text parser. Slots are only created from text you supplied — if none are found, nothing changes and your existing slots stay as they are. Review parsed slots in the Manual Grid Editor before saving.
                     </p>
                   </div>
                   
@@ -2025,17 +2152,21 @@ Generate exactly ${totalPeriodsActive > 0 ? totalPeriodsActive : 3} period struc
 
                   <button
                     onClick={handleApplyPasteParser}
-                    className="px-5 py-3 bg-[#FF6B00] hover:bg-orange-600 text-white rounded-xl text-xs font-black uppercase tracking-widest shadow-sm self-start"
+                    disabled={ingestBusy || !editorPasteText.trim()}
+                    className="px-5 py-3 bg-[#FF6B00] hover:bg-orange-600 text-white rounded-xl text-xs font-black uppercase tracking-widest shadow-sm self-start disabled:opacity-40 disabled:cursor-not-allowed"
                   >
-                    Parse Paste Text
+                    {ingestBusy ? 'Parsing...' : 'Parse Paste Text'}
                   </button>
                 </div>
               )}
 
-              {/* OCR DRAG AND DROP SIMULATOR */}
+              {/* TEXT / CSV UPLOAD (PDF, Word and images are not read) */}
               {editorTab === 'upload' && (
                 <div className="space-y-4">
-                  <div 
+                  <div className="bg-amber-50 border border-amber-200 p-4 rounded-xl text-xs text-amber-900 leading-relaxed font-semibold">
+                    <strong>PDF, Word (.doc/.docx) and photo/image timetables cannot be read yet</strong> — SmartPE India has no OCR/document reader, so those files will not be opened and no slots will be created from them. Please copy the timetable into a .txt/.csv file, paste it as text, or enter slots in the Manual Grid Editor.
+                  </div>
+                  <div
                     onDragEnter={handleDrag}
                     onDragOver={handleDrag}
                     onDragLeave={handleDrag}
@@ -2044,37 +2175,30 @@ Generate exactly ${totalPeriodsActive > 0 ? totalPeriodsActive : 3} period struc
                   >
                     <UploadCloud size={48} className="mx-auto text-slate-400 mb-2" />
                     <label className="block text-xs font-black text-indigo-600 hover:underline cursor-pointer tracking-wider uppercase mb-1">
-                      Upload PDF/Word document file
-                      <input 
-                        type="file" 
-                        accept=".csv, .xlsx, .txt, .pdf, .docx, .doc" 
+                      Upload text / CSV timetable file
+                      <input
+                        type="file"
+                        accept=".txt,.csv,text/plain,text/csv,.pdf,.doc,.docx,image/*"
                         onChange={handleFileSelect}
-                        className="hidden" 
+                        className="hidden"
                       />
                     </label>
-                    <p className="text-[10px] text-slate-400 font-medium">Accepts standard CBSE teacher schedules, exports or handwriting lists</p>
+                    <p className="text-[10px] text-slate-400 font-medium">Supported: plain text (.txt) and CSV (.csv) only, e.g. "Monday Period 1: Class 9A Football" or "Teacher Name, Monday, Period 1, Class 9A - Football". PDF, Word and image files are not read yet and will be reported as unsupported.</p>
                   </div>
 
-                  {/* OCR Loading progresses */}
-                  {ocrProgIndex >= 0 && (
-                    <div className="p-6 bg-[#000d23] text-emerald-400 rounded-2xl border-2 border-emerald-900 font-mono text-xs space-y-2 leading-relaxed">
+                  {/* Import log: truthful status only, no simulated scan */}
+                  {ingestLogs.length > 0 && (
+                    <div className="p-6 bg-slate-900 text-emerald-400 rounded-2xl border-2 border-slate-950 font-mono text-xs space-y-2 leading-relaxed">
                       <div className="flex items-center gap-2">
-                        <Loader2 className="animate-spin text-emerald-500" size={14} />
-                        <span className="font-bold text-slate-200">AI OCR ENGINE PROBING FILE COORDS:</span>
+                        {ingestBusy && <Loader2 className="animate-spin text-emerald-500" size={14} />}
+                        <span className="font-bold text-slate-200">TIMETABLE IMPORT LOG:</span>
                       </div>
-                      
-                      {ocrLogs.map((log, index) => (
+                      {ingestLogs.map((log, index) => (
                         <div key={index} className="flex gap-2 text-[10px]">
-                          <span className="text-emerald-600">[OK]</span>
+                          <span className="text-emerald-600">-</span>
                           <span>{log}</span>
                         </div>
                       ))}
-                      
-                      {ocrProgIndex < 3 && (
-                        <div className="w-full bg-slate-800 h-1.5 rounded-full overflow-hidden mt-3">
-                          <div className="bg-emerald-500 h-full animate-pulse transition-all" style={{ width: `${(ocrProgIndex + 1) * 33}%` }}></div>
-                        </div>
-                      )}
                     </div>
                   )}
                 </div>
@@ -2088,9 +2212,10 @@ Generate exactly ${totalPeriodsActive > 0 ? totalPeriodsActive : 3} period struc
               >
                 Discard
               </button>
-              <button 
+              <button
                 onClick={handleSaveTeacherTimetable}
-                className="px-5 py-3 bg-[#FF6B00] hover:bg-orange-600 text-white rounded-xl text-xs font-black uppercase tracking-widest shadow-md border-b-4 border-orange-700"
+                disabled={ingestBusy}
+                className="px-5 py-3 bg-[#FF6B00] hover:bg-orange-600 text-white rounded-xl text-xs font-black uppercase tracking-widest shadow-md border-b-4 border-orange-700 disabled:opacity-40 disabled:cursor-not-allowed"
               >
                 Save and Register Allotments
               </button>
