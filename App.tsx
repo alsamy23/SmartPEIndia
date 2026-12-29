@@ -84,6 +84,9 @@ const ParentLetters = lazy(() => import('./components/ParentLetters.tsx'));
 const ParentReportPage = lazy(() =>
   import('./components/ParentReportPage.tsx').then((m) => ({ default: m.ParentReportPage }))
 );
+const AcademyProfilePage = lazy(() =>
+  import('./components/AcademyProfilePage.tsx').then((m) => ({ default: m.AcademyProfilePage }))
+);
 const ClassroomWidgets = lazy(() => import('./components/ClassroomWidgets.tsx'));
 const FitnessManagementIntro = lazy(() => import('./components/FitnessManagementIntro.tsx'));
 const SchoolAdmin = lazy(() => import('./components/SchoolAdmin.tsx'));
@@ -271,6 +274,13 @@ const getParentReportTokenFromLocation = (): string | null => {
   return pathMatch && pathMatch[1] ? pathMatch[1] : null;
 };
 
+// Helper to extract academy slug from /academy/:slug (public profile)
+const getAcademySlugFromLocation = (): string | null => {
+  if (typeof window === 'undefined') return null;
+  const pathMatch = /^\/academy\/([a-z0-9]+(?:-[a-z0-9]+)*)\/?$/.exec(window.location.pathname || '');
+  return pathMatch && pathMatch[1] ? pathMatch[1] : null;
+};
+
 // Helper to determine initial tab from URL pathname, query, or hash
 const getInitialTab = (): Tab => {
   if (typeof window === 'undefined') return 'dashboard';
@@ -367,7 +377,7 @@ const getInitialTab = (): Tab => {
   }
   // Unknown path: show the 404 view instead of silently landing on the
   // homepage (soft-404). /login and /live/:id are handled separately.
-  if (path === 'login' || /^live\/[a-z0-9_-]+$/i.test(path) || /^parent-report\/[a-z0-9_-]+$/i.test(path)) return 'dashboard';
+  if (path === 'login' || /^live\/[a-z0-9_-]+$/i.test(path) || /^parent-report\/[a-z0-9_-]+$/i.test(path) || /^academy\/[a-z0-9]+(?:-[a-z0-9]+)*$/.test(path)) return 'dashboard';
   return 'not-found';
 };
 
@@ -1008,6 +1018,7 @@ const App: React.FC = () => {
   const [foundingPassExpiresAt, setFoundingPassExpiresAt] = useState<string | null>(null);
   const [liveTournamentId, setLiveTournamentId] = useState<string | null>(() => getLiveTournamentIdFromLocation());
   const [parentReportToken, setParentReportToken] = useState<string | null>(() => getParentReportTokenFromLocation());
+  const [academySlug, setAcademySlug] = useState<string | null>(() => getAcademySlugFromLocation());
   const liveTournamentIdRef = useRef<string | null>(liveTournamentId);
   useEffect(() => {
     liveTournamentIdRef.current = liveTournamentId;
@@ -1094,14 +1105,18 @@ const App: React.FC = () => {
 
     const timer = setTimeout(() => {
       // Parent report tokens must never reach analytics — track path only.
-      const rawPath = parentReportToken
+      const rawPath = academySlug
+        ? `/academy/${academySlug}`
+        : parentReportToken
         ? '/parent-report'
         : liveTournamentId
           ? `/live/${liveTournamentId}`
           : isAuthView
             ? '/login'
             : (TAB_ROUTES[activeTab] || window.location.pathname || '/');
-      const resolvedTitle = parentReportToken
+      const resolvedTitle = academySlug
+        ? 'Academy Profile | SmartPE India'
+        : parentReportToken
         ? 'Parent Fitness Report | SmartPE India'
         : liveTournamentId
           ? 'Live Tournament Match Center | SmartPE India'
@@ -1110,14 +1125,14 @@ const App: React.FC = () => {
             : document.title;
       trackRoutePageViewOnce(lastTrackedGaRouteKeyRef, {
         rawPath,
-        routeKey: parentReportToken ? 'parent-report' : liveTournamentId ? `live:${liveTournamentId}` : undefined,
+        routeKey: academySlug ? `academy:${academySlug}` : parentReportToken ? 'parent-report' : liveTournamentId ? `live:${liveTournamentId}` : undefined,
         pageTitle: resolvedTitle,
         origin: window.location.origin
       });
     }, 150);
 
     return () => clearTimeout(timer);
-  }, [isAuthReady, activeTab, liveTournamentId, isAuthView, parentReportToken]);
+  }, [isAuthReady, activeTab, liveTournamentId, isAuthView, parentReportToken, academySlug]);
 
   // Normalize duplicate & legacy route aliases to their canonical paths on load
   useEffect(() => {
@@ -1158,6 +1173,7 @@ const App: React.FC = () => {
         const liveId = getLiveTournamentIdFromLocation();
         setLiveTournamentId(liveId);
         setParentReportToken(getParentReportTokenFromLocation());
+        setAcademySlug(getAcademySlugFromLocation());
         if (!liveId) {
           const resolvedTab = getInitialTab();
           const nextWs = (resolvedTab === 'coaching-academy' || resolvedTab === 'coaching-assessment') ? 'academy' : 'school';
@@ -1866,6 +1882,27 @@ const App: React.FC = () => {
         <ErrorBoundary>
           <Auth onBack={handleCloseAuth} />
           <UserSupportModal />
+        </ErrorBoundary>
+      </HelmetProvider>
+    );
+  }
+
+  if (academySlug) {
+    return (
+      <HelmetProvider>
+        <SEOHead activeTab="academy-profile" customTitle="Academy Profile | SmartPE India"
+          canonicalPath={`/academy/${academySlug}`} robotsOverride="noindex, nofollow" />
+        <ErrorBoundary>
+          <Suspense
+            fallback={
+              <div className="min-h-[320px] flex flex-col items-center justify-center p-8 text-center">
+                <Loader2 className="animate-spin text-[#0D2B52] mb-3" size={36} />
+                <p className="text-sm font-bold text-slate-600">Academy profile load ho raha hai…</p>
+              </div>
+            }
+          >
+            <AcademyProfilePage slug={academySlug} />
+          </Suspense>
         </ErrorBoundary>
       </HelmetProvider>
     );

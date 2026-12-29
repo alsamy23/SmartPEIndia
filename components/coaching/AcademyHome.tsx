@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  CalendarCheck, CheckCircle2, Circle, ClipboardPaste, FileText, Star, Users,
+  CalendarCheck, CheckCircle2, Circle, ClipboardPaste, FileText, Globe, Star, Users,
 } from 'lucide-react';
 import {
   academyService, ACADEMY_DATA_UPDATED_EVENT, CoachingSportId, SPORT_TEMPLATES,
@@ -9,6 +9,7 @@ import { academyAttendanceService } from '../../services/academyAttendanceServic
 import { academyRatingService } from '../../services/academyRatingService';
 import { monthKey, monthlyRatingDue } from '../../utils/academyStage';
 import { AcademyStagePanel } from './AcademyStagePanel';
+import { AcademyProfilePanel } from './AcademyProfilePanel';
 import { auth } from '../../services/firebase';
 import { toast } from '../../services/toast';
 import {
@@ -35,7 +36,7 @@ export const AcademyHome: React.FC<AcademyHomeProps> = ({
   const [batches, setBatches] = useState(() => academyService.getBatches());
   const [sessions, setSessions] = useState(() => academyAttendanceService.getSessions());
   const [ratings, setRatings] = useState(() => academyRatingService.getRatings());
-  const [view, setView] = useState<'home' | 'attendance' | 'paste' | 'rating' | 'stage-report'>('home');
+  const [view, setView] = useState<'home' | 'attendance' | 'paste' | 'rating' | 'stage-report' | 'public-profile'>('home');
 
   // Paste-names state
   const [pasteText, setPasteText] = useState('');
@@ -190,6 +191,10 @@ export const AcademyHome: React.FC<AcademyHomeProps> = ({
             <Star size={17} className="text-[#D4A017]" /> Rating
             {ratingDue.due ? ` (${ratingDue.ratedCount}/${ratingDue.totalPlayers})` : ''}
           </button>
+          <button type="button" onClick={() => setView('public-profile')}
+            className="min-h-[48px] px-4 bg-white border-2 border-[#0D2B52] text-[#0D2B52] rounded-xl font-extrabold text-sm flex items-center gap-1.5 cursor-pointer">
+            <Globe size={17} className="text-[#D4A017]" /> Public Profile + QR
+          </button>
           <button type="button" onClick={() => setView('stage-report')}
             className="min-h-[48px] px-4 bg-[#D4A017] text-[#0D2B52] rounded-xl font-extrabold text-sm flex items-center gap-1.5 cursor-pointer">
             <FileText size={17} /> Report
@@ -225,6 +230,10 @@ export const AcademyHome: React.FC<AcademyHomeProps> = ({
             );
           })}
         </div>
+      )}
+
+      {view === 'public-profile' && (
+        <AcademyProfilePanel onClose={() => setView('home')} />
       )}
 
       {(view === 'rating' || view === 'stage-report') && (
