@@ -42,6 +42,9 @@ import { calculateExactBMI } from '../utils/bmiUtils.ts';
 import { IndividualStudentProfileModal } from './fitness/IndividualStudentProfileModal.tsx';
 import { trackEvent } from '../services/analytics.ts';
 import { downloadBlobFile, parseCsvLine } from '../utils/safeBrowser.ts';
+import { ConsentGateBanner, useConsentGate, LOCAL_DEVICE_SCHOOL_ID } from './privacy/ConsentGateBanner.tsx';
+import { classKey } from '../utils/consentGate.ts';
+import { formatAgeLabel, resolveAge } from '../utils/studentAge.ts';
 
 interface StudentManagementProps {
   onNavigate?: (tab: any) => void;
@@ -77,6 +80,16 @@ const StudentManagement: React.FC<StudentManagementProps> = ({ onNavigate, onSel
 
   const isAdmin = userProfile?.role === 'admin' || !userProfile?.schoolId || userProfile.schoolId.startsWith('personal_');
 
+  // Consent gate: existing students stay visible (grandfathered); adding /
+  // importing new students requires a recorded parent/guardian consent
+  // confirmation for this workspace.
+  const consentSchoolId = userProfile?.schoolId || (auth.currentUser ? `personal_${auth.currentUser.uid}` : LOCAL_DEVICE_SCHOOL_ID);
+  const consentGate = useConsentGate(consentSchoolId, auth.currentUser ? {
+    uid: auth.currentUser.uid,
+    name: userProfile?.displayName || auth.currentUser.displayName || undefined,
+    email: userProfile?.email || auth.currentUser.email || undefined,
+  } : null);
+
   // Close predictive dropdown when clicking outside
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -89,7 +102,7 @@ const StudentManagement: React.FC<StudentManagementProps> = ({ onNavigate, onSel
   }, []);
 
   const handleDownloadTemplate = () => {
-    const csvContent = "Name,Roll Number,Grade,Section,Gender,Age\n";
+    const csvContent = "Name,Roll Number,Grade,Section,Gender,Age (optional)\n";
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
     downloadBlobFile(blob, "student_import_template_blank.csv");
   };
@@ -99,7 +112,7 @@ const StudentManagement: React.FC<StudentManagementProps> = ({ onNavigate, onSel
     // Delete/replace it with your real students before importing
     // (the importer also skips any row whose name starts with EXAMPLE).
     const csvContent =
-`Name,Roll Number,Grade,Section,Gender,Age
+`Name,Roll Number,Grade,Section,Gender,Age (optional)
 EXAMPLE - Delete This Row,EXAMPLE-001,5,A,Female,10`;
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
     downloadBlobFile(blob, "smartpe_student_import_example_template.csv");
@@ -109,6 +122,7 @@ EXAMPLE - Delete This Row,EXAMPLE-001,5,A,Female,10`;
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file || !auth.currentUser) return;
+    if (!consentGate.guard('import_students')) return;
 
     const reader = new FileReader();
     reader.onload = async (event) => {
@@ -116,23 +130,43 @@ EXAMPLE - Delete This Row,EXAMPLE-001,5,A,Female,10`;
       const lines = text.split(/\r?\n/).filter(line => line.trim());
       
       const newStudents: Student[] = [];
+      let skippedNoAge = 0;
+      const uncoveredClasses = new Set<string>();
       
       const schoolId = userProfile?.schoolId || `personal_${auth.currentUser?.uid}`;
       
       // Skip header
       for (let i = 1; i < lines.length; i++) {
         const values = parseCsvLine(lines[i]);
-        if (values.length < 6 || !auth.currentUser) continue;
+        if (values.length < 5 || !auth.currentUser) continue;
         if (values[0].trim().toUpperCase().startsWith('EXAMPLE')) continue;
-        
+
+        const grade = values[2].trim();
+        const section = values[3].trim();
+        if (!consentGate.can('import_students', classKey(grade, section)).allowed) {
+          uncoveredClasses.add(classKey(grade, section));
+          continue;
+        }
+        // Exact DOB is not collected (extra columns are ignored); age is
+        // manual or a labelled estimate from class.
+        const resolved = resolveAge({
+          manualAge: values[5]?.trim() || undefined,
+          grade,
+        });
+        if (resolved.age === null) {
+          skippedNoAge++;
+          continue;
+        }
+
         const student: Student = {
           id: Math.random().toString(36).substr(2, 9),
           name: values[0].trim(),
           rollNumber: values[1].trim(),
-          grade: values[2].trim(),
-          section: values[3].trim(),
+          grade,
+          section,
           gender: values[4].trim() as any,
-          age: parseInt(values[5].trim(), 10) || 6,
+          age: resolved.age,
+          ageSource: resolved.ageSource,
           teacherId: auth.currentUser?.uid || 'temp',
           schoolId: schoolId,
           attendance: 0,
@@ -141,6 +175,13 @@ EXAMPLE - Delete This Row,EXAMPLE-001,5,A,Female,10`;
         newStudents.push(student);
       }
 
+      if (uncoveredClasses.size > 0) {
+        toast.error(`Import blocked: consent confirmation does not cover class(es) ${Array.from(uncoveredClasses).join(', ')}. Confirm consent for those classes first.`);
+        return;
+      }
+      if (skippedNoAge > 0) {
+        toast.error(`${skippedNoAge} row(s) skipped: add an Age, or a class/grade we can estimate age from. Age is never invented.`);
+      }
       if (newStudents.length > 0) {
         setLoading(true);
         try {
@@ -165,7 +206,8 @@ EXAMPLE - Delete This Row,EXAMPLE-001,5,A,Female,10`;
     grade: '1',
     section: 'A',
     gender: 'Male',
-    age: 6
+    // Age intentionally blank: manual entry or a labelled estimate from
+    // class — never a silent default. Exact DOB is not collected.
   });
 
   useEffect(() => {
@@ -284,12 +326,24 @@ EXAMPLE - Delete This Row,EXAMPLE-001,5,A,Female,10`;
       toast.error('Please fill in student name and roll number and ensure you are logged in.');
       return;
     }
+    if (!consentGate.guard('add_student', classKey(newStudent.grade, newStudent.section))) return;
+
+    const resolved = resolveAge({
+      manualAge: newStudent.age,
+      grade: newStudent.grade,
+    });
+    if (resolved.age === null) {
+      toast.error('Please enter the student age, or a class/grade (1-12) so age can be estimated from class.');
+      return;
+    }
 
     try {
       const schoolId = userProfile?.schoolId || `personal_${auth.currentUser?.uid}`;
 
       const student: Student = {
         ...newStudent as Student,
+        age: resolved.age,
+        ageSource: resolved.ageSource,
         id: Math.random().toString(36).substr(2, 9),
         teacherId: auth.currentUser.uid,
         schoolId: schoolId,
@@ -305,8 +359,7 @@ EXAMPLE - Delete This Row,EXAMPLE-001,5,A,Female,10`;
         rollNumber: '',
         grade: '1',
         section: 'A',
-        gender: 'Male',
-        age: 6
+        gender: 'Male'
       });
     } catch (err: any) {
       console.error(err);
@@ -421,6 +474,39 @@ EXAMPLE - Delete This Row,EXAMPLE-001,5,A,Female,10`;
 
   const handleClearSelection = () => {
     setSelectedStudentIds(new Set());
+  };
+
+  // Export is always available (no consent gate): the school owns its data.
+  const handleExportStudentsCsv = (list: Student[], label: string) => {
+    if (list.length === 0) {
+      toast.error('No students to export.');
+      return;
+    }
+    const esc = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const rows = [
+      ['Name', 'Roll Number', 'Grade', 'Section', 'Gender', 'Age', 'Age Source'].join(','),
+      ...list.map(st => [st.name, st.rollNumber, st.grade, st.section, st.gender, st.age, st.ageSource || ''].map(esc).join(',')),
+    ];
+    downloadBlobFile(
+      new Blob([rows.join('\n')], { type: 'text/csv;charset=utf-8;' }),
+      `smartpe_students_${label}.csv`,
+    );
+    toast.success(`Exported ${list.length} student(s) to CSV.`);
+  };
+
+  // Delete a whole class: selects exactly that class, then reuses the
+  // existing purge confirmation modal (admin only, like other deletes).
+  const handleDeleteClass = () => {
+    if (!isAdmin) {
+      toast.error('Only school administrators can delete student records.');
+      return;
+    }
+    const classStudents = students.filter(s =>
+      isGradeMatching(s.grade, selectedGrade) &&
+      (selectedSection === 'all' || s.section === selectedSection));
+    if (classStudents.length === 0) return;
+    setSelectedStudentIds(new Set(classStudents.map(s => s.id)));
+    setIsBulkPurgeModalOpen(true);
   };
 
   // Bulk PDF Generation Handler
@@ -762,8 +848,22 @@ EXAMPLE - Delete This Row,EXAMPLE-001,5,A,Female,10`;
   const handleUpdateStudent = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingStudent) return;
+    // Correcting an existing record is always allowed; exact DOB is not
+    // collected, age falls back to a labelled class estimate.
+    const resolved = resolveAge({
+      manualAge: editingStudent.ageSource === 'grade_estimate' ? undefined : editingStudent.age,
+      grade: editingStudent.grade,
+    });
+    if (resolved.age === null) {
+      toast.error('Please enter the student age, or a class/grade (1-12).');
+      return;
+    }
     try {
-      await fitnessService.saveStudent(editingStudent);
+      await fitnessService.saveStudent({
+        ...editingStudent,
+        age: resolved.age,
+        ageSource: resolved.ageSource,
+      });
       toast.success(`Updated details for ${editingStudent.name}.`);
       setEditingStudent(null);
     } catch (err: any) {
@@ -870,15 +970,23 @@ EXAMPLE - Delete This Row,EXAMPLE-001,5,A,Female,10`;
               <span className="hidden sm:inline">Delete All Students</span>
             </button>
           )}
-          <button 
-            onClick={() => setIsImporting(true)}
+          <button
+            onClick={() => handleExportStudentsCsv(students, 'all')}
+            className="px-6 py-3 bg-white border-2 border-slate-900 rounded-2xl font-black text-xs uppercase tracking-widest hover:bg-slate-50 transition-all shadow-[4px_4px_0px_0px_rgba(15,23,42,1)] flex items-center gap-2"
+            title="Export all students as CSV (name, class, age — no date of birth is stored)"
+          >
+            <Download size={16} />
+            <span className="hidden sm:inline">Export CSV</span>
+          </button>
+          <button
+            onClick={() => { if (consentGate.guard('import_students')) setIsImporting(true); }}
             className="px-6 py-3 bg-white border-2 border-slate-900 rounded-2xl font-black text-xs uppercase tracking-widest hover:bg-slate-50 transition-all shadow-[4px_4px_0px_0px_rgba(15,23,42,1)] flex items-center gap-2"
           >
             <FileUp size={16} />
             <span>Import Student Data</span>
           </button>
-          <button 
-            onClick={() => setIsAdding(true)}
+          <button
+            onClick={() => { if (consentGate.guard('add_student')) setIsAdding(true); }}
             className="px-6 py-3 bg-indigo-600 text-white border-2 border-slate-900 rounded-2xl font-black text-xs uppercase tracking-widest hover:bg-indigo-700 transition-all shadow-[4px_4px_0px_0px_rgba(15,23,42,1)] flex items-center gap-2"
           >
             <UserPlus size={16} />
@@ -886,6 +994,13 @@ EXAMPLE - Delete This Row,EXAMPLE-001,5,A,Female,10`;
           </button>
         </div>
       </div>
+
+      {/* Consent gate: visible status; existing students remain viewable */}
+      <ConsentGateBanner
+        gate={consentGate}
+        requiredScopes={['student_records', 'fitness_recording']}
+        existingStudentCount={students.length}
+      />
 
       {/* Database Isolation Architecture Banner */}
       <div className="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white px-6 py-3.5 rounded-2xl border-2 border-slate-900 flex flex-wrap items-center justify-between gap-3 text-xs shadow-md">
@@ -1015,7 +1130,7 @@ EXAMPLE - Delete This Row,EXAMPLE-001,5,A,Female,10`;
                               {highlightMatch(student.name, searchTerm)}
                             </div>
                             <div className="text-xs font-bold text-slate-500">
-                              Roll No: {highlightMatch(student.rollNumber, searchTerm)} • {student.gender}, {student.age} yrs
+                              Roll No: {highlightMatch(student.rollNumber, searchTerm)} • {student.gender}, {formatAgeLabel(student.age, student.ageSource)}
                             </div>
                           </div>
                         </div>
@@ -1132,6 +1247,31 @@ EXAMPLE - Delete This Row,EXAMPLE-001,5,A,Female,10`;
             </>
           )}
         </div>
+        {selectedGrade !== 'all' && (
+          <div className="pt-2 flex flex-wrap items-center gap-2">
+            <span className="text-[11px] font-black uppercase tracking-widest text-slate-500">
+              Class {selectedGrade}{selectedSection !== 'all' ? `-${selectedSection}` : ''} actions:
+            </span>
+            <button
+              onClick={() => handleExportStudentsCsv(
+                students.filter(s => isGradeMatching(s.grade, selectedGrade) && (selectedSection === 'all' || s.section === selectedSection)),
+                `class_${selectedGrade}${selectedSection !== 'all' ? `_${selectedSection}` : ''}`,
+              )}
+              className="min-h-[44px] px-4 py-2 bg-white border-2 border-slate-900 rounded-xl font-black text-[11px] uppercase tracking-wider hover:bg-slate-50 flex items-center gap-1.5 cursor-pointer"
+            >
+              <Download size={14} /> Export this class (CSV)
+            </button>
+            {isAdmin && (
+              <button
+                onClick={handleDeleteClass}
+                className="min-h-[44px] px-4 py-2 bg-rose-50 text-rose-700 border-2 border-rose-900 rounded-xl font-black text-[11px] uppercase tracking-wider hover:bg-rose-100 flex items-center gap-1.5 cursor-pointer"
+                title="Delete every student in this class and their fitness records (confirmation required)"
+              >
+                <Trash2 size={14} /> Delete this class
+              </button>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Student List Table */}
@@ -1183,7 +1323,7 @@ EXAMPLE - Delete This Row,EXAMPLE-001,5,A,Female,10`;
 
                     <div className="pt-2 flex flex-wrap items-center justify-center gap-2.5">
                       <button
-                        onClick={() => setIsImporting(true)}
+                        onClick={() => { if (consentGate.guard('import_students')) setIsImporting(true); }}
                         className="px-4 py-2.5 bg-[#0D2B52] hover:bg-[#164077] text-[#D4A017] border-2 border-slate-900 rounded-xl font-black text-xs uppercase tracking-wider shadow-sm transition-all flex items-center gap-2 cursor-pointer"
                         title="Import your real student list from a CSV file"
                       >
@@ -1192,6 +1332,7 @@ EXAMPLE - Delete This Row,EXAMPLE-001,5,A,Female,10`;
                       </button>
                       <button 
                         onClick={() => {
+                          if (!consentGate.guard('add_student', selectedGrade !== 'all' ? classKey(selectedGrade, newStudent.section) : undefined)) return;
                           setNewStudent(prev => ({ ...prev, grade: selectedGrade !== 'all' ? selectedGrade : '1' }));
                           setIsAdding(true);
                         }}
@@ -1288,7 +1429,7 @@ EXAMPLE - Delete This Row,EXAMPLE-001,5,A,Female,10`;
                       </div>
                     </td>
                     <td className="p-6">
-                      <span className="text-xs font-bold text-slate-600">{student.gender}, {student.age} yrs</span>
+                      <span className="text-xs font-bold text-slate-600">{student.gender}, {formatAgeLabel(student.age, student.ageSource)}</span>
                     </td>
                     <td className="p-6">
                       <div className="flex flex-col gap-1.5">
@@ -1767,13 +1908,15 @@ EXAMPLE - Delete This Row,EXAMPLE-001,5,A,Female,10`;
                   />
                 </div>
                 <div>
-                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2 block">Age</label>
-                  <input 
-                    type="number" 
-                    required
+                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2 block">Age (optional)</label>
+                  <input
+                    type="number"
+                    min={3}
+                    max={25}
+                    placeholder="Blank = estimate from class"
                     className="w-full p-4 bg-slate-50 border-2 border-transparent rounded-2xl font-bold outline-none focus:border-indigo-600 transition-all"
-                    value={newStudent.age}
-                    onChange={e => setNewStudent({...newStudent, age: parseInt(e.target.value)})}
+                    value={newStudent.age ?? ''}
+                    onChange={e => setNewStudent({...newStudent, age: e.target.value ? parseInt(e.target.value) : undefined})}
                   />
                 </div>
                 <div>
@@ -1866,17 +2009,21 @@ EXAMPLE - Delete This Row,EXAMPLE-001,5,A,Female,10`;
                 </div>
 
                 <div>
-                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2 block">Age (Years)</label>
-                  <input 
-                    type="number" 
-                    required
+                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2 block">Age (Years, optional)</label>
+                  <input
+                    type="number"
                     min={3}
                     max={25}
+                    placeholder="Blank = estimate from class"
                     className="w-full p-4 bg-slate-50 border-2 border-slate-200 rounded-2xl font-bold outline-none focus:border-indigo-600 transition-all text-slate-900"
-                    value={editingStudent.age}
-                    onChange={e => setEditingStudent({...editingStudent, age: parseInt(e.target.value) || 0})}
+                    value={editingStudent.ageSource === 'grade_estimate' ? '' : (editingStudent.age || '')}
+                    onChange={e => setEditingStudent({...editingStudent, age: parseInt(e.target.value) || 0, ageSource: 'manual'})}
                   />
+                  {editingStudent.ageSource === 'grade_estimate' && (
+                    <p className="text-[11px] text-slate-500 font-medium mt-1">Currently {formatAgeLabel(editingStudent.age, editingStudent.ageSource)}.</p>
+                  )}
                 </div>
+
 
                 <div>
                   <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2 block">Class / Grade</label>
@@ -1959,7 +2106,7 @@ EXAMPLE - Delete This Row,EXAMPLE-001,5,A,Female,10`;
               <div className="p-8 border-4 border-dashed border-slate-100 rounded-[2rem] flex flex-col items-center text-center">
                 <FileUp size={48} className="text-indigo-600 mb-4" />
                 <p className="font-black text-slate-900 uppercase tracking-tight mb-2">Choose CSV File</p>
-                <p className="text-xs text-slate-400 font-bold mb-6">Format: Name, Roll No, Grade, Section, Gender, Age</p>
+                <p className="text-xs text-slate-400 font-bold mb-6">Format: Name, Roll No, Grade, Section, Gender, Age (optional). No date of birth or medical details — please do not include them.</p>
                 <input 
                   type="file" 
                   accept=".csv"

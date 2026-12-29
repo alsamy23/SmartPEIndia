@@ -71,6 +71,8 @@ import { TestFieldTooltip } from './fitness/TestFieldTooltip.tsx';
 import { IndividualStudentProfileModal } from './fitness/IndividualStudentProfileModal.tsx';
 import { D3StudentProgressChart } from './fitness/D3StudentProgressChart.tsx';
 import { AICameraFitnessModule } from './fitness/AICameraFitnessModule.tsx';
+import { ConsentGateBanner, useConsentGate, LOCAL_DEVICE_SCHOOL_ID } from './privacy/ConsentGateBanner.tsx';
+import { classKey } from '../utils/consentGate.ts';
 
 const ADMIN_EMAILS = ['admin@smartpeindia.app', 'contact@smartpeindia.app', 'info@smartpeindia.app'];
 const isAdminUser = (email?: string | null) => {
@@ -125,6 +127,23 @@ const FitnessTests: React.FC<FitnessTestsProps> = ({
   const [activeFocusCoord, setActiveFocusCoord] = useState<{ sIdx: number; tIdx: number } | null>(null);
   const [visibleStudentLimit, setVisibleStudentLimit] = useState<number>(24);
   const dirtyCellsRef = useRef<Set<string>>(new Set());
+
+  // Consent gate: viewing existing results is never blocked; saving new
+  // fitness results requires a recorded parent/guardian consent confirmation.
+  const consentSchoolId = userProfile?.schoolId || (auth.currentUser ? `personal_${auth.currentUser.uid}` : LOCAL_DEVICE_SCHOOL_ID);
+  const consentGate = useConsentGate(consentSchoolId, auth.currentUser ? {
+    uid: auth.currentUser.uid,
+    name: userProfile?.displayName || auth.currentUser.displayName || undefined,
+    email: userProfile?.email || auth.currentUser.email || undefined,
+  } : null);
+  const guardFitnessSave = (student?: Student | null): boolean => {
+    const decision = consentGate.can(
+      'record_fitness',
+      student ? classKey(student.grade, student.section) : undefined,
+    );
+    if (!decision.allowed) setError(decision.message);
+    return decision.allowed;
+  };
 
   const formatFitnessError = (err: any): string => {
     try {
@@ -882,6 +901,7 @@ const FitnessTests: React.FC<FitnessTestsProps> = ({
     if (!auth.currentUser || !selectedTest || !testValue) return;
 
     const student = students.find(s => s.id === selectedStudentId);
+    if (!guardFitnessSave(student)) return;
     const schoolId = student?.schoolId || userProfile?.schoolId || `personal_${auth.currentUser.uid}`;
 
     const studentForScore = student || ({ age: Number(age) || 12, gender: gender === 'Female' ? 'Female' : 'Male' } as Student);
@@ -931,7 +951,8 @@ const FitnessTests: React.FC<FitnessTestsProps> = ({
       setError("Please log in as a teacher to save results to your school database.");
       return;
     }
-    
+    if (!guardFitnessSave(students.find(s => s.id === selectedStudentId))) return;
+
     try {
       // Save to general history
       storageService.saveItem({
@@ -1025,6 +1046,7 @@ const FitnessTests: React.FC<FitnessTestsProps> = ({
       setError("Please log in before saving class scores.");
       return;
     }
+    if (!guardFitnessSave()) return;
 
     const currentTests = getActiveTests();
     if (currentTests.length === 0) {
@@ -1039,6 +1061,10 @@ const FitnessTests: React.FC<FitnessTestsProps> = ({
 
     try {
       for (const student of filteredStudentsForSelect) {
+        if (!consentGate.can('record_fitness', classKey(student.grade, student.section)).allowed) {
+          invalidCells.push(`${student.name}: consent confirmation does not cover class ${classKey(student.grade, student.section)}`);
+          continue;
+        }
         const schoolId = student.schoolId || userProfile?.schoolId || `personal_${auth.currentUser.uid}`;
 
         for (const testItem of currentTests) {
@@ -1101,6 +1127,7 @@ const FitnessTests: React.FC<FitnessTestsProps> = ({
 
   const handleSingleRowSave = async (student: Student, testItem?: KIFTTest) => {
     if (!auth.currentUser) return;
+    if (!guardFitnessSave(student)) return;
     const currentTests = testItem ? [testItem] : getActiveTests();
     if (currentTests.length === 0) return;
 
@@ -1184,6 +1211,7 @@ const FitnessTests: React.FC<FitnessTestsProps> = ({
   const handleImportCsv = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (!guardFitnessSave()) { e.target.value = ''; return; }
 
     const reader = new FileReader();
     reader.onload = (event) => {
@@ -1494,6 +1522,12 @@ const FitnessTests: React.FC<FitnessTestsProps> = ({
         <GamesProficiencyGenerator students={students} userProfile={userProfile} />
       ) : (
         <div className="space-y-8">
+          <ConsentGateBanner
+            gate={consentGate}
+            requiredScopes={['fitness_recording', 'student_records']}
+            existingStudentCount={students.length}
+          />
+
           {/* School Setup Warning */}
           {!userProfile?.schoolId && (
             <div className="bg-orange-50 border-2 border-orange-100 p-6 rounded-[2rem] flex items-start gap-4">
