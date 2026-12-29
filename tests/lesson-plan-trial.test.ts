@@ -9,7 +9,10 @@ import {
   validateLessonPlanTrialRequest,
 } from "../utils/lessonPlanTrial.ts";
 import {
+  AUTHENTICATED_GENERATION,
   TRIAL_GENERATION,
+  authenticatedModels,
+  isLessonPlanRequest,
   classifyGeminiError,
   cleanGeminiKey,
   extractGeminiText,
@@ -279,5 +282,89 @@ describe("trial generation latency budget (2026-12-29 504 incident)", () => {
     assert.equal(diag.attempts, 2);
     assert.equal(diag.elapsedMs, 50124);
     assert.equal(diag.upstreamKind, "timeout");
+  });
+});
+
+import {
+  MAX_CANVAS_PIXELS,
+  choosePixelRatio,
+  normalizeExportText,
+  sanitizeExportFilename,
+} from "../utils/exportHelpers.ts";
+
+describe("authenticated generation parity (2026-12-29 logged-in template incident)", () => {
+  it("lesson plans use exact proven trial settings", () => {
+    assert.deepEqual([...AUTHENTICATED_GENERATION.lessonPlanModels], [...TRIAL_GENERATION.models]);
+    assert.equal(AUTHENTICATED_GENERATION.thinkingLevel, "LOW");
+    assert.equal(AUTHENTICATED_GENERATION.firstKeyOnly, true);
+    assert.equal(AUTHENTICATED_GENERATION.maxAttemptsPerModel, 1);
+    assert.equal(AUTHENTICATED_GENERATION.perAttemptTimeoutMs, 25000);
+    assert.ok(AUTHENTICATED_GENERATION.deadlineMs < 60000);
+    assert.deepEqual(authenticatedModels("gemini-3.1-flash-lite", true), [
+      "gemini-4-hydrogen",
+      "gemini-3.8-flash",
+    ]);
+  });
+
+  it("other tools keep resolved model first, then proven fallbacks, deduped", () => {
+    assert.deepEqual(authenticatedModels("gemini-3.1-pro-preview", false), [
+      "gemini-3.1-pro-preview",
+      "gemini-4-hydrogen",
+      "gemini-3.8-flash",
+    ]);
+    assert.deepEqual(authenticatedModels("gemini-4-hydrogen", false), [
+      "gemini-4-hydrogen",
+      "gemini-3.8-flash",
+    ]);
+  });
+
+  it("detects lesson-plan requests by prompt and by schema", () => {
+    assert.equal(isLessonPlanRequest("Detailed PE Lesson Plan. Board: CBSE", {}), true);
+    assert.equal(
+      isLessonPlanRequest("anything", {
+        responseSchema: { properties: { objectives: {}, starter: {}, mainActivity: {} } },
+      }),
+      true
+    );
+    assert.equal(isLessonPlanRequest("Write a test paper", { responseSchema: { properties: {} } }), false);
+  });
+
+  it("never passes MINIMAL thinking upstream; LOW is the floor", () => {
+    assert.deepEqual(
+      resolveThinkingConfig("gemini-4-hydrogen", { thinkingLevel: "MINIMAL" }, false),
+      { thinkingLevel: "LOW" }
+    );
+    assert.deepEqual(
+      resolveThinkingConfig("gemini-4-hydrogen", undefined, false),
+      { thinkingLevel: "LOW" }
+    );
+    assert.deepEqual(
+      resolveThinkingConfig("gemini-3.8-flash", { thinkingLevel: "LOW" }, false),
+      { thinkingLevel: "LOW" }
+    );
+  });
+});
+
+describe("export helpers (2026-12-29 mobile download incident)", () => {
+  it("sanitizes filenames mobile browsers reject", () => {
+    assert.equal(sanitizeExportFilename("LessonPlan_Tennis / Service_Grade 8", "pdf"),
+      "LessonPlan_Tennis_Service_Grade_8.pdf");
+    assert.equal(sanitizeExportFilename("Theory_Unit 1: Biomechanics?.pdf", ".pdf"),
+      "Theory_Unit_1_Biomechanics.pdf");
+    assert.equal(sanitizeExportFilename("", "doc"), "SmartPE-Export.doc");
+    assert.equal(sanitizeExportFilename("///", "pdf"), "SmartPE-Export.pdf");
+  });
+
+  it("caps canvas pixels for tall lesson-plan DOMs", () => {
+    assert.equal(choosePixelRatio(400, 800), 2);
+    const tall = choosePixelRatio(1200, 9000);
+    assert.ok(tall < 2);
+    assert.ok(1200 * tall * 9000 * tall <= MAX_CANVAS_PIXELS + 1);
+    assert.ok(choosePixelRatio(400, 60000) >= 0.5);
+  });
+
+  it("normalizes fallback text", () => {
+    assert.equal(normalizeExportText("  A   B \r\n\r\n\r\n\r\n C  "), "A B\n\nC");
+    assert.equal(normalizeExportText(""), "");
   });
 });

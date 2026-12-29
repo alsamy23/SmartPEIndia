@@ -1,5 +1,5 @@
 // SmartPE India - Service Worker for Outdoor Offline Field Mode
-const CACHE_NAME = 'smartpeindia-v4-cache';
+const CACHE_NAME = 'smartpeindia-v5-cache'; // bumped 2026-12-29: AI/export fixes must reach phones
 const PRECACHE_ASSETS = [
   '/',
   '/robots.txt',
@@ -16,6 +16,11 @@ self.addEventListener('install', (event) => {
       });
     }).then(() => self.skipWaiting())
   );
+});
+
+// Allow the page to activate a waiting worker immediately on update
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') self.skipWaiting();
 });
 
 // Activate Event - Clean up old caches

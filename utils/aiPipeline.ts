@@ -18,11 +18,50 @@
  * pipeline iterated every configured key (old keys reject slowly) × 4
  * models × 2 attempts at 30s each. The trial now uses ONLY the first
  * configured key (GEMINI_API_KEY), hydrogen then 3.8-flash, one attempt
- * per model, minimal thinking, and a hard overall deadline well under
+ * per model, LOW thinking, and a hard overall deadline well under
  * the 60s function limit — worst case 2 × 25s, then an honest
  * 503 TRIAL_TIMEOUT instead of a platform 504. Authenticated generation
  * keeps the full key/model/attempt sweep.
  */
+/**
+ * Authenticated generation budget (2026-12-29 logged-in template incident):
+ * the anonymous trial worked (hydrogen, LOW, first key, 25s/model, 50s
+ * deadline) while logged-in lesson plans fell back to template because
+ * /ai/generate swept every key x 4 models (hydrogen LAST, default
+ * 3.1-flash-lite first) x 2 attempts at 18s with no deadline — blowing
+ * the 60s function limit, then the client retried the whole sweep.
+ * Authenticated lesson plans now use the exact proven trial settings;
+ * other authenticated tools keep their resolved model first but share
+ * the same first-key / 1-attempt / deadline bounds so they return an
+ * honest error instead of a platform 504.
+ */
+export const AUTHENTICATED_GENERATION = {
+  lessonPlanModels: ['gemini-4-hydrogen', 'gemini-3.8-flash'],
+  thinkingLevel: 'LOW',
+  maxOutputTokens: 8192,
+  perAttemptTimeoutMs: 25000,
+  deadlineMs: 50000,
+  maxAttemptsPerModel: 1,
+  firstKeyOnly: true,
+} as const;
+
+/** Models for an authenticated request: lesson plans use the proven
+ *  trial order; other tools keep their resolved model, then proven
+ *  fallbacks (never the slow 2.5/3.1-lite sweep that timed out). */
+export function authenticatedModels(resolvedModel: string, isLessonPlan: boolean): string[] {
+  const models = isLessonPlan
+    ? [...AUTHENTICATED_GENERATION.lessonPlanModels]
+    : [resolvedModel, 'gemini-4-hydrogen', 'gemini-3.8-flash'];
+  return [...new Set(models.filter(Boolean))];
+}
+
+/** Detect a lesson-plan generation request from prompt/schema shape. */
+export function isLessonPlanRequest(promptText: string, config: Record<string, any> | undefined): boolean {
+  if (/detailed pe lesson plan/i.test(promptText || '')) return true;
+  const props = config?.responseSchema?.properties;
+  return Boolean(props?.objectives && props?.starter && props?.mainActivity);
+}
+
 export const TRIAL_GENERATION = {
   models: ['gemini-4-hydrogen', 'gemini-3.8-flash'],
   thinkingLevel: 'LOW',
@@ -87,7 +126,13 @@ export function resolveThinkingConfig(
   if (stripThinking) return undefined;
   const m = model.toLowerCase();
   if (m.includes('gemini-3') || m.includes('gemini-4')) {
-    return requested?.thinkingLevel || requested?.thinkingBudget !== undefined
+    if (requested?.thinkingLevel) {
+      // MINIMAL is rejected upstream (400 INVALID_ARGUMENT, verified live
+      // 2026-12-29); LOW is the proven minimum. Never pass MINIMAL through.
+      const level = String(requested.thinkingLevel).toUpperCase();
+      return { thinkingLevel: level === 'MINIMAL' ? 'LOW' : level };
+    }
+    return requested?.thinkingBudget !== undefined
       ? requested
       : { thinkingLevel: 'LOW' };
   }
