@@ -2575,7 +2575,7 @@ apiRouter.post("/ai/lesson-plan-trial", async (req, res) => {
     const { contents, systemInstruction } = buildLessonPlanTrialPrompt(validation.fields);
     const pipeline = await runGeminiPipeline({
       req,
-      models: ["gemini-3.1-flash-lite", "gemini-2.5-flash"],
+      models: ["gemini-4-hydrogen", "gemini-3.8-flash", "gemini-3.1-flash-lite", "gemini-2.5-flash"],
       contents,
       config: {
         systemInstruction,
