@@ -363,7 +363,8 @@ const AIPlanner: React.FC<AIPlannerProps> = ({ onNavigate, onOpenAuth, hideEdito
         duration, 
         date,
         language,
-        equipment.join(', ') || 'None'
+        equipment.join(', ') || 'None',
+        { allowAnonymousTrial: true }
       );
       
       const normalizedPlan = normalizeLessonPlan({ 
@@ -726,7 +727,7 @@ https://smartpeindia.app/cbse-pe-lesson-planner`;
               <p className="text-center text-xs font-bold text-slate-500">
                 {freePlansUsed >= FREE_LESSON_PLAN_LIMIT
                   ? 'Free plans complete — Google login se 1 year free Founding Pass milega.'
-                  : `${FREE_LESSON_PLAN_LIMIT} free lesson plans, no login needed${
+                  : `${FREE_LESSON_PLAN_LIMIT} free AI lesson plans, no login needed${
                       freePlansUsed > 0 ? ` · ${freePlansRemaining(freePlansUsed)} free bache hain` : ''
                     }`}
               </p>
