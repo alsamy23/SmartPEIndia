@@ -15,6 +15,10 @@ interface SEOHeadProps {
   customTitle?: string;
   customDescription?: string;
   schoolId?: string;
+  /** Explicit canonical path (e.g. /academy/<slug>). */
+  canonicalPath?: string;
+  /** Force robots value (academy profile: noindex until published fetch). */
+  robotsOverride?: string;
 }
 
 const DUPLICATE_HOME_PATHS = new Set(['/home', '/index', '/index.html', '/dashboard']);
@@ -23,7 +27,9 @@ export const SEOHead: React.FC<SEOHeadProps> = ({
   activeTab = 'dashboard',
   customTitle,
   customDescription,
-  schoolId
+  schoolId,
+  canonicalPath,
+  robotsOverride
 }) => {
   const [config, setConfig] = useState<SEOConfig>(DEFAULT_SEO_CONFIG);
 
@@ -58,11 +64,11 @@ export const SEOHead: React.FC<SEOHeadProps> = ({
   const currentPathname = typeof window !== 'undefined' ? window.location.pathname.toLowerCase() : '/';
   const isDuplicateHome = DUPLICATE_HOME_PATHS.has(currentPathname);
 
-  const subPath = isDuplicateHome
+  const subPath = canonicalPath || (isDuplicateHome
     ? '/'
     : activeTab === 'live-tournament'
       ? '/school-tournament-fixture-generator'
-      : seoToolPage?.path || resourcePage?.path || (isResourcesHub ? RESOURCES_HUB.path : routeOverride.canonicalPath) || (activeTab === 'dashboard' ? '/' : `/${activeTab}`);
+      : seoToolPage?.path || resourcePage?.path || (isResourcesHub ? RESOURCES_HUB.path : routeOverride.canonicalPath) || (activeTab === 'dashboard' ? '/' : `/${activeTab}`));
   const normalizedSubPath = subPath === '/' ? '/' : subPath.startsWith('/') ? subPath : `/${subPath}`;
   const canonicalFullUrl = `${CANONICAL_ORIGIN}${normalizedSubPath}`;
 
@@ -106,7 +112,7 @@ export const SEOHead: React.FC<SEOHeadProps> = ({
     'not-found'
   ].includes(activeTab);
 
-  const robotsSetting = !isPrivateTab && config.allowCrawling ? 'index, follow' : 'noindex, nofollow';
+  const robotsSetting = robotsOverride || (!isPrivateTab && config.allowCrawling ? 'index, follow' : 'noindex, nofollow');
 
   // Ensure strictly single canonical/meta tags in <head> and immediate title sync without detaching React-managed nodes
   useEffect(() => {

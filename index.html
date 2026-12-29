@@ -119,6 +119,7 @@
         };
         var isLiveTournament = /^\/live(\/|$)/.test(path) || /[?&]live=[^&]+/i.test(window.location.search || '');
         var isParentReport = /^\/parent-report(\/|$)/.test(path);
+        var isAcademyProfile = /^\/academy\/[a-z0-9]+(?:-[a-z0-9]+)*$/.test(path);
         var isLoginPath = path === '/login';
         var canonicalPath = isLiveTournament
           ? '/school-tournament-fixture-generator'
@@ -128,8 +129,10 @@
         var canonicalUrl = ORIGIN + (canonicalPath === '/' ? '/' : canonicalPath);
         var link = document.querySelector('link[rel="canonical"]');
         if (link) link.setAttribute('href', canonicalUrl);
-        if (isLiveTournament || isLoginPath || isParentReport) {
-          document.title = isParentReport
+        if (isLiveTournament || isLoginPath || isParentReport || isAcademyProfile) {
+          document.title = isAcademyProfile
+            ? 'Academy Profile | SmartPE India'
+            : isParentReport
             ? 'Parent Fitness Report | SmartPE India'
             : isLiveTournament
               ? 'Live Tournament Match Center | SmartPE India'

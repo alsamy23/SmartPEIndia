@@ -51,6 +51,9 @@ export const LIVE_TOURNAMENT_PATH_PATTERN = /^\/live\/[a-zA-Z0-9_-]+\/?$/;
 /** Parent QR fitness report: /parent-report/<token> (public, noindex) */
 export const PARENT_REPORT_PATH_PATTERN = /^\/parent-report\/[a-zA-Z0-9_-]+\/?$/;
 
+/** Public academy profile: /academy/<slug> (indexable only when published) */
+export const ACADEMY_PROFILE_PATH_PATTERN = /^\/academy\/[a-z0-9]+(?:-[a-z0-9]+)*\/?$/;
+
 /**
  * Permanent redirects for legacy aliases and likely mistypes.
  * Mirrored in vercel.json "redirects" (plus the www host redirect).
@@ -98,10 +101,11 @@ const normalizePath = (rawPath: string): string => {
   return lower || '/';
 };
 
-/** True for canonical SPA-only routes, /live/<id> and /parent-report/<token>. */
+/** True for SPA-only routes, /live/<id>, /parent-report/<token>, /academy/<slug>. */
 export function isSpaOnlyPath(rawPath: string): boolean {
   const normalized = normalizePath(rawPath);
   return SPA_ONLY_PATHS.includes(normalized)
     || LIVE_TOURNAMENT_PATH_PATTERN.test(normalized)
-    || PARENT_REPORT_PATH_PATTERN.test(normalized);
+    || PARENT_REPORT_PATH_PATTERN.test(normalized)
+    || ACADEMY_PROFILE_PATH_PATTERN.test(normalized);
 }
