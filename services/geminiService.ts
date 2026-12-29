@@ -3,8 +3,8 @@ import { auth } from "./firebase.ts";
 import { reportAIFailure } from "./telemetryService.ts";
 import { redactFreeTextPII, sanitizePromptParams } from "../utils/privacyRedaction.ts";
 import { scoreKheloBattery } from "../utils/kheloScoring.ts";
-import { classifyLessonPlanError, LessonPlanFallbackReason } from "../utils/lessonPlanSource.ts";
-import { LESSON_PLAN_RESPONSE_SCHEMA, LessonPlanTrialFields } from "../utils/lessonPlanTrial.ts";
+import { buildLessonPlanSupportCode, classifyLessonPlanError, LessonPlanFallbackReason, sanitizeLessonPlanSupportCode } from "../utils/lessonPlanSource.ts";
+import { buildLessonPlanTrialFields, LESSON_PLAN_RESPONSE_SCHEMA, LessonPlanTrialFields } from "../utils/lessonPlanTrial.ts";
 import { getComprehensiveMindMapFallback, getComprehensiveTheoryFallback } from "./cbseTheoryDatabase.ts";
 import {
   buildGamesRubricFallback,
@@ -128,6 +128,8 @@ export const callAIBase = async (payload: any, retries = 2, timeoutMs = 65000): 
       if (isQuotaError) {
         const quotaErr: any = new Error("AI Quota Exceeded: You've reached the rate/daily limit for Gemini. Please try again in a few moments.");
         quotaErr.status = 429;
+        quotaErr.code = errorData?.code;
+        quotaErr.diagnostics = errorData?.diagnostics;
         quotaErr.nonRetryable = true;
         throw quotaErr;
       }
@@ -140,14 +142,17 @@ export const callAIBase = async (payload: any, retries = 2, timeoutMs = 65000): 
       if (isInvalidKeyError) {
         const keyErr: any = new Error("The AI service is temporarily unavailable on the server. Please try again shortly.");
         keyErr.status = response.status;
+        keyErr.code = errorData?.code;
+        keyErr.diagnostics = errorData?.diagnostics;
         keyErr.nonRetryable = true;
         throw keyErr;
       }
 
       if (response.status === 401) {
         const authErr: any = new Error(errorData?.message || "Please sign in to your SmartPE India account to unlock live AI generation.");
-        authErr.code = "AUTH_REQUIRED";
+        authErr.code = errorData?.code || "AUTH_REQUIRED";
         authErr.status = 401;
+        authErr.diagnostics = errorData?.diagnostics;
         authErr.nonRetryable = true;
         throw authErr;
       }
@@ -228,7 +233,9 @@ export const callAIBase = async (payload: any, retries = 2, timeoutMs = 65000): 
  */
 export const callLessonPlanTrial = async (fields: LessonPlanTrialFields): Promise<any> => {
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 60000);
+  // 70s: server deadline is 50s and slow generations (37s observed live)
+  // must not be aborted client-side into a template.
+  const timeoutId = setTimeout(() => controller.abort(), 70000);
   try {
     const response = await fetch(`/api/ai/lesson-plan-trial?t=${Date.now()}`, {
       method: "POST",
@@ -255,6 +262,7 @@ export const callLessonPlanTrial = async (fields: LessonPlanTrialFields): Promis
       );
       err.status = response.status;
       err.code = data?.code;
+      err.diagnostics = data?.diagnostics;
       err.nonRetryable = true;
       throw err;
     }
@@ -498,6 +506,7 @@ export const normalizeLessonPlan = (data: any, fallbackDefaults?: Partial<Lesson
       ? data.source
       : (data.isFallbackPreview ? 'template' : undefined),
     fallbackReason: data.fallbackReason,
+    fallbackSupportCode: sanitizeLessonPlanSupportCode(data.fallbackSupportCode),
     requestedLanguage: data.requestedLanguage,
     planLanguage: data.planLanguage
   };
@@ -521,11 +530,39 @@ export const generateLessonPlan = async (
   const safeSport = redactFreeTextPII(sport);
   const safeEquipment = redactFreeTextPII(equipment || 'Standard PE equipment') || 'Standard PE equipment';
   let fallbackReason: LessonPlanFallbackReason = 'generic';
+  let fallbackSupportCode: string | undefined;
+  // Trial payload is sanitized/canonicalized client-side so UI state or a
+  // restored draft (unknown equipment labels, "40 Minutes", Hinglish, ...)
+  // can never fail server validation into a silent template.
+  const trialFields = buildLessonPlanTrialFields({
+    board,
+    grade,
+    sport: safeSport,
+    topic: safeTopic,
+    duration,
+    language,
+    equipment: safeEquipment
+  });
+
+  const parseAiResponse = (response: any, planLanguage: string): LessonPlan | null => {
+    const aiText = response?.text || (typeof response === 'string' ? response : null);
+    let parsed: any = null;
+    if (aiText) {
+      parsed = safeParseJson(aiText);
+    } else if (typeof response === 'object' && response !== null && !Array.isArray(response) && Object.keys(response).length > 2) {
+      parsed = response;
+    }
+    if (!parsed) return null;
+    return normalizeLessonPlan(
+      { ...parsed, source: 'ai', isFallbackPreview: false, requestedLanguage: language, planLanguage },
+      { teacher: teacherName, grade, topic, duration, date }
+    );
+  };
 
   try {
     // Logged-out teachers in the lesson planner get the anonymous trial
     // (5 free AI plans, server-capped). Everywhere else stays login-only.
-    let useAnonymousTrial = false;
+    let isLoggedIn = false;
     if (options?.allowAnonymousTrial) {
       if (typeof (auth as any).authStateReady === "function") {
         try {
@@ -534,20 +571,17 @@ export const generateLessonPlan = async (
           // Fall through to auth.currentUser check below
         }
       }
-      useAnonymousTrial = !auth.currentUser;
+      isLoggedIn = Boolean(auth.currentUser);
     }
 
-    const response = useAnonymousTrial
-      ? await callLessonPlanTrial({
-          board,
-          grade,
-          sport: safeSport,
-          topic: safeTopic,
-          duration,
-          language,
-          equipment: safeEquipment
-        })
-      : await callAIBase({
+    if (options?.allowAnonymousTrial && !isLoggedIn) {
+      const plan = parseAiResponse(await callLessonPlanTrial(trialFields), trialFields.language);
+      if (plan) return plan;
+      throw Object.assign(new Error("Empty response from AI trial service."), { code: "TRIAL_EMPTY_RESPONSE" });
+    }
+
+    try {
+      const response = await callAIBase({
       model: 'gemini-4-hydrogen',
       contents: `Detailed PE Lesson Plan. Board: ${board}, Grade: ${grade}, Sport: ${safeSport}, Topic: ${safeTopic}, Lang: ${language}, Duration: ${duration}, Available Equipment: ${safeEquipment}.`,
       config: {
@@ -578,33 +612,45 @@ export const generateLessonPlan = async (
       // No client retries: server already tries hydrogen -> 3.8-flash
       // inside a 50s deadline; retrying repeats the whole sweep and
       // guarantees a template fallback on slow generations.
+      // No client retries: server already tries hydrogen -> 3.8-flash
+      // inside a 50s deadline; retrying repeats the whole sweep and
+      // guarantees a template fallback on slow generations.
     }, 0, 65000);
-
-    // Handle both { text: "..." } and direct object responses
-    const aiText = response.text || (typeof response === 'string' ? response : null);
-    let parsed: any = null;
-    if (aiText) {
-      parsed = safeParseJson(aiText);
-    } else if (typeof response === 'object' && !Array.isArray(response) && Object.keys(response).length > 2) {
-      parsed = response;
-    }
-
-    if (parsed) {
-      return normalizeLessonPlan({ ...parsed, source: 'ai', isFallbackPreview: false, requestedLanguage: language, planLanguage: language }, {
-        teacher: teacherName,
-        grade,
-        topic,
-        duration,
-        date
-      });
+      const plan = parseAiResponse(response, language);
+      if (plan) return plan;
+      throw Object.assign(new Error("Empty response from AI server."), { code: "AI_EMPTY_RESPONSE" });
+    } catch (authErr: any) {
+      // Logged-in generation failed (auth/approval/upstream): before
+      // serving a template, try the proven anonymous trial endpoint.
+      // Success is labelled AI; free-plan counting stays logged-out-only
+      // in the planner UI, so logged-in trial success burns no free plan.
+      if (!options?.allowAnonymousTrial) throw authErr;
+      console.warn(
+        "Logged-in AI lesson generation failed, trying anonymous trial fallback:",
+        buildLessonPlanSupportCode(authErr) || classifyLessonPlanError(authErr)
+      );
+      try {
+        const plan = parseAiResponse(await callLessonPlanTrial(trialFields), trialFields.language);
+        if (plan) return plan;
+        throw Object.assign(new Error("Empty response from AI trial service."), { code: "TRIAL_EMPTY_RESPONSE" });
+      } catch (trialErr: any) {
+        const authCode = buildLessonPlanSupportCode(authErr);
+        const trialCode = buildLessonPlanSupportCode(trialErr);
+        fallbackSupportCode = [authCode && `LOGIN ${authCode}`, trialCode && `TRIAL ${trialCode}`]
+          .filter(Boolean)
+          .join(' → ')
+          .slice(0, 96) || undefined;
+        throw trialErr;
+      }
     }
   } catch (err: any) {
     fallbackReason = classifyLessonPlanError(err);
-    console.warn("Live AI lesson generation unavailable, serving labelled template lesson plan:", fallbackReason, err?.message || err);
+    if (!fallbackSupportCode) fallbackSupportCode = buildLessonPlanSupportCode(err);
+    console.warn("Live AI lesson generation unavailable, serving labelled template lesson plan:", fallbackReason, fallbackSupportCode || err?.message || err);
   }
 
   return normalizeLessonPlan(
-    { ...buildLessonPlanFallback(board, grade, safeSport, safeTopic, teacherName, duration, date, language, safeEquipment), fallbackReason },
+    { ...buildLessonPlanFallback(board, grade, safeSport, safeTopic, teacherName, duration, date, language, safeEquipment), fallbackReason, fallbackSupportCode },
     {
       teacher: teacherName,
       grade,

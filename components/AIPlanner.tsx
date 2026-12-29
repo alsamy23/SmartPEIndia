@@ -351,7 +351,7 @@ const AIPlanner: React.FC<AIPlannerProps> = ({ onNavigate, onOpenAuth, hideEdito
       savedUserStateRef.current = null;
     }
     setLoading(true);
-    setLoadingStep(`Creating plan in ${language}...`);
+    setLoadingStep('AI plan ban raha hai, 30-60 seconds lag sakte hain...');
     setError(null);
     try {
       const generated = await generateLessonPlan(
@@ -769,6 +769,12 @@ https://smartpeindia.app/cbse-pe-lesson-planner`;
               <span className="text-sm uppercase tracking-wider">{loading ? loadingStep || 'Processing...' : 'Generate Plan'}</span>
             </button>
 
+            {loading && (
+              <p className="text-center text-xs font-bold text-slate-500" role="status">
+                AI plan ban raha hai, 30-60 seconds lag sakte hain. Page band na karein.
+              </p>
+            )}
+
             {authChecked && !currentUser && (
               <p className="text-center text-xs font-bold text-slate-500">
                 {freePlansUsed >= FREE_LESSON_PLAN_LIMIT
@@ -893,6 +899,9 @@ https://smartpeindia.app/cbse-pe-lesson-planner`;
                        <p className="text-xs font-bold mt-1">{lessonPlanLanguageNote(plan)}</p>
                      )}
                      <p className="text-[11px] mt-1 opacity-80">Template plan free hai — aapke free AI plans mein se count nahi hua.</p>
+                    {!isExample && plan.fallbackSupportCode && (
+                      <p className="text-[10px] mt-1 font-mono opacity-70">Support code: {plan.fallbackSupportCode}</p>
+                    )}
                    </div>
                    <div className="flex shrink-0 flex-col gap-2">
                      {plan.fallbackReason === 'auth' && onOpenAuth && !currentUser ? (

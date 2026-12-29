@@ -2625,7 +2625,7 @@ apiRouter.post("/ai/lesson-plan-trial", async (req, res) => {
 
     const validation = validateLessonPlanTrialRequest(req.body);
     if (!validation.ok) {
-      return res.status(400).json({ error: validation.error });
+      return res.status(400).json({ error: validation.error, code: "TRIAL_VALIDATION" });
     }
 
     const limits = resolveTrialLimits(process.env);
