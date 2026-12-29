@@ -1188,7 +1188,7 @@ export const buildLessonPlanFallback = (
   teacherName: string,
   duration: string,
   date: string,
-  _language: string,
+  language: string,
   equipment: string
 ) => {
   const cleanSport = (sport || 'Physical Education').trim();
@@ -1302,7 +1302,10 @@ export const buildLessonPlanFallback = (
     warmupDiagramPrompt: `${cleanSport} 15m cone grid warm-up and mobility lanes for Class ${cleanGrade}`,
     explanationDiagramPrompt: `${cleanSport} ${cleanTopic} station mechanics with athlete demonstration markers`,
     gameDiagramPrompt: `${cleanSport} conditioned 4v4 small-sided pitch grid for Class ${cleanGrade}`,
-    isFallbackPreview: true
+    isFallbackPreview: true,
+    source: 'template' as const,
+    requestedLanguage: language || 'English',
+    planLanguage: 'English'
   };
 };
 

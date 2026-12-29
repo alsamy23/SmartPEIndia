@@ -3,6 +3,7 @@ import { auth } from "./firebase.ts";
 import { reportAIFailure } from "./telemetryService.ts";
 import { redactFreeTextPII, sanitizePromptParams } from "../utils/privacyRedaction.ts";
 import { scoreKheloBattery } from "../utils/kheloScoring.ts";
+import { classifyLessonPlanError, LessonPlanFallbackReason } from "../utils/lessonPlanSource.ts";
 import { getComprehensiveMindMapFallback, getComprehensiveTheoryFallback } from "./cbseTheoryDatabase.ts";
 import {
   buildGamesRubricFallback,
@@ -416,7 +417,13 @@ export const normalizeLessonPlan = (data: any, fallbackDefaults?: Partial<Lesson
     explanationDiagramUrl: data.explanationDiagramUrl,
     gameDiagramPrompt: safeString(data.gameDiagramPrompt, 'Small sided game pitch layout'),
     gameDiagramUrl: data.gameDiagramUrl,
-    isFallbackPreview: Boolean(data.isFallbackPreview)
+    isFallbackPreview: Boolean(data.isFallbackPreview),
+    source: data.source === 'ai' || data.source === 'template'
+      ? data.source
+      : (data.isFallbackPreview ? 'template' : undefined),
+    fallbackReason: data.fallbackReason,
+    requestedLanguage: data.requestedLanguage,
+    planLanguage: data.planLanguage
   };
 };
 
@@ -518,6 +525,7 @@ export const generateLessonPlan = async (
   const safeTopic = redactFreeTextPII(topic);
   const safeSport = redactFreeTextPII(sport);
   const safeEquipment = redactFreeTextPII(equipment || 'Standard PE equipment') || 'Standard PE equipment';
+  let fallbackReason: LessonPlanFallbackReason = 'generic';
 
   try {
     const response = await callAIBase({
@@ -559,7 +567,7 @@ export const generateLessonPlan = async (
     }
 
     if (parsed) {
-      return normalizeLessonPlan(parsed, {
+      return normalizeLessonPlan({ ...parsed, source: 'ai', isFallbackPreview: false, requestedLanguage: language, planLanguage: language }, {
         teacher: teacherName,
         grade,
         topic,
@@ -568,11 +576,12 @@ export const generateLessonPlan = async (
       });
     }
   } catch (err: any) {
-    console.warn("Live AI lesson generation unavailable, serving tailored CBSE fallback lesson plan:", err?.message || err);
+    fallbackReason = classifyLessonPlanError(err);
+    console.warn("Live AI lesson generation unavailable, serving labelled template lesson plan:", fallbackReason, err?.message || err);
   }
 
   return normalizeLessonPlan(
-    buildLessonPlanFallback(board, grade, safeSport, safeTopic, teacherName, duration, date, language, safeEquipment),
+    { ...buildLessonPlanFallback(board, grade, safeSport, safeTopic, teacherName, duration, date, language, safeEquipment), fallbackReason },
     {
       teacher: teacherName,
       grade,
