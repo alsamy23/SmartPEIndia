@@ -1,11 +1,14 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  CalendarCheck, CheckCircle2, Circle, ClipboardPaste, FileText, Users,
+  CalendarCheck, CheckCircle2, Circle, ClipboardPaste, FileText, Star, Users,
 } from 'lucide-react';
 import {
   academyService, ACADEMY_DATA_UPDATED_EVENT, CoachingSportId, SPORT_TEMPLATES,
 } from '../../services/academyService';
 import { academyAttendanceService } from '../../services/academyAttendanceService';
+import { academyRatingService } from '../../services/academyRatingService';
+import { monthKey, monthlyRatingDue } from '../../utils/academyStage';
+import { AcademyStagePanel } from './AcademyStagePanel';
 import { auth } from '../../services/firebase';
 import { toast } from '../../services/toast';
 import {
@@ -31,7 +34,8 @@ export const AcademyHome: React.FC<AcademyHomeProps> = ({
   const [players, setPlayers] = useState(() => academyService.getPlayers());
   const [batches, setBatches] = useState(() => academyService.getBatches());
   const [sessions, setSessions] = useState(() => academyAttendanceService.getSessions());
-  const [view, setView] = useState<'home' | 'attendance' | 'paste'>('home');
+  const [ratings, setRatings] = useState(() => academyRatingService.getRatings());
+  const [view, setView] = useState<'home' | 'attendance' | 'paste' | 'rating' | 'stage-report'>('home');
 
   // Paste-names state
   const [pasteText, setPasteText] = useState('');
@@ -55,6 +59,7 @@ export const AcademyHome: React.FC<AcademyHomeProps> = ({
     setPlayers(academyService.getPlayers());
     setBatches(academyService.getBatches());
     setSessions(academyAttendanceService.getSessions());
+    setRatings(academyRatingService.getRatings());
   };
   useEffect(() => {
     window.addEventListener(ACADEMY_DATA_UPDATED_EVENT, reload);
@@ -68,9 +73,14 @@ export const AcademyHome: React.FC<AcademyHomeProps> = ({
     return [...names];
   }, [batches, players]);
 
+  const activePlayerIds = players.filter((p) => p.active !== false).map((p) => p.id);
+  const ratingDue = monthlyRatingDue({
+    ratings, playerIds: activePlayerIds, month: monthKey(),
+  });
   const checklist = academyChecklist({
     hasProfile, batchCount: batches.length, playerCount: players.length,
     sessions, today: todayStr(),
+    ratingThisMonth: activePlayerIds.length ? !ratingDue.due : undefined,
   });
   const nextStep = academyNextStep(checklist);
   const stats = useMemo(() => playerAttendanceStats(sessions), [sessions]);
@@ -151,6 +161,7 @@ export const AcademyHome: React.FC<AcademyHomeProps> = ({
     { key: 'batch', label: 'Batch banao', done: checklist.batch, action: () => setView('paste') },
     { key: 'players', label: 'Paste player names', done: checklist.players, action: () => setView('paste') },
     { key: 'attendance', label: "Aaj ki attendance", done: checklist.attendanceToday, action: () => openAttendance() },
+    { key: 'rating', label: 'Monthly 6-skill rating', done: Boolean(checklist.ratingThisMonth), action: () => setView('rating') },
   ];
 
   return (
@@ -174,14 +185,19 @@ export const AcademyHome: React.FC<AcademyHomeProps> = ({
             className="min-h-[48px] px-4 bg-white border-2 border-[#0D2B52] text-[#0D2B52] rounded-xl font-extrabold text-sm flex items-center gap-1.5 cursor-pointer">
             <Users size={17} /> Players
           </button>
-          <button type="button" onClick={onOpenReport}
+          <button type="button" onClick={() => setView('rating')}
+            className="min-h-[48px] px-4 bg-white border-2 border-[#D4A017] text-[#0D2B52] rounded-xl font-extrabold text-sm flex items-center gap-1.5 cursor-pointer">
+            <Star size={17} className="text-[#D4A017]" /> Rating
+            {ratingDue.due ? ` (${ratingDue.ratedCount}/${ratingDue.totalPlayers})` : ''}
+          </button>
+          <button type="button" onClick={() => setView('stage-report')}
             className="min-h-[48px] px-4 bg-[#D4A017] text-[#0D2B52] rounded-xl font-extrabold text-sm flex items-center gap-1.5 cursor-pointer">
             <FileText size={17} /> Report
           </button>
         </div>
       </div>
 
-      <ol className="grid grid-cols-2 lg:grid-cols-4 gap-2">
+      <ol className="grid grid-cols-2 lg:grid-cols-5 gap-2">
         {steps.map((s, i) => (
           <li key={s.key}>
             <button type="button" onClick={s.action}
@@ -209,6 +225,19 @@ export const AcademyHome: React.FC<AcademyHomeProps> = ({
             );
           })}
         </div>
+      )}
+
+      {(view === 'rating' || view === 'stage-report') && (
+        <AcademyStagePanel key={view}
+          players={players}
+          batches={batches}
+          sessions={sessions}
+          ratings={ratings}
+          consentGate={consentGate}
+          initialMode={view === 'rating' ? 'rating' : 'report'}
+          onClose={() => setView('home')}
+          onOpenExistingReports={onOpenReport}
+        />
       )}
 
       {view === 'paste' && (
