@@ -854,6 +854,68 @@ service cloud.firestore {
         isSchoolMember(resource.data.schoolId);
     }
 
+
+    // 18g. Public Academy Profiles: minimal admission-enquiry snapshot at
+    // academyProfiles/{slug}. Public get only while published; list denied
+    // (no enumeration); create/update/delete owner only. Snapshot must
+    // never carry child/player data — field allowlist enforces that.
+    function isValidAcademySlug(slug) {
+      return slug is string && slug.size() >= 3 && slug.size() <= 48 &&
+        slug.matches('^[a-z0-9]+(-[a-z0-9]+)*$') &&
+        !(slug in ['admin', 'api', 'app', 'academy', 'coaching-academy',
+          'dashboard', 'login', 'logout', 'parent-report', 'pricing',
+          'privacy', 'terms', 'resources', 'smartpe', 'smartpeindia',
+          'support', 'welcome']);
+    }
+    function isValidAcademyProfile(data, slug) {
+      return data.keys().hasOnly([
+          'version', 'slug', 'academyName', 'sport', 'area', 'city',
+          'coachName', 'about', 'whatsappNumber', 'logoUrl',
+          'primaryColor', 'accentColor', 'batches', 'published',
+          'ownerUid', 'schoolId', 'createdAt', 'updatedAt'
+        ]) &&
+        data.version == 1 &&
+        data.slug == slug &&
+        data.academyName is string && data.academyName.size() >= 3 && data.academyName.size() <= 80 &&
+        data.sport is string && data.sport.size() > 0 && data.sport.size() <= 60 &&
+        data.area is string && data.area.size() <= 80 &&
+        data.city is string && data.city.size() > 0 && data.city.size() <= 60 &&
+        data.coachName is string && data.coachName.size() > 0 && data.coachName.size() <= 80 &&
+        data.about is string && data.about.size() <= 600 &&
+        data.whatsappNumber is string &&
+        data.whatsappNumber.matches('^[0-9]{11,15}$') &&
+        data.logoUrl is string && data.logoUrl.size() <= 500 &&
+        (data.logoUrl == '' || data.logoUrl.matches('^https://[^ ]+$')) &&
+        data.primaryColor is string && data.primaryColor.matches('^#[0-9A-Fa-f]{6}$') &&
+        data.accentColor is string && data.accentColor.matches('^#[0-9A-Fa-f]{6}$') &&
+        data.batches is list && data.batches.size() <= 12 &&
+        data.published is bool &&
+        data.ownerUid is string && data.ownerUid.size() > 0 && data.ownerUid.size() <= 160 &&
+        data.schoolId is string && data.schoolId.size() > 0 && data.schoolId.size() <= 160 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+    match /academyProfiles/{slug} {
+      allow get: if isValidAcademySlug(slug) && resource != null && (
+        resource.data.published == true ||
+        (isAuthenticated() && resource.data.ownerUid == request.auth.uid) ||
+        isSchoolMember(resource.data.schoolId)
+      );
+      allow list: if false;
+      allow create: if isValidAcademySlug(slug) &&
+        isValidAcademyProfile(request.resource.data, slug) &&
+        request.resource.data.ownerUid == request.auth.uid &&
+        isSchoolMember(request.resource.data.schoolId);
+      allow update: if isValidAcademySlug(slug) && resource != null &&
+        isValidAcademyProfile(request.resource.data, slug) &&
+        request.resource.data.ownerUid == resource.data.ownerUid &&
+        request.resource.data.schoolId == resource.data.schoolId &&
+        request.resource.data.createdAt == resource.data.createdAt &&
+        isAuthenticated() && resource.data.ownerUid == request.auth.uid;
+      allow delete: if isValidAcademySlug(slug) && resource != null &&
+        isAuthenticated() && resource.data.ownerUid == request.auth.uid;
+    }
+
     // 19. Default fallback: Strictly deny all unmatched paths
     match /{document=**} {
       allow read, write: if false;

@@ -539,6 +539,14 @@
     {
       "source": "/parent-report/:token/",
       "destination": "/index.html"
+    },
+    {
+      "source": "/academy/:slug",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/academy/:slug/",
+      "destination": "/index.html"
     }
   ]
 }
