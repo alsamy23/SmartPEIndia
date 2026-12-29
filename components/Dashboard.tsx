@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { openOfficialWhatsApp } from './SiteNavigation.tsx';
 import { FreeDownloads } from './FreeDownloads.tsx';
+import TeacherHome from './TeacherHome.tsx';
 
 interface DashboardProps {
   apiStatus?: 'checking' | 'ok' | 'missing' | 'quota';
@@ -22,6 +23,8 @@ interface DashboardProps {
   isTesting?: boolean;
   onNavigate?: (tab: any) => void;
   mobileBelowHeroSearch?: React.ReactNode;
+  /** Logged-in teacher: show the simple routine home above the public hero. */
+  user?: any;
 }
 
 const QUICK_TOOLS_CARDS = [
@@ -110,7 +113,7 @@ const DEPARTMENT_CARDS = [
   }
 ];
 
-const Dashboard: React.FC<DashboardProps> = ({ onNavigate, mobileBelowHeroSearch }) => {
+const Dashboard: React.FC<DashboardProps> = ({ onNavigate, mobileBelowHeroSearch, user }) => {
   const handleNavigate = (tabId: string) => {
     onNavigate?.(tabId);
   };
@@ -123,6 +126,8 @@ const Dashboard: React.FC<DashboardProps> = ({ onNavigate, mobileBelowHeroSearch
 
   return (
     <div className="space-y-6 sm:space-y-10 pb-8 sm:pb-4">
+      {/* Logged-in teacher: simple routine first, all tools below as More tools */}
+      {user && <TeacherHome user={user} onNavigate={onNavigate} />}
       {/* Top Brand Strip + Short Clear Hero */}
       <div className="space-y-2.5 sm:space-y-3">
       <section className="bg-[#0D2B52] text-white rounded-2xl p-4 sm:p-10 lg:p-12 border-2 border-[#D4A017] space-y-5 sm:space-y-6 shadow-sm">
