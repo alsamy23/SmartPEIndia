@@ -84,6 +84,27 @@ export function isGroqModelNotFound(info: GeminiErrorInfo): boolean {
   return isGroqModelUnavailable(info);
 }
 
+/**
+ * True when Groq (or our validator) rejected the model's JSON output:
+ * Groq's own json_object mode returns HTTP 400 `json_validate_failed`
+ * when generation does not produce valid JSON (live 2026-12-29
+ * Badminton Service: TRIAL_UNAVAILABLE · JSON_VALIDATE_FAILED ·
+ * GEMINI>GROQ, chain stopped), and our lenient validator returns
+ * JSON_VALIDATE_FAILED when even repaired output has no core lesson
+ * content. Either way another model may well produce usable JSON, so
+ * the chain must move to the next candidate within budget instead of
+ * giving up to the template plan.
+ */
+export function isGroqInvalidJson(info: GeminiErrorInfo): boolean {
+  const code = info.code || '';
+  return (
+    code === 'JSON_VALIDATE_FAILED' ||
+    code === 'JSON_VALIDATION_FAILED' ||
+    code === 'EMPTY_RESPONSE' ||
+    info.kind === 'empty'
+  );
+}
+
 /** One failed Groq model attempt, sanitized for diagnostics. */
 export interface GroqModelFailure {
   model: string;
@@ -126,65 +147,326 @@ function isNonEmptyString(value: unknown): value is string {
   return typeof value === 'string' && value.trim().length > 0;
 }
 
+type AnyRecord = Record<string, any>;
+
+function asRecord(value: unknown): AnyRecord | null {
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? (value as AnyRecord)
+    : null;
+}
+
+function cleanString(value: unknown): string {
+  if (typeof value === 'string') return value.trim();
+  if (typeof value === 'number' && Number.isFinite(value)) return String(value);
+  const rec = asRecord(value);
+  if (rec) {
+    return (
+      cleanString(rec.description) ||
+      cleanString(rec.title) ||
+      cleanString(rec.name) ||
+      cleanString(rec.text)
+    );
+  }
+  return '';
+}
+
+/** First non-empty string among alias keys of a record. */
+function pickString(rec: AnyRecord | null, keys: string[]): string {
+  if (!rec) return '';
+  for (const key of keys) {
+    const value = cleanString(rec[key]);
+    if (value) return value;
+  }
+  return '';
+}
+
+/** Coerce strings / comma lists / arrays of objects into string[]. */
+function toStringArray(value: unknown): string[] {
+  if (Array.isArray(value)) {
+    return value.map((item) => cleanString(item)).filter(Boolean);
+  }
+  if (typeof value === 'string' && value.trim()) {
+    return value
+      .split(/\r?\n|;/)
+      .map((part) => part.replace(/^[-*•\d.)\s]+/, '').trim())
+      .filter(Boolean);
+  }
+  const rec = asRecord(value);
+  if (rec) return Object.values(rec).map((v) => cleanString(v)).filter(Boolean);
+  return [];
+}
+
+function pickArray(rec: AnyRecord, keys: string[]): string[] {
+  for (const key of keys) {
+    const arr = toStringArray(rec[key]);
+    if (arr.length > 0) return arr;
+  }
+  return [];
+}
+
 /**
- * Validate lesson-plan JSON text: must parse and carry the core fields
- * the planner renders. Returns normalized JSON text (missing optional
- * arrays/diagram prompts filled) or null when invalid/incomplete, so a
- * malformed provider response is a failure, never a broken "AI plan".
+ * Lenient JSON extraction/repair for model output. Models (especially
+ * smaller Groq candidates) wrap JSON in fences or commentary, add
+ * trailing commas, or truncate after the closing brace. Repair steps:
+ * strip fences, extract the outermost {...}, drop trailing commas,
+ * remove stray control characters. Returns the parsed object or null.
+ */
+export function parseLessonPlanJsonLenient(text: unknown): AnyRecord | null {
+  if (typeof text !== 'string' || !text.trim()) return null;
+  let candidate = text.replace(/^\uFEFF/, '').trim();
+  // Strip markdown fences wherever they appear.
+  candidate = candidate.replace(/```(?:json)?/gi, '').trim();
+  const first = candidate.indexOf('{');
+  const last = candidate.lastIndexOf('}');
+  if (first === -1 || last <= first) return null;
+  candidate = candidate.slice(first, last + 1);
+
+  const attempts = [
+    candidate,
+    // Trailing commas before } or ] (very common model slip).
+    candidate.replace(/,\s*([}\]])/g, '$1'),
+    // Trailing commas + raw control characters inside the payload.
+    candidate
+      .replace(/,\s*([}\]])/g, '$1')
+      .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, ' '),
+  ];
+  for (const attempt of attempts) {
+    try {
+      const parsed = JSON.parse(attempt);
+      const rec = asRecord(parsed);
+      if (rec) return rec;
+    } catch {
+      // try the next repair
+    }
+  }
+  return null;
+}
+
+/** Normalize a starter/plenary-like section from object or string. */
+function normalizeSection(
+  raw: unknown,
+  defaults: { time: string; title: string; description: string }
+): { time: string; title: string; description: string } {
+  const rec = asRecord(raw);
+  const asText = typeof raw === 'string' ? raw.trim() : '';
+  return {
+    time: pickString(rec, ['time', 'duration', 'minutes']) || defaults.time,
+    title: pickString(rec, ['title', 'name', 'heading']) || defaults.title,
+    description:
+      pickString(rec, ['description', 'details', 'instructions', 'activity', 'text']) ||
+      asText ||
+      defaults.description,
+  };
+}
+
+/** Normalize activities from array / object-map / string shapes. */
+function normalizeActivities(raw: unknown): { title: string; description: string; coachingPoints: string[] }[] {
+  const fromItem = (item: unknown, idx: number) => {
+    const rec = asRecord(item);
+    const description =
+      pickString(rec, ['description', 'details', 'instructions', 'activity', 'text']) ||
+      (typeof item === 'string' ? item.trim() : '');
+    if (!description && !pickString(rec, ['title', 'name', 'heading'])) return null;
+    const coaching = rec
+      ? pickArray(rec, ['coachingPoints', 'coaching_points', 'teachingPoints', 'cues', 'tips', 'keyPoints'])
+      : [];
+    return {
+      title: pickString(rec, ['title', 'name', 'heading']) || `Activity ${idx + 1}`,
+      description: description || pickString(rec, ['title', 'name', 'heading']),
+      coachingPoints: coaching.length > 0 ? coaching : ['Focus on correct technique and safe spacing'],
+    };
+  };
+
+  if (Array.isArray(raw)) {
+    return raw.map(fromItem).filter(Boolean) as { title: string; description: string; coachingPoints: string[] }[];
+  }
+  const rec = asRecord(raw);
+  if (rec) {
+    // mainActivity object: { time, activities: [...] } or a map of drills.
+    if (Array.isArray(rec.activities)) return normalizeActivities(rec.activities);
+    if (Array.isArray(rec.drills)) return normalizeActivities(rec.drills);
+    const values = Object.values(rec).filter(
+      (v) => typeof v === 'string' || asRecord(v)
+    );
+    const mapped = values.map(fromItem).filter(Boolean) as { title: string; description: string; coachingPoints: string[] }[];
+    // A single section-like object ({title, description}) is one activity.
+    if (mapped.length === 0 && (cleanString(rec.title) || cleanString(rec.description))) {
+      const single = fromItem(rec, 0);
+      return single ? [single] : [];
+    }
+    return mapped;
+  }
+  if (typeof raw === 'string' && raw.trim()) {
+    const single = fromItem(raw, 0);
+    return single ? [single] : [];
+  }
+  return [];
+}
+
+/**
+ * Validate + normalize lesson-plan JSON text, leniently. Real model
+ * output (live Badminton Service failure) often uses alternate field
+ * names (learningObjectives, warmUp, coolDown, activities at top
+ * level), string sections, or omits optional sections entirely — the
+ * old strict validator rejected all of that and the teacher got a
+ * template plan. Now: repair the JSON, map aliases onto the canonical
+ * schema, and fill missing optional sections (safety, vocabulary,
+ * SEN, success criteria, homework...) with sensible defaults derived
+ * from the topic/objectives/activities that ARE present. The only
+ * hard requirement is some core content — objectives text or activity
+ * text — so empty/garbage output still fails (and the Groq chain then
+ * tries the next model) instead of rendering a hollow "AI plan".
  */
 export function validateLessonPlanJson(text: unknown): string | null {
-  if (typeof text !== 'string' || !text.trim()) return null;
-  let parsed: any;
-  try {
-    parsed = JSON.parse(
-      text.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '')
-    );
-  } catch {
-    return null;
-  }
-  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+  let parsed = parseLessonPlanJsonLenient(text);
+  if (!parsed) return null;
 
-  const objectives = parsed.objectives;
-  if (
-    !objectives ||
-    !isNonEmptyString(objectives.know) ||
-    !isNonEmptyString(objectives.understand) ||
-    !isNonEmptyString(objectives.beAbleTo)
-  ) {
-    return null;
-  }
-  if (!isNonEmptyString(parsed.starter?.title) || !isNonEmptyString(parsed.starter?.description)) {
-    return null;
-  }
-  const activities = parsed.mainActivity?.activities;
-  if (
-    !Array.isArray(activities) ||
-    activities.length === 0 ||
-    activities.some(
-      (a: any) => !isNonEmptyString(a?.title) || !isNonEmptyString(a?.description)
-    )
-  ) {
-    return null;
-  }
-  if (!isNonEmptyString(parsed.plenary?.title) || !isNonEmptyString(parsed.plenary?.description)) {
-    return null;
+  // Unwrap common wrappers: { lessonPlan: {...} }, { plan: {...} }, ...
+  for (const key of ['lessonPlan', 'lesson_plan', 'plan', 'data', 'result', 'output']) {
+    const inner = asRecord(parsed[key]);
+    if (inner && Object.keys(inner).length > 0) {
+      parsed = { ...inner, ...parsed };
+      delete parsed[key];
+      break;
+    }
   }
 
-  // Fill optional fields the UI expects so a core-complete plan renders
-  // fully; never invent core content.
-  for (const key of ['equipment', 'teachingAids', 'safety', 'keyVocabulary'] as const) {
-    if (!Array.isArray(parsed[key])) parsed[key] = [];
+  const topic =
+    pickString(parsed, ['topic', 'title', 'lessonTitle', 'skill']) || 'Physical Education';
+  const sport = pickString(parsed, ['sport', 'game']);
+
+  // --- Objectives (object, alternate keys, or array of strings) ---
+  const objectivesRaw =
+    parsed.objectives ?? parsed.learningObjectives ?? parsed.learning_objectives ??
+    parsed.lessonObjectives ?? parsed.goals;
+  const objectivesRec = asRecord(objectivesRaw);
+  const objectivesList = toStringArray(objectivesRaw);
+  const objectives = {
+    know:
+      pickString(objectivesRec, ['know', 'knowledge', 'willKnow', 'learn', 'cognitive']) ||
+      objectivesList[0] || '',
+    understand:
+      pickString(objectivesRec, ['understand', 'understanding', 'willUnderstand', 'comprehend']) ||
+      objectivesList[1] || '',
+    beAbleTo:
+      pickString(objectivesRec, ['beAbleTo', 'be_able_to', 'skills', 'skill', 'apply', 'willBeAbleTo', 'psychomotor', 'do']) ||
+      objectivesList[2] || '',
+  };
+  const hasObjectives = Boolean(objectives.know || objectives.understand || objectives.beAbleTo);
+
+  // --- Activities (mainActivity, top-level activities, drills...) ---
+  const mainRaw =
+    parsed.mainActivity ?? parsed.main_activity ?? parsed.mainActivities ??
+    parsed.coreActivity ?? parsed.activities ?? parsed.drills ?? parsed.mainPart;
+  const activities = normalizeActivities(mainRaw);
+  const hasActivities = activities.some((a) => a.description.trim().length > 0);
+
+  // Core-content gate: without objectives or activities there is no plan.
+  if (!hasObjectives && !hasActivities) return null;
+
+  const focus = sport ? `${sport} — ${topic}` : topic;
+  if (!objectives.know) {
+    objectives.know = hasActivities
+      ? `Identify the key technique points for ${focus}: ${activities.map((a) => a.title).join(', ')}.`
+      : `Identify the key concepts and rules for ${focus}.`;
   }
-  if (!isNonEmptyString(parsed.warmupDiagramPrompt)) {
-    parsed.warmupDiagramPrompt = 'Warm-up drill grid layout';
+  if (!objectives.understand) {
+    objectives.understand = `Explain why correct technique, spacing and safety matter in ${focus}.`;
   }
-  if (!isNonEmptyString(parsed.explanationDiagramPrompt)) {
-    parsed.explanationDiagramPrompt = 'Skill drill technical demonstration';
+  if (!objectives.beAbleTo) {
+    objectives.beAbleTo = `Perform the ${topic} skills in structured drills and a small-sided game.`;
   }
-  if (!isNonEmptyString(parsed.gameDiagramPrompt)) {
-    parsed.gameDiagramPrompt = 'Small-sided game pitch layout';
-  }
-  return JSON.stringify(parsed);
+
+  const starter = normalizeSection(
+    parsed.starter ?? parsed.warmUp ?? parsed.warmup ?? parsed.warm_up ??
+      parsed.introduction ?? parsed.starterActivity,
+    {
+      time: '8 min',
+      title: 'Warm-up & Movement Prep',
+      description: `Pulse-raising warm-up and mobility work preparing students for ${focus}.`,
+    }
+  );
+  const plenary = normalizeSection(
+    parsed.plenary ?? parsed.coolDown ?? parsed.cooldown ?? parsed.coolingDown ??
+      parsed.closure ?? parsed.conclusion ?? parsed.plenaryActivity,
+    {
+      time: '5 min',
+      title: 'Plenary & Cool-down',
+      description: `Cool-down stretches and review questions on ${topic}: what worked, what to improve next lesson.`,
+    }
+  );
+
+  const mainActivities = hasActivities
+    ? activities
+    : [
+        {
+          title: `${topic} Skill Practice`,
+          description: `Guided practice progressing towards: ${objectives.beAbleTo}`,
+          coachingPoints: ['Focus on correct technique and safe spacing'],
+        },
+      ];
+  const mainTime =
+    pickString(asRecord(mainRaw), ['time', 'duration']) ||
+    pickString(parsed, ['mainActivityTime']) ||
+    '25 min';
+
+  // --- Optional sections: keep model's, else derive sensible defaults ---
+  const equipment = pickArray(parsed, ['equipment', 'equipmentNeeded', 'equipmentList', 'materials', 'resources']);
+  const teachingAids = pickArray(parsed, ['teachingAids', 'teaching_aids', 'aids']);
+  const safety = pickArray(parsed, ['safety', 'safetyConsiderations', 'safetyNotes', 'safetyGuidelines', 'riskAssessment']);
+  const keyVocabulary = pickArray(parsed, ['keyVocabulary', 'key_vocabulary', 'vocabulary', 'keywords']);
+
+  const scRec = asRecord(parsed.successCriteria ?? parsed.success_criteria ?? parsed.assessmentCriteria);
+  const scList = toStringArray(parsed.successCriteria ?? parsed.assessmentCriteria);
+  const successCriteria = {
+    all: pickString(scRec, ['all', 'everyone', 'basic']) || scList[0] ||
+      `Participate safely and attempt the basic ${topic} technique.`,
+    most: pickString(scRec, ['most', 'expected']) || scList[1] ||
+      objectives.beAbleTo,
+    some: pickString(scRec, ['some', 'advanced', 'challenge']) || scList[2] ||
+      `Apply ${topic} skills confidently in game situations and support peers.`,
+  };
+
+  const senRec = asRecord(parsed.sen ?? parsed.SEN ?? parsed.senSupport ?? parsed.inclusion ?? parsed.send);
+  const sen = {
+    wave1: pickString(senRec, ['wave1', 'wave_1', 'universal']) ||
+      'Clear demonstrations, visual cues and frequent rest/water breaks for all students.',
+    wave2: pickString(senRec, ['wave2', 'wave_2', 'targeted']) ||
+      'Pair with a supportive peer and adjust distance, target size or equipment for students who need it.',
+    wave3: pickString(senRec, ['wave3', 'wave_3', 'individual']) ||
+      'Individual target task with 1-to-1 guidance for students with specific needs.',
+  };
+
+  const normalized: AnyRecord = {
+    ...parsed,
+    topic,
+    objectives,
+    successCriteria,
+    sen,
+    starter,
+    mainActivity: { time: mainTime, activities: mainActivities },
+    plenary,
+    equipment,
+    teachingAids: teachingAids.length > 0 ? teachingAids : ['Whistle', 'Cones / markers'],
+    safety: safety.length > 0 ? safety : [
+      'Check the playing area is clear of obstacles and the surface is safe',
+      'Students warm up properly and take water breaks',
+      'Stop play immediately on the whistle',
+    ],
+    keyVocabulary: keyVocabulary.length > 0 ? keyVocabulary : [topic, 'Technique', 'Teamwork', 'Safety'],
+    homework: pickString(parsed, ['homework', 'homeWork', 'assignment']) ||
+      `Practise the ${topic} movement pattern for 10 minutes at home and note one thing that improved.`,
+    collaboration: pickString(parsed, ['collaboration']) ||
+      'Pair and small-group work with peer feedback during drills.',
+    differentiation: pickString(parsed, ['differentiation']) ||
+      'Adjust distance, target size and challenge level to student confidence.',
+    criticalThinking: pickString(parsed, ['criticalThinking', 'critical_thinking']) ||
+      `Ask students to analyse which technique choices worked best in ${topic} and why.`,
+    warmupDiagramPrompt: pickString(parsed, ['warmupDiagramPrompt']) || 'Warm-up drill grid layout',
+    explanationDiagramPrompt: pickString(parsed, ['explanationDiagramPrompt']) || 'Skill drill technical demonstration',
+    gameDiagramPrompt: pickString(parsed, ['gameDiagramPrompt']) || 'Small-sided game pitch layout',
+  };
+  return JSON.stringify(normalized);
 }
 
 /** OpenAI-compatible Groq request body from the server-built prompt. */
@@ -194,11 +476,21 @@ export function buildGroqLessonPlanRequest(args: {
   contents: string;
   maxOutputTokens?: number;
 }): Record<string, unknown> {
+  const exactKeys = Object.keys(LESSON_PLAN_RESPONSE_SCHEMA.properties);
   const system =
     `${args.systemInstruction}\n\n` +
-    'Return ONLY a single JSON object (no markdown, no commentary) matching ' +
-    'this JSON schema exactly. Every required field must be present and ' +
-    `non-empty:\n${JSON.stringify(LESSON_PLAN_RESPONSE_SCHEMA)}`;
+    'Return ONLY a single JSON object. No markdown, no code fences, no ' +
+    'commentary, no wrapper object, no trailing commas. Use EXACTLY ' +
+    `these top-level keys (no renamed, extra or missing keys): ${exactKeys.join(', ')}. ` +
+    'Nested keys must be exactly: objectives{know,understand,beAbleTo}, ' +
+    'successCriteria{all,most,some}, sen{wave1,wave2,wave3}, ' +
+    'starter{time,title,description}, ' +
+    'mainActivity{time,activities[{title,description,coachingPoints}]}, ' +
+    'plenary{time,title,description}. ' +
+    'equipment, teachingAids, safety, keyVocabulary and coachingPoints ' +
+    'are arrays of strings; every other value is a string. Every field ' +
+    'must be present and non-empty, matching this JSON schema:\n' +
+    JSON.stringify(LESSON_PLAN_RESPONSE_SCHEMA);
   return {
     model: args.model,
     messages: [
@@ -303,13 +595,22 @@ export async function callGroqLessonPlan(args: {
         ) || undefined;
       if (status === 429) return fail({ kind: 'quota', status, code });
       if (status === 401 || status === 403) return fail({ kind: 'key', status, code });
+      // Groq json_object mode rejects its own generation with
+      // 400 json_validate_failed — an invalid-JSON failure, not a
+      // generic upstream outage; next model may succeed.
+      if (code === 'JSON_VALIDATE_FAILED' || code === 'JSON_VALIDATION_FAILED') {
+        return fail({ kind: 'empty', status, code });
+      }
       return fail({ kind: 'upstream', status, code });
     }
 
     const content = body?.choices?.[0]?.message?.content;
     const validated = validateLessonPlanJson(content);
     if (!validated) {
-      return fail({ kind: 'empty', status, code: 'EMPTY_RESPONSE' });
+      // Same code Groq itself uses, so diagnostics/support codes read
+      // JSON_VALIDATE_FAILED whichever side rejected the output, and
+      // the fallback chain tries the next model (isGroqInvalidJson).
+      return fail({ kind: 'empty', status, code: 'JSON_VALIDATE_FAILED' });
     }
     return {
       ok: true,
@@ -332,14 +633,18 @@ export async function callGroqLessonPlan(args: {
 
 /**
  * Groq attempt across model candidates within ONE shared budget
- * (timeoutMs, 25s in production). Only model-unavailable errors
- * (404/model_not_found, 400 model_decommissioned) move to the next
- * candidate — quota/key/timeout/invalid-JSON stop here, since
- * another model would not fix them and would burn the budget.
- * Each attempt is bounded by the remaining budget; model errors
- * return fast, so fallbacks keep nearly the full window. The
- * result model is always the last model tried, and modelFailures
- * records every failed attempt in order (diagnostics).
+ * (timeoutMs, 25s in production). Model-unavailable errors
+ * (404/model_not_found, 400 model_decommissioned) AND invalid-JSON
+ * failures (Groq 400 json_validate_failed, or output our lenient
+ * validator still cannot use) move to the next candidate — a
+ * different model often produces valid JSON where the first did not
+ * (live Badminton Service chain stopped on JSON_VALIDATE_FAILED).
+ * Quota/key/timeout still stop here, since another model would not
+ * fix them and would burn the budget. Each attempt is bounded by
+ * the remaining budget; these errors return fast, so fallbacks keep
+ * nearly the full window. The result model is always the last model
+ * tried, and modelFailures records every failed attempt in order
+ * (diagnostics).
  */
 export async function callGroqLessonPlanWithFallback(args: {
   apiKey: string;
@@ -374,8 +679,8 @@ export async function callGroqLessonPlanWithFallback(args: {
       return { ...last, elapsedMs: Date.now() - startedAt, attempts, modelFailures };
     }
     modelFailures.push(...last.modelFailures);
-    if (!isGroqModelUnavailable(last.info)) break;
-    // Model unavailable/decommissioned: try the next candidate.
+    if (!isGroqModelUnavailable(last.info) && !isGroqInvalidJson(last.info)) break;
+    // Model unavailable/decommissioned or invalid JSON: next candidate.
   }
 
   if (!last) {
