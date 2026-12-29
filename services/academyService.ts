@@ -1,4 +1,5 @@
 import { storageService } from './storageService';
+import { ageFromGrade, resolveAge } from '../utils/studentAge';
 import { academicCoachingCloudService } from './academicCoachingCloudService';
 import { localAcademyStore } from './localAcademyStore';
 import {
@@ -111,6 +112,7 @@ export interface SportTemplate {
 export interface PlayerProfileData {
   id: string;
   name: string;
+  /** Legacy field: exact DOB is no longer collected; always '' for new records. */
   dob: string;
   age: number;
   gender: 'Male' | 'Female' | 'Other';
@@ -388,8 +390,13 @@ export function getMeritClassification(score: number): MeritClassification {
 }
 
 // --- Age Category & Performance Measurement Benchmark Helpers ---
+/**
+ * @deprecated Exact DOB is no longer collected (data minimisation).
+ * Kept for legacy callers; returns 0 for missing/invalid DOB instead of
+ * inventing an age. Prefer resolveAge() from utils/studentAge.
+ */
 export function calculateAgeFromDob(dobString: string, referenceDate: Date = new Date()): number {
-  if (!dobString || typeof dobString !== 'string') return 13;
+  if (!dobString || typeof dobString !== 'string') return 0;
   const clean = dobString.trim();
   let date: Date | null = null;
   
@@ -417,7 +424,7 @@ export function calculateAgeFromDob(dobString: string, referenceDate: Date = new
   }
 
   if (!date || isNaN(date.getTime())) {
-    return 13;
+    return 0;
   }
 
   let age = referenceDate.getFullYear() - date.getFullYear();
@@ -428,16 +435,11 @@ export function calculateAgeFromDob(dobString: string, referenceDate: Date = new
   return Math.max(5, Math.min(65, age));
 }
 
-export function detectAgeCategory(age?: number, dob?: string, gradeOrClass?: string): CoachingAgeCategory {
+export function detectAgeCategory(age?: number, _dob?: string, gradeOrClass?: string): CoachingAgeCategory {
+  // Exact DOB is not collected; age comes from manual entry or class estimate.
   let computedAge = typeof age === 'number' && !isNaN(age) ? age : 0;
-  
-  if (dob) {
-    computedAge = calculateAgeFromDob(dob);
-  } else if ((!computedAge || computedAge <= 0) && gradeOrClass) {
-    const classNum = parseInt(gradeOrClass.replace(/[^0-9]/g, ''), 10);
-    if (classNum >= 1 && classNum <= 12) {
-      computedAge = classNum + 5; // e.g. Class 1 = 6, Class 7 = 12, Class 8 = 13, Class 9 = 14, Class 10 = 15
-    }
+  if ((!computedAge || computedAge <= 0) && gradeOrClass) {
+    computedAge = ageFromGrade(gradeOrClass) ?? 0;
   }
 
   if (computedAge <= 0) computedAge = 13;
@@ -657,15 +659,17 @@ export function calculateAgePerformanceBenchmark(
 }
 
 export function createPlayerFromAssessment(record: PlayerAssessmentRecord | any): PlayerProfileData {
-  const age = record.age || record.ageAtAssessment || 13;
-  const dob = record.dob || `20${14 - age}-05-15`;
-  const gradeOrClass = record.gradeOrClass || (age <= 10 ? 'Class 4' : age <= 12 ? 'Class 6' : age === 13 ? 'Class 7' : age === 14 ? 'Class 8' : age <= 16 ? 'Class 10' : 'Class 12');
-  const ageCategory = record.ageCategory || detectAgeCategory(age, dob, gradeOrClass);
+  const gradeOrClass = record.gradeOrClass || undefined;
+  const age = resolveAge({
+    manualAge: record.age || record.ageAtAssessment,
+    grade: gradeOrClass,
+  }).age ?? 0;
+  const ageCategory = record.ageCategory || detectAgeCategory(age, undefined, gradeOrClass);
 
   return {
     id: record.playerId || record.athleteId || `player-${record.id}`,
     name: record.playerName || record.athleteName || 'Athlete',
-    dob: dob,
+    dob: '', // exact DOB is not collected
     age: age,
     gender: record.gender || 'Male',
     sport: record.sport || 'football',
@@ -675,7 +679,7 @@ export function createPlayerFromAssessment(record: PlayerAssessmentRecord | any)
     batchOrTeam: record.batchOrTeam || `Academy ${ageCategory} Squad`,
     coachName: record.coachName || record.evaluatorCoach || 'Coach',
     joiningDate: record.assessmentDate || new Date().toISOString().split('T')[0],
-    parentName: record.parentName || 'Parent / Guardian',
+    parentName: record.parentName || '',
     parentContact: record.parentContact || '',
     dominantSide: 'Right',
     previousExperience: '',
@@ -1301,19 +1305,10 @@ class AcademyService {
         const template = SPORT_TEMPLATES[sportChoice] || SPORT_TEMPLATES.football;
         const defaultPosition = template.positions[0]?.name || 'All-Rounder';
         
-        // Calculate age robustly from DOB, age, or grade
-        let parsedAge = Number(st.age) || 0;
-        if (st.dob) {
-          parsedAge = calculateAgeFromDob(st.dob);
-        } else if (parsedAge <= 0 && st.gradeOrClass) {
-          const classNum = parseInt(st.gradeOrClass.replace(/[^0-9]/g, ''), 10);
-          if (classNum >= 1 && classNum <= 12) parsedAge = classNum + 5;
-        }
-        if (parsedAge <= 0) parsedAge = 13;
-
-        const birthYear = new Date().getFullYear() - parsedAge;
-        const finalDob = st.dob || `${birthYear}-05-15`;
-        const detectedCategory = st.ageCategory || detectAgeCategory(parsedAge, finalDob, st.gradeOrClass);
+        // Age from manual entry or labelled class estimate. Exact DOB and
+        // medical details are not collected, even if present in the import.
+        const parsedAge = resolveAge({ manualAge: st.age, grade: st.gradeOrClass }).age ?? 0;
+        const detectedCategory = st.ageCategory || detectAgeCategory(parsedAge, undefined, st.gradeOrClass);
         const batchName = st.batchOrTeam && st.batchOrTeam !== 'Academy Batch' 
           ? st.batchOrTeam 
           : defaultBatch !== 'Academy Batch' 
@@ -1323,22 +1318,22 @@ class AcademyService {
         toAdd.push({
           id: `athlete-${Date.now()}-${idx}-${Math.random().toString(36).substr(2, 4)}`,
           name: cleanName,
-          dob: finalDob,
+          dob: '', // exact DOB is not collected
           age: parsedAge,
           gender: st.gender || 'Male',
           sport: sportChoice,
           position: st.position || defaultPosition,
-          gradeOrClass: st.gradeOrClass || (parsedAge <= 10 ? 'Class 4' : parsedAge <= 12 ? 'Class 6' : parsedAge === 13 ? 'Class 7' : parsedAge === 14 ? 'Class 8' : parsedAge <= 16 ? 'Class 10' : 'Class 12'),
+          gradeOrClass: st.gradeOrClass || undefined,
           ageCategory: detectedCategory,
           batchOrTeam: batchName,
           coachName: 'Academy Coach',
           joiningDate: new Date().toISOString().split('T')[0],
-          parentName: st.parentName || 'Parent / Guardian',
+          parentName: st.parentName || '',
           parentContact: st.parentContact || '',
           dominantSide: 'Right Foot / Right Hand',
           previousExperience: st.previousExperience || `Youth ${detectedCategory} Academy Program Training`,
           playerGoals: st.playerGoals || 'Master technical fundamentals, tactical vision & match composure',
-          medicalNotes: st.medicalNotes || '',
+          medicalNotes: '', // medical details are not collected on import
           createdAt: new Date().toISOString(),
           active: true
         });
@@ -1403,14 +1398,14 @@ class AcademyService {
         const sportChoice = st.sport || defaultSport;
         const template = SPORT_TEMPLATES[sportChoice] || SPORT_TEMPLATES.football;
         const defaultPosition = template.positions[0]?.name || 'All-Rounder';
-        const parsedAge = st.age || (st.dob ? calculateAgeFromDob(st.dob) : 13);
         const gradeStr = st.grade ? (st.grade.toLowerCase().includes('class') ? st.grade : `Class ${st.grade}`) : undefined;
-        const category = detectAgeCategory(parsedAge, st.dob, gradeStr);
+        const parsedAge = resolveAge({ manualAge: st.age, grade: gradeStr }).age ?? 0;
+        const category = detectAgeCategory(parsedAge, undefined, gradeStr);
 
         toAdd.push({
           id: `athlete-${st.id || Date.now()}-${Math.random().toString(36).substr(2, 5)}`,
           name: st.name.trim(),
-          dob: st.dob || `20${14 - parsedAge}-01-01`,
+          dob: '', // exact DOB is not collected
           age: parsedAge,
           gender: (st.gender === 'Female' ? 'Female' : 'Male'),
           sport: sportChoice,
@@ -1420,7 +1415,7 @@ class AcademyService {
           batchOrTeam: st.grade ? `Class ${st.grade} PE (${category})` : `School PE (${category})`,
           coachName: 'PE Department Coach',
           joiningDate: new Date().toISOString().split('T')[0],
-          parentName: st.parentName || 'Parent / Guardian',
+          parentName: st.parentName || '',
           parentContact: st.parentContact || '',
           dominantSide: 'Right Hand / Right Foot',
           previousExperience: 'School Physical Education Curriculum',
@@ -1487,10 +1482,12 @@ class AcademyService {
   saveAssessment(record: PlayerAssessmentRecord): void {
     // Ensure ageCategory, gradeOrClass, and ageBenchmarkNorm are set
     const player = this.getPlayerById(record.playerId);
-    const age = record.ageAtAssessment || player?.age || 13;
-    const dob = player?.dob || `20${14 - age}-05-15`;
     const gradeOrClass = record.gradeOrClass || player?.gradeOrClass;
-    const ageCategory = record.ageCategory || player?.ageCategory || detectAgeCategory(age, dob, gradeOrClass);
+    const age = resolveAge({
+      manualAge: record.ageAtAssessment || player?.age,
+      grade: gradeOrClass,
+    }).age ?? 0;
+    const ageCategory = record.ageCategory || player?.ageCategory || detectAgeCategory(age, undefined, gradeOrClass);
     
     const benchmarkNorm = record.ageBenchmarkNorm || calculateAgePerformanceBenchmark(
       ageCategory,
@@ -1764,7 +1761,7 @@ class AcademyService {
       const convertedPlayers: PlayerProfileData[] = validCloudAthletes.map(a => ({
         id: a.id,
         name: a.name,
-        dob: a.joiningDate || '',
+        dob: '', // exact DOB is not collected; joiningDate is not a DOB
         age: a.age || 0,
         gender: (a.gender as 'Male' | 'Female' | 'Other') || 'Male',
         sport: (a.sport as CoachingSportId) || 'football',

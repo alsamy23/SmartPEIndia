@@ -60,6 +60,10 @@ import { downloadCsvFile } from '../../utils/safeBrowser.ts';
 import { fitnessService, SchoolMember, Student } from '../../services/fitnessService.ts';
 import { auth } from '../../services/firebase.ts';
 import { FitnessResult } from '../../types.ts';
+import { ConsentGateBanner, useConsentGate, LOCAL_DEVICE_SCHOOL_ID } from '../privacy/ConsentGateBanner.tsx';
+import { classKey } from '../../utils/consentGate.ts';
+import { ageFromGrade } from '../../utils/studentAge.ts';
+import { toast } from '../../services/toast.ts';
 
 export interface AICameraFitnessModuleProps {
   onSaveAssessment?: (payload: SAIAssessmentAuditPayload) => void | Promise<void>;
@@ -116,6 +120,31 @@ export const AICameraFitnessModule: React.FC<AICameraFitnessModuleProps> = ({
   const [dbStudents, setDbStudents] = useState<Student[]>(() => sharedStudents || []);
   const [dbResults, setDbResults] = useState<FitnessResult[]>(() => sharedResults || []);
   const [dbUserProfile, setDbUserProfile] = useState<SchoolMember | null>(() => sharedUserProfile ?? null);
+
+  // Consent gate: demo simulation (no child filmed/recorded) is exempt;
+  // real camera use and saving a child's result require a recorded
+  // school-level consent declaration covering the camera scope.
+  const consentMatchedStudent = dbStudents.find((st) => st.id === selectedDbStudentId);
+  const consentSchoolId =
+    consentMatchedStudent?.schoolId ||
+    dbUserProfile?.schoolId ||
+    (authUid ? `personal_${authUid}` : LOCAL_DEVICE_SCHOOL_ID);
+  const consentGate = useConsentGate(consentSchoolId, {
+    uid: authUid || 'not_signed_in',
+    name: dbUserProfile?.displayName || auth.currentUser?.displayName || undefined,
+    email: dbUserProfile?.email || auth.currentUser?.email || undefined,
+  });
+  const guardRecording = (action: 'camera' | 'record_fitness'): boolean => {
+    const decision = consentGate.can(
+      action,
+      consentMatchedStudent ? classKey(consentMatchedStudent.grade, consentMatchedStudent.section) : undefined,
+    );
+    if (!decision.allowed) {
+      toast.error(decision.message);
+      setSaveFeedbackMsg(decision.message);
+    }
+    return decision.allowed;
+  };
   const [selectedDbStudentId, setSelectedDbStudentId] = useState<string>(initialStudentId || '');
   const [selectedTerm, setSelectedTerm] = useState<string>(initialTerm || 'Baseline');
   const [selectedGradeFilter, setSelectedGradeFilter] = useState<string>('ALL');
@@ -312,8 +341,8 @@ export const AICameraFitnessModule: React.FC<AICameraFitnessModuleProps> = ({
       if (found) {
         setStudentName(found.name);
         setRollNo(found.rollNumber || '1');
-        const clampedAge = Math.min(18, Math.max(5, Number(found.age) || 12));
-        setAge(clampedAge);
+        const knownAge = Number(found.age) > 0 ? Number(found.age) : ageFromGrade(found.grade);
+        if (knownAge) setAge(Math.min(18, Math.max(5, knownAge)));
         setGender(found.gender === 'Female' ? 'Female' : 'Male');
       }
     },
@@ -960,6 +989,11 @@ export const AICameraFitnessModule: React.FC<AICameraFitnessModuleProps> = ({
 
   const startCameraTest = useCallback(
     async (testMeta: SAITestMetadata, overrideFacing?: 'environment' | 'user', forceSim?: boolean) => {
+      const willSimulate = forceSim !== undefined ? forceSim : simulationRef.current;
+      if (!willSimulate && !guardRecording('camera')) {
+        stopCameraAndLoop();
+        return;
+      }
       stopCameraAndLoop();
       isFinishingRef.current = false;
       audioCueEngine.unlock();
@@ -1046,7 +1080,9 @@ export const AICameraFitnessModule: React.FC<AICameraFitnessModuleProps> = ({
         updatePhase('error');
       }
     },
-    [facingMode, runVisionLoop, stopCameraAndLoop, updatePhase]
+    // guardRecording reads latest consent state via closure
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [facingMode, runVisionLoop, stopCameraAndLoop, updatePhase, consentGate, consentMatchedStudent]
   );
 
   const handleSelectTestCard = useCallback(
@@ -1055,6 +1091,9 @@ export const AICameraFitnessModule: React.FC<AICameraFitnessModuleProps> = ({
       setSessionTargetTestId(testMeta.id);
       if (testMeta.cameraEnabled) {
         void startCameraTest(testMeta);
+        return;
+      }
+      if (!simulationRef.current && !guardRecording('record_fitness')) {
         return;
       }
 
@@ -1277,6 +1316,10 @@ export const AICameraFitnessModule: React.FC<AICameraFitnessModuleProps> = ({
 
   const handleSaveRecord = async (nextAction: 'continue_station' | 'return_to_tests') => {
     if (!step3AuditPayload || isResultPendingMeasurement) return;
+    if (!step3AuditPayload.simulationMode) {
+      const action = activeTest?.cameraEnabled ? 'camera' : 'record_fitness';
+      if (!guardRecording(action)) return;
+    }
     setIsSaving(true);
     try {
       const matchedStudent = dbStudents.find((s) => s.id === selectedDbStudentId);
@@ -1508,6 +1551,15 @@ export const AICameraFitnessModule: React.FC<AICameraFitnessModuleProps> = ({
           )}
         </div>
       </header>
+
+      <div className="mx-4 sm:mx-6 mt-4">
+        <ConsentGateBanner
+          gate={consentGate}
+          requiredScopes={['camera', 'fitness_recording']}
+          existingStudentCount={dbStudents.length}
+          dark
+        />
+      </div>
 
       {saveFeedbackMsg && (
         <div className="mx-4 sm:mx-6 mt-4 px-4 py-3 rounded-2xl bg-emerald-950/90 border border-emerald-600 text-emerald-200 text-sm font-bold flex items-center gap-2">

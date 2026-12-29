@@ -20,7 +20,6 @@ import {
   CoachingSportId, 
   CoachingAgeCategory,
   SPORT_TEMPLATES,
-  calculateAgeFromDob,
   detectAgeCategory,
   getAgeCategoryColor,
   AGE_CATEGORY_BENCHMARKS
@@ -31,6 +30,7 @@ import { Student } from '../../types';
 import { showToast } from '../../services/toast';
 import { auth } from '../../services/firebase';
 import { parseCsvLine, downloadBlobFile } from '../../utils/safeBrowser';
+import { resolveAge } from '../../utils/studentAge';
 
 interface StudentImportModalProps {
   isOpen: boolean;
@@ -41,14 +41,13 @@ interface StudentImportModalProps {
 export interface ParsedCsvAthlete {
   name: string;
   gradeOrClass: string;
-  dob: string;
   age: number;
   ageCategory: CoachingAgeCategory;
   sport: CoachingSportId;
   gender: 'Male' | 'Female' | 'Other';
   batchOrTeam: string;
-  parentContact: string;
-  medicalNotes: string;
+  // Exact DOB, parent contact and medical details are intentionally not
+  // collected on import (data minimisation), even if present in the file.
 }
 
 export const StudentImportModal: React.FC<StudentImportModalProps> = ({
@@ -169,13 +168,13 @@ export const StudentImportModal: React.FC<StudentImportModalProps> = ({
 
     const nameIdx = headerCols.findIndex(c => c.includes('name') || c.includes('student') || c.includes('athlete'));
     const classIdx = headerCols.findIndex(c => c.includes('class') || c.includes('grade') || c.includes('std'));
-    const dobIdx = headerCols.findIndex(c => c.includes('dob') || c.includes('birth') || c.includes('bday') || c.includes('date'));
+    // DOB / parent-contact / medical columns, if present, are ignored:
+    // exact DOB and medical details are not collected.
     const ageIdx = headerCols.findIndex(c => c === 'age' || c.includes('age'));
     const sportIdx = headerCols.findIndex(c => c.includes('sport') || c.includes('game') || c.includes('activity'));
     const genderIdx = headerCols.findIndex(c => c.includes('gender') || c.includes('sex'));
     const batchIdx = headerCols.findIndex(c => c.includes('batch') || c.includes('squad') || c.includes('team'));
-    const contactIdx = headerCols.findIndex(c => c.includes('contact') || c.includes('phone') || c.includes('mobile') || c.includes('parent'));
-    const notesIdx = headerCols.findIndex(c => c.includes('note') || c.includes('medical') || c.includes('remark'));
+
 
     const parsed: ParsedCsvAthlete[] = [];
 
@@ -185,64 +184,37 @@ export const StudentImportModal: React.FC<StudentImportModalProps> = ({
 
       let name = '';
       let classRaw = '';
-      let dobRaw = '';
       let ageRaw = '';
       let sportRaw = '';
       let genderRaw = '';
       let batchRaw = '';
-      let contactRaw = '';
-      let notesRaw = '';
 
       if (hasHeader) {
         name = nameIdx >= 0 ? (parts[nameIdx] || '') : (parts[0] || '');
         classRaw = classIdx >= 0 ? (parts[classIdx] || '') : '';
-        dobRaw = dobIdx >= 0 ? (parts[dobIdx] || '') : '';
         ageRaw = ageIdx >= 0 ? (parts[ageIdx] || '') : '';
         sportRaw = sportIdx >= 0 ? (parts[sportIdx] || '') : '';
         genderRaw = genderIdx >= 0 ? (parts[genderIdx] || '') : '';
         batchRaw = batchIdx >= 0 ? (parts[batchIdx] || '') : '';
-        contactRaw = contactIdx >= 0 ? (parts[contactIdx] || '') : '';
-        notesRaw = notesIdx >= 0 ? (parts[notesIdx] || '') : '';
       } else {
-        // Fallback positional: Name, Class, Date of Birth, Game/Sport, Gender, Contact, Notes
+        // Fallback positional: Name, Class, Age (optional), Game/Sport, Gender, Batch.
+        // A date-like third column (legacy DOB) is ignored, never stored.
         name = parts[0] || '';
         classRaw = parts[1] || '';
-        dobRaw = parts[2] || '';
+        ageRaw = /^\d{1,2}$/.test((parts[2] || '').trim()) ? parts[2] : '';
         sportRaw = parts[3] || '';
         genderRaw = parts[4] || '';
-        contactRaw = parts[5] || '';
-        notesRaw = parts[6] || '';
+        batchRaw = parts[5] || '';
       }
 
       // Clean leading roll numbers or bullet marks if present
       const cleanName = name.replace(/^(\d+[\.\-\)]|\*|\-)\s*/, '').trim();
       if (!cleanName) return;
 
-      // Robust Age & DOB extraction
-      let parsedAge = 0;
-      let finalDob = dobRaw ? dobRaw.trim() : '';
-
-      if (finalDob) {
-        parsedAge = calculateAgeFromDob(finalDob);
-      } else if (ageRaw) {
-        parsedAge = parseInt(ageRaw, 10) || 0;
-      } else if (classRaw) {
-        const classNum = parseInt(classRaw.replace(/[^0-9]/g, ''), 10);
-        if (classNum >= 1 && classNum <= 12) {
-          parsedAge = classNum + 5;
-        }
-      }
-
-      if (parsedAge <= 0) parsedAge = 13;
-      if (!finalDob) {
-        const birthYear = new Date().getFullYear() - parsedAge;
-        finalDob = `${birthYear}-05-15`;
-      }
-
-      const finalClass = classRaw.trim() || (parsedAge <= 10 ? 'Class 4' : parsedAge <= 12 ? 'Class 6' : parsedAge === 13 ? 'Class 7' : parsedAge === 14 ? 'Class 8' : parsedAge <= 16 ? 'Class 10' : 'Class 12');
-      
-      // Auto-detect sports coaching age category (U-10, U-12, U-13, U-14, U-16, etc.)
-      const detectedCategory = detectAgeCategory(parsedAge, finalDob, finalClass);
+      // Age from manual entry or labelled class estimate; DOB is not collected.
+      const finalClass = classRaw.trim();
+      const parsedAge = resolveAge({ manualAge: ageRaw || undefined, grade: finalClass }).age ?? 0;
+      const detectedCategory = detectAgeCategory(parsedAge, undefined, finalClass);
       const parsedSport = normalizeSport(sportRaw, csvDefaultSport);
       const parsedGender: 'Male' | 'Female' | 'Other' = 
         genderRaw.toLowerCase().startsWith('f') ? 'Female' : 'Male';
@@ -252,14 +224,11 @@ export const StudentImportModal: React.FC<StudentImportModalProps> = ({
       parsed.push({
         name: cleanName,
         gradeOrClass: finalClass,
-        dob: finalDob,
         age: parsedAge,
         ageCategory: detectedCategory,
         sport: parsedSport,
         gender: parsedGender,
-        batchOrTeam: squadName,
-        parentContact: contactRaw.trim(),
-        medicalNotes: notesRaw.trim()
+        batchOrTeam: squadName
       });
     });
 
@@ -313,12 +282,12 @@ export const StudentImportModal: React.FC<StudentImportModalProps> = ({
   };
 
   const SAMPLE_CSV_CONTENT =
-    'Name,Class,Date of Birth,Game/Sport,Gender,Parent Contact,Medical Notes\n';
+    'Name,Class,Age (optional),Game/Sport,Gender,Batch\n';
 
   const handleDownloadTemplate = () => {
     const blob = new Blob(['\uFEFF' + SAMPLE_CSV_CONTENT], { type: 'text/csv;charset=utf-8;' });
     downloadBlobFile(blob, 'smartpe_age_category_students_template.csv');
-    showToast('Downloaded Academy Students CSV template with Name, Class & Date of Birth!', 'info');
+    showToast('Downloaded Academy Students CSV template (name, class, optional age — no date of birth needed).', 'info');
   };
 
   const handleImportParsedCsv = () => {
@@ -332,13 +301,10 @@ export const StudentImportModal: React.FC<StudentImportModalProps> = ({
         name: a.name,
         sport: a.sport,
         gradeOrClass: a.gradeOrClass,
-        dob: a.dob,
         age: a.age,
         ageCategory: a.ageCategory,
         gender: a.gender,
-        batchOrTeam: a.batchOrTeam,
-        parentContact: a.parentContact,
-        medicalNotes: a.medicalNotes
+        batchOrTeam: a.batchOrTeam
       })),
       csvDefaultSport,
       csvDefaultBatch
@@ -367,15 +333,12 @@ export const StudentImportModal: React.FC<StudentImportModalProps> = ({
       const cleanName = parts[0].replace(/^(\d+[\.\-\)]|\*|\-)\s*/, '').trim();
       const possibleSport = parts[1] ? normalizeSport(parts[1], pasteSport) : pasteSport;
       const possibleAge = parts[2] ? (parseInt(parts[2], 10) || pasteAge) : pasteAge;
-      const birthYear = new Date().getFullYear() - possibleAge;
-      const dob = `${birthYear}-05-15`;
-      const detectedCat = detectAgeCategory(possibleAge, dob, pasteClass);
+      const detectedCat = detectAgeCategory(possibleAge, undefined, pasteClass);
 
       return {
         name: cleanName,
         sport: possibleSport,
         age: possibleAge,
-        dob: dob,
         gradeOrClass: pasteClass,
         ageCategory: detectedCat,
         gender: pasteGender,
@@ -429,9 +392,7 @@ export const StudentImportModal: React.FC<StudentImportModalProps> = ({
       name: s.name,
       grade: s.grade,
       gender: s.gender,
-      age: s.age || 13,
-      dob: `20${14 - (s.age || 13)}-05-15`,
-      parentName: 'Parent / Guardian',
+      age: s.age || 0,
       sport: selectedSport,
       position: SPORT_TEMPLATES[selectedSport]?.positions[0]?.name || 'All-Rounder'
     }));
@@ -531,7 +492,7 @@ export const StudentImportModal: React.FC<StudentImportModalProps> = ({
                     </span>
                   </div>
                   <p className="text-[11px] text-amber-900/80 font-medium mt-0.5">
-                    Required Columns: <strong className="font-bold">Name</strong>, <strong className="font-bold">Class</strong>, <strong className="font-bold">Date of Birth</strong>, Game/Sport, Gender.
+                    Columns: <strong className="font-bold">Name</strong>, <strong className="font-bold">Class</strong>, Age (optional), Game/Sport, Gender. No date of birth or medical details — please do not include them.
                   </p>
                 </div>
                 
@@ -551,7 +512,7 @@ export const StudentImportModal: React.FC<StudentImportModalProps> = ({
               <div className="pt-2.5 border-t border-amber-200/80 grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px]">
                 <div className="bg-white/80 p-2 rounded-xl border border-amber-200/60">
                   <span className="font-black text-slate-900 block uppercase text-[10px] text-amber-700">Automatic Age Detection</span>
-                  <span className="text-slate-600 font-medium">Calculates precise age from Date of Birth or School Class.</span>
+                  <span className="text-slate-600 font-medium">Uses the age you enter, or estimates age from school class. Exact date of birth is not collected.</span>
                 </div>
                 <div className="bg-white/80 p-2 rounded-xl border border-amber-200/60">
                   <span className="font-black text-slate-900 block uppercase text-[10px] text-amber-700">Sports Category Brackets</span>
@@ -624,7 +585,7 @@ export const StudentImportModal: React.FC<StudentImportModalProps> = ({
                   {csvFileName ? `Selected File: ${csvFileName}` : 'Click to Browse or Drag & Drop .CSV File'}
                 </p>
                 <p className="text-[11px] text-slate-500 font-medium mt-0.5">
-                  Template with Name, Class & Date of Birth automatically categorizes athletes into U-13, U-14, U-16.
+                  Template with Name, Class & optional Age automatically categorizes athletes into U-13, U-14, U-16.
                 </p>
               </div>
             </div>
@@ -686,7 +647,7 @@ export const StudentImportModal: React.FC<StudentImportModalProps> = ({
                               </span>
                             </div>
                             <span className="text-[11px] text-slate-400">
-                              DOB: {ath.dob} • Age {ath.age} yrs • {ath.gender}
+                              {ath.age ? `Age ${ath.age} yrs` : 'Age from class'} • {ath.gender}
                             </span>
                           </div>
                         </div>
