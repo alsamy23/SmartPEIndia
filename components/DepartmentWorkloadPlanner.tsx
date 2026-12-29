@@ -80,138 +80,28 @@ const DEFAULT_TIMINGS: Record<number, string> = {
   8: '02:45 PM - 03:30 PM'
 };
 
-const DEFAULT_WORKLOADS: Workload[] = [
-  {
-    id: 'workload_1',
-    teacherId: 'teacher_1',
-    teacherName: 'Coach Suresh Kumar',
-    curriculum: 'CBSE',
-    termsCount: 2,
-    periodsCount: 2,
-    assignedGrades: 'Grades 9-10',
-    primaryGames: ['Volleyball', 'Athletics'],
-    timetableText: 'Monday Period 2: Class 9A, Wednesday Period 4: Class 10B',
-    timetable: {
-      'Monday_2': 'Class 9A - Volleyball',
-      'Wednesday_4': 'Class 10B - Athletics'
-    },
-    schedules: [
-      {
-        period: 1,
-        game: 'Volleyball',
-        skill: 'Underhand Pass & Reception',
-        objective: 'Mastering the forearm passing technique for steady receptions',
-        duration: '45 mins',
-        details: {
-          warmup: 'Jogging and dynamic shoulder-stretching dynamic rotation loops (10 min)',
-          mainDrill: 'Forearm pass partner drills and distance bump repetitions (25 min)',
-          cooldown: 'Trunk twists, static side shoulder stretches (10 min)'
-        }
-      },
-      {
-        period: 2,
-        game: 'Athletics',
-        skill: 'Crouch Start & Reaction speed',
-        objective: 'Develop quick explosive reactions using standard blocks starts',
-        duration: '45 mins',
-        details: {
-          warmup: 'High knees and butt kicks with leg swings (10 min)',
-          mainDrill: '3-point crouching starts with 15m explosive sprint releases (25 min)',
-          cooldown: 'Slo-mo recovery walk, hamstring static holds (10 min)'
-        }
-      }
-    ]
-  },
-  {
-    id: 'workload_2',
-    teacherId: 'teacher_2',
-    teacherName: 'Coach Priya Sharma',
-    curriculum: 'ICSE',
-    termsCount: 3,
-    periodsCount: 3,
-    assignedGrades: 'Grades 11-12',
-    primaryGames: ['Basketball', 'Yoga'],
-    timetableText: 'Tuesday Period 1: Class 11S1, Thursday Period 3: Class 12C2, Friday Period 5: Class 11C1',
-    timetable: {
-      'Tuesday_1': 'Class 11S1 - Basketball',
-      'Thursday_3': 'Class 12C2 - Yoga',
-      'Friday_5': 'Class 11C1 - Basketball'
-    },
-    schedules: [
-      {
-        period: 1,
-        game: 'Basketball',
-        skill: 'Chest Pass & Lead Pass',
-        objective: 'Improving pass velocity and movement integration to receiving teammate',
-        duration: '40 mins',
-        details: {
-          warmup: 'Defensive slide runs and shuttle bursts (8 min)',
-          mainDrill: '3-player weave pass routing down the length ofcourt (22 min)',
-          cooldown: 'Arm swings and deep floor reaches (10 min)'
-        }
-      },
-      {
-        period: 2,
-        game: 'Yoga',
-        skill: 'Surya Namaskar Form',
-        objective: 'Align sequence poses with controlled inhalation and exhalation rhythm',
-        duration: '40 mins',
-        details: {
-          warmup: 'Gentle spinal twists and neck releases (8 min)',
-          mainDrill: '12-pose Surya Namaskar continuous repetitions with focus points (22 min)',
-          cooldown: 'Shavasana silent meditative observation (10 min)'
-        }
-      },
-      {
-        period: 3,
-        game: 'Basketball',
-        skill: 'Lay-up Steps Coordination',
-        objective: 'Learn high-speed dual foot steps transition into dynamic board releases',
-        duration: '40 mins',
-        details: {
-          warmup: 'Single-leg hops and dynamic ankle rotations (8 min)',
-          mainDrill: 'Dribble, two-step layup approach using left/right boards (22 min)',
-          cooldown: 'Anterior thigh stretches (10 min)'
-        }
-      }
-    ]
-  },
-  {
-    id: 'workload_3',
-    teacherId: 'teacher_3',
-    teacherName: 'Coach Amit Kapoor',
-    curriculum: 'CBSE',
-    termsCount: 2,
-    periodsCount: 4,
-    assignedGrades: 'Grades 6-8',
-    primaryGames: ['Football', 'Badminton'],
-    timetableText: 'Monday Period 1: Class 7A, Tuesday Period 1: Class 8B, Wednesday Period 1: Class 6C, Thursday Period 1: Class 7A',
-    timetable: {
-      'Monday_1': 'Class 7A - Football',
-      'Tuesday_1': 'Class 8B - Badminton',
-      'Wednesday_1': 'Class 6C - Football',
-      'Thursday_1': 'Class 7A - Badminton'
-    },
-    schedules: []
-  },
-  {
-    id: 'workload_4',
-    teacherId: 'teacher_4',
-    teacherName: 'Coach Sunita Rao',
-    curriculum: 'CBSE',
-    termsCount: 2,
-    periodsCount: 3,
-    assignedGrades: 'Grades 1-5',
-    primaryGames: ['Yoga', 'Fitness & Agility'],
-    timetableText: 'Monday Period 1: Class 3A, Tuesday Period 2: Class 4B, Thursday Period 1: Class 2C',
-    timetable: {
-      'Monday_1': 'Class 3A - Yoga',
-      'Tuesday_2': 'Class 4B - Fitness',
-      'Thursday_1': 'Class 2C - Yoga'
-    },
-    schedules: []
-  }
-];
+// Earlier versions seeded four invented coaches (workload_1..4) and a sample
+// class, then auto-saved them to localStorage and synced them to Firestore as
+// real records. The planner now starts empty. Records matching those seeded
+// defaults (or any sample_* preview) are never persisted again; a seeded
+// record the teacher renamed/edited into their own no longer matches and is kept.
+const LEGACY_SEEDED_WORKLOADS: Record<string, string> = {
+  workload_1: 'Coach Suresh Kumar',
+  workload_2: 'Coach Priya Sharma',
+  workload_3: 'Coach Amit Kapoor',
+  workload_4: 'Coach Sunita Rao',
+};
+
+const isSampleOrSeededWorkload = (w: Workload): boolean =>
+  !!w && (w.id.startsWith('sample_') || LEGACY_SEEDED_WORKLOADS[w.id] === w.teacherName);
+
+const SETUP_SCHOOL_PROFILE: SchoolProfile = {
+  name: 'Your School',
+  board: 'CBSE',
+  adminName: 'Not set yet',
+  workingDays: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'],
+  totalPeriods: 8,
+};
 
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
 const PERIODS = [1, 2, 3, 4, 5, 6, 7, 8];
@@ -307,18 +197,17 @@ const DepartmentWorkloadPlanner: React.FC = () => {
     const saved = localStorage.getItem('smartpe_school_profile');
     if (saved) {
       try {
-        return JSON.parse(saved);
+        const parsed = JSON.parse(saved);
+        // Drop the old invented default school profile if it was persisted.
+        if (parsed?.name === 'Vidya Mandir Sr. Secondary School' && parsed?.adminName === 'Physical Education Director') {
+          return SETUP_SCHOOL_PROFILE;
+        }
+        return parsed;
       } catch (e) {
         console.error(e);
       }
     }
-    return {
-      name: "Vidya Mandir Sr. Secondary School",
-      board: "CBSE",
-      adminName: "Physical Education Director",
-      workingDays: DAYS,
-      totalPeriods: 8
-    };
+    return SETUP_SCHOOL_PROFILE;
   });
 
   const [isEditingSchool, setIsEditingSchool] = useState(false);
@@ -331,8 +220,11 @@ const DepartmentWorkloadPlanner: React.FC = () => {
     if (saved) {
       try {
         const parsed = JSON.parse(saved);
-        // Ensure timetable is filled
-        return parsed.map((w: any) => {
+        // Ensure timetable is filled; drop seeded/sample records persisted by
+        // older versions so they stop posing as real coaches.
+        return (Array.isArray(parsed) ? parsed : [])
+          .filter((w: any) => !isSampleOrSeededWorkload(w))
+          .map((w: any) => {
           if ((!w.timetable || Object.keys(w.timetable).length === 0) && w.timetableText) {
             return {
               ...w,
@@ -345,43 +237,15 @@ const DepartmentWorkloadPlanner: React.FC = () => {
         console.error("Failed to load workloads", e);
       }
     }
-    return DEFAULT_WORKLOADS;
+    return [];
   });
 
-  const isUsingSampleWorkloads =
-    workloads.length > 0 &&
-    workloads.every((w) => ['workload_1', 'workload_2', 'workload_3', 'workload_4'].includes(w.id) || w.id.startsWith('sample_'));
+  const isUsingSampleWorkloads = workloads.some((w) => w.id.startsWith('sample_'));
 
-  const handleLoadSampleClass = (targetTeacherId?: string) => {
-    if (targetTeacherId) {
-      const updated = workloads.map((w) => {
-        if (w.id !== targetTeacherId) return w;
-        const nextTimetable = {
-          ...(w.timetable || {}),
-          Monday_1: 'Class 7A - Football',
-          Wednesday_2: 'Class 7B - Badminton',
-          Friday_3: 'Class 8A - Athletics'
-        };
-        const nextText = Object.entries(nextTimetable)
-          .map(([k, v]) => {
-            const [d, p] = k.split('_');
-            const cls = v.split(' - ')[0] || 'Class 7A';
-            return `${d} Period ${p}: ${cls}`;
-          })
-          .join(', ');
-        return {
-          ...w,
-          timetable: nextTimetable,
-          timetableText: nextText,
-          periodsCount: Object.keys(nextTimetable).length
-        };
-      });
-      setWorkloads(updated);
-      syncToFirestore(updated);
-      toast.success('Sample Class schedule loaded (SAMPLE DATA).');
-      return;
-    }
-
+  // Sample class is an in-memory, clearly-labelled preview only: it is never
+  // written to localStorage or Firestore (see the persistence filters below),
+  // and it is never merged into a real teacher's timetable.
+  const handleLoadSampleClass = () => {
     const sampleCoach: Workload = {
       id: 'sample_class_7a',
       teacherId: 'sample_coach',
@@ -416,17 +280,18 @@ const DepartmentWorkloadPlanner: React.FC = () => {
     const next = [...workloads.filter((w) => w.id !== 'sample_class_7a'), sampleCoach];
     setWorkloads(next);
     setSelectedWorkloadId('sample_class_7a');
-    syncToFirestore(next);
-    toast.success('Sample Class 7-A timetable loaded (SAMPLE DATA).');
+    toast.success('Sample Class 7-A preview loaded (SAMPLE DATA — preview only, not saved).');
   };
 
   // Keep localStorage sync & notify calendar view
   useEffect(() => {
-    localStorage.setItem('smartpe_workloads', JSON.stringify(workloads));
+    localStorage.setItem('smartpe_workloads', JSON.stringify(workloads.filter((w) => !isSampleOrSeededWorkload(w))));
     window.dispatchEvent(new Event('smartpe_workloads_updated'));
   }, [workloads]);
 
   useEffect(() => {
+    // Don't persist the untouched setup placeholder as if it were a real school.
+    if (schoolProfile.name === SETUP_SCHOOL_PROFILE.name && schoolProfile.adminName === SETUP_SCHOOL_PROFILE.adminName) return;
     localStorage.setItem('smartpe_school_profile', JSON.stringify(schoolProfile));
   }, [schoolProfile]);
 
@@ -442,7 +307,7 @@ const DepartmentWorkloadPlanner: React.FC = () => {
   const syncToFirestore = async (updatedWorkloads: Workload[]) => {
     if (auth.currentUser && userProfile) {
       try {
-        for (const w of updatedWorkloads) {
+        for (const w of updatedWorkloads.filter((x) => !isSampleOrSeededWorkload(x))) {
           const docRef = doc(db, 'workloads', w.id);
           await setDoc(docRef, {
             id: w.id,
@@ -565,16 +430,12 @@ const DepartmentWorkloadPlanner: React.FC = () => {
   }, []);
 
   // Active workload item for AI suggestion
-  const [selectedWorkloadId, setSelectedWorkloadId] = useState<string>('workload_1');
+  const [selectedWorkloadId, setSelectedWorkloadId] = useState<string>('');
   const [suggestProgress, setSuggestProgress] = useState<string>('');
   const [uploadSuccess, setUploadSuccess] = useState<string | null>(null);
 
   // Alert/Notification dispatched log feed
-  const [notificationLogs, setNotificationLogs] = useState<string[]>([
-    "Department Core: School Timetable registered for Vidya Mandir PE Department. 8 working slots configured.",
-    "Syllabus Allotment: CBSE aligned curriculum suggested for High School Football schedules on 2026-06-05",
-    "Substitute dispatch setup ready. HOD Substitution engine is online."
-  ]);
+  const [notificationLogs, setNotificationLogs] = useState<string[]>([]);
 
   // Load from Firebase on mounting and authenticate
   useEffect(() => {
@@ -634,7 +495,8 @@ const DepartmentWorkloadPlanner: React.FC = () => {
                   schedules: data.schedules || []
                 };
               });
-              setWorkloads(loaded);
+              // Never resurrect seeded/sample coaches an older version synced.
+              setWorkloads(loaded.filter((w) => !isSampleOrSeededWorkload(w)));
             }
           }
         } catch (e) {
@@ -817,6 +679,10 @@ const DepartmentWorkloadPlanner: React.FC = () => {
 
   // AI Timetable Lesson Plan Suggester using Gemini server-side
   const handleGetAISuggestions = async () => {
+    if (workloads.length === 0) {
+      toast.error('Add a coach in the Department Roster first.');
+      return;
+    }
     setLoading(true);
     setSuggestProgress("AI is reading curriculum parameters & teaching blocks...");
     
@@ -1259,6 +1125,13 @@ Generate exactly ${totalPeriodsActive > 0 ? totalPeriodsActive : 3} period struc
               </motion.form>
             )}
 
+            {workloads.length === 0 && (
+              <div className="text-center p-10 bg-slate-50 rounded-2xl border border-dashed border-slate-300 space-y-2">
+                <p className="text-sm font-black uppercase text-slate-700 tracking-wide">No coaches yet</p>
+                <p className="text-xs text-slate-500 max-w-md mx-auto">This roster starts empty. Tap “Onboard Coach” to add your first real teacher, or load the sample class preview to see how it works (sample data is never saved).</p>
+              </div>
+            )}
+
             {/* Coaches List Roster */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               {workloads.map((w) => {
@@ -1336,7 +1209,7 @@ Generate exactly ${totalPeriodsActive > 0 ? totalPeriodsActive : 3} period struc
                               </button>
                               <button
                                 type="button"
-                                onClick={() => handleLoadSampleClass(w.id)}
+                                onClick={() => handleLoadSampleClass()}
                                 className="px-2.5 py-1 bg-[#0D2B52] text-white rounded-lg text-[9px] font-black uppercase tracking-wider"
                               >
                                 + Load Sample Class
@@ -1903,6 +1776,15 @@ Generate exactly ${totalPeriodsActive > 0 ? totalPeriodsActive : 3} period struc
               <div className="bg-white border-2 border-slate-105 rounded-[2.5rem] p-8 shadow-sm">
                 {(() => {
                   const currentSelectedWorkload = workloads.find(w => w.id === selectedWorkloadId) || workloads[0];
+                  if (!currentSelectedWorkload) {
+                    return (
+                      <div className="text-center p-12 bg-slate-50 rounded-2xl border border-dashed border-slate-200">
+                        <Clock size={36} className="mx-auto text-slate-400 mb-2" />
+                        <p className="text-sm font-black uppercase text-slate-700 tracking-wider">No coaches yet</p>
+                        <p className="text-xs text-slate-500 max-w-sm mx-auto mt-1">Add a coach in the Department Roster first, then come back here for AI lesson suggestions.</p>
+                      </div>
+                    );
+                  }
                   const totalPeriodsActive = Object.keys(getTimetable(currentSelectedWorkload)).length;
                   return (
                     <>
@@ -1999,6 +1881,9 @@ Generate exactly ${totalPeriodsActive > 0 ? totalPeriodsActive : 3} period struc
               </div>
 
               <div className="space-y-4">
+                {notificationLogs.length === 0 && (
+                  <p className="text-xs text-slate-500 font-semibold">No logs yet. Actions you take in this planner will appear here.</p>
+                )}
                 {notificationLogs.map((log, idx) => (
                   <div key={idx} className="p-4 bg-slate-50 border border-slate-200 rounded-2xl flex items-start gap-3">
                     <div className="p-2 bg-indigo-50 text-indigo-700 rounded-lg">
