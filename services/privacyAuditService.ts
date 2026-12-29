@@ -27,6 +27,8 @@ export interface PrivacyAuditEvent {
     | 'deletion_cancelled'
     | 'deletion_completed'
     | 'role_changed'
+    | 'consent_confirmed'
+    | 'consent_revoked'
     | 'privacy_policy_viewed';
   schoolId?: string;
   userId?: string;
