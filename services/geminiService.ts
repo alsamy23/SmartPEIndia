@@ -5,6 +5,7 @@ import { redactFreeTextPII, sanitizePromptParams } from "../utils/privacyRedacti
 import { scoreKheloBattery } from "../utils/kheloScoring.ts";
 import { buildLessonPlanSupportCode, classifyLessonPlanError, LessonPlanFallbackReason, sanitizeLessonPlanSupportCode } from "../utils/lessonPlanSource.ts";
 import { buildLessonPlanTrialFields, LESSON_PLAN_RESPONSE_SCHEMA, LessonPlanTrialFields } from "../utils/lessonPlanTrial.ts";
+import { lessonDiagramDataUrl } from "../utils/lessonDiagram.ts";
 import { getComprehensiveMindMapFallback, getComprehensiveTheoryFallback } from "./cbseTheoryDatabase.ts";
 import {
   buildGamesRubricFallback,
@@ -2004,39 +2005,15 @@ export const generateAIToolContent = async (toolId: string, params: any) => {
   return buildAIToolContentFallback(toolId, params);
 };
 
-export const generateLessonDiagram = async (prompt: string, context: string = 'general') => {
-  if (!prompt || prompt.length < 5) return undefined;
+export const generateLessonDiagram = async (prompt: string, context: string = 'general', sport: string = '', topic: string = '', activity: string = '') => {
   try {
-    const safeContextLabel = escapeXmlText(redactFreeTextPII(context).slice(0, 32).toUpperCase() || 'DRILL LAYOUT');
-    const cleanText = redactFreeTextPII(prompt).replace(/\s+/g, ' ').trim().slice(0, 84);
-    const line1 = escapeXmlText(cleanText.slice(0, 42));
-    const line2 = escapeXmlText(cleanText.slice(42, 84));
-    const lowerCtx = context.toLowerCase();
-    const fieldFill = lowerCtx.includes('warm') ? '#ecfdf5' : lowerCtx.includes('game') ? '#eff6ff' : '#fffbeb';
-    const strokeAccent = lowerCtx.includes('warm') ? '#059669' : lowerCtx.includes('game') ? '#2563eb' : '#d97706';
-
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360">
-  <rect width="640" height="360" rx="18" fill="#ffffff" stroke="#0f172a" stroke-width="4"/>
-  <rect x="28" y="64" width="584" height="240" rx="12" fill="${fieldFill}" stroke="${strokeAccent}" stroke-width="3"/>
-  <line x1="320" y1="64" x2="320" y2="304" stroke="${strokeAccent}" stroke-width="2" stroke-dasharray="6 6"/>
-  <circle cx="320" cy="184" r="42" fill="none" stroke="${strokeAccent}" stroke-width="2"/>
-  <rect x="28" y="134" width="44" height="100" fill="none" stroke="${strokeAccent}" stroke-width="2"/>
-  <rect x="568" y="134" width="44" height="100" fill="none" stroke="${strokeAccent}" stroke-width="2"/>
-  <circle cx="150" cy="128" r="11" fill="#0D2B52"/>
-  <circle cx="150" cy="240" r="11" fill="#0D2B52"/>
-  <circle cx="490" cy="128" r="11" fill="#D4A017" stroke="#0f172a" stroke-width="2"/>
-  <circle cx="490" cy="240" r="11" fill="#D4A017" stroke="#0f172a" stroke-width="2"/>
-  <polygon points="245,112 254,128 236,128" fill="#dc2626"/>
-  <polygon points="245,240 254,256 236,256" fill="#dc2626"/>
-  <polygon points="395,176 404,192 386,192" fill="#dc2626"/>
-  <line x1="165" y1="128" x2="300" y2="168" stroke="#0f172a" stroke-width="2.5" stroke-dasharray="5 4"/>
-  <line x1="165" y1="240" x2="300" y2="200" stroke="#0f172a" stroke-width="2.5" stroke-dasharray="5 4"/>
-  <line x1="340" y1="184" x2="472" y2="134" stroke="#2563eb" stroke-width="2.5"/>
-  <text x="28" y="34" font-family="sans-serif" font-size="13" font-weight="800" fill="#0D2B52">SMART PE TACTICAL BOARD • ${safeContextLabel}</text>
-  <text x="28" y="330" font-family="sans-serif" font-size="12" font-weight="700" fill="#334155">${line1}</text>
-  ${line2 ? `<text x="28" y="347" font-family="sans-serif" font-size="12" font-weight="700" fill="#64748b">${line2}</text>` : ''}
-</svg>`;
-    return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+    return lessonDiagramDataUrl({
+      prompt: redactFreeTextPII(prompt || ''),
+      context,
+      sport: redactFreeTextPII(sport || ''),
+      topic: redactFreeTextPII(topic || ''),
+      activity: redactFreeTextPII(activity || ''),
+    });
   } catch (err) {
     console.error("Diagram generation error:", err);
   }

@@ -400,10 +400,18 @@ const AIPlanner: React.FC<AIPlannerProps> = ({ onNavigate, onOpenAuth, hideEdito
       setLoadingStep('Visualizing Drills...');
       
       // Parallel generation for speed
+      const activityText = (value: unknown): string =>
+        typeof value === 'string' ? value : value && typeof value === 'object' ? JSON.stringify(value) : '';
+      const mainActivities = Array.isArray(normalizedPlan.mainActivity?.activities)
+        ? normalizedPlan.mainActivity.activities : [];
+      const warmupActivity = `${activityText(normalizedPlan.starter?.title)} ${activityText(normalizedPlan.starter?.description)}`;
+      const drillActivity = mainActivities
+        .map((act: any) => `${activityText(act?.title)} ${activityText(act?.description)}`).join(' ');
+      const gameActivity = `${activityText(mainActivities[mainActivities.length - 1]?.title)} ${activityText(normalizedPlan.plenary?.title)} ${activityText(normalizedPlan.plenary?.description)}`;
       const [warmupUrl, explanationUrl, gameUrl] = await Promise.all([
-        generateLessonDiagram(normalizedPlan.warmupDiagramPrompt, 'warmup drill'),
-        generateLessonDiagram(normalizedPlan.explanationDiagramPrompt, 'technical skill demonstration'),
-        generateLessonDiagram(normalizedPlan.gameDiagramPrompt, 'small sided game')
+        generateLessonDiagram(normalizedPlan.warmupDiagramPrompt, 'warmup drill', sport, topic, warmupActivity),
+        generateLessonDiagram(normalizedPlan.explanationDiagramPrompt, 'technical skill demonstration', sport, topic, drillActivity),
+        generateLessonDiagram(normalizedPlan.gameDiagramPrompt, 'small sided game', sport, topic, gameActivity)
       ]);
       
       setPlan(prev => prev ? ({ 
@@ -1111,7 +1119,7 @@ https://smartpeindia.app/cbse-pe-lesson-planner`;
                        <p className="text-slate-600 text-sm mb-4 leading-relaxed">{typeof plan.starter?.description === 'object' ? JSON.stringify(plan.starter?.description) : plan.starter?.description}</p>
                        {plan.warmupDiagramUrl && (
                          <div className="w-48 h-32 bg-slate-100 rounded-xl overflow-hidden border border-slate-200">
-                           <img src={plan.warmupDiagramUrl} className="w-full h-full object-cover" alt="Warmup" />
+                           <img src={plan.warmupDiagramUrl} className="w-full h-full object-cover" alt={`${sport} ${topic} warm-up diagram`} />
                          </div>
                        )}
                     </div>
@@ -1149,13 +1157,13 @@ https://smartpeindia.app/cbse-pe-lesson-planner`;
                           {plan.explanationDiagramUrl && (
                             <div className="w-1/2 h-40 bg-slate-100 rounded-xl overflow-hidden border border-slate-200 relative">
                               <span className="absolute top-2 left-2 bg-black/50 text-white text-[10px] font-bold px-2 py-1 rounded">Technical</span>
-                              <img src={plan.explanationDiagramUrl} className="w-full h-full object-cover" alt="Drill" />
+                              <img src={plan.explanationDiagramUrl} className="w-full h-full object-cover" alt={`${sport} ${topic} drill diagram`} />
                             </div>
                           )}
                           {plan.gameDiagramUrl && (
                             <div className="w-1/2 h-40 bg-slate-100 rounded-xl overflow-hidden border border-slate-200 relative">
                                <span className="absolute top-2 left-2 bg-black/50 text-white text-[10px] font-bold px-2 py-1 rounded">Game</span>
-                              <img src={plan.gameDiagramUrl} className="w-full h-full object-cover" alt="Game" />
+                              <img src={plan.gameDiagramUrl} className="w-full h-full object-cover" alt={`${sport} ${topic} game diagram`} />
                             </div>
                           )}
                        </div>
