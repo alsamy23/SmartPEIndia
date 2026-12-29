@@ -25,6 +25,13 @@ import {
 } from '../utils/softGate.ts';
 import { SoftLoginGate, SoftSavePrompt, SoftGateReason } from './SoftLoginGate.tsx';
 import {
+  classifyLessonPlanError,
+  FALLBACK_REASON_COPY,
+  lessonPlanLanguageNote,
+  lessonPlanSourceLabel,
+  shouldCountFreePlan
+} from '../utils/lessonPlanSource.ts';
+import {
   StudentPrivacyNotice,
   ToolEmptyState,
   ToolFinalActionsBar,
@@ -212,7 +219,7 @@ const AIPlanner: React.FC<AIPlannerProps> = ({ onNavigate, onOpenAuth, hideEdito
     setDuration('40 min');
     setLanguage('English');
     setEquipment(['Cones', 'Footballs', 'Whistle']);
-    setPlan({ ...normalized, teacher: 'Sample PE Teacher', date: today, duration: '40 min' });
+    setPlan({ ...normalized, teacher: 'Sample PE Teacher', date: today, duration: '40 min', source: 'template', isFallbackPreview: true, requestedLanguage: 'English', planLanguage: 'English' });
     setIsSaved(false);
     setShowOfflineModal(false);
   };
@@ -237,7 +244,7 @@ const AIPlanner: React.FC<AIPlannerProps> = ({ onNavigate, onOpenAuth, hideEdito
     });
     setIsExample(false);
     savedUserStateRef.current = null;
-    setPlan(normalized);
+    setPlan({ ...normalized, source: 'template', isFallbackPreview: true, requestedLanguage: language, planLanguage: 'English' });
     setSport(item.metadata?.sport || 'PE Activity');
     setTopic(item.metadata?.topic || 'Field Skills');
     setIsSaved(false);
@@ -369,7 +376,7 @@ const AIPlanner: React.FC<AIPlannerProps> = ({ onNavigate, onOpenAuth, hideEdito
       });
       setPlan(normalizedPlan);
 
-      if (!currentUser) {
+      if (!currentUser && shouldCountFreePlan(normalizedPlan)) {
         const usedAfter = recordFreePlanGenerated();
         setFreePlansUsed(usedAfter);
         trackEvent('free_plan_generated', {
@@ -412,32 +419,15 @@ const AIPlanner: React.FC<AIPlannerProps> = ({ onNavigate, onOpenAuth, hideEdito
       trackEvent('tool_complete', {
         tool_name: 'cbse_pe_lesson_planner',
         route_path: '/cbse-pe-lesson-planner',
-        method: 'generated'
+        method: normalizedPlan.source === 'template' ? 'template_fallback' : 'ai_generated',
+        plan_source: normalizedPlan.source || 'ai',
+        fallback_reason: normalizedPlan.fallbackReason
       });
 
     } catch (err: any) {
       console.error(err);
-      const message = err?.message || "An unexpected error occurred.";
-      let type: 'auth' | 'network' | 'quota' | 'key' | 'blocked' | 'generic' = 'generic';
-
-      let friendlyMessage = message;
-      if (err?.code === 'AUTH_REQUIRED' || err?.status === 401 || /authentication required|please sign in/i.test(message)) {
-        type = 'auth';
-        friendlyMessage = 'Please login to create a custom plan, or tap See Example to preview a ready plan.';
-      } else if (err?.isNetworkError || /unable to reach the ai service|internet|network/i.test(message)) {
-        type = 'network';
-        friendlyMessage = 'Could not connect right now. Check your internet or tap See Example.';
-      } else if (err?.status === 429 || /quota|resource_exhausted/i.test(message)) {
-        type = 'quota';
-        friendlyMessage = 'The planner is busy right now. Please try again in a minute.';
-      } else if (/api_key_invalid|api key not valid/i.test(message)) {
-        type = 'key';
-        friendlyMessage = 'The planner service is temporarily unavailable. Please try again later.';
-      } else if (/blocked|safety/i.test(message)) {
-        type = 'blocked';
-        friendlyMessage = 'Please use a standard school sport or PE topic and try again.';
-      }
-
+      const type = classifyLessonPlanError(err);
+      const friendlyMessage = FALLBACK_REASON_COPY[type].detail;
       setError({ message: friendlyMessage, type });
     } finally {
       setLoading(false);
@@ -527,7 +517,7 @@ const AIPlanner: React.FC<AIPlannerProps> = ({ onNavigate, onOpenAuth, hideEdito
         <p><b>Differentiation:</b> ${plan.differentiation || 'N/A'}</p>
         <p><b>Assessment:</b> ${plan.criticalThinking || 'N/A'}</p>
         <p style="margin-top:24px; border-top:1px solid #e5e7eb; padding-top:8px; font-size:10px; color:#6b7280; text-align:center;">
-          Generated via SmartPE India (https://smartpeindia.app/cbse-pe-lesson-planner)
+          ${lessonPlanSourceLabel(plan)} · SmartPE India (https://smartpeindia.app/cbse-pe-lesson-planner)
         </p>
       </body>
       </html>
@@ -540,7 +530,7 @@ const AIPlanner: React.FC<AIPlannerProps> = ({ onNavigate, onOpenAuth, hideEdito
     if (!plan) return;
     const eqList = Array.isArray(plan.equipment) ? plan.equipment.slice(0, 4).join(', ') : (plan.equipment || 'Standard PE gear');
     const text =
-`📋 *PE LESSON PLAN READY*
+`📋 *PE LESSON PLAN READY* (${lessonPlanSourceLabel(plan)})
 🏅 *Sport:* ${sport} — ${plan.topic}
 🎓 *Class:* Grade ${grade} (${board}) | ⏱️ ${plan.duration}
 🎒 *Equipment:* ${eqList}
@@ -841,26 +831,48 @@ https://smartpeindia.app/cbse-pe-lesson-planner`;
              />
            ) : (
              <div className="bg-white rounded-[2.5rem] p-6 sm:p-10 lg:p-12 shadow-sm border border-slate-100 animate-in fade-in slide-in-from-bottom-8 duration-700">
-               {plan.isFallbackPreview && (
-                 <div className="mb-6 p-4 rounded-2xl bg-[#0D2B52] text-white border-2 border-[#D4A017] flex flex-col sm:flex-row sm:items-center justify-between gap-3 print:hidden">
+               {(plan.source === 'template' || plan.isFallbackPreview) ? (
+                 <div className="mb-6 p-4 rounded-2xl bg-amber-50 text-amber-950 border-2 border-amber-300 flex flex-col sm:flex-row sm:items-center justify-between gap-3 print:hidden">
                    <div>
-                     <p className="text-[11px] font-black uppercase tracking-wider text-[#D4A017]">
-                       Instant Free CBSE Lesson Plan Ready
+                     <p className="text-[11px] font-black uppercase tracking-wider text-amber-800">
+                       {isExample ? 'Sample template plan' : FALLBACK_REASON_COPY[plan.fallbackReason || 'generic'].heading}
                      </p>
-                     <p className="text-xs text-slate-200 mt-0.5">
-                       Sign in free to unlock live AI customization across Indian languages and cloud department saving.
+                     <p className="text-xs mt-0.5 leading-relaxed">
+                       {isExample
+                         ? 'Ye sample template plan hai, AI-generated nahi. Apna plan banane ke liye form bhar kar Generate karein.'
+                         : FALLBACK_REASON_COPY[plan.fallbackReason || 'generic'].detail}
                      </p>
+                     {lessonPlanLanguageNote(plan) && (
+                       <p className="text-xs font-bold mt-1">{lessonPlanLanguageNote(plan)}</p>
+                     )}
+                     <p className="text-[11px] mt-1 opacity-80">Template plan free hai — aapke free AI plans mein se count nahi hua.</p>
                    </div>
-                   {onOpenAuth && (
-                     <button
-                       onClick={onOpenAuth}
-                       className="shrink-0 px-4 py-2 rounded-xl bg-[#D4A017] text-[#0D2B52] font-black text-xs uppercase tracking-wider hover:bg-amber-400 transition-colors cursor-pointer"
-                     >
-                       Sign In Free
-                     </button>
-                   )}
+                   <div className="flex shrink-0 flex-col gap-2">
+                     {plan.fallbackReason === 'auth' && onOpenAuth && !currentUser ? (
+                       <button
+                         onClick={onOpenAuth}
+                         className="px-4 py-2 rounded-xl bg-[#0D2B52] text-white font-black text-xs uppercase tracking-wider hover:bg-slate-800 transition-colors cursor-pointer"
+                       >
+                         Google Login — AI Plan Free
+                       </button>
+                     ) : !isExample ? (
+                       <button
+                         onClick={handleGenerate}
+                         disabled={loading}
+                         className="px-4 py-2 rounded-xl bg-[#0D2B52] text-white font-black text-xs uppercase tracking-wider hover:bg-slate-800 transition-colors cursor-pointer disabled:opacity-50"
+                       >
+                         Dobara Generate Try Karein
+                       </button>
+                     ) : null}
+                   </div>
                  </div>
-               )}
+               ) : plan.source === 'ai' ? (
+                 <div className="mb-6 print:hidden">
+                   <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-black uppercase tracking-wider">
+                     <Sparkles size={13} /> AI-generated plan{plan.planLanguage ? ` · ${plan.planLanguage}` : ''}
+                   </span>
+                 </div>
+               ) : null}
                {showSoftPrompt && !currentUser && (
                  <SoftSavePrompt
                    onLogin={() => {
@@ -941,6 +953,9 @@ https://smartpeindia.app/cbse-pe-lesson-planner`;
                     </div>
                   </div>
 
+                  <p className="text-[11px] font-bold uppercase tracking-widest text-slate-500 -mt-4 mb-6">
+                    {lessonPlanSourceLabel(plan)}{plan.planLanguage ? ` · ${plan.planLanguage}` : ''} · SmartPE India
+                  </p>
                   <div className="grid grid-cols-4 gap-4 mb-8 bg-slate-50 p-6 rounded-2xl border border-slate-100 print:bg-transparent print:border-slate-300">
                      <div>
                        <span className="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Date</span>
