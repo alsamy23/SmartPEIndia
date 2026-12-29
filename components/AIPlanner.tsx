@@ -61,6 +61,34 @@ interface AIPlannerProps {
   hideEditorialGuide?: boolean;
 }
 
+
+// Existing repo Unsplash photo, used only where the sport match is confident
+// (labelled "Athletics & Track" in SchoolAdmin). Every other sport gets a
+// brand gradient header — never a wrong-sport photo or an invented URL.
+const SPORT_PHOTO_URLS: Record<string, string> = {
+  athletics: 'https://images.unsplash.com/photo-1461896836934-ffe607ba8211?q=80&w=1200&auto=format&fit=crop',
+  track: 'https://images.unsplash.com/photo-1461896836934-ffe607ba8211?q=80&w=1200&auto=format&fit=crop',
+  running: 'https://images.unsplash.com/photo-1461896836934-ffe607ba8211?q=80&w=1200&auto=format&fit=crop',
+  sprint: 'https://images.unsplash.com/photo-1461896836934-ffe607ba8211?q=80&w=1200&auto=format&fit=crop',
+};
+
+const DiagramFigure: React.FC<{ src?: string; label: string; alt: string }> = ({ src, label, alt }) => {
+  const [failed, setFailed] = useState(false);
+  useEffect(() => { setFailed(false); }, [src]);
+  if (!src || failed) return null;
+  return (
+    <figure className="w-full bg-slate-100 rounded-xl overflow-hidden border border-slate-200">
+      <figcaption className="px-3 py-1.5 bg-[#0D2B52] text-white text-[11px] font-black uppercase tracking-widest">{label}</figcaption>
+      <img
+        src={src}
+        alt={alt}
+        className="w-full h-auto aspect-[16/9] object-contain bg-white"
+        onError={() => setFailed(true)}
+      />
+    </figure>
+  );
+};
+
 const AIPlanner: React.FC<AIPlannerProps> = ({ onNavigate, onOpenAuth, hideEditorialGuide = false }) => {
   const [loading, setLoading] = useState(false);
   const [loadingStep, setLoadingStep] = useState('');
@@ -1002,6 +1030,21 @@ https://smartpeindia.app/cbse-pe-lesson-planner`;
 
                {/* Printable Area */}
                <div ref={contentRef} className="space-y-8 text-slate-900" id="print-area">
+                  {(() => {
+                    const photoUrl = SPORT_PHOTO_URLS[sport.trim().toLowerCase()];
+                    return photoUrl ? (
+                      <div className="relative h-28 md:h-36 rounded-2xl overflow-hidden bg-[#0D2B52]">
+                        <img src={photoUrl} alt={`${sport} lesson`} className="absolute inset-0 w-full h-full object-cover" onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }} />
+                        <div className="absolute inset-0 bg-gradient-to-r from-[#0D2B52]/85 to-transparent flex items-end p-4">
+                          <span className="text-white font-black uppercase tracking-widest text-sm">{sport} · {topic}</span>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="h-20 md:h-24 rounded-2xl bg-gradient-to-r from-[#0D2B52] to-[#D4A017] flex items-end p-4">
+                        <span className="text-white font-black uppercase tracking-widest text-sm">{sport} · {topic}</span>
+                      </div>
+                    );
+                  })()}
                   <div className="flex justify-between items-start border-b-2 border-slate-900 pb-6 mb-8">
                     <div>
                       <h2 className="text-4xl font-black uppercase tracking-tighter mb-2">{sport}</h2>
@@ -1117,11 +1160,7 @@ https://smartpeindia.app/cbse-pe-lesson-planner`;
                        </div>
                        <p className="font-bold text-slate-700 mb-1">{typeof plan.starter?.title === 'object' ? JSON.stringify(plan.starter?.title) : plan.starter?.title}</p>
                        <p className="text-slate-600 text-sm mb-4 leading-relaxed">{typeof plan.starter?.description === 'object' ? JSON.stringify(plan.starter?.description) : plan.starter?.description}</p>
-                       {plan.warmupDiagramUrl && (
-                         <div className="w-48 h-32 bg-slate-100 rounded-xl overflow-hidden border border-slate-200">
-                           <img src={plan.warmupDiagramUrl} className="w-full h-full object-cover" alt={`${sport} ${topic} warm-up diagram`} />
-                         </div>
-                       )}
+                       <DiagramFigure src={plan.warmupDiagramUrl} label="Warm-up diagram" alt={`${sport} ${topic} warm-up diagram`} />
                     </div>
 
                     {/* Main */}
@@ -1153,19 +1192,9 @@ https://smartpeindia.app/cbse-pe-lesson-planner`;
                          ))}
                        </div>
                        
-                       <div className="flex gap-4 mt-4">
-                          {plan.explanationDiagramUrl && (
-                            <div className="w-1/2 h-40 bg-slate-100 rounded-xl overflow-hidden border border-slate-200 relative">
-                              <span className="absolute top-2 left-2 bg-black/50 text-white text-[10px] font-bold px-2 py-1 rounded">Technical</span>
-                              <img src={plan.explanationDiagramUrl} className="w-full h-full object-cover" alt={`${sport} ${topic} drill diagram`} />
-                            </div>
-                          )}
-                          {plan.gameDiagramUrl && (
-                            <div className="w-1/2 h-40 bg-slate-100 rounded-xl overflow-hidden border border-slate-200 relative">
-                               <span className="absolute top-2 left-2 bg-black/50 text-white text-[10px] font-bold px-2 py-1 rounded">Game</span>
-                              <img src={plan.gameDiagramUrl} className="w-full h-full object-cover" alt={`${sport} ${topic} game diagram`} />
-                            </div>
-                          )}
+                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+                          <DiagramFigure src={plan.explanationDiagramUrl} label="Technical drill diagram" alt={`${sport} ${topic} drill diagram`} />
+                          <DiagramFigure src={plan.gameDiagramUrl} label="Game diagram" alt={`${sport} ${topic} game diagram`} />
                        </div>
                     </div>
 

@@ -246,7 +246,7 @@ function overlay(kind: DiagramContext): string {
 
 
 const label = (x: number, y: number, text: string) =>
-  `<text x="${x}" y="${y}" font-family="sans-serif" font-size="11" font-weight="800" fill="${WHITE}" stroke="${NAVY}" stroke-width="0.6">${text}</text>`;
+  `<text x="${x}" y="${y}" font-family="sans-serif" font-size="13" font-weight="800" fill="${WHITE}" stroke="${NAVY}" stroke-width="0.6">${text}</text>`;
 
 function patternOverlay(pattern: DiagramPattern): string {
   switch (pattern) {
@@ -313,8 +313,8 @@ function patternOverlay(pattern: DiagramPattern): string {
 }
 
 function legend(): string {
-  return `<g font-family="sans-serif" font-size="10" font-weight="700" fill="${NAVY}">
-    <rect x="452" y="14" width="160" height="34" rx="8" fill="${WHITE}" stroke="${NAVY}" stroke-width="1.5"/>
+  return `<g font-family="sans-serif" font-size="12" font-weight="700" fill="${NAVY}">
+    <rect x="442" y="10" width="170" height="40" rx="8" fill="${WHITE}" stroke="${NAVY}" stroke-width="1.5"/>
     <circle cx="466" cy="26" r="6" fill="${NAVY}"/><text x="476" y="30">Player</text>
     <circle cx="466" cy="41" r="6" fill="${GOLD}"/><text x="476" y="45">Partner</text>
     <polygon points="540,20 546,32 534,32" fill="#dc2626"/><text x="550" y="30">Cone</text>
@@ -343,7 +343,7 @@ export function buildLessonDiagramSvg(opts: {
   const { fill, body } = court(sport);
   const kindLabel = kind === 'warmup' ? 'WARM-UP' : kind === 'game' ? 'GAME' : 'DRILL';
   const title = `${SPORT_LABEL[sport]} • ${PATTERN_LABEL[pattern]}${opts.topic ? ' • ' + opts.topic.toUpperCase().slice(0, 24) : ''}`;
-  const captionLines = wrapCaption(opts.activity ? `${opts.activity} — ${opts.prompt}` : opts.prompt);
+  const captionLines = wrapCaption(opts.activity ? `${opts.activity} — ${opts.prompt}` : opts.prompt, 74);
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360" role="img" aria-label="${escapeXml(SPORT_LABEL[sport] + ' ' + kindLabel.toLowerCase() + ' diagram')}">
   <defs><marker id="arr" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 z" fill="${GOLD}"/></marker></defs>
   <rect width="640" height="360" rx="18" fill="${WHITE}" stroke="${NAVY}" stroke-width="4"/>
@@ -351,8 +351,8 @@ export function buildLessonDiagramSvg(opts: {
   ${body}
   ${patternOverlay(pattern)}
   ${legend()}
-  <text x="28" y="36" font-family="sans-serif" font-size="14" font-weight="800" fill="${NAVY}">SMART PE • ${escapeXml(title)}</text>
-  ${captionLines.map((line, i) => `<text x="28" y="${330 + i * 17}" font-family="sans-serif" font-size="12" font-weight="700" fill="#334155">${escapeXml(line)}</text>`).join('\n  ')}
+  <text x="28" y="36" font-family="sans-serif" font-size="16" font-weight="800" fill="${NAVY}">SMART PE • ${escapeXml(title)}</text>
+  ${captionLines.map((line, i) => `<text x="28" y="${328 + i * 19}" font-family="sans-serif" font-size="14" font-weight="700" fill="#334155">${escapeXml(line)}</text>`).join('\n  ')}
 </svg>`;
 }
 

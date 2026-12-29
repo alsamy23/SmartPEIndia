@@ -157,3 +157,11 @@ test('override attributes replace defaults instead of duplicating (net, goals, h
   assert.match(kho, /<circle cx="80" cy="184" r="10" fill="#D4A017" stroke="#ffffff" stroke-width="2\.5"\/>/);
   for (const svg of [badminton, football, basketball, kho]) assertWellFormedSvg(svg, 'override');
 });
+
+test('mobile readability: title, caption, legend and pattern labels use enlarged fonts', () => {
+  const svg = buildLessonDiagramSvg({ prompt: 'Triangle passing around cones', context: 'technical', sport: 'Football', topic: 'Passing', activity: 'Pass and move' });
+  assert.match(svg, /font-size="16" font-weight="800"/); // title
+  assert.match(svg, /font-size="14" font-weight="700" fill="#334155"/); // caption
+  assert.match(svg, /font-size="12" font-weight="700"/); // legend
+  assert.match(svg, /font-size="13" font-weight="800"/); // PASS labels
+});
