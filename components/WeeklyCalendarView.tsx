@@ -65,101 +65,34 @@ interface ParsedSlot {
   };
 }
 
-const DEFAULT_WORKLOADS: Workload[] = [
-  {
-    id: 'workload_1',
-    teacherId: 'teacher_1',
-    teacherName: 'Coach Suresh Kumar',
-    curriculum: 'CBSE',
-    termsCount: 2,
-    periodsCount: 2,
-    assignedGrades: 'Grades 9-10',
-    primaryGames: ['Volleyball', 'Athletics'],
-    timetableText: 'Monday Period 2: Class 9A, Wednesday Period 4: Class 10B',
-    schedules: [
-      {
-        period: 1,
-        game: 'Volleyball',
-        skill: 'Underhand Pass & Reception',
-        objective: 'Mastering the forearm passing technique for steady receptions',
-        duration: '45 mins',
-        details: {
-          warmup: 'Jogging and dynamic shoulder-stretching dynamic rotation loops (10 min)',
-          mainDrill: 'Forearm pass partner drills and distance bump repetitions (25 min)',
-          cooldown: 'Trunk twists, static side shoulder stretches (10 min)'
-        }
-      },
-      {
-        period: 2,
-        game: 'Athletics',
-        skill: 'Crouch Start & Reaction speed',
-        objective: 'Develop quick explosive reactions using standard blocks starts',
-        duration: '45 mins',
-        details: {
-          warmup: 'High knees and butt kicks with leg swings (10 min)',
-          mainDrill: '3-point crouching starts with 15m explosive sprint releases (25 min)',
-          cooldown: 'Slo-mo recovery walk, hamstring static holds (10 min)'
-        }
-      }
-    ]
-  },
-  {
-    id: 'workload_2',
-    teacherId: 'teacher_2',
-    teacherName: 'Coach Priya Sharma',
-    curriculum: 'ICSE',
-    termsCount: 3,
-    periodsCount: 3,
-    assignedGrades: 'Grades 11-12',
-    primaryGames: ['Basketball', 'Yoga'],
-    timetableText: 'Tuesday Period 1: Class 11S1, Thursday Period 3: Class 12C2, Friday Period 5: Class 11C1',
-    schedules: [
-      {
-        period: 1,
-        game: 'Basketball',
-        skill: 'Chest Pass & Lead Pass',
-        objective: 'Improving pass velocity and movement integration to receiving teammate',
-        duration: '40 mins',
-        details: {
-          warmup: 'Defensive slide runs and shuttle bursts (8 min)',
-          mainDrill: '3-player weave pass routing down the length ofcourt (22 min)',
-          cooldown: 'Arm swings and deep floor reaches (10 min)'
-        }
-      },
-      {
-        period: 2,
-        game: 'Yoga',
-        skill: 'Surya Namaskar Form',
-        objective: 'Align sequence poses with controlled inhalation and exhalation rhythm',
-        duration: '40 mins',
-        details: {
-          warmup: 'Gentle spinal twists and neck releases (8 min)',
-          mainDrill: '12-pose Surya Namaskar continuous repetitions with focus points (22 min)',
-          cooldown: 'Shavasana silent meditative observation (10 min)'
-        }
-      },
-      {
-        period: 3,
-        game: 'Basketball',
-        skill: 'Lay-up Steps Coordination',
-        objective: 'Learn high-speed dual foot steps transition into dynamic board releases',
-        duration: '40 mins',
-        details: {
-          warmup: 'Single-leg hops and dynamic ankle rotations (8 min)',
-          mainDrill: 'Dribble, two-step layup approach using left/right boards (22 min)',
-          cooldown: 'Anterior thigh stretches (10 min)'
-        }
-      }
-    ]
-  }
-];
+// Earlier versions seeded invented coaches (workload_1..4) into
+// localStorage 'smartpe_workloads' on first open, and persisted the sample
+// class the same way. This view now starts empty; seeded/sample records are
+// filtered out of storage and never written back. A seeded record the
+// teacher renamed into their own no longer matches and is kept.
+const LEGACY_SEEDED_WORKLOADS: Record<string, string> = {
+  workload_1: 'Coach Suresh Kumar',
+  workload_2: 'Coach Priya Sharma',
+  workload_3: 'Coach Amit Kapoor',
+  workload_4: 'Coach Sunita Rao',
+};
+
+const isSampleOrSeededWorkload = (w: Workload): boolean =>
+  !!w && (w.id.startsWith('sample_') || LEGACY_SEEDED_WORKLOADS[w.id] === w.teacherName);
+
+const persistWorkloads = (list: Workload[]) => {
+  localStorage.setItem(
+    'smartpe_workloads',
+    JSON.stringify(list.filter((w) => !isSampleOrSeededWorkload(w)))
+  );
+};
 
 const WEEKDAYS: ParsedSlot['day'][] = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
 const PERIOD_ROWS = [1, 2, 3, 4, 5];
 
 export const WeeklyCalendarView: React.FC = () => {
   const [workloads, setWorkloads] = useState<Workload[]>([]);
-  const [selectedTeacherId, setSelectedTeacherId] = useState<string>('workload_1');
+  const [selectedTeacherId, setSelectedTeacherId] = useState<string>('');
   const [selectedSlot, setSelectedSlot] = useState<ParsedSlot | null>(null);
   const [generatingSlotKey, setGeneratingSlotKey] = useState<string | null>(null);
   
@@ -184,18 +117,20 @@ export const WeeklyCalendarView: React.FC = () => {
     if (saved) {
       try {
         const parsed = JSON.parse(saved);
-        if (parsed && parsed.length > 0) {
-          setWorkloads(parsed);
-          setSelectedTeacherId(parsed[0].id);
+        if (Array.isArray(parsed)) {
+          const real = parsed.filter((w: Workload) => !isSampleOrSeededWorkload(w));
+          setWorkloads(real);
+          setSelectedTeacherId(real[0]?.id || '');
+          // Clean any seeded/sample records an older version persisted.
+          if (real.length !== parsed.length) persistWorkloads(real);
           return;
         }
       } catch (e) {
         console.error("Failed to parse workloads", e);
       }
     }
-    setWorkloads(DEFAULT_WORKLOADS);
-    setSelectedTeacherId('workload_1');
-    localStorage.setItem('smartpe_workloads', JSON.stringify(DEFAULT_WORKLOADS));
+    setWorkloads([]);
+    setSelectedTeacherId('');
   }, []);
 
   // Sync state between tabs and on focus/custom workload updates
@@ -205,8 +140,13 @@ export const WeeklyCalendarView: React.FC = () => {
       if (saved) {
         try {
           const parsed = JSON.parse(saved);
-          if (parsed && parsed.length > 0) {
-            setWorkloads(parsed);
+          if (Array.isArray(parsed)) {
+            setWorkloads((prev) => {
+              const real = parsed.filter((w: Workload) => !isSampleOrSeededWorkload(w));
+              // Keep an in-memory sample preview visible; it is never in storage.
+              const samplePreview = prev.filter((w) => w.id.startsWith('sample_'));
+              return [...real, ...samplePreview.filter((s) => !real.some((w: Workload) => w.id === s.id))];
+            });
           }
         } catch (e) {
           console.error("Failed to sync workloads", e);
@@ -223,54 +163,14 @@ export const WeeklyCalendarView: React.FC = () => {
     };
   }, []);
 
-  const activeTeacher = workloads.find(w => w.id === selectedTeacherId) || workloads[0] || DEFAULT_WORKLOADS[0];
+  const activeTeacher = workloads.find(w => w.id === selectedTeacherId) || workloads[0];
 
-  const isUsingSampleWorkloads =
-    workloads.length > 0 &&
-    workloads.every((w) => ['workload_1', 'workload_2', 'workload_3', 'workload_4'].includes(w.id) || w.id.startsWith('sample_'));
+  const isUsingSampleWorkloads = workloads.some((w) => w.id.startsWith('sample_'));
 
-  const handleLoadSampleClass = (targetDay?: ParsedSlot['day'], targetPeriod?: number) => {
-    if (targetDay && targetPeriod && activeTeacher) {
-      const sampleEntry = `${targetDay} Period ${targetPeriod}: Class 7A`;
-      const sampleSchedule = {
-        period: targetPeriod,
-        game: 'Football (Sample)',
-        skill: 'Ball Control & Short Passing',
-        objective: 'Build first-touch control and 10m partner passing accuracy',
-        duration: '45 mins',
-        details: {
-          warmup: 'Dynamic agility ladder & light shuttle jog (10 min)',
-          mainDrill: 'Triangle cone passing & 4v4 possession square (25 min)',
-          cooldown: 'Static hamstring/quad stretches & deep breathing (10 min)'
-        }
-      };
-
-      const updatedWorkloads = workloads.map((w) => {
-        if (w.id !== activeTeacher.id) return w;
-        const currentText = w.timetableText || '';
-        const cleanedText = currentText
-          .split(',')
-          .map((s) => s.trim())
-          .filter((s) => s && !(s.toLowerCase().includes(targetDay.toLowerCase()) && new RegExp(`period\\s*${targetPeriod}\\b`, 'i').test(s)))
-          .join(', ');
-        const nextText = cleanedText ? `${cleanedText}, ${sampleEntry}` : sampleEntry;
-        const nextSchedules = [...(w.schedules || []).filter((s) => s.period !== targetPeriod), sampleSchedule];
-        return {
-          ...w,
-          timetableText: nextText,
-          schedules: nextSchedules,
-          periodsCount: Math.max(w.periodsCount || 0, nextSchedules.length)
-        };
-      });
-
-      setWorkloads(updatedWorkloads);
-      localStorage.setItem('smartpe_workloads', JSON.stringify(updatedWorkloads));
-      window.dispatchEvent(new Event('smartpe_workloads_updated'));
-      setNotification(`SAMPLE DATA: Loaded Class 7A sample lesson on ${targetDay} Period ${targetPeriod}.`);
-      setTimeout(() => setNotification(null), 3500);
-      return;
-    }
-
+  // Sample class is an in-memory, clearly-labelled preview only: never
+  // persisted (persistWorkloads filters sample_* out) and never merged into
+  // a real teacher's timetable.
+  const handleLoadSampleClass = () => {
     const sampleWorkload: Workload = {
       id: 'sample_class_7a',
       teacherId: 'sample_teacher',
@@ -348,9 +248,7 @@ export const WeeklyCalendarView: React.FC = () => {
     const nextWorkloads = [...workloads.filter((w) => w.id !== 'sample_class_7a'), sampleWorkload];
     setWorkloads(nextWorkloads);
     setSelectedTeacherId('sample_class_7a');
-    localStorage.setItem('smartpe_workloads', JSON.stringify(nextWorkloads));
-    window.dispatchEvent(new Event('smartpe_workloads_updated'));
-    setNotification('SAMPLE DATA: Sample Class 7-A weekly timetable loaded.');
+    setNotification('SAMPLE DATA: Sample Class 7-A preview loaded (preview only, not saved).');
     setTimeout(() => setNotification(null), 3500);
   };
 
@@ -477,7 +375,7 @@ Return exactly a valid JSON object matching this structure (no markdown envelope
           }
           return w;
         });
-        localStorage.setItem('smartpe_workloads', JSON.stringify(next));
+        persistWorkloads(next);
         return next;
       });
 
@@ -550,7 +448,7 @@ Return exactly a valid JSON object matching this structure (no markdown envelope
           }
           return w;
         });
-        localStorage.setItem('smartpe_workloads', JSON.stringify(next));
+        persistWorkloads(next);
         return next;
       });
 
@@ -616,7 +514,7 @@ Return exactly a valid JSON object matching this structure (no markdown envelope
     });
 
     setWorkloads(updatedWorkloads);
-    localStorage.setItem('smartpe_workloads', JSON.stringify(updatedWorkloads));
+    persistWorkloads(updatedWorkloads);
     setIsAddingSlot(false);
 
     setNotification(`Successfully added ${slotGame} slot to ${slotDay} Period ${slotPeriod}!`);
@@ -709,6 +607,13 @@ Return exactly a valid JSON object matching this structure (no markdown envelope
           </button>
         </div>
       </div>
+
+      {workloads.length === 0 && (
+        <div className="p-6 bg-slate-50 border-2 border-dashed border-slate-300 rounded-[1.5rem] text-center space-y-2">
+          <p className="text-sm font-black uppercase text-slate-700 tracking-wide">No teachers or timetable yet</p>
+          <p className="text-xs text-slate-500 font-semibold max-w-md mx-auto">This view starts empty. Add a coach in the Department Roster / Workload Planner first, or load the sample class preview to see how it works (sample data is never saved).</p>
+        </div>
+      )}
 
       {/* Flagged Upcoming Weekly Periods Alert Notification Box */}
       <AnimatePresence>
@@ -865,7 +770,7 @@ Return exactly a valid JSON object matching this structure (no markdown envelope
                           </button>
                           <button
                             type="button"
-                            onClick={() => handleLoadSampleClass(day, period)}
+                            onClick={() => handleLoadSampleClass()}
                             className="px-2 py-1 bg-[#0D2B52] text-white hover:bg-[#13294B] rounded-lg text-[9px] font-black uppercase tracking-wider transition-colors cursor-pointer"
                           >
                             + Load Sample Class

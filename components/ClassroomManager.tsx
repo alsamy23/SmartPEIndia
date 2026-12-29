@@ -22,16 +22,10 @@ import {
 } from 'lucide-react';
 import { Student } from '../types.ts';
 
-const MOCK_STUDENTS: any[] = [
-  { id: '1', name: 'Arjun Singh', rollNumber: 'PE-001', grade: '12', section: 'A', attendance: 92, performance: 'Excellent', lastAssessment: '95/100' },
-  { id: '2', name: 'Priya Sharma', rollNumber: 'PE-002', grade: '12', section: 'A', attendance: 88, performance: 'Good', lastAssessment: '82/100' },
-  { id: '3', name: 'Rahul Verma', rollNumber: 'PE-003', grade: '12', section: 'A', attendance: 75, performance: 'Average', lastAssessment: '65/100' },
-  { id: '4', name: 'Ananya Iyer', rollNumber: 'PE-004', grade: '12', section: 'A', attendance: 95, performance: 'Excellent', lastAssessment: '98/100' },
-  { id: '5', name: 'Vikram Malhotra', rollNumber: 'PE-005', grade: '12', section: 'A', attendance: 60, performance: 'Needs Improvement', lastAssessment: '45/100' },
-];
-
 const ClassroomManager: React.FC = () => {
-  const [students, setStudents] = useState<any[]>(MOCK_STUDENTS);
+  // Starts empty: no invented students. (This component is not wired to
+  // real school records yet, so it must not present fake ones.)
+  const [students, setStudents] = useState<any[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedGrade, setSelectedGrade] = useState('12-A');
 
@@ -75,10 +69,10 @@ const ClassroomManager: React.FC = () => {
       {/* Stats Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
         {[
-          { label: 'Total Students', value: '124', icon: Users, color: 'text-indigo-600', bg: 'bg-indigo-50' },
-          { label: 'Avg. Attendance', value: '84%', icon: Calendar, color: 'text-emerald-600', bg: 'bg-emerald-50' },
-          { label: 'Top Performers', value: '18', icon: Trophy, color: 'text-orange-600', bg: 'bg-orange-50' },
-          { label: 'Avg. Fitness Score', value: '7.2', icon: Activity, color: 'text-rose-600', bg: 'bg-rose-50' },
+          { label: 'Total Students', value: String(students.length), icon: Users, color: 'text-indigo-600', bg: 'bg-indigo-50' },
+          { label: 'Avg. Attendance', value: '—', icon: Calendar, color: 'text-emerald-600', bg: 'bg-emerald-50' },
+          { label: 'Top Performers', value: '0', icon: Trophy, color: 'text-orange-600', bg: 'bg-orange-50' },
+          { label: 'Avg. Fitness Score', value: '—', icon: Activity, color: 'text-rose-600', bg: 'bg-rose-50' },
         ].map((stat, idx) => (
           <div key={idx} className="bg-white p-8 rounded-[2rem] border border-slate-100 shadow-sm flex items-center space-x-6">
             <div className={`w-14 h-14 ${stat.bg} ${stat.color} rounded-2xl flex items-center justify-center`}>
@@ -144,6 +138,14 @@ const ClassroomManager: React.FC = () => {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-50">
+              {filteredStudents.length === 0 && (
+                <tr>
+                  <td colSpan={6} className="px-8 py-12 text-center">
+                    <p className="text-sm font-black text-slate-700 uppercase tracking-wide">No students yet</p>
+                    <p className="text-xs text-slate-500 font-medium mt-1">Add students from your school records to see them here. Nothing is pre-filled.</p>
+                  </td>
+                </tr>
+              )}
               {filteredStudents.map((student) => (
                 <tr key={student.id} className="hover:bg-slate-50/50 transition-colors group">
                   <td className="px-8 py-6">
@@ -209,7 +211,7 @@ const ClassroomManager: React.FC = () => {
 
         {/* Pagination Placeholder */}
         <div className="p-8 bg-slate-50/50 border-t border-slate-50 flex justify-between items-center">
-          <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">Showing 5 of 124 students</p>
+          <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">Showing {filteredStudents.length} of {students.length} students</p>
           <div className="flex space-x-2">
             <button className="px-4 py-2 bg-white border border-slate-200 rounded-lg text-[10px] font-black uppercase tracking-widest text-slate-400 hover:text-slate-900 transition-all">Previous</button>
             <button className="px-4 py-2 bg-white border border-slate-200 rounded-lg text-[10px] font-black uppercase tracking-widest text-slate-900 hover:bg-slate-50 transition-all">Next</button>

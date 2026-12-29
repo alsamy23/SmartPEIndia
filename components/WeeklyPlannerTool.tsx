@@ -16,23 +16,24 @@ const DEFAULT_SECTIONS = (title = 'PE Class', subtitle = 'Core Physical Skill'):
   { title: 'Plenary / Cool Down', content: 'Review key cues and gentle static stretching.' },
 ];
 
-const INITIAL_SCHEDULE: Record<string, Record<number, any>> = {
-  0: {
-    0: { title: 'Year 9 PE', subtitle: 'Mastering Volleyball Serving Techniques', color: 'bg-blue-500', ready: true },
-    3: { title: 'Year 7 PE', subtitle: 'Agility & Movement Games', color: 'bg-emerald-500', ready: false },
-    5: { title: 'Year 10 PE', subtitle: 'Track & Relay Transitions', color: 'bg-orange-500', ready: false }
-  },
-  1: {
-    2: { title: 'Year 9 PE', subtitle: 'Basketball Passing Drills', color: 'bg-blue-500', ready: false },
-    5: { title: 'Year 11 PE', subtitle: 'Biomechanics Lab Practical', color: 'bg-purple-500', ready: false }
-  },
-  3: {
-    3: { title: 'Year 7 PE', subtitle: 'Badminton Grip & Footwork', color: 'bg-emerald-500', planned: true }
-  },
-  4: {
-    0: { title: 'Year 10 PE', subtitle: 'Football Passing Accuracy', color: 'bg-orange-500', ready: false },
-    5: { title: 'Year 11 PE', subtitle: 'Yoga & Breathing Rhythm', color: 'bg-purple-500', ready: false }
-  }
+// Earlier versions pre-filled this grid with invented classes and auto-saved
+// them to localStorage as the teacher's real schedule. The grid now starts
+// empty. A stored grid that still contains only those exact invented slots
+// (untouched) is cleared; any slot the teacher added/edited keeps the grid.
+const LEGACY_SEEDED_SLOTS = new Set([
+  'Year 9 PE|Mastering Volleyball Serving Techniques',
+  'Year 7 PE|Agility & Movement Games',
+  'Year 10 PE|Track & Relay Transitions',
+  'Year 9 PE|Basketball Passing Drills',
+  'Year 11 PE|Biomechanics Lab Practical',
+  'Year 7 PE|Badminton Grip & Footwork',
+  'Year 10 PE|Football Passing Accuracy',
+  'Year 11 PE|Yoga & Breathing Rhythm',
+]);
+
+const isUntouchedLegacySchedule = (schedule: Record<string, Record<number, any>>): boolean => {
+  const slots = Object.values(schedule || {}).flatMap((dayMap) => Object.values(dayMap || {}));
+  return slots.length > 0 && slots.every((s: any) => LEGACY_SEEDED_SLOTS.has(`${s?.title}|${s?.subtitle}`) && !s?.lessonSections);
 };
 
 const STORAGE_KEY = 'smartpe_weekly_planner_grid';
@@ -79,11 +80,14 @@ const WeeklyPlannerTool: React.FC = () => {
   const [schedule, setSchedule] = useState<Record<string, Record<number, any>>>(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved) return JSON.parse(saved);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed && typeof parsed === 'object' && !isUntouchedLegacySchedule(parsed)) return parsed;
+      }
     } catch {
       // ignore storage errors
     }
-    return INITIAL_SCHEDULE;
+    return {};
   });
 
   useEffect(() => {
@@ -176,7 +180,7 @@ const WeeklyPlannerTool: React.FC = () => {
       <div className="p-6 border-b border-slate-100 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <h2 className="text-2xl font-black text-slate-800 tracking-tighter">Planner</h2>
-          <p className="text-slate-500 text-sm font-medium">{totalClassesCount} scheduled classes this week</p>
+          <p className="text-slate-500 text-sm font-medium">{totalClassesCount === 0 ? 'No classes yet — click any empty slot to add your first class.' : `${totalClassesCount} scheduled classes this week`}</p>
         </div>
         
         <div className="flex flex-col sm:flex-row items-center gap-4">
