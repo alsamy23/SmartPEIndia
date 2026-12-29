@@ -26,6 +26,16 @@ import { storageService } from '../services/storageService.ts';
 import { exportToPdf, exportToWord } from '../lib/exportUtils.ts';
 import { trackEvent } from '../services/analytics.ts';
 import { useRef } from 'react';
+import { onAuthStateChanged } from 'firebase/auth';
+import { auth } from '../services/firebase.ts';
+import {
+  classifyContentError,
+  contentSourceBanner,
+  contentSourceLabel,
+  guestTemplateNote,
+  resolveContentSourceInfo,
+  type ContentSourceInfo,
+} from '../utils/contentSource.ts';
 
 const CHAPTERS_9 = [
   "Strand 1: Athletics, Track Events & Sprint Mechanics",
@@ -86,6 +96,17 @@ const TheoryHub: React.FC = () => {
   const [result, setResult] = useState<TheoryContent | null>(null);
   const [isSaved, setIsSaved] = useState(false);
   const contentRef = useRef<HTMLDivElement>(null);
+  // Honest labelling: guests get template content (live AI is login-only),
+  // and every mind map / notes result is labelled AI vs template.
+  const [isGuest, setIsGuest] = useState(false);
+  const [authChecked, setAuthChecked] = useState(false);
+  const [mindMapSource, setMindMapSource] = useState<ContentSourceInfo | null>(null);
+  const [resultSource, setResultSource] = useState<ContentSourceInfo | null>(null);
+
+  useEffect(() => onAuthStateChanged(auth, (user) => {
+    setIsGuest(!user);
+    setAuthChecked(true);
+  }), []);
 
   const handleSaveToHistory = () => {
     if (!result) return;
@@ -93,7 +114,7 @@ const TheoryHub: React.FC = () => {
       type: 'Theory',
       title: `${result.title} (${contentType})`,
       content: result,
-      metadata: { grade, board, chapter: selectedChapter, topic: selectedBranch?.title, contentType }
+      metadata: { grade, board, chapter: selectedChapter, topic: selectedBranch?.title, contentType, source: resolveContentSourceInfo(resultSource, { isGuest }).source, sourceLabel: contentSourceLabel(resultSource, 'theory content') }
     });
     setIsSaved(true);
     setTimeout(() => setIsSaved(false), 3000);
@@ -134,6 +155,7 @@ const TheoryHub: React.FC = () => {
       <body>
         <h1>${result.title}</h1>
         <div class="meta">Class ${grade} • ${selectedChapter} • ${contentType}</div>
+        <div class="meta"><b>${contentSourceLabel(resultSource, 'theory content')}</b></div>
         
         <div class="content">${result.content}</div>
         
@@ -173,13 +195,15 @@ const TheoryHub: React.FC = () => {
     try {
       let data = await generateMindMap(grade, chapter, board);
       if (!data || !data.branches || !Array.isArray(data.branches) || data.branches.length === 0) {
-        data = getComprehensiveMindMapFallback(grade, chapter);
+        data = { ...getComprehensiveMindMapFallback(grade, chapter), source: 'template' as const, fallbackReason: 'malformed' as const };
       }
       setMindMapData(data);
+      setMindMapSource(resolveContentSourceInfo(data, { isGuest }));
     } catch (e: any) {
-      console.warn("Deploying verified CBSE mind map fallback:", e);
+      console.warn("Deploying CBSE mind map template fallback:", e);
       const fallback = getComprehensiveMindMapFallback(grade, chapter);
       setMindMapData(fallback);
+      setMindMapSource({ source: 'template', fallbackReason: classifyContentError(e) });
       setError(null);
     } finally {
       setLoading(false);
@@ -195,13 +219,15 @@ const TheoryHub: React.FC = () => {
     try {
       let data = await generateTheoryContent(grade, `Full Chapter: ${selectedChapter}`, board, type, language);
       if (!data || !data.content) {
-        data = getComprehensiveTheoryFallback(grade, selectedChapter, type, language);
+        data = { ...getComprehensiveTheoryFallback(grade, selectedChapter, type, language), source: 'template' as const, fallbackReason: 'malformed' as const };
       }
       setResult(data);
+      setResultSource(resolveContentSourceInfo(data, { isGuest }));
     } catch (e: any) {
-      console.warn("Deploying verified CBSE theory content fallback:", e);
+      console.warn("Deploying CBSE theory template fallback:", e);
       const fallback = getComprehensiveTheoryFallback(grade, selectedChapter, type, language);
       setResult(fallback);
+      setResultSource({ source: 'template', fallbackReason: classifyContentError(e) });
       setError(null);
     } finally {
       setLoading(false);
@@ -222,13 +248,15 @@ const TheoryHub: React.FC = () => {
     try {
       let data = await generateTheoryContent(grade, `${selectedChapter}: ${branch.title}`, board, type, language);
       if (!data || !data.content) {
-        data = getComprehensiveTheoryFallback(grade, `${selectedChapter}: ${branch.title}`, type, language);
+        data = { ...getComprehensiveTheoryFallback(grade, `${selectedChapter}: ${branch.title}`, type, language), source: 'template' as const, fallbackReason: 'malformed' as const };
       }
       setResult(data);
+      setResultSource(resolveContentSourceInfo(data, { isGuest }));
     } catch (e: any) {
-      console.warn("Deploying verified CBSE branch content fallback:", e);
+      console.warn("Deploying CBSE branch template fallback:", e);
       const fallback = getComprehensiveTheoryFallback(grade, `${selectedChapter}: ${branch.title}`, type, language);
       setResult(fallback);
+      setResultSource({ source: 'template', fallbackReason: classifyContentError(e) });
       setError(null);
     } finally {
       setLoading(false);
@@ -239,7 +267,9 @@ const TheoryHub: React.FC = () => {
     setViewMode('chapters');
     setSelectedChapter(null);
     setMindMapData(null);
+    setMindMapSource(null);
     setResult(null);
+    setResultSource(null);
     setSelectedBranch(null);
     setCustomTopic('');
     setError(null);
@@ -263,12 +293,15 @@ const TheoryHub: React.FC = () => {
           <div className="space-y-3">
             <div className="inline-flex items-center space-x-2 bg-white/10 backdrop-blur-md border border-white/20 px-4 py-1.5 rounded-full">
               <GraduationCap size={14} className="text-rose-400" />
-              <span className="text-[10px] font-black uppercase tracking-widest">CBSE Curriculum 2025-26</span>
+              <span className="text-[10px] font-black uppercase tracking-widest">CBSE PE Curriculum</span>
             </div>
             <h1 className="text-4xl font-black tracking-tighter">Theory <span className="text-rose-500">Master</span></h1>
             <p className="text-slate-400 text-sm font-medium max-w-md">
               Master the CBSE Physical Education syllabus with interactive mind maps, detailed notes, and practice MCQs.
             </p>
+            {authChecked && isGuest && (
+              <p className="text-amber-300 text-xs font-bold max-w-md">{guestTemplateNote('mind map and notes')}</p>
+            )}
           </div>
           
           <div className="flex flex-wrap bg-white/5 backdrop-blur-md p-1.5 rounded-2xl border border-white/10 gap-1">
@@ -379,13 +412,14 @@ const TheoryHub: React.FC = () => {
                       if (selectedChapter) {
                         const fallback = getComprehensiveMindMapFallback(grade, selectedChapter);
                         setMindMapData(fallback);
+                        setMindMapSource({ source: 'template', fallbackReason: 'manual' });
                         setError(null);
                       }
                     }}
                     className="px-8 py-4 bg-rose-600 text-white rounded-2xl font-black text-xs uppercase tracking-widest hover:bg-rose-700 transition-all flex items-center space-x-2 shadow-lg shadow-rose-200"
                   >
                     <BookOpen size={16} />
-                    <span>Load CBSE Master Study Map</span>
+                    <span>Load Template Study Map (offline/sample)</span>
                   </button>
                   <button 
                     onClick={() => selectedChapter && handleChapterSelect(selectedChapter)}
@@ -398,6 +432,15 @@ const TheoryHub: React.FC = () => {
               </div>
             ) : mindMapData && (
               <div className="space-y-8">
+                {mindMapSource && (() => {
+                  const banner = contentSourceBanner(mindMapSource, 'mind map');
+                  return (
+                    <div className={`rounded-2xl border p-4 ${banner.isTemplate ? 'bg-amber-50 border-amber-200 text-amber-900' : 'bg-emerald-50 border-emerald-200 text-emerald-900'}`}>
+                      <p className="text-xs font-black uppercase tracking-widest">{banner.heading}</p>
+                      <p className="text-xs font-medium mt-1">{banner.detail}</p>
+                    </div>
+                  );
+                })()}
                 {/* Full Chapter Actions */}
                 <div className="bg-slate-900 rounded-[2rem] p-8 text-white flex flex-col md:flex-row items-center justify-between gap-6 shadow-xl">
                   <div className="flex items-center space-x-4">
@@ -525,12 +568,13 @@ const TheoryHub: React.FC = () => {
                       const topicName = selectedBranch?.title ? `${selectedChapter}: ${selectedBranch.title}` : (selectedChapter || '');
                       const fallback = getComprehensiveTheoryFallback(grade, topicName, contentType, language);
                       setResult(fallback);
+                      setResultSource({ source: 'template', fallbackReason: 'manual' });
                       setError(null);
                     }}
                     className="px-8 py-4 bg-rose-600 text-white rounded-2xl font-black text-xs uppercase tracking-widest hover:bg-rose-700 transition-all flex items-center space-x-2 shadow-lg shadow-rose-200"
                   >
                     <BookOpen size={16} />
-                    <span>Load CBSE Master Study Guide</span>
+                    <span>Load Template Study Guide (offline/sample)</span>
                   </button>
                   <button 
                     onClick={() => backToMindMap()}
@@ -575,6 +619,15 @@ const TheoryHub: React.FC = () => {
                 </div>
 
                 <div className="prose prose-slate max-w-none" ref={contentRef}>
+                  {resultSource && (() => {
+                    const banner = contentSourceBanner(resultSource, 'theory content');
+                    return (
+                      <div className={`rounded-2xl border p-4 mb-8 ${banner.isTemplate ? 'bg-amber-50 border-amber-200 text-amber-900' : 'bg-emerald-50 border-emerald-200 text-emerald-900'}`}>
+                        <p className="text-xs font-black uppercase tracking-widest">{banner.heading}</p>
+                        <p className="text-xs font-medium mt-1">{banner.detail}</p>
+                      </div>
+                    );
+                  })()}
                   {result.content && (
                     <div className="mb-12 text-slate-600 font-medium leading-relaxed whitespace-pre-wrap bg-slate-50 p-8 rounded-[2rem] border border-slate-100">
                       {typeof result.content === 'object' ? JSON.stringify(result.content) : result.content}
@@ -628,7 +681,7 @@ const TheoryHub: React.FC = () => {
           </div>
           <div>
             <h4 className="font-black text-slate-800 uppercase tracking-tight text-sm mb-1">NCERT Reference</h4>
-            <p className="text-[10px] text-slate-400 font-medium leading-relaxed">Content generated using NCERT and CBSE 2025-26 latest guidelines.</p>
+            <p className="text-[10px] text-slate-400 font-medium leading-relaxed">Each result is labelled AI-generated or template/sample. Template content is ready-made study material, not generated from the latest guidelines — always verify against the current NCERT/CBSE syllabus.</p>
           </div>
         </div>
         <div className="bg-white p-8 rounded-[2rem] border border-slate-100 flex items-start space-x-4">
@@ -637,7 +690,7 @@ const TheoryHub: React.FC = () => {
           </div>
           <div>
             <h4 className="font-black text-slate-800 uppercase tracking-tight text-sm mb-1">Board Pattern</h4>
-            <p className="text-[10px] text-slate-400 font-medium leading-relaxed">Case-based studies and MCQs follow the latest board sample paper patterns.</p>
+            <p className="text-[10px] text-slate-400 font-medium leading-relaxed">Case-based studies and MCQs follow board sample-paper style. Verify against the current CBSE sample paper before exams.</p>
           </div>
         </div>
         <div className="bg-white p-8 rounded-[2rem] border border-slate-100 flex items-start space-x-4">

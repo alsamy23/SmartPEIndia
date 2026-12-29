@@ -35,6 +35,15 @@ import { exportToPdf, exportToWord, exportYearlyPlanToIcs } from '../lib/exportU
 import { trackEvent } from '../services/analytics.ts';
 import { toast } from '../services/toast.ts';
 import { downloadBlobFile } from '../utils/safeBrowser.ts';
+import { onAuthStateChanged } from 'firebase/auth';
+import { auth } from '../services/firebase.ts';
+import {
+  classifyContentError,
+  contentSourceBanner,
+  contentSourceLabel,
+  guestTemplateNote,
+  resolveContentSourceInfo,
+} from '../utils/contentSource.ts';
 
 declare var html2pdf: any;
 
@@ -70,6 +79,17 @@ const YearlyPlanner: React.FC<YearlyPlannerProps> = ({ onNavigate }) => {
   const [modalLessonType, setModalLessonType] = useState<'theory' | 'games'>('theory');
   
   const [plan, setPlan] = useState<YearlyPlan | null>(null);
+  // Honest labelling: guests get a template yearly plan (live AI is
+  // login-only). The plan object itself carries its source tag (persisted
+  // to localStorage); legacy saved plans resolve as template/unknown.
+  const [isGuest, setIsGuest] = useState(false);
+  const [authChecked, setAuthChecked] = useState(false);
+  const planSource = plan ? resolveContentSourceInfo(plan) : null;
+
+  useEffect(() => onAuthStateChanged(auth, (user) => {
+    setIsGuest(!user);
+    setAuthChecked(true);
+  }), []);
 
   const applyCbsesyllabusDefaults = (selectedGrade: string, track: 'integrated' | 'theory' | 'practical') => {
     const cleanGrade = (selectedGrade || '12').trim().toLowerCase();
@@ -115,8 +135,9 @@ const YearlyPlanner: React.FC<YearlyPlannerProps> = ({ onNavigate }) => {
           setPlan(parsed);
           setStep(4);
         } else {
-          // If saved plan is empty or corrupted (e.g. image_f995d5fd.png scenario), auto-populate with the complete 48-week plan!
-          const fallback = buildComprehensiveYearlyPlanFallback(grade || '12', board, duration, term1Focus, term2Focus, planTrack, term1Game, term2Game);
+          // Saved plan empty/corrupted: replace with the template 48-week
+          // plan, labelled as template (not AI) with the true reason.
+          const fallback = { ...buildComprehensiveYearlyPlanFallback(grade || '12', board, duration, term1Focus, term2Focus, planTrack, term1Game, term2Game), fallbackReason: 'malformed' as const };
           setPlan(fallback);
           localStorage.setItem('peYearlyPlan', JSON.stringify(fallback));
           setStep(4);
@@ -705,14 +726,16 @@ const YearlyPlanner: React.FC<YearlyPlannerProps> = ({ onNavigate }) => {
           duration: plan.duration || "40 min"
         }
       }));
-      setLessonGeneratingError(generated.source === 'template'
-        ? "Template lesson plan ready hai — AI abhi available nahi tha, isliye ye AI-generated nahi hai."
-        : "Successfully compiled detailed AI lesson plan!");
+      setLessonGeneratingError(generated.source === 'ai'
+        ? "AI lesson plan generated successfully. Please review before use."
+        : "Template lesson plan ready hai — AI abhi available nahi tha, isliye ye AI-generated nahi hai.");
     } catch (err: any) {
       console.warn("AI Lesson Gen failed, falling back to senior curriculum local engine", err);
       const defaults = getCurriculumPlanLocal(week.topic, week.details, termFocus, plan.grade);
       
       const localPlan: LessonPlan = {
+        source: 'template',
+        isFallbackPreview: true,
         teacher: "PE Coach",
         subject: defaults.isTheory ? "Physical Education (CBSE Theory Code 048)" : "Physical Education (Practical)",
         grade: plan.grade,
@@ -807,7 +830,7 @@ const YearlyPlanner: React.FC<YearlyPlannerProps> = ({ onNavigate }) => {
         ...prev,
         [key]: localPlan
       }));
-      setLessonGeneratingError("Synced standard syllabus lesson plan (AI request thresholds met).");
+      setLessonGeneratingError("Template lesson plan ready — AI was unavailable, so this is not AI-generated.");
     } finally {
       setGeneratingLessonIdx(null);
     }
@@ -822,7 +845,8 @@ const YearlyPlanner: React.FC<YearlyPlannerProps> = ({ onNavigate }) => {
     const termFocus = tIdx === 0 ? term1Focus : term2Focus;
 
     let csv = "\uFEFF"; // BOM for UTF-8
-    csv += "Term,Month,Week,Dates,Status,Lesson Topic,Discipline / Sport,Learning Objectives (CBSE),Warm-up Drills (10-Min),Main Activity Details (25-Min),Cool-down & Alignment (10-Min),Assessment Indicators,Equipment Needed,Safety Checklist Indicators\n";
+    csv += `"Yearly Plan Source","${contentSourceLabel(planSource, 'yearly plan').replace(/"/g, '""')}"\n`;
+    csv += "Term,Month,Week,Dates,Status,Lesson Topic,Discipline / Sport,Learning Objectives (CBSE),Warm-up Drills (10-Min),Main Activity Details (25-Min),Cool-down & Alignment (10-Min),Assessment Indicators,Equipment Needed,Safety Checklist Indicators,Lesson Source\n";
     
     term.months?.forEach(month => {
       const safeMonth = month.monthName.replace(/"/g, '""');
@@ -875,7 +899,8 @@ const YearlyPlanner: React.FC<YearlyPlannerProps> = ({ onNavigate }) => {
           `"${cooldown.replace(/"/g, '""')}"`,
           `"${assessment.replace(/"/g, '""')}"`,
           `"${equipment.replace(/"/g, '""')}"`,
-          `"${safety.replace(/"/g, '""')}"`
+          `"${safety.replace(/"/g, '""')}"`,
+          `"${(aiPlan ? contentSourceLabel(aiPlan, 'lesson plan') : 'Template lesson plan (offline/sample) — not AI-generated').replace(/"/g, '""')}"`
         ];
         csv += row.join(",") + "\n";
       });
@@ -905,14 +930,14 @@ const YearlyPlanner: React.FC<YearlyPlannerProps> = ({ onNavigate }) => {
         term2Game
       );
       if (!result || !Array.isArray(result.terms) || result.terms.length === 0 || !result.terms.some((t: any) => Array.isArray(t.months) && t.months.length > 0)) {
-        result = buildComprehensiveYearlyPlanFallback(grade, board, duration, term1Focus, term2Focus, planTrack, term1Game, term2Game);
+        result = { ...buildComprehensiveYearlyPlanFallback(grade, board, duration, term1Focus, term2Focus, planTrack, term1Game, term2Game), fallbackReason: 'malformed' as const };
       }
       setPlan(result);
       localStorage.setItem('peYearlyPlan', JSON.stringify(result));
       setStep(4);
     } catch (err: any) {
-      console.warn("AI generation failed, deploying full CBSE yearly plan fallback:", err);
-      const fallback = buildComprehensiveYearlyPlanFallback(grade, board, duration, term1Focus, term2Focus, planTrack, term1Game, term2Game);
+      console.warn("AI generation failed, deploying template yearly plan fallback:", err);
+      const fallback = { ...buildComprehensiveYearlyPlanFallback(grade, board, duration, term1Focus, term2Focus, planTrack, term1Game, term2Game), fallbackReason: classifyContentError(err) };
       setPlan(fallback);
       localStorage.setItem('peYearlyPlan', JSON.stringify(fallback));
       setStep(4);
@@ -969,6 +994,7 @@ const YearlyPlanner: React.FC<YearlyPlannerProps> = ({ onNavigate }) => {
       </head>
       <body>
         <h1>PE Yearly Planner - Grade ${plan.grade} (${plan.board})</h1>
+        <p><b>${contentSourceLabel(planSource, 'yearly plan')}</b></p>
         <p>Academic Year: ${plan.academicYear} | Sessions: ${frequency}/week | Duration: ${plan.duration}</p>
         <p>Generated on: ${plan.generatedDate}</p>
     `;
@@ -1020,6 +1046,7 @@ const YearlyPlanner: React.FC<YearlyPlannerProps> = ({ onNavigate }) => {
     }
 
     let csv = "\uFEFF"; // BOM for UTF-8
+    csv += `"Yearly Plan Source","${contentSourceLabel(planSource, 'yearly plan').replace(/"/g, '""')}"\n`;
     csv += "Term,Month,Week,Dates,Status,CBSE Theory Scheme (Code 048),On-Field Game & Sport Skill,Summary Topic,Details\n";
     
     plan.terms.forEach(term => {
@@ -1096,16 +1123,18 @@ const YearlyPlanner: React.FC<YearlyPlannerProps> = ({ onNavigate }) => {
             </span>
             <div>
               <h4 className="font-black text-slate-900 uppercase tracking-wide text-sm flex items-center gap-2">
-                <span>Generative AI Curriculum Planner</span>
-                <span className="px-2 py-0.5 bg-orange-500 text-white rounded text-[8px] tracking-[0.2em] font-black uppercase">Active</span>
+                <span>{authChecked && isGuest ? 'Template Yearly Planner (Guest)' : 'Generative AI Curriculum Planner'}</span>
+                <span className="px-2 py-0.5 bg-orange-500 text-white rounded text-[8px] tracking-[0.2em] font-black uppercase">{authChecked && isGuest ? 'Template' : 'Active'}</span>
               </h4>
               <p className="text-xs font-semibold text-slate-600 leading-relaxed mt-0.5">
-                Automatically mapping physical education cycles, syllabus weights, sporting seasons, CBSE standards, and school calendar holidays using Gemini.
+                {authChecked && isGuest
+                  ? guestTemplateNote('yearly plan')
+                  : 'Automatically mapping physical education cycles, syllabus weights, sporting seasons, CBSE standards, and school calendar holidays using Gemini. If AI is unavailable, a labelled template plan is shown instead.'}
               </p>
             </div>
           </div>
           <div className="px-4 py-2 bg-[#0D2B52] text-white text-[10px] font-black uppercase tracking-widest rounded-xl shadow-sm">
-            AI pacing active
+            {authChecked && isGuest ? 'Guest: template plan' : planSource ? contentSourceLabel(planSource, 'yearly plan') : 'AI pacing active'}
           </div>
         </div>
 
@@ -1254,6 +1283,7 @@ const YearlyPlanner: React.FC<YearlyPlannerProps> = ({ onNavigate }) => {
           {step === 2 && (
              <div className="animate-in fade-in">
                 <label className="block text-xs font-black text-slate-400 uppercase mb-2">Calendar Text (Holidays & Events)</label>
+                <p className="text-[11px] font-semibold text-slate-500 mb-2">Sample dates are prefilled — please edit them to your own school calendar before generating.</p>
                 <textarea value={calendarText} onChange={e => setCalendarText(e.target.value)} className="w-full h-64 p-4 bg-slate-50 border rounded-xl font-mono text-sm" placeholder="Paste school calendar here..." />
              </div>
           )}
@@ -1456,6 +1486,16 @@ const YearlyPlanner: React.FC<YearlyPlannerProps> = ({ onNavigate }) => {
                     <p className="font-bold text-slate-500">{plan.board} | Academic Year: {plan.academicYear}</p>
                   </div>
 
+                  {planSource && (() => {
+                    const banner = contentSourceBanner(planSource, 'yearly plan');
+                    return (
+                      <div className={`rounded-2xl border p-4 mb-8 ${banner.isTemplate ? 'bg-amber-50 border-amber-200 text-amber-900' : 'bg-emerald-50 border-emerald-200 text-emerald-900'}`}>
+                        <p className="text-xs font-black uppercase tracking-widest">{banner.heading}</p>
+                        <p className="text-xs font-medium mt-1">{banner.detail}</p>
+                      </div>
+                    );
+                  })()}
+
                   {!plan.terms || plan.terms.length === 0 ? (
                     <div className="p-12 text-center bg-slate-50 rounded-3xl border-2 border-dashed border-slate-200 space-y-4">
                       <AlertCircle className="mx-auto text-amber-500 mb-2" size={48} />
@@ -1465,14 +1505,14 @@ const YearlyPlanner: React.FC<YearlyPlannerProps> = ({ onNavigate }) => {
                       </p>
                       <button
                         onClick={() => {
-                          const recovered = buildComprehensiveYearlyPlanFallback(plan.grade || grade || '12', board, duration, term1Focus, term2Focus, planTrack, term1Game, term2Game);
+                          const recovered = { ...buildComprehensiveYearlyPlanFallback(plan.grade || grade || '12', board, duration, term1Focus, term2Focus, planTrack, term1Game, term2Game), fallbackReason: 'manual' as const };
                           setPlan(recovered);
                           localStorage.setItem('peYearlyPlan', JSON.stringify(recovered));
                         }}
                         className="px-8 py-4 bg-[#0D2B52] hover:bg-[#164077] text-white rounded-2xl font-black text-xs uppercase tracking-widest shadow-xl flex items-center gap-2 mx-auto transition-all"
                       >
                         <Sparkles size={16} className="text-[#D4A017]" />
-                        <span>Generate Complete 48-Week Grade {plan.grade || grade} Master Plan</span>
+                        <span>Load Template 48-Week Grade {plan.grade || grade} Plan (offline/sample)</span>
                       </button>
                     </div>
                   ) : (
@@ -1807,6 +1847,12 @@ const YearlyPlanner: React.FC<YearlyPlannerProps> = ({ onNavigate }) => {
                                   <span>{lessonGeneratingError}</span>
                                 </div>
                               )}
+
+                              <div className={`rounded-xl border p-3.5 text-xs font-bold ${aiPlan?.source === 'ai' ? 'bg-emerald-50 border-emerald-200 text-emerald-900' : 'bg-amber-50 border-amber-200 text-amber-900'}`}>
+                                {aiPlan
+                                  ? contentSourceLabel(aiPlan, 'lesson plan')
+                                  : 'Template lesson outline (offline/sample) — not AI-generated. Use Generate to try an AI lesson plan (login needed).'}
+                              </div>
 
                               {/* Summary card */}
                               <div className="p-4 bg-slate-50 border border-slate-200 rounded-2xl">
