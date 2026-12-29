@@ -770,6 +770,90 @@ service cloud.firestore {
       }
     }
 
+    // 18e. Parent QR Fitness Reports: minimal per-student snapshot behind a
+    // secure random token. Public GET only while not revoked and not
+    // expired; LIST always denied (tokens cannot be enumerated). Create /
+    // update / delete only by a verified member of the owning school.
+    function isValidParentReportToken(token) {
+      return token is string && token.size() >= 32 && token.size() <= 64 &&
+        token.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function isValidParentReport(data) {
+      return data.keys().hasOnly([
+          'version', 'studentName', 'grade', 'section', 'schoolName',
+          'schoolId', 'studentId', 'academicYear', 'generatedAt', 'expiresAt',
+          'revoked', 'createdByUid', 'results', 'summary'
+        ]) &&
+        data.version == 1 &&
+        data.studentName is string && data.studentName.size() > 0 && data.studentName.size() <= 80 &&
+        data.grade is string && data.grade.size() <= 20 &&
+        data.section is string && data.section.size() <= 20 &&
+        data.schoolName is string && data.schoolName.size() <= 120 &&
+        data.schoolId is string && data.schoolId.size() > 0 && data.schoolId.size() <= 160 &&
+        data.studentId is string && data.studentId.size() > 0 && data.studentId.size() <= 160 &&
+        data.academicYear is string && data.academicYear.size() <= 20 &&
+        data.generatedAt is timestamp &&
+        data.expiresAt is timestamp &&
+        data.expiresAt > data.generatedAt &&
+        data.expiresAt < data.generatedAt + duration.value(366, 'd') &&
+        data.revoked is bool &&
+        data.createdByUid is string && data.createdByUid.size() <= 160 &&
+        data.results is list && data.results.size() <= 12 &&
+        data.summary is map && data.summary.size() <= 5;
+    }
+    match /parentReports/{token} {
+      allow get: if isValidParentReportToken(token) && resource != null && (
+        (resource.data.revoked == false && resource.data.expiresAt > request.time) ||
+        isSchoolMember(resource.data.schoolId)
+      );
+      allow list: if false;
+      allow create: if isValidParentReportToken(token) &&
+        isValidParentReport(request.resource.data) &&
+        request.resource.data.createdByUid == request.auth.uid &&
+        isSchoolMember(request.resource.data.schoolId);
+      allow update: if isValidParentReportToken(token) && resource != null &&
+        isValidParentReport(request.resource.data) &&
+        request.resource.data.schoolId == resource.data.schoolId &&
+        request.resource.data.studentId == resource.data.studentId &&
+        isSchoolMember(resource.data.schoolId);
+      allow delete: if isValidParentReportToken(token) && resource != null &&
+        isSchoolMember(resource.data.schoolId);
+    }
+
+    // 18f. Parent Report Links: teacher-side token mapping per student so
+    // links can be revoked/regenerated after reload. School members only;
+    // never public (the token itself must not be enumerable).
+    match /parentReportLinks/{studentId} {
+      allow get, list: if isAuthenticated() && resource != null &&
+        isSchoolMember(resource.data.schoolId);
+      allow create: if isAuthenticated() &&
+        request.resource.data.keys().hasOnly([
+          'studentId', 'schoolId', 'token', 'expiresAt', 'revoked',
+          'updatedAt', 'createdByUid'
+        ]) &&
+        request.resource.data.studentId == studentId &&
+        isValidParentReportToken(request.resource.data.token) &&
+        request.resource.data.expiresAt is timestamp &&
+        request.resource.data.updatedAt is timestamp &&
+        request.resource.data.revoked is bool &&
+        request.resource.data.createdByUid == request.auth.uid &&
+        isSchoolMember(request.resource.data.schoolId);
+      allow update: if isAuthenticated() && resource != null &&
+        request.resource.data.keys().hasOnly([
+          'studentId', 'schoolId', 'token', 'expiresAt', 'revoked',
+          'updatedAt', 'createdByUid'
+        ]) &&
+        request.resource.data.studentId == resource.data.studentId &&
+        request.resource.data.schoolId == resource.data.schoolId &&
+        isValidParentReportToken(request.resource.data.token) &&
+        request.resource.data.expiresAt is timestamp &&
+        request.resource.data.updatedAt is timestamp &&
+        request.resource.data.revoked is bool &&
+        isSchoolMember(resource.data.schoolId);
+      allow delete: if isAuthenticated() && resource != null &&
+        isSchoolMember(resource.data.schoolId);
+    }
+
     // 19. Default fallback: Strictly deny all unmatched paths
     match /{document=**} {
       allow read, write: if false;
