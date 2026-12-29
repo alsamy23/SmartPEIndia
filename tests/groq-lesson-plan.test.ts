@@ -5,7 +5,9 @@ import {
   callGroqLessonPlan,
   callGroqLessonPlanWithFallback,
   cleanGroqKey,
+  groqModelFailureSummary,
   isGroqModelNotFound,
+  isGroqModelUnavailable,
   resolveGroqModel,
   resolveGroqModels,
   validateLessonPlanJson,
@@ -79,6 +81,8 @@ describe("Groq request building / env", () => {
   it("resolves model from env with sanitization and default", () => {
     assert.equal(resolveGroqModel({}), DEFAULT_GROQ_MODEL);
     assert.equal(resolveGroqModel({ GROQ_MODEL: "llama-3.1-8b-instant" }), "llama-3.1-8b-instant");
+    assert.equal(resolveGroqModel({ GROQ_MODEL: "openai/gpt-oss-120b" }), "openai/gpt-oss-120b");
+    assert.equal(resolveGroqModel({ GROQ_MODEL: "a/b/c" }), DEFAULT_GROQ_MODEL);
     assert.equal(resolveGroqModel({ GROQ_MODEL: "bad model; rm -rf" }), DEFAULT_GROQ_MODEL);
     assert.equal(cleanGroqKey('  "gsk_abcabcabcabcabcabc" '), "gsk_abcabcabcabcabcabc");
     assert.equal(cleanGroqKey("short"), "");
@@ -185,31 +189,52 @@ describe("Groq model fallback on 404/model_not_found", () => {
     }),
   };
 
-  it("orders candidates: env/default first, then fallbacks, deduped", () => {
-    assert.deepEqual(resolveGroqModels({}), [
-      DEFAULT_GROQ_MODEL,
+  it("orders candidates: env first when set, else list as-is, deduped", () => {
+    const expected = [
       "llama-3.1-8b-instant",
-      "llama-3.3-70b-specdec",
-      "mixtral-8x7b-32768",
-      "gemma2-9b-it",
-    ]);
-    assert.deepEqual([...GROQ_FALLBACK_MODELS], [
-      "llama-3.1-8b-instant",
-      "llama-3.3-70b-specdec",
-      "mixtral-8x7b-32768",
-      "gemma2-9b-it",
-    ]);
-    // Env model first; if it is also a fallback it is not repeated.
+      "openai/gpt-oss-120b",
+      "openai/gpt-oss-20b",
+      "qwen/qwen3-32b",
+      "moonshotai/kimi-k2-instruct",
+      "llama-3.3-70b-versatile",
+    ];
+    assert.deepEqual(resolveGroqModels({}), expected);
+    assert.deepEqual([...GROQ_FALLBACK_MODELS], expected);
+    assert.equal(DEFAULT_GROQ_MODEL, "llama-3.1-8b-instant");
+    // Decommissioned candidates are gone.
+    for (const gone of ["llama-3.3-70b-specdec", "mixtral-8x7b-32768", "gemma2-9b-it"]) {
+      assert.ok(!expected.includes(gone));
+    }
+    // Env model first; if it is also a candidate it is not repeated.
     assert.equal(resolveGroqModels({ GROQ_MODEL: "custom-model-1" })[0], "custom-model-1");
+    assert.equal(resolveGroqModels({ GROQ_MODEL: "openai/gpt-oss-20b" })[0], "openai/gpt-oss-20b");
     const deduped = resolveGroqModels({ GROQ_MODEL: "llama-3.1-8b-instant" });
     assert.equal(deduped[0], "llama-3.1-8b-instant");
     assert.equal(deduped.filter((m) => m === "llama-3.1-8b-instant").length, 1);
-    assert.equal(isGroqModelNotFound({ kind: "upstream", status: 404 }), true);
-    assert.equal(isGroqModelNotFound({ kind: "upstream", code: "MODEL_NOT_FOUND" }), true);
-    assert.equal(isGroqModelNotFound({ kind: "quota", status: 429 }), false);
+    assert.equal(deduped.length, expected.length);
+    // Model-unavailable detection: 404, decommissioned, 400+model code.
+    assert.equal(isGroqModelUnavailable({ kind: "upstream", status: 404 }), true);
+    assert.equal(isGroqModelUnavailable({ kind: "upstream", code: "MODEL_NOT_FOUND" }), true);
+    assert.equal(
+      isGroqModelUnavailable({ kind: "upstream", status: 400, code: "MODEL_DECOMMISSIONED" }),
+      true
+    );
+    assert.equal(
+      isGroqModelUnavailable({ kind: "upstream", status: 400, code: "INVALID_MODEL" }),
+      true
+    );
+    assert.equal(isGroqModelNotFound({ kind: "upstream", status: 400, code: "MODEL_DECOMMISSIONED" }), true);
+    // Not model-unavailable: quota/key/timeout/generic 400.
+    assert.equal(isGroqModelUnavailable({ kind: "quota", status: 429 }), false);
+    assert.equal(isGroqModelUnavailable({ kind: "key", status: 401 }), false);
+    assert.equal(isGroqModelUnavailable({ kind: "timeout", code: "PIPELINE_TIMEOUT" }), false);
+    assert.equal(
+      isGroqModelUnavailable({ kind: "upstream", status: 400, code: "INVALID_ARGUMENT" }),
+      false
+    );
   });
 
-  it("404 on versatile falls through to 8b-instant and succeeds", async () => {
+  it("404 on 8b-instant falls through to gpt-oss-120b and succeeds", async () => {
     const tried: string[] = [];
     const fetchImpl = async (_url: string, init: any) => {
       const model = JSON.parse(init.body).model;
@@ -221,10 +246,13 @@ describe("Groq model fallback on 404/model_not_found", () => {
       models: resolveGroqModels({}),
       fetchImpl,
     });
-    assert.deepEqual(tried, [DEFAULT_GROQ_MODEL, "llama-3.1-8b-instant"]);
+    assert.deepEqual(tried, ["llama-3.1-8b-instant", "openai/gpt-oss-120b"]);
     assert.equal(result.ok, true);
-    assert.equal(result.model, "llama-3.1-8b-instant");
+    assert.equal(result.model, "openai/gpt-oss-120b");
     assert.equal(result.attempts, 2);
+    assert.deepEqual(groqModelFailureSummary(result.modelFailures), [
+      "llama-3.1-8b-instant:MODEL_NOT_FOUND",
+    ]);
     if (result.ok) assert.equal(JSON.parse(result.text).starter.title, "Warm-up");
   });
 
@@ -241,12 +269,51 @@ describe("Groq model fallback on 404/model_not_found", () => {
     });
     assert.deepEqual(tried, resolveGroqModels({}));
     assert.equal(result.ok, false);
-    assert.equal(result.model, "gemma2-9b-it");
-    assert.equal(result.attempts, 5);
+    assert.equal(result.model, "llama-3.3-70b-versatile");
+    assert.equal(result.attempts, 6);
+    assert.deepEqual(
+      groqModelFailureSummary(result.modelFailures),
+      resolveGroqModels({}).map((m) => `${m}:MODEL_NOT_FOUND`)
+    );
     if (!result.ok) {
       assert.equal(result.info.status, 404);
       assert.equal(result.info.code, "MODEL_NOT_FOUND");
     }
+  });
+
+  it("400 MODEL_DECOMMISSIONED falls through to next candidate (live chain)", async () => {
+    // Live 2026-12-29: chain stopped at specdec 400 decommissioned.
+    const decommissioned = {
+      ok: false,
+      status: 400,
+      json: async () => ({
+        error: { code: "model_decommissioned", message: "model decommissioned, secret detail" },
+      }),
+    };
+    const tried: string[] = [];
+    const result = await callGroqLessonPlanWithFallback({
+      ...fallbackArgs,
+      models: resolveGroqModels({}),
+      fetchImpl: async (_url: string, init: any) => {
+        const model = JSON.parse(init.body).model;
+        tried.push(model);
+        if (model === "llama-3.1-8b-instant") return modelNotFound;
+        if (model === "openai/gpt-oss-120b") return decommissioned;
+        return success;
+      },
+    });
+    assert.deepEqual(tried, [
+      "llama-3.1-8b-instant",
+      "openai/gpt-oss-120b",
+      "openai/gpt-oss-20b",
+    ]);
+    assert.equal(result.ok, true);
+    assert.equal(result.model, "openai/gpt-oss-20b");
+    assert.deepEqual(groqModelFailureSummary(result.modelFailures), [
+      "llama-3.1-8b-instant:MODEL_NOT_FOUND",
+      "openai/gpt-oss-120b:MODEL_DECOMMISSIONED",
+    ]);
+    assert.ok(!JSON.stringify(result).includes("secret detail"));
   });
 
   it("does not fall back on quota/key errors", async () => {
@@ -279,7 +346,7 @@ describe("Groq model fallback on 404/model_not_found", () => {
       },
     });
     assert.equal(result.ok, false);
-    assert.ok(result.attempts >= 2 && result.attempts < 5, `attempts=${result.attempts}`);
+    assert.ok(result.attempts >= 2 && result.attempts < 6, `attempts=${result.attempts}`);
     assert.ok(Date.now() - started < 2500, "bounded by shared budget + slack");
   });
 });
@@ -288,7 +355,14 @@ describe("provider diagnostics + support code", () => {
   it("diagnostics carry allowlisted providersTried/provider/model", () => {
     const diag = trialDiagnostics({
       info: { kind: "timeout", code: "PIPELINE_TIMEOUT" },
-      model: "llama-3.3-70b-versatile",
+      model: "openai/gpt-oss-120b",
+      modelFailures: [
+        "llama-3.1-8b-instant:MODEL_NOT_FOUND",
+        "openai/gpt-oss-120b:MODEL_DECOMMISSIONED",
+        "evil; rm -rf:MODEL_NOT_FOUND",
+        "llama-3.1-8b-instant:lowercase",
+        "no-colon-entry",
+      ],
       keysConfigured: 1,
       noKeys: false,
       attempts: 2,
@@ -298,7 +372,11 @@ describe("provider diagnostics + support code", () => {
     });
     assert.deepEqual(diag.providersTried, ["gemini", "groq"]);
     assert.equal(diag.provider, "groq");
-    assert.equal(diag.model, "llama-3.3-70b-versatile");
+    assert.equal(diag.model, "openai/gpt-oss-120b");
+    assert.deepEqual(diag.modelFailures, [
+      "llama-3.1-8b-instant:MODEL_NOT_FOUND",
+      "openai/gpt-oss-120b:MODEL_DECOMMISSIONED",
+    ]);
   });
 
   it("support code shows GEMINI>GROQ when fallback ran", () => {

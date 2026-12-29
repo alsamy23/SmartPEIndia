@@ -17,38 +17,102 @@ import { sanitizeUpstreamCode } from './aiPipeline.js';
 
 export const GROQ_CHAT_COMPLETIONS_URL =
   'https://api.groq.com/openai/v1/chat/completions';
-export const DEFAULT_GROQ_MODEL = 'llama-3.3-70b-versatile';
+export const DEFAULT_GROQ_MODEL = 'llama-3.1-8b-instant';
 
 /**
- * Fallback candidates when a model is unavailable to the account
- * (live 2026-12-29: llama-3.3-70b-versatile returned 404
- * MODEL_NOT_FOUND with a valid key). Tried in this order, only on
- * 404/model_not_found, within the shared Groq budget.
+ * Model candidates, tried in this order when a model is unavailable
+ * to the account, within the shared Groq budget. Live history:
+ * 2026-12-29 llama-3.3-70b-versatile returned 404 MODEL_NOT_FOUND
+ * with a valid key, and llama-3.3-70b-specdec then returned 400
+ * MODEL_DECOMMISSIONED and stopped the chain (attempts=4,
+ * elapsed 20.2s). specdec/mixtral/gemma2 are removed as likely
+ * decommissioned; versatile is kept last as a final fallback.
  */
 export const GROQ_FALLBACK_MODELS = [
   'llama-3.1-8b-instant',
-  'llama-3.3-70b-specdec',
-  'mixtral-8x7b-32768',
-  'gemma2-9b-it',
+  'openai/gpt-oss-120b',
+  'openai/gpt-oss-20b',
+  'qwen/qwen3-32b',
+  'moonshotai/kimi-k2-instruct',
+  'llama-3.3-70b-versatile',
 ] as const;
+
+/** Groq model names may be namespaced (openai/gpt-oss-120b). */
+export function isValidGroqModelName(value: unknown): value is string {
+  return (
+    typeof value === 'string' &&
+    /^[A-Za-z0-9][A-Za-z0-9._-]*(\/[A-Za-z0-9][A-Za-z0-9._-]*)?$/.test(value) &&
+    value.length >= 3 &&
+    value.length <= 80
+  );
+}
 
 /** Env GROQ_MODEL override, sanitized; anything odd falls back. */
 export function resolveGroqModel(env: Record<string, string | undefined>): string {
   const raw = String(env.GROQ_MODEL || '').trim();
-  return /^[A-Za-z0-9][A-Za-z0-9._-]{2,79}$/.test(raw) ? raw : DEFAULT_GROQ_MODEL;
+  return isValidGroqModelName(raw) ? raw : DEFAULT_GROQ_MODEL;
 }
 
 /**
- * Ordered Groq model candidates: env GROQ_MODEL (or the default)
- * first, then the fallback list, de-duplicated.
+ * Ordered Groq model candidates: a valid env GROQ_MODEL first when
+ * set, then the candidate list above, de-duplicated. With no env
+ * override the list order is used as-is (8b-instant first,
+ * versatile last — NOT promoted to the front).
  */
 export function resolveGroqModels(env: Record<string, string | undefined>): string[] {
-  return [...new Set([resolveGroqModel(env), ...GROQ_FALLBACK_MODELS])];
+  const raw = String(env.GROQ_MODEL || '').trim();
+  const envModel = isValidGroqModelName(raw) ? [raw] : [];
+  return [...new Set([...envModel, ...GROQ_FALLBACK_MODELS])];
 }
 
-/** True when Groq says the model itself is unavailable (404). */
+/**
+ * True when Groq says the model itself is unavailable, so the next
+ * candidate is worth trying: 404 / MODEL_NOT_FOUND, and also 400
+ * with a model code (live: MODEL_DECOMMISSIONED) — a decommissioned
+ * model must not stop the chain. Quota/key/timeout/empty errors are
+ * NOT model-unavailable; another model would not fix them.
+ */
+export function isGroqModelUnavailable(info: GeminiErrorInfo): boolean {
+  if (info.status === 404) return true;
+  const code = info.code || '';
+  if (code === 'MODEL_NOT_FOUND' || code === 'MODEL_DECOMMISSIONED') return true;
+  return info.status === 400 && code.includes('MODEL');
+}
+
+/** Back-compat alias (older name for the same check). */
 export function isGroqModelNotFound(info: GeminiErrorInfo): boolean {
-  return info.status === 404 || info.code === 'MODEL_NOT_FOUND';
+  return isGroqModelUnavailable(info);
+}
+
+/** One failed Groq model attempt, sanitized for diagnostics. */
+export interface GroqModelFailure {
+  model: string;
+  kind: GeminiErrorInfo['kind'];
+  status?: number;
+  code?: string;
+}
+
+/**
+ * Per-model failure summary for diagnostics, e.g.
+ * ["llama-3.1-8b-instant:MODEL_NOT_FOUND",
+ *  "openai/gpt-oss-120b:EMPTY_RESPONSE"].
+ * Only validated model names + enum-like codes pass; anything else
+ * degrades to the error kind. No raw provider text ever included.
+ */
+export function groqModelFailureSummary(
+  failures: GroqModelFailure[] | undefined
+): string[] {
+  if (!Array.isArray(failures)) return [];
+  const out: string[] = [];
+  for (const f of failures.slice(0, 10)) {
+    if (!isValidGroqModelName(f?.model)) continue;
+    const code =
+      sanitizeUpstreamCode(f.code) ||
+      (typeof f.status === 'number' ? `HTTP_${f.status}` : undefined) ||
+      sanitizeUpstreamCode(String(f.kind || '').toUpperCase());
+    if (code) out.push(`${f.model}:${code}`);
+  }
+  return out;
 }
 
 /** Clean a Groq key from env (whitespace/quotes from copy-paste). */
@@ -154,8 +218,10 @@ export type GroqLessonPlanResult =
       model: string;
       provider: 'groq';
       elapsedMs: number;
-      /** Models attempted (1 for a single call, more after 404 fallbacks). */
+      /** Models attempted (1 for a single call, more after fallbacks). */
       attempts: number;
+      /** Earlier model-unavailable failures before this success. */
+      modelFailures: GroqModelFailure[];
     }
   | {
       ok: false;
@@ -165,6 +231,8 @@ export type GroqLessonPlanResult =
       info: GeminiErrorInfo;
       elapsedMs: number;
       attempts: number;
+      /** Every failed model attempt, in order (diagnostics). */
+      modelFailures: GroqModelFailure[];
     };
 
 type FetchImpl = (url: string, init: Record<string, any>) => Promise<any>;
@@ -192,6 +260,9 @@ export async function callGroqLessonPlan(args: {
     info,
     elapsedMs: elapsed(),
     attempts: 1,
+    modelFailures: [
+      { model: args.model, kind: info.kind, status: info.status, code: info.code },
+    ],
   });
 
   const controller = new AbortController();
@@ -247,6 +318,7 @@ export async function callGroqLessonPlan(args: {
       provider: 'groq',
       elapsedMs: elapsed(),
       attempts: 1,
+      modelFailures: [],
     };
   } catch (error: any) {
     if (controller.signal.aborted || error?.name === 'AbortError') {
@@ -260,12 +332,14 @@ export async function callGroqLessonPlan(args: {
 
 /**
  * Groq attempt across model candidates within ONE shared budget
- * (timeoutMs, 25s in production). Only a 404/model_not_found moves
- * to the next candidate — quota/key/timeout/invalid-JSON stop here,
- * since another model would not fix them and would burn the budget.
- * Each attempt is bounded by the remaining budget; a 404 returns
- * fast, so fallbacks keep nearly the full window. The result model
- * is always the last model tried (diagnostics).
+ * (timeoutMs, 25s in production). Only model-unavailable errors
+ * (404/model_not_found, 400 model_decommissioned) move to the next
+ * candidate — quota/key/timeout/invalid-JSON stop here, since
+ * another model would not fix them and would burn the budget.
+ * Each attempt is bounded by the remaining budget; model errors
+ * return fast, so fallbacks keep nearly the full window. The
+ * result model is always the last model tried, and modelFailures
+ * records every failed attempt in order (diagnostics).
  */
 export async function callGroqLessonPlanWithFallback(args: {
   apiKey: string;
@@ -281,6 +355,7 @@ export async function callGroqLessonPlanWithFallback(args: {
   const models = [...new Set(args.models.filter((m) => typeof m === 'string' && m.trim()))];
   let last: GroqLessonPlanResult | null = null;
   let attempts = 0;
+  const modelFailures: GroqModelFailure[] = [];
 
   for (const model of models) {
     const remainingMs = args.timeoutMs - (Date.now() - startedAt);
@@ -296,10 +371,11 @@ export async function callGroqLessonPlanWithFallback(args: {
       fetchImpl: args.fetchImpl,
     });
     if (last.ok) {
-      return { ...last, elapsedMs: Date.now() - startedAt, attempts };
+      return { ...last, elapsedMs: Date.now() - startedAt, attempts, modelFailures };
     }
-    if (!isGroqModelNotFound(last.info)) break;
-    // Model unavailable to this account: try the next candidate.
+    modelFailures.push(...last.modelFailures);
+    if (!isGroqModelUnavailable(last.info)) break;
+    // Model unavailable/decommissioned: try the next candidate.
   }
 
   if (!last) {
@@ -310,7 +386,8 @@ export async function callGroqLessonPlanWithFallback(args: {
       info: { kind: 'upstream', code: 'MODEL_NOT_FOUND' },
       elapsedMs: Date.now() - startedAt,
       attempts: 0,
+      modelFailures,
     };
   }
-  return { ...last, elapsedMs: Date.now() - startedAt, attempts };
+  return { ...last, elapsedMs: Date.now() - startedAt, attempts, modelFailures };
 }

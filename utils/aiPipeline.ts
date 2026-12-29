@@ -259,6 +259,8 @@ export function trialDiagnostics(args: {
   /** Providers actually tried, e.g. ['gemini', 'groq']. Allowlisted. */
   providersTried?: string[];
   provider?: string;
+  /** Per-model Groq failures, "model:CODE" entries (sanitized here). */
+  modelFailures?: string[];
 }): Record<string, string | number | boolean | string[]> {
   const diag: Record<string, string | number | boolean | string[]> = {
     keysConfigured: args.keysConfigured,
@@ -281,7 +283,17 @@ export function trialDiagnostics(args: {
   const code = sanitizeUpstreamCode(args.info?.code);
   if (code) diag.upstreamCode = code;
   if (args.info?.kind) diag.upstreamKind = args.info.kind;
-  if (args.model && /^[A-Za-z0-9][A-Za-z0-9._-]{2,79}$/.test(args.model)) diag.model = args.model;
+  // Model names may be namespaced (openai/gpt-oss-120b).
+  if (args.model && /^[A-Za-z0-9][A-Za-z0-9._-]*(\/[A-Za-z0-9][A-Za-z0-9._-]*)?$/.test(args.model) && args.model.length <= 80) diag.model = args.model;
+  const failures = (args.modelFailures || [])
+    .filter(
+      (f) =>
+        typeof f === 'string' &&
+        /^[A-Za-z0-9][A-Za-z0-9._-]*(\/[A-Za-z0-9][A-Za-z0-9._-]*)?:[A-Z][A-Z0-9_]{2,39}$/.test(f) &&
+        f.length <= 121
+    )
+    .slice(0, 10);
+  if (failures.length > 0) diag.modelFailures = failures;
   return diag;
 }
 
