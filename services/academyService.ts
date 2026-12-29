@@ -121,6 +121,8 @@ export interface PlayerProfileData {
   gradeOrClass?: string; // e.g., 'Class 8', 'Grade 7'
   ageCategory?: CoachingAgeCategory; // 'U-10', 'U-12', 'U-13', 'U-14', 'U-16', 'U-17', 'U-19', 'Senior'
   batchOrTeam?: string;
+  /** Auto roll number within batch (paste-names routine). */
+  rollNo?: number;
   coachName: string;
   coachId?: string;
   joiningDate: string;
@@ -1284,6 +1286,7 @@ class AcademyService {
       parentContact?: string;
       medicalNotes?: string;
       jerseyNo?: string;
+      rollNo?: number;
       previousExperience?: string;
       playerGoals?: string;
     }>,
@@ -1326,6 +1329,7 @@ class AcademyService {
           gradeOrClass: st.gradeOrClass || undefined,
           ageCategory: detectedCategory,
           batchOrTeam: batchName,
+          rollNo: st.rollNo,
           coachName: 'Academy Coach',
           joiningDate: new Date().toISOString().split('T')[0],
           parentName: st.parentName || '',
