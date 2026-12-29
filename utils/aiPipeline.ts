@@ -25,7 +25,7 @@
  */
 export const TRIAL_GENERATION = {
   models: ['gemini-4-hydrogen', 'gemini-3.8-flash'],
-  thinkingLevel: 'MINIMAL',
+  thinkingLevel: 'LOW',
   maxOutputTokens: 8192,
   perAttemptTimeoutMs: 25000,
   deadlineMs: 50000,

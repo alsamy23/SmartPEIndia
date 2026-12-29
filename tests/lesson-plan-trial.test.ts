@@ -246,7 +246,7 @@ describe("trial generation latency budget (2026-12-29 504 incident)", () => {
     assert.equal(TRIAL_GENERATION.firstKeyOnly, true);
     assert.deepEqual([...TRIAL_GENERATION.models], ["gemini-4-hydrogen", "gemini-3.8-flash"]);
     assert.equal(TRIAL_GENERATION.maxAttemptsPerModel, 1);
-    assert.equal(TRIAL_GENERATION.thinkingLevel, "MINIMAL");
+    assert.equal(TRIAL_GENERATION.thinkingLevel, "LOW");
     assert.equal(TRIAL_GENERATION.maxOutputTokens, 8192);
   });
 
