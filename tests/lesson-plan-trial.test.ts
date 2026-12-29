@@ -24,6 +24,7 @@ import {
   isLikelyGeminiKey,
   resolveThinkingConfig,
   sanitizeUpstreamCode,
+  shouldTryFallbackModel,
   trialDiagnostics,
   trialErrorCode,
 } from "../utils/aiPipeline.ts";
@@ -250,23 +251,52 @@ describe("upstream diagnostics + key filter (2026-12-29 config incident)", () =>
   });
 });
 
-describe("trial generation latency budget (2026-12-29 504 incident)", () => {
-  it("uses first key only, hydrogen then 3.8-flash, one attempt each", () => {
+describe("trial generation latency budget (2026-12-29 504 + Tennis Volley timeout)", () => {
+  it("uses first key only, hydrogen first, one attempt, trimmed output", () => {
     assert.equal(TRIAL_GENERATION.firstKeyOnly, true);
     assert.deepEqual([...TRIAL_GENERATION.models], ["gemini-4-hydrogen", "gemini-3.8-flash"]);
     assert.equal(TRIAL_GENERATION.maxAttemptsPerModel, 1);
     assert.equal(TRIAL_GENERATION.thinkingLevel, "LOW");
-    assert.equal(TRIAL_GENERATION.maxOutputTokens, 8192);
+    assert.equal(TRIAL_GENERATION.maxOutputTokens, 6144);
   });
 
-  it("worst case fits under the 60s function limit", () => {
-    const worstCase =
-      TRIAL_GENERATION.models.length *
-      TRIAL_GENERATION.maxAttemptsPerModel *
-      TRIAL_GENERATION.perAttemptTimeoutMs;
-    assert.equal(TRIAL_GENERATION.perAttemptTimeoutMs, 25000);
-    assert.ok(worstCase <= TRIAL_GENERATION.deadlineMs);
+  it("hydrogen gets a 45s attempt inside a 52s deadline under the 60s limit", () => {
+    // Generation regularly exceeds 25s (37s success; Tennis Volley
+    // TRIAL_TIMEOUT at attempts=2, elapsedMs=25783 under the old cap).
+    assert.equal(TRIAL_GENERATION.perAttemptTimeoutMs, 45000);
+    assert.equal(TRIAL_GENERATION.deadlineMs, 52000);
+    assert.ok(TRIAL_GENERATION.perAttemptTimeoutMs < TRIAL_GENERATION.deadlineMs);
     assert.ok(TRIAL_GENERATION.deadlineMs < 60000);
+    assert.equal(TRIAL_GENERATION.fastFailFallbackMs, 10000);
+  });
+
+  it("fallback model only on fast non-timeout failure", () => {
+    const gate = (modelElapsedMs: number, errorKind: any) =>
+      shouldTryFallbackModel({
+        modelElapsedMs,
+        errorKind,
+        fastFailFallbackMs: TRIAL_GENERATION.fastFailFallbackMs,
+      });
+    assert.equal(gate(500, "upstream"), true);
+    assert.equal(gate(9999, "empty"), true);
+    assert.equal(gate(10000, "upstream"), false);
+    assert.equal(gate(25783, "upstream"), false);
+    // Timeout never falls back, even if it somehow returns fast.
+    assert.equal(gate(500, "timeout"), false);
+    assert.equal(gate(45000, "timeout"), false);
+  });
+
+  it("server prompt demands concise but complete fields", () => {
+    const { systemInstruction } = buildLessonPlanTrialPrompt({
+      board: "CBSE", grade: "11", sport: "Tennis", topic: "Volley",
+      duration: "40 min", language: "English", equipment: "Cones",
+    });
+    assert.match(systemInstruction, /BE CONCISE/);
+    assert.match(systemInstruction, /complete every schema field/);
+    assert.match(systemInstruction, /at most 3 short coaching points/);
+    for (const section of ["Objectives", "Success Criteria", "Starter", "Main Activity", "Plenary", "Safety", "Equipment", "Teaching Aids", "Key Vocabulary"]) {
+      assert.ok(systemInstruction.includes(section), section);
+    }
   });
 
   it("abort/deadline errors map to TRIAL_TIMEOUT with attempts diagnostics", () => {
@@ -304,7 +334,10 @@ describe("authenticated generation parity (2026-12-29 logged-in template inciden
     assert.equal(AUTHENTICATED_GENERATION.thinkingLevel, "LOW");
     assert.equal(AUTHENTICATED_GENERATION.firstKeyOnly, true);
     assert.equal(AUTHENTICATED_GENERATION.maxAttemptsPerModel, 1);
-    assert.equal(AUTHENTICATED_GENERATION.perAttemptTimeoutMs, 25000);
+    assert.equal(AUTHENTICATED_GENERATION.maxOutputTokens, TRIAL_GENERATION.maxOutputTokens);
+    assert.equal(AUTHENTICATED_GENERATION.perAttemptTimeoutMs, 45000);
+    assert.equal(AUTHENTICATED_GENERATION.deadlineMs, 52000);
+    assert.equal(AUTHENTICATED_GENERATION.fastFailFallbackMs, TRIAL_GENERATION.fastFailFallbackMs);
     assert.ok(AUTHENTICATED_GENERATION.deadlineMs < 60000);
     assert.deepEqual(authenticatedModels("gemini-3.1-flash-lite", true), [
       "gemini-4-hydrogen",

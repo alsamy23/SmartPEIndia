@@ -19,9 +19,17 @@
  * models × 2 attempts at 30s each. The trial now uses ONLY the first
  * configured key (GEMINI_API_KEY), hydrogen then 3.8-flash, one attempt
  * per model, LOW thinking, and a hard overall deadline well under
- * the 60s function limit — worst case 2 × 25s, then an honest
- * 503 TRIAL_TIMEOUT instead of a platform 504. Authenticated generation
- * keeps the full key/model/attempt sweep.
+ * the 60s function limit, then an honest 503 TRIAL_TIMEOUT instead of
+ * a platform 504.
+ *
+ * Retune (2026-12-29 Tennis Volley live timeout, attempts=2,
+ * elapsedMs=25783; a Tennis trial success took 37s): generation
+ * regularly exceeds 25s, so a 25s cap aborted healthy generations and
+ * the second model wasted the remaining deadline. Hydrogen now gets
+ * one 45s attempt inside a 52s deadline; 3.8-flash is tried ONLY when
+ * hydrogen fails fast (<10s, non-timeout error). Output is trimmed
+ * (6144 tokens + concise prompt; LOW thinking stays bounded, unlike
+ * the unbounded-thinking empty-response incident at this cap).
  */
 /**
  * Authenticated generation budget (2026-12-29 logged-in template incident):
@@ -30,17 +38,19 @@
  * /ai/generate swept every key x 4 models (hydrogen LAST, default
  * 3.1-flash-lite first) x 2 attempts at 18s with no deadline — blowing
  * the 60s function limit, then the client retried the whole sweep.
- * Authenticated lesson plans now use the exact proven trial settings;
- * other authenticated tools keep their resolved model first but share
- * the same first-key / 1-attempt / deadline bounds so they return an
- * honest error instead of a platform 504.
+ * Authenticated lesson plans now use the exact proven trial settings
+ * (including the 45s single-model budget + fast-fail-only fallback
+ * retune above); other authenticated tools keep their resolved model
+ * first but share the same first-key / 1-attempt / deadline bounds so
+ * they return an honest error instead of a platform 504.
  */
 export const AUTHENTICATED_GENERATION = {
   lessonPlanModels: ['gemini-4-hydrogen', 'gemini-3.8-flash'],
   thinkingLevel: 'LOW',
-  maxOutputTokens: 8192,
-  perAttemptTimeoutMs: 25000,
-  deadlineMs: 50000,
+  maxOutputTokens: 6144,
+  perAttemptTimeoutMs: 45000,
+  deadlineMs: 52000,
+  fastFailFallbackMs: 10000,
   maxAttemptsPerModel: 1,
   firstKeyOnly: true,
 } as const;
@@ -65,12 +75,30 @@ export function isLessonPlanRequest(promptText: string, config: Record<string, a
 export const TRIAL_GENERATION = {
   models: ['gemini-4-hydrogen', 'gemini-3.8-flash'],
   thinkingLevel: 'LOW',
-  maxOutputTokens: 8192,
-  perAttemptTimeoutMs: 25000,
-  deadlineMs: 50000,
+  maxOutputTokens: 6144,
+  perAttemptTimeoutMs: 45000,
+  deadlineMs: 52000,
+  fastFailFallbackMs: 10000,
   maxAttemptsPerModel: 1,
   firstKeyOnly: true,
 } as const;
+
+/**
+ * Fallback-model gate for lesson plans: the second model is worth
+ * trying only when the first failed FAST (e.g. an immediate upstream
+ * error) with most of the deadline left. A timeout — or any failure
+ * after a long generation — means the fallback would just burn the
+ * remaining budget and still miss the function limit, so stop and
+ * return the honest timeout/unavailable error instead.
+ */
+export function shouldTryFallbackModel(args: {
+  modelElapsedMs: number;
+  errorKind: GeminiErrorKind | undefined;
+  fastFailFallbackMs: number;
+}): boolean {
+  if (args.errorKind === 'timeout') return false;
+  return args.modelElapsedMs < args.fastFailFallbackMs;
+}
 
 export type GeminiErrorKind =
   | 'quota'
