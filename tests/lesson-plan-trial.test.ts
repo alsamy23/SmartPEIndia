@@ -8,6 +8,13 @@ import {
   resolveTrialLimits,
   validateLessonPlanTrialRequest,
 } from "../utils/lessonPlanTrial.ts";
+import {
+  classifyGeminiError,
+  extractGeminiText,
+  geminiFinishReason,
+  resolveThinkingConfig,
+  trialErrorCode,
+} from "../utils/aiPipeline.ts";
 
 const valid = {
   board: "CBSE",
@@ -141,5 +148,44 @@ describe("isSameOriginRequest", () => {
     assert.equal(isSameOriginRequest(undefined, "smartpeindia.app"), true);
     assert.equal(isSameOriginRequest("https://evil.example", "smartpeindia.app"), false);
     assert.equal(isSameOriginRequest("not a url", "smartpeindia.app"), false);
+  });
+});
+
+describe("aiPipeline helpers (trial 503 root-cause fix)", () => {
+  it("bounds thinking on Gemini 2.5 instead of stripping it", () => {
+    assert.deepEqual(
+      resolveThinkingConfig("gemini-2.5-flash", { thinkingLevel: "LOW" }, false),
+      { thinkingBudget: 1024 }
+    );
+    assert.deepEqual(
+      resolveThinkingConfig("gemini-3.1-flash-lite", { thinkingLevel: "LOW" }, false),
+      { thinkingLevel: "LOW" }
+    );
+    assert.equal(resolveThinkingConfig("gemini-2.5-flash", { thinkingLevel: "LOW" }, true), undefined);
+    assert.equal(resolveThinkingConfig("gemini-2.5-flash", undefined, false), undefined);
+  });
+
+  it("extracts candidate text and skips thought parts", () => {
+    const response = {
+      text: "",
+      candidates: [
+        {
+          finishReason: "STOP",
+          content: { parts: [{ text: "thinking", thought: true }, { text: "{\"ok\":true}" }] },
+        },
+      ],
+    };
+    assert.equal(extractGeminiText(response), "{\"ok\":true}");
+    assert.equal(geminiFinishReason(response), "STOP");
+    assert.equal(extractGeminiText({ candidates: [{ finishReason: "MAX_TOKENS", content: { parts: [] } }] }), "");
+  });
+
+  it("classifies errors into distinct generic trial codes", () => {
+    assert.equal(trialErrorCode(classifyGeminiError(new Error("EMPTY_RESPONSE finishReason=MAX_TOKENS")), false), "TRIAL_EMPTY_RESPONSE");
+    assert.equal(trialErrorCode(classifyGeminiError(Object.assign(new Error("quota"), { status: 429 })), false), "TRIAL_QUOTA");
+    assert.equal(trialErrorCode(classifyGeminiError(new Error("API_KEY_INVALID")), false), "TRIAL_UPSTREAM_CONFIG");
+    assert.equal(trialErrorCode(classifyGeminiError(new Error("PERMISSION_DENIED")), false), "TRIAL_UPSTREAM_CONFIG");
+    assert.equal(trialErrorCode(null, true), "TRIAL_UPSTREAM_CONFIG");
+    assert.equal(trialErrorCode(classifyGeminiError(new Error("boom")), false), "TRIAL_UNAVAILABLE");
   });
 });
