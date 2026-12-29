@@ -42,9 +42,12 @@ import {
 } from "../utils/lessonPlanTrial.js";
 import {
   classifyGeminiError,
+  cleanGeminiKey,
   extractGeminiText,
   geminiFinishReason,
+  isLikelyGeminiKey,
   resolveThinkingConfig,
+  trialDiagnostics,
   trialErrorCode
 } from "../utils/aiPipeline.js";
 
@@ -447,37 +450,17 @@ const requireAdmin = async (req: AuthenticatedRequest, res: express.Response, ne
 };
 
 // Secure AI Secret Lookup (Strict Server-Side Only; Never use VITE_* fallbacks)
-const isGoogleApiKey = (key: string): boolean => {
-  if (!key || typeof key !== "string") return false;
-  const clean = key.trim().replace(/^["']|["']$/g, '');
-  if (clean.length < 20) return false;
-  if (clean.startsWith("sk-") || clean.startsWith("sk_") || clean.startsWith("gsk_") || clean.startsWith("xkeysib-") || clean.startsWith("re_")) return false;
-  return clean.startsWith("AIza");
-};
-
+// NOTE: do not hard-filter to legacy "AIza" prefix — newer AI Studio keys
+// use different prefixes and were silently discarded, making a freshly
+// updated Vercel key look "not configured" (2026-12-29 live incident).
 const getGeminiKeys = (): string[] => {
   const keys: string[] = [];
-  const primaryNames = ["GEMINI_API_KEY", "GOOGLE_API_KEY", "API_KEY"];
-  for (const name of primaryNames) {
-    const val = process.env[name];
-    if (val && val.trim() !== "" && val !== "undefined" && val !== "null") {
-      const clean = val.trim().replace(/^["']|["']$/g, '');
-      if (isGoogleApiKey(clean) && !keys.includes(clean)) {
-        keys.push(clean);
-      }
-    }
+  const names = ["GEMINI_API_KEY", "GOOGLE_API_KEY", "API_KEY"];
+  for (let i = 1; i <= 20; i++) names.push(`GEMINI_KEY_${i}`);
+  for (const name of names) {
+    const clean = cleanGeminiKey(process.env[name]);
+    if (isLikelyGeminiKey(clean) && !keys.includes(clean)) keys.push(clean);
   }
-
-  for (let i = 1; i <= 20; i++) {
-    const val = process.env[`GEMINI_KEY_${i}`];
-    if (val && val.trim() !== "" && val !== "undefined" && val !== "null") {
-      const clean = val.trim().replace(/^["']|["']$/g, '');
-      if (isGoogleApiKey(clean) && !keys.includes(clean)) {
-        keys.push(clean);
-      }
-    }
-  }
-
   return keys;
 };
 
@@ -2274,19 +2257,21 @@ async function runGeminiPipeline(args: {
   contents: any;
   config: Record<string, any>;
   timeoutMs: number;
-}): Promise<{ ok: true; text: string; model: string } | { ok: false; lastError: any; noKeys: boolean }> {
+}): Promise<{ ok: true; text: string; model: string } | { ok: false; lastError: any; noKeys: boolean; lastModel?: string; keysConfigured: number }> {
   const geminiKeys = getGeminiKeys();
   if (geminiKeys.length === 0) {
-    return { ok: false, lastError: null, noKeys: true };
+    return { ok: false, lastError: null, noKeys: true, keysConfigured: 0 };
   }
 
   let lastError: any = null;
+  let lastModel: string | undefined;
   const uniqueModels = [...new Set(args.models)];
 
   for (const key of geminiKeys) {
     let customHeaders: Record<string, string> = { "User-Agent": "aistudio-build" };
 
     for (const currentModel of uniqueModels) {
+      lastModel = currentModel;
       let stripThinking = false;
       for (let attempt = 0; attempt < 2; attempt++) {
         const perModelAbort = new AbortController();
@@ -2393,14 +2378,16 @@ async function runGeminiPipeline(args: {
         lastMsg.includes("api key not valid") ||
         lastMsg.includes("api_key_service_blocked") ||
         lastMsg.includes("consumer_suspended") ||
-        lastMsg.includes("api key expired")
+        lastMsg.includes("api key expired") ||
+        lastMsg.includes("permission_denied")
       ) {
+        // Bad/restricted key: stop wasting models on it, try next key.
         break;
       }
     }
   }
 
-  return { ok: false, lastError, noKeys: false };
+  return { ok: false, lastError, noKeys: false, lastModel, keysConfigured: geminiKeys.length };
 }
 
 // AI Generation Endpoint (Authenticated Users Only, Per-User Rate Limiting, Approved Gemini Provider Only)
@@ -2606,7 +2593,15 @@ apiRouter.post("/ai/lesson-plan-trial", async (req, res) => {
     }
     return res.status(503).json({
       error: "The AI service is temporarily unavailable. Please try again shortly.",
-      code
+      code,
+      // Safe diagnostics only: status/enum code/model/key count.
+      // Never key material, prompt, or raw provider message.
+      diagnostics: trialDiagnostics({
+        info,
+        model: pipeline.ok ? undefined : pipeline.lastModel,
+        keysConfigured: pipeline.ok ? 0 : pipeline.keysConfigured,
+        noKeys: !pipeline.ok && pipeline.noKeys
+      })
     });
   } catch (error: any) {
     console.error("Critical error in /ai/lesson-plan-trial:", error?.message || "unknown");
