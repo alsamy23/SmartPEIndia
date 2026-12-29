@@ -89,6 +89,7 @@ export const PlayerDirectory: React.FC<PlayerDirectoryProps> = ({
 
   // Add / Edit Modal State
   const [isAddEditOpen, setIsAddEditOpen] = useState(false);
+  const [showOptionalFields, setShowOptionalFields] = useState(false);
   const [editingPlayer, setEditingPlayer] = useState<PlayerProfileData | null>(null);
 
   // Student Import Modal State
@@ -777,7 +778,7 @@ export const PlayerDirectory: React.FC<PlayerDirectoryProps> = ({
                   {editingPlayer ? `Edit Student Profile (${editingPlayer.name})` : 'Register New Student / Player'}
                 </h2>
                 <p className="text-xs text-slate-500 font-medium">
-                  Select game, batch, and skill level (12 basic, 20 standard, or all 40 skills).
+                  Bas naam, batch aur game chahiye. Baaki sab optional hai.
                 </p>
               </div>
               <button
@@ -791,6 +792,13 @@ export const PlayerDirectory: React.FC<PlayerDirectoryProps> = ({
             <StudentPrivacyNotice />
 
             <form onSubmit={handleSavePlayer} className="space-y-4 text-xs font-bold">
+              <button
+                type="button"
+                onClick={() => setShowOptionalFields(v => !v)}
+                className="min-h-[44px] px-4 bg-slate-100 hover:bg-slate-200 text-[#0D2B52] rounded-xl font-extrabold text-xs cursor-pointer"
+              >
+                {showOptionalFields ? 'Optional details band karo' : 'Optional details dikhao (class, age, parent, skills)'}
+              </button>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div>
                   <label className="block text-slate-700 uppercase tracking-wider mb-1">Student Full Name *</label>
@@ -804,7 +812,7 @@ export const PlayerDirectory: React.FC<PlayerDirectoryProps> = ({
                   />
                 </div>
 
-                <div>
+                <div className={showOptionalFields || editingPlayer ? undefined : 'hidden'}>
                   <label className="block text-slate-700 uppercase tracking-wider mb-1">Class / Grade (optional)</label>
                   <input
                     type="text"
@@ -816,7 +824,7 @@ export const PlayerDirectory: React.FC<PlayerDirectoryProps> = ({
                   <p className="text-[11px] text-slate-500 font-medium mt-1">Exact date of birth is not collected.</p>
                 </div>
 
-                <div>
+                <div className={showOptionalFields || editingPlayer ? undefined : 'hidden'}>
                   <label className="block text-slate-700 uppercase tracking-wider mb-1">Age (years) &amp; Gender</label>
                   <div className="grid grid-cols-2 gap-2">
                     <input
@@ -860,7 +868,7 @@ export const PlayerDirectory: React.FC<PlayerDirectoryProps> = ({
                   </select>
                 </div>
 
-                <div>
+                <div className={showOptionalFields || editingPlayer ? undefined : 'hidden'}>
                   <label className="block text-slate-700 uppercase tracking-wider mb-1">Playing Role / Position</label>
                   <select
                     value={formData.position || ''}
@@ -877,7 +885,7 @@ export const PlayerDirectory: React.FC<PlayerDirectoryProps> = ({
                 </div>
 
                 <div>
-                  <label className="block text-slate-700 uppercase tracking-wider mb-1">Batch / Group</label>
+                  <label className="block text-slate-700 uppercase tracking-wider mb-1">Batch / Group *</label>
                   <input
                     type="text"
                     value={formData.batchOrTeam || ''}
@@ -887,7 +895,7 @@ export const PlayerDirectory: React.FC<PlayerDirectoryProps> = ({
                   />
                 </div>
 
-                <div>
+                <div className={showOptionalFields || editingPlayer ? undefined : 'hidden'}>
                   <label className="block text-slate-700 uppercase tracking-wider mb-1">Assigned Coach</label>
                   <input
                     type="text"
@@ -898,7 +906,7 @@ export const PlayerDirectory: React.FC<PlayerDirectoryProps> = ({
                   />
                 </div>
 
-                <div>
+                <div className={showOptionalFields || editingPlayer ? undefined : 'hidden'}>
                   <label className="block text-slate-700 uppercase tracking-wider mb-1">Dominant Foot / Hand</label>
                   <select
                     value={formData.dominantSide || 'Right Foot / Right Hand'}
@@ -911,7 +919,7 @@ export const PlayerDirectory: React.FC<PlayerDirectoryProps> = ({
                   </select>
                 </div>
 
-                <div>
+                <div className={showOptionalFields || editingPlayer ? undefined : 'hidden'}>
                   <label className="block text-slate-700 uppercase tracking-wider mb-1">Parent / Guardian Name (Optional)</label>
                   <input
                     type="text"
@@ -922,7 +930,7 @@ export const PlayerDirectory: React.FC<PlayerDirectoryProps> = ({
                   />
                 </div>
 
-                <div>
+                <div className={showOptionalFields || editingPlayer ? undefined : 'hidden'}>
                   <label className="block text-slate-700 uppercase tracking-wider mb-1">Parent Contact / Phone (Optional — only if needed)</label>
                   <input
                     type="text"
@@ -935,7 +943,7 @@ export const PlayerDirectory: React.FC<PlayerDirectoryProps> = ({
               </div>
 
               {/* SKILL LEVEL SELECTOR (Direct on the Form) */}
-              <div className="bg-[#0D2B52] text-white p-4 rounded-2xl border-2 border-[#D4A017] space-y-2.5">
+              <div className={`bg-[#0D2B52] text-white p-4 rounded-2xl border-2 border-[#D4A017] space-y-2.5 ${showOptionalFields || editingPlayer ? '' : 'hidden'}`}>
                 <div className="flex items-center justify-between flex-wrap gap-2">
                   <span className="text-xs font-black uppercase tracking-wider text-[#D4A017]">
                     Skill Syllabus for {formData.name || 'this Student'}
@@ -986,7 +994,7 @@ export const PlayerDirectory: React.FC<PlayerDirectoryProps> = ({
                 </div>
               </div>
 
-              <div>
+              <div className={showOptionalFields || editingPlayer ? undefined : 'hidden'}>
                 <label className="block text-[#0D2B52] uppercase tracking-wider mb-1">Student&apos;s Goals (Optional)</label>
                 <textarea
                   rows={2}
@@ -997,7 +1005,7 @@ export const PlayerDirectory: React.FC<PlayerDirectoryProps> = ({
                 />
               </div>
 
-              <div>
+              <div className={showOptionalFields || editingPlayer ? undefined : 'hidden'}>
                 <label className="block text-[#0D2B52] uppercase tracking-wider mb-1">Health &amp; Injury Notes (Optional)</label>
                 <input
                   type="text"

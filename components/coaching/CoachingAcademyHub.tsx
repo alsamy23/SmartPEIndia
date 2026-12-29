@@ -22,6 +22,7 @@ import {
   FileSpreadsheet
 } from 'lucide-react';
 import { CoachingDashboard } from './CoachingDashboard';
+import { AcademyHome } from './AcademyHome';
 import { PlayerDirectory } from './PlayerDirectory';
 import { BatchManagement } from './BatchManagement';
 import { SportTemplates } from './SportTemplates';
@@ -375,6 +376,13 @@ export const CoachingAcademyHub: React.FC<CoachingAcademyHubProps> = ({
       {/* Main Tab Content View Container */}
       <div>
         {activeTab === 'dashboard' && (
+          <>
+          <AcademyHome
+            hasProfile={Boolean(activeProgram?.programName)}
+            onOpenPlayers={() => setActiveTab('players')}
+            onOpenReport={() => setActiveTab('reports')}
+            onOpenSettings={() => setIsDatabaseModalOpen(true)}
+          />
           <CoachingDashboard
             onNavigateTab={tab => setActiveTab(tab as CoachingSubTab)}
             onNewAssessment={handleStartAssessment}
@@ -384,6 +392,7 @@ export const CoachingAcademyHub: React.FC<CoachingAcademyHubProps> = ({
             }}
             onViewReport={handleOpenReport}
           />
+          </>
         )}
 
         {activeTab === 'players' && (
