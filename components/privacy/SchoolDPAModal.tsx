@@ -67,7 +67,7 @@ export const SchoolDPAModal: React.FC<SchoolDPAModalProps> = ({
             <div>
               <div className="flex items-center gap-2">
                 <span className="px-2.5 py-0.5 bg-emerald-400/20 text-emerald-300 border border-emerald-400/40 rounded text-[9px] font-black uppercase tracking-widest">
-                  Legal Agreement {DPA_VERSION}
+                  Agreement Text {DPA_VERSION}
                 </span>
                 {isAccepted && (
                   <span className="px-2.5 py-0.5 bg-indigo-500/20 text-indigo-300 border border-indigo-400/40 rounded text-[9px] font-black uppercase tracking-widest flex items-center gap-1">
@@ -157,9 +157,12 @@ export const SchoolDPAModal: React.FC<SchoolDPAModalProps> = ({
                 <li><strong>Demographics for Standardized Norms:</strong> Age, Gender (strictly required to compute Khelo India and WHO percentile fitness benchmarks).</li>
                 <li><strong>Physical Assessment Metrics:</strong> Height, Weight (for automated BMI percentiles), Sit-and-Reach (flexibility), Curl-ups / Push-ups (strength), Shuttle Run / 600m Run (endurance).</li>
                 <li><strong>CBSE Practical Exam Records:</strong> 30-Mark Board practical assessments, portfolio logs, teacher observations.</li>
+                <li><strong>Academy Records (only if entered):</strong> Parent/guardian contact, medical notes, and fee status/amounts.</li>
+                <li><strong>Educator &amp; Log Data:</strong> Educator name/email/role, login activity, and tool-usage events (including browser user-agent/platform) for security, support, and product understanding.</li>
+                <li><strong>AI Insight Inputs:</strong> Names are kept out of AI prompts and redacted again server-side, but coaching/physical-development insights may send age, gender, scores, rubrics, and numeric camera metrics to Google Gemini; lesson-plan prompts may go to Groq as backup. Voice-note audio is uploaded for Gemini transcription, so staff must not speak student names into recordings.</li>
               </ul>
               <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-amber-900 text-xs font-bold">
-                🔒 <strong>Data Minimization Guarantee:</strong> SmartPE India does not collect or require student home addresses, personal telephone numbers, Aadhaar numbers, or unrelated medical histories.
+                🔒 <strong>Data Minimisation:</strong> SmartPE India does not require student home addresses or Aadhaar numbers. Academy tools let staff enter parent/guardian contact, medical notes, and fee details — enter those only if genuinely needed and consented. Do not enter unrelated medical or financial details.
               </div>
               <div className="p-3 bg-indigo-50 border border-indigo-200 rounded-xl text-indigo-950 text-xs font-semibold">
                 👨‍👩‍👧 <strong>Parental &amp; Guardian Consent (DPDP Act Sec. 9):</strong> Because school students are under 18 years of age, the Partner Institution (<strong>Data Fiduciary</strong>) confirms and warrants that it has provided appropriate notice and obtained valid parent/guardian consent under school admission or PE program policies before authorizing educators to record student records in SmartPE India.
@@ -193,8 +196,8 @@ export const SchoolDPAModal: React.FC<SchoolDPAModalProps> = ({
               </p>
               <ul className="list-disc list-inside pl-2 space-y-1 text-slate-600 font-semibold text-xs">
                 <li><strong>Role-Based Access Control (RBAC):</strong> Student records are accessible solely to authenticated teachers and administrators belonging to the specific school.</li>
-                <li><strong>Tenant Isolation:</strong> Firestore database security rules enforce cryptographic and server-side tenancy boundaries preventing cross-school access.</li>
-                <li><strong>Encryption:</strong> 256-bit TLS/HTTPS in transit and AES-256 cloud encryption at rest via Google Cloud / Firebase infrastructure.</li>
+                <li><strong>Tenant Isolation:</strong> Firestore database security rules are designed to isolate each school workspace and prevent cross-school access.</li>
+                <li><strong>Encryption:</strong> Data is encrypted in transit over HTTPS and stored with Google Cloud / Firebase infrastructure.</li>
               </ul>
             </section>
 
@@ -207,8 +210,8 @@ export const SchoolDPAModal: React.FC<SchoolDPAModalProps> = ({
                 The School retains complete ownership of all data. The School Administrator can:
               </p>
               <ul className="list-disc list-inside pl-2 space-y-1 text-slate-600 font-semibold text-xs">
-                <li><strong>Export Data Anytime:</strong> Download a full, structured JSON or CSV export of all student profiles, test scores, and assessments at any time.</li>
-                <li><strong>Immediate Direct Deletion Anytime:</strong> School Administrators (and platform administrators) hold direct privilege to permanently delete all school records or close the workspace immediately from School Settings → Data &amp; Privacy—no approval request or waiting period required.</li>
+                <li><strong>Export Data:</strong> Download a structured export (students, fitness results, practical assessments, teams, and workloads in JSON; students in CSV). It may not include composites, interventions, academy/coaching records, tournaments, logs, or on-device clips.</li>
+                <li><strong>Self-Service Deletion:</strong> School Administrators can delete the main school workspace records or close the workspace from School Settings → Data &amp; Privacy without a waiting period. Deletion can partially fail and does not remove downloads, shared copies, records on other devices' local storage/IndexedDB, or every log/provider copy — the school should verify deletion and contact SmartPE India if anything remains.</li>
               </ul>
             </section>
 
@@ -218,7 +221,7 @@ export const SchoolDPAModal: React.FC<SchoolDPAModalProps> = ({
                 Breach Notification &amp; Support Cooperation
               </h3>
               <p>
-                In the unlikely event of a confirmed security incident impacting school data, SmartPE India will notify the designated School Administrator without undue delay and within 72 hours of verification, providing details and remedial actions taken.
+                If SmartPE India confirms a security incident impacting school data, it will notify the designated School Administrator without undue delay and aim to do so within 72 hours of verification, providing available details and remedial actions taken. Sub-processors and AI/analytics/device-storage details are in the Privacy Policy at /privacy, which forms part of this agreement's transparency information.
               </p>
               <p className="text-xs text-slate-500">
                 Official Privacy &amp; Data Protection Contact: <a href="mailto:contact@smartpeindia.app" className="font-bold text-indigo-600 underline">contact@smartpeindia.app</a>
@@ -233,7 +236,7 @@ export const SchoolDPAModal: React.FC<SchoolDPAModalProps> = ({
             {isAccepted ? (
               <span className="font-bold text-emerald-600 flex items-center gap-1.5">
                 <CheckCircle2 size={16} />
-                Agreement is formally active for {schoolName}.
+                Acceptance is recorded for {schoolName}.
               </span>
             ) : (
               <span>Review and accept this agreement to register institutional compliance.</span>

@@ -34,6 +34,7 @@ import { offlineCacheService, type IdleTimeoutMinutes } from '../../services/off
 import { SchoolDPAModal } from './SchoolDPAModal';
 import { PrivacyNoticeModal } from './PrivacyNoticeModal';
 import { downloadBlobFile } from '../../utils/safeBrowser';
+import { SUB_PROCESSORS } from '../../utils/legalCopy.ts';
 
 interface DataPrivacyTabProps {
   schoolId: string;
@@ -160,12 +161,12 @@ export const DataPrivacyTab: React.FC<DataPrivacyTabProps> = ({
 
       if (closeAccount) {
         if (summary.requiresRecentLogin) {
-          toast.success(`All ${summary.deletedRecordsCount} school & profile records were permanently deleted. Signed out cleanly.`);
+          toast.success(`Deleted ${summary.deletedRecordsCount} school & profile records. Please verify nothing remains; contact support if it does.`);
         } else {
-          toast.success(`All ${summary.deletedRecordsCount} records and your account were permanently deleted.`);
+          toast.success(`Deleted ${summary.deletedRecordsCount} records and closed your account. Please verify nothing remains.`);
         }
       } else {
-        toast.success(`Deleted ${summary.deletedRecordsCount} school records immediately. Your workspace is now clean.`);
+        toast.success(`Deleted ${summary.deletedRecordsCount} school records. Please verify the workspace and clear local browser data on shared devices.`);
       }
     } catch (err) {
       console.error('Immediate deletion error:', err);
@@ -212,7 +213,7 @@ export const DataPrivacyTab: React.FC<DataPrivacyTabProps> = ({
                 School Data Governance & Privacy Center
               </h3>
               <p className="text-slate-400 text-xs sm:text-sm max-w-2xl mt-1">
-                Manage your institution's Data Processing Agreement (DPA), download full student assessment archives, and review sub-processor safeguards.
+                Manage your institution's Data Processing Agreement (DPA), download student assessment archives, and review the sub-processors listed in the Privacy Policy.
               </p>
             </div>
 
@@ -248,7 +249,7 @@ export const DataPrivacyTab: React.FC<DataPrivacyTabProps> = ({
               <div className="font-black text-emerald-400 uppercase tracking-wider flex items-center gap-1.5">
                 <CheckCircle2 size={16} /> Strict Tenant Isolation
               </div>
-              <p className="text-[11px] text-slate-300 mt-1 font-medium">Student data is cryptographically and server-side isolated to your school.</p>
+              <p className="text-[11px] text-slate-300 mt-1 font-medium">Database security rules are designed to isolate student data to your school workspace.</p>
             </div>
           </div>
         </div>
@@ -265,7 +266,7 @@ export const DataPrivacyTab: React.FC<DataPrivacyTabProps> = ({
             Automatic Idle Sign-Out &amp; Local Cache Control
           </h4>
           <p className="text-xs text-slate-600 font-medium leading-relaxed">
-            Active-session student rosters, fitness results, and member profiles are kept in browser <code className="font-bold">sessionStorage</code> and cleared automatically when you close the tab/browser or sign out. Choose how quickly idle sessions sign out automatically, or wipe local browser caches right now.
+            Some active-session rosters, results, and profiles are kept in browser <code className="font-bold">sessionStorage</code>, but other records persist in <code className="font-bold">localStorage</code> / IndexedDB on this device (for example academy records, practicals, AI-camera results, and video clips) and may remain after sign-out. Choose an idle sign-out time, clear the cache below, and clear browser site data on shared computers.
           </p>
         </div>
 
@@ -303,7 +304,7 @@ export const DataPrivacyTab: React.FC<DataPrivacyTabProps> = ({
             type="button"
             onClick={() => {
               offlineCacheService.clearSensitiveCacheOnLogout();
-              toast.success('Local cached student, assessment, and school records cleared from this browser.');
+              toast.success('Session cache cleared from this browser. Persistent localStorage/IndexedDB records may remain — clear browser site data on shared devices.');
             }}
             className="sm:mt-4 px-4 py-2.5 bg-[#0D2B52] hover:bg-[#164077] text-white rounded-xl text-xs font-black uppercase tracking-wider transition-colors flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap"
           >
@@ -330,7 +331,7 @@ export const DataPrivacyTab: React.FC<DataPrivacyTabProps> = ({
             </div>
             <p className="text-xs text-rose-900/90 font-medium pl-9">
               {isAdmin
-                ? 'As Administrator, you have direct privilege to purge all workspace data immediately without waiting.'
+                ? 'As Administrator, you can run workspace deletion now; afterwards verify the records are gone.'
                 : 'Contact your School Administrator or delete your personal account anytime below.'}
             </p>
           </div>
@@ -368,7 +369,7 @@ export const DataPrivacyTab: React.FC<DataPrivacyTabProps> = ({
                 School Data Processing Agreement (DPA)
               </h4>
               <p className="text-xs text-slate-500 font-medium mt-1">
-                Formal legal agreement governing data fiduciary (School) and data processor (SmartPE India) obligations, DPDP Act alignment, and student data safeguards.
+                Agreement text governing data fiduciary (School) and data processor (SmartPE India) obligations, DPDP Act alignment, and student data safeguards. Schools should take their own legal advice.
               </p>
             </div>
 
@@ -434,7 +435,7 @@ export const DataPrivacyTab: React.FC<DataPrivacyTabProps> = ({
                 Export School Data Archive
               </h4>
               <p className="text-xs text-slate-500 font-medium mt-1">
-                Download an unencumbered, complete archive of all student rosters, Khelo India fitness test scores, and CBSE 30M practical records.
+                Download an archive of student rosters, fitness test scores, practical records, teams, and workloads. It may not include composites, interventions, academy/coaching records, tournaments, logs, or on-device clips — check it before deleting anything.
               </p>
             </div>
 
@@ -471,7 +472,7 @@ export const DataPrivacyTab: React.FC<DataPrivacyTabProps> = ({
             </div>
 
             <div className="p-3 bg-emerald-50/70 border border-emerald-200 rounded-xl text-xs text-emerald-900 font-medium">
-              ✓ Includes: Student Profiles, Fitness Battery Scores, Practical Assessments, and Department Timetables.
+              JSON includes: student profiles, fitness results, practical assessments, teams, and workloads. CSV includes students only.
             </div>
           </div>
 
@@ -486,7 +487,7 @@ export const DataPrivacyTab: React.FC<DataPrivacyTabProps> = ({
               ) : (
                 <>
                   <Download size={16} />
-                  <span>Download Complete School Archive</span>
+                  <span>Download School Archive</span>
                 </>
               )}
             </button>
@@ -505,7 +506,7 @@ export const DataPrivacyTab: React.FC<DataPrivacyTabProps> = ({
                 Terms of Service & Privacy Notice
               </h4>
               <p className="text-xs text-slate-500 font-medium mt-1">
-                Review transparent operational notices, permitted educational use, and data protection officer contact channels.
+                Review the Privacy Policy and Terms of Service, including AI, analytics, device-storage, export, and deletion details.
               </p>
             </div>
 
@@ -542,7 +543,7 @@ export const DataPrivacyTab: React.FC<DataPrivacyTabProps> = ({
 
           <div className="p-4 bg-slate-50 border-2 border-slate-200 rounded-2xl text-xs space-y-1">
             <span className="text-[10px] font-black uppercase tracking-widest text-slate-400 block">
-              Official Privacy & DPO Contact:
+              Privacy & Grievance Contact:
             </span>
             <div className="font-bold text-slate-800 flex items-center gap-2">
               <Mail size={14} className="text-indigo-600" />
@@ -565,45 +566,22 @@ export const DataPrivacyTab: React.FC<DataPrivacyTabProps> = ({
                 Sub-Processors & Security Architecture
               </h4>
               <p className="text-xs text-slate-500 font-medium mt-1">
-                Verified cloud infrastructure providers processing application data under strict processor agreements.
+                Providers the platform actually calls or loads, as listed in the Privacy Policy. Conditional providers are used only when that feature/configuration is active.
               </p>
             </div>
 
-            <div className="space-y-2 text-xs">
-              <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl flex items-center justify-between">
-                <div>
-                  <div className="font-black text-slate-900">Google Cloud / Firebase</div>
-                  <div className="text-[10px] text-slate-500">Database & Identity • AES-256 at rest</div>
-                </div>
-                <span className="text-[10px] font-black text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
-                  Primary DB
-                </span>
-              </div>
-
-              <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl flex items-center justify-between">
-                <div>
-                  <div className="font-black text-slate-900">Google Gemini AI Engine</div>
-                  <div className="text-[10px] text-slate-500">Curriculum & Pedagogy • Zero Student PII</div>
-                </div>
-                <span className="text-[10px] font-black text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded border border-indigo-200">
-                  AI Assisting
-                </span>
-              </div>
-
-              <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl flex items-center justify-between">
-                <div>
-                  <div className="font-black text-slate-900">Brevo Transactional Email Engine</div>
-                  <div className="text-[10px] text-slate-500">Transactional Alerts &amp; Educator Onboarding</div>
-                </div>
-                <span className="text-[10px] font-black text-slate-700 bg-slate-100 px-2 py-0.5 rounded border border-slate-200">
-                  Transactional
-                </span>
-              </div>
-            </div>
+            <ul className="space-y-2 text-xs">
+              {SUB_PROCESSORS.map((provider) => (
+                <li key={provider.name} className="p-3 bg-slate-50 border border-slate-200 rounded-xl">
+                  <div className="font-black text-slate-900">{provider.name}</div>
+                  <div className="text-[11px] text-slate-600 mt-0.5">{provider.purpose}</div>
+                </li>
+              ))}
+            </ul>
           </div>
 
           <div className="pt-2 text-[11px] text-slate-500 font-medium">
-            🔒 Google Cloud &amp; Firebase infrastructure maintains SOC 2 Type II and ISO 27001 certifications; Gemini AI receives zero student PII; offline browser cache clears upon sign-out.
+            Names are kept out of AI prompts and redacted again on our server, but coaching insights may send age, gender, scores, rubrics, and camera metrics to Gemini. Some records persist on this device after sign-out — see the Privacy Policy.
           </div>
         </div>
       </div>
@@ -618,8 +596,8 @@ export const DataPrivacyTab: React.FC<DataPrivacyTabProps> = ({
             </h4>
             <p className="text-xs text-rose-900/80 font-medium max-w-2xl">
               {isAdmin
-                ? 'School Administrators have direct privilege to permanently delete all school records or close the entire workspace immediately—no approval request or waiting period required.'
-                : 'If you do not wish to continue using this platform, you can permanently delete your educator profile and personal records anytime immediately.'}
+                ? 'School Administrators can delete the main school workspace records or close the workspace without a waiting period. Deletion can partially fail and does not remove downloads, shared copies, or records on other devices — verify afterwards.'
+                : 'If you do not wish to continue using this platform, you can delete your educator profile and personal records. Verify afterwards and contact support if anything remains.'}
             </p>
           </div>
 
@@ -664,7 +642,7 @@ export const DataPrivacyTab: React.FC<DataPrivacyTabProps> = ({
                   <h3 className="text-xl font-black text-slate-900 uppercase tracking-tight">
                     {isAdmin ? 'Delete Data Immediately' : 'Delete My Account'}
                   </h3>
-                  <p className="text-xs font-bold text-rose-600">Direct Permanent Deletion • No Waiting Period</p>
+                  <p className="text-xs font-bold text-rose-600">Self-Service Deletion • No Waiting Period • Verify Afterwards</p>
                 </div>
               </div>
               <button
@@ -677,19 +655,19 @@ export const DataPrivacyTab: React.FC<DataPrivacyTabProps> = ({
 
             <div className="bg-rose-50 border-2 border-rose-200 rounded-2xl p-4 text-xs font-medium text-rose-900 space-y-2">
               <p className="font-black uppercase tracking-wider text-rose-700 flex items-center gap-1.5">
-                <AlertTriangle size={16} /> Immediate &amp; Permanent Action:
+                <AlertTriangle size={16} /> Please read before deleting:
               </p>
               <ul className="list-disc list-inside space-y-1 text-[11px] text-rose-900/90 font-medium">
                 {isAdmin ? (
                   <>
-                    <li>All students, fitness test results, teams, CBSE practicals, term marks, interventions, and timetables for <strong>{schoolName}</strong> are deleted immediately.</li>
-                    <li>Local browser offline caches are wiped at the same time.</li>
-                    <li>This action cannot be undone. Export a backup below first if needed.</li>
+                    <li>Deletion is designed to remove students, fitness results, teams, practicals, composite evaluations, interventions, workloads, and sports-day data for <strong>{schoolName}</strong> (and members/school record if closing the workspace). It can partially fail.</li>
+                    <li>Some local caches are cleared, but persistent localStorage/IndexedDB records and copies on other devices, downloads, and shared messages may remain. Clear browser site data on shared devices.</li>
+                    <li>Deleted records cannot be restored by SmartPE India. Export first if needed, then verify deletion and contact support if anything remains.</li>
                   </>
                 ) : (
                   <>
-                    <li>Your user profile, school membership link, and any personal records you created will be permanently erased immediately.</li>
-                    <li>You will be signed out right away and local offline caches will be cleared.</li>
+                    <li>Deletion is designed to remove your user profile, school membership link, and personal records in scope. It can partially fail and may not remove logs, downloads, shared copies, or on-device records.</li>
+                    <li>You will be signed out. Clear browser site data on shared devices, verify deletion, and contact support if anything remains.</li>
                   </>
                 )}
               </ul>
