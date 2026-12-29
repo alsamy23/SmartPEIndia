@@ -115,13 +115,17 @@ export function planPastePlayers(input: {
   return { toAdd, skippedDuplicates };
 }
 
-export type AcademyNextStep = 'profile' | 'batch' | 'players' | 'attendance' | 'done';
+export type AcademyNextStep =
+  | 'profile' | 'batch' | 'players' | 'attendance' | 'rating' | 'done';
 
 export interface AcademyChecklist {
   profile: boolean;
   batch: boolean;
   players: boolean;
   attendanceToday: boolean;
+  /** This month's 6-skill rating done for every player (optional for
+   *  older callers; undefined means rating step is not tracked). */
+  ratingThisMonth?: boolean;
 }
 
 export function academyChecklist(input: {
@@ -130,12 +134,14 @@ export function academyChecklist(input: {
   playerCount: number;
   sessions: AcademyAttendanceSession[];
   today: string;
+  ratingThisMonth?: boolean;
 }): AcademyChecklist {
   return {
     profile: input.hasProfile,
     batch: input.batchCount > 0 || input.playerCount > 0,
     players: input.playerCount > 0,
     attendanceToday: input.sessions.some((s) => s.date === input.today),
+    ratingThisMonth: input.ratingThisMonth,
   };
 }
 
@@ -144,6 +150,7 @@ export function academyNextStep(c: AcademyChecklist): AcademyNextStep {
   if (!c.batch) return 'batch';
   if (!c.players) return 'players';
   if (!c.attendanceToday) return 'attendance';
+  if (c.ratingThisMonth === false) return 'rating';
   return 'done';
 }
 
@@ -152,5 +159,6 @@ export const NEXT_STEP_COPY: Record<AcademyNextStep, { title: string; hint: stri
   batch: { title: 'Create your first batch', hint: 'Ek batch banao, jaise Morning Batch ya U-12.' },
   players: { title: 'Paste player names', hint: 'Names ek-ek line mein paste karo. Roll number automatic.' },
   attendance: { title: "Take today's attendance", hint: 'Sab present default hain — sirf absent par tap karo. 30 second.' },
-  done: { title: 'Aaj ka kaam ho gaya', hint: 'Attendance done. Report parents ko bhejne ke liye ready hai.' },
+  rating: { title: 'Is month ki 6-skill rating baki hai', hint: 'Player-by-player 6 tap — poora batch lagbhag 5 minute. Parent report auto banega.' },
+  done: { title: 'Aaj ka kaam ho gaya', hint: 'Attendance aur rating done. Stage report parents ko bhejne ke liye ready hai.' },
 };
