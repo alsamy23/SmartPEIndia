@@ -81,6 +81,9 @@ const TestPaperGenerator = lazy(() => import('./components/TestPaperGenerator.ts
 const TournamentMaker = lazy(() => import('./components/TournamentMaker.tsx'));
 const LiveTournamentViewer = lazy(() => import('./components/tournament/LiveTournamentViewer.tsx'));
 const ParentLetters = lazy(() => import('./components/ParentLetters.tsx'));
+const ParentReportPage = lazy(() =>
+  import('./components/ParentReportPage.tsx').then((m) => ({ default: m.ParentReportPage }))
+);
 const ClassroomWidgets = lazy(() => import('./components/ClassroomWidgets.tsx'));
 const FitnessManagementIntro = lazy(() => import('./components/FitnessManagementIntro.tsx'));
 const SchoolAdmin = lazy(() => import('./components/SchoolAdmin.tsx'));
@@ -261,6 +264,13 @@ const getLiveTournamentIdFromLocation = (): string | null => {
   return null;
 };
 
+// Helper to extract parent report token from /parent-report/:token (public, no login)
+const getParentReportTokenFromLocation = (): string | null => {
+  if (typeof window === 'undefined') return null;
+  const pathMatch = /^\/parent-report\/([A-Za-z0-9_-]+)\/?$/.exec(window.location.pathname || '');
+  return pathMatch && pathMatch[1] ? pathMatch[1] : null;
+};
+
 // Helper to determine initial tab from URL pathname, query, or hash
 const getInitialTab = (): Tab => {
   if (typeof window === 'undefined') return 'dashboard';
@@ -357,7 +367,7 @@ const getInitialTab = (): Tab => {
   }
   // Unknown path: show the 404 view instead of silently landing on the
   // homepage (soft-404). /login and /live/:id are handled separately.
-  if (path === 'login' || /^live\/[a-z0-9_-]+$/i.test(path)) return 'dashboard';
+  if (path === 'login' || /^live\/[a-z0-9_-]+$/i.test(path) || /^parent-report\/[a-z0-9_-]+$/i.test(path)) return 'dashboard';
   return 'not-found';
 };
 
@@ -997,6 +1007,7 @@ const App: React.FC = () => {
   const [showOnboardingModal, setShowOnboardingModal] = useState(false);
   const [foundingPassExpiresAt, setFoundingPassExpiresAt] = useState<string | null>(null);
   const [liveTournamentId, setLiveTournamentId] = useState<string | null>(() => getLiveTournamentIdFromLocation());
+  const [parentReportToken, setParentReportToken] = useState<string | null>(() => getParentReportTokenFromLocation());
   const liveTournamentIdRef = useRef<string | null>(liveTournamentId);
   useEffect(() => {
     liveTournamentIdRef.current = liveTournamentId;
@@ -1082,26 +1093,31 @@ const App: React.FC = () => {
     if (typeof window === 'undefined' || !isAuthReady) return;
 
     const timer = setTimeout(() => {
-      const rawPath = liveTournamentId
-        ? `/live/${liveTournamentId}`
-        : isAuthView
-          ? '/login'
-          : (TAB_ROUTES[activeTab] || window.location.pathname || '/');
-      const resolvedTitle = liveTournamentId
-        ? 'Live Tournament Match Center | SmartPE India'
-        : isAuthView
-          ? 'Sign In | SmartPE India'
-          : document.title;
+      // Parent report tokens must never reach analytics — track path only.
+      const rawPath = parentReportToken
+        ? '/parent-report'
+        : liveTournamentId
+          ? `/live/${liveTournamentId}`
+          : isAuthView
+            ? '/login'
+            : (TAB_ROUTES[activeTab] || window.location.pathname || '/');
+      const resolvedTitle = parentReportToken
+        ? 'Parent Fitness Report | SmartPE India'
+        : liveTournamentId
+          ? 'Live Tournament Match Center | SmartPE India'
+          : isAuthView
+            ? 'Sign In | SmartPE India'
+            : document.title;
       trackRoutePageViewOnce(lastTrackedGaRouteKeyRef, {
         rawPath,
-        routeKey: liveTournamentId ? `live:${liveTournamentId}` : undefined,
+        routeKey: parentReportToken ? 'parent-report' : liveTournamentId ? `live:${liveTournamentId}` : undefined,
         pageTitle: resolvedTitle,
         origin: window.location.origin
       });
     }, 150);
 
     return () => clearTimeout(timer);
-  }, [isAuthReady, activeTab, liveTournamentId, isAuthView]);
+  }, [isAuthReady, activeTab, liveTournamentId, isAuthView, parentReportToken]);
 
   // Normalize duplicate & legacy route aliases to their canonical paths on load
   useEffect(() => {
@@ -1141,6 +1157,7 @@ const App: React.FC = () => {
         setIsAuthView(false);
         const liveId = getLiveTournamentIdFromLocation();
         setLiveTournamentId(liveId);
+        setParentReportToken(getParentReportTokenFromLocation());
         if (!liveId) {
           const resolvedTab = getInitialTab();
           const nextWs = (resolvedTab === 'coaching-academy' || resolvedTab === 'coaching-assessment') ? 'academy' : 'school';
@@ -1849,6 +1866,26 @@ const App: React.FC = () => {
         <ErrorBoundary>
           <Auth onBack={handleCloseAuth} />
           <UserSupportModal />
+        </ErrorBoundary>
+      </HelmetProvider>
+    );
+  }
+
+  if (parentReportToken) {
+    return (
+      <HelmetProvider>
+        <SEOHead activeTab="parent-report" customTitle="Parent Fitness Report | SmartPE India" />
+        <ErrorBoundary>
+          <Suspense
+            fallback={
+              <div className="min-h-[320px] flex flex-col items-center justify-center p-8 text-center">
+                <Loader2 className="animate-spin text-[#0D2B52] mb-3" size={36} />
+                <p className="text-sm font-bold text-slate-600">Report load ho rahi hai…</p>
+              </div>
+            }
+          >
+            <ParentReportPage token={parentReportToken} />
+          </Suspense>
         </ErrorBoundary>
       </HelmetProvider>
     );

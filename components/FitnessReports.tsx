@@ -64,6 +64,7 @@ import Logo from './Logo.tsx';
 import { D3StudentProgressChart } from './fitness/D3StudentProgressChart.tsx';
 import { StudentGrowthComparisonChart } from './fitness/StudentGrowthComparisonChart.tsx';
 import { BaselineComparisonReport } from './fitness/BaselineComparisonReport.tsx';
+import { ParentReportLinksPanel } from './fitness/ParentReportLinksPanel.tsx';
 
 interface FitnessReportsProps {
   initialStudentId?: string;
@@ -1463,6 +1464,16 @@ const FitnessReports: React.FC<FitnessReportsProps> = ({ initialStudentId }) => 
       </div>
 
       <BaselineComparisonReport students={students} results={results} />
+
+      {userProfile && auth.currentUser && (
+        <ParentReportLinksPanel
+          students={students}
+          results={results}
+          schoolName={editableSchoolName}
+          schoolId={userProfile.schoolId}
+          teacherUid={auth.currentUser.uid}
+        />
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
         {/* Report Configuration */}
