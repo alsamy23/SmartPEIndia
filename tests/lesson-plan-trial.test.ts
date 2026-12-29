@@ -9,6 +9,7 @@ import {
   validateLessonPlanTrialRequest,
 } from "../utils/lessonPlanTrial.ts";
 import {
+  TRIAL_GENERATION,
   classifyGeminiError,
   cleanGeminiKey,
   extractGeminiText,
@@ -237,5 +238,46 @@ describe("upstream diagnostics + key filter (2026-12-29 config incident)", () =>
     });
     const empty = trialDiagnostics({ info: null, keysConfigured: 0, noKeys: true });
     assert.deepEqual(empty, { keysConfigured: 0, noKeys: true });
+  });
+});
+
+describe("trial generation latency budget (2026-12-29 504 incident)", () => {
+  it("uses first key only, hydrogen then 3.8-flash, one attempt each", () => {
+    assert.equal(TRIAL_GENERATION.firstKeyOnly, true);
+    assert.deepEqual([...TRIAL_GENERATION.models], ["gemini-4-hydrogen", "gemini-3.8-flash"]);
+    assert.equal(TRIAL_GENERATION.maxAttemptsPerModel, 1);
+    assert.equal(TRIAL_GENERATION.thinkingLevel, "MINIMAL");
+    assert.equal(TRIAL_GENERATION.maxOutputTokens, 8192);
+  });
+
+  it("worst case fits under the 60s function limit", () => {
+    const worstCase =
+      TRIAL_GENERATION.models.length *
+      TRIAL_GENERATION.maxAttemptsPerModel *
+      TRIAL_GENERATION.perAttemptTimeoutMs;
+    assert.equal(TRIAL_GENERATION.perAttemptTimeoutMs, 25000);
+    assert.ok(worstCase <= TRIAL_GENERATION.deadlineMs);
+    assert.ok(TRIAL_GENERATION.deadlineMs < 60000);
+  });
+
+  it("abort/deadline errors map to TRIAL_TIMEOUT with attempts diagnostics", () => {
+    const abort = Object.assign(new Error("Gemini request timed out (abort)"), {
+      name: "AbortError",
+      code: "PIPELINE_TIMEOUT",
+    });
+    const info = classifyGeminiError(abort);
+    assert.equal(info.kind, "timeout");
+    assert.equal(trialErrorCode(info, false), "TRIAL_TIMEOUT");
+    const diag = trialDiagnostics({
+      info,
+      model: "gemini-3.8-flash",
+      keysConfigured: 3,
+      noKeys: false,
+      attempts: 2,
+      elapsedMs: 50123.6,
+    });
+    assert.equal(diag.attempts, 2);
+    assert.equal(diag.elapsedMs, 50124);
+    assert.equal(diag.upstreamKind, "timeout");
   });
 });

@@ -12,6 +12,27 @@
  * (next model) instead of success.
  */
 
+/**
+ * Anonymous trial generation budget (2026-12-29 latency incident): with a
+ * valid key the trial hit Vercel FUNCTION_INVOCATION_TIMEOUT because the
+ * pipeline iterated every configured key (old keys reject slowly) × 4
+ * models × 2 attempts at 30s each. The trial now uses ONLY the first
+ * configured key (GEMINI_API_KEY), hydrogen then 3.8-flash, one attempt
+ * per model, minimal thinking, and a hard overall deadline well under
+ * the 60s function limit — worst case 2 × 25s, then an honest
+ * 503 TRIAL_TIMEOUT instead of a platform 504. Authenticated generation
+ * keeps the full key/model/attempt sweep.
+ */
+export const TRIAL_GENERATION = {
+  models: ['gemini-4-hydrogen', 'gemini-3.8-flash'],
+  thinkingLevel: 'MINIMAL',
+  maxOutputTokens: 8192,
+  perAttemptTimeoutMs: 25000,
+  deadlineMs: 50000,
+  maxAttemptsPerModel: 1,
+  firstKeyOnly: true,
+} as const;
+
 export type GeminiErrorKind =
   | 'quota'
   | 'key'
@@ -150,11 +171,19 @@ export function trialDiagnostics(args: {
   model?: string;
   keysConfigured: number;
   noKeys: boolean;
+  attempts?: number;
+  elapsedMs?: number;
 }): Record<string, string | number | boolean> {
   const diag: Record<string, string | number | boolean> = {
     keysConfigured: args.keysConfigured,
     noKeys: args.noKeys,
   };
+  if (typeof args.attempts === 'number' && Number.isFinite(args.attempts)) {
+    diag.attempts = Math.max(0, Math.floor(args.attempts));
+  }
+  if (typeof args.elapsedMs === 'number' && Number.isFinite(args.elapsedMs)) {
+    diag.elapsedMs = Math.max(0, Math.round(args.elapsedMs));
+  }
   if (typeof args.info?.status === 'number') diag.upstreamStatus = args.info.status;
   const code = sanitizeUpstreamCode(args.info?.code);
   if (code) diag.upstreamCode = code;
