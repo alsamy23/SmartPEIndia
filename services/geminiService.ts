@@ -4,6 +4,7 @@ import { reportAIFailure } from "./telemetryService.ts";
 import { redactFreeTextPII, sanitizePromptParams } from "../utils/privacyRedaction.ts";
 import { scoreKheloBattery } from "../utils/kheloScoring.ts";
 import { classifyLessonPlanError, LessonPlanFallbackReason } from "../utils/lessonPlanSource.ts";
+import { LESSON_PLAN_RESPONSE_SCHEMA, LessonPlanTrialFields } from "../utils/lessonPlanTrial.ts";
 import { getComprehensiveMindMapFallback, getComprehensiveTheoryFallback } from "./cbseTheoryDatabase.ts";
 import {
   buildGamesRubricFallback,
@@ -206,6 +207,70 @@ export const callAIBase = async (payload: any, retries = 2): Promise<any> => {
     }
 
     throw finalError;
+  }
+};
+
+/**
+ * Anonymous trial: sends ONLY validated planner fields. The server builds
+ * the prompt, enforces hashed-IP/global caps, and never exposes the AI key.
+ * Errors are shaped like callAIBase errors so fallback labelling stays true.
+ */
+export const callLessonPlanTrial = async (fields: LessonPlanTrialFields): Promise<any> => {
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 60000);
+  try {
+    const response = await fetch(`/api/ai/lesson-plan-trial?t=${Date.now()}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(fields),
+      signal: controller.signal
+    });
+    clearTimeout(timeoutId);
+
+    const text = await response.text();
+    let data: any = null;
+    try {
+      data = text ? JSON.parse(text) : null;
+    } catch {
+      data = null;
+    }
+
+    if (!response.ok) {
+      const message = typeof data?.error === "string" ? data.error : "AI trial is temporarily unavailable.";
+      const err: any = new Error(
+        response.status === 429
+          ? "AI Quota Exceeded: free AI trial quota is busy right now. Please try again in a few moments."
+          : message
+      );
+      err.status = response.status;
+      err.code = data?.code;
+      err.nonRetryable = true;
+      throw err;
+    }
+    if (!data?.text) {
+      const err: any = new Error("Empty response from AI trial service.");
+      err.status = response.status;
+      throw err;
+    }
+    return data;
+  } catch (error: any) {
+    clearTimeout(timeoutId);
+    if (error?.name === "AbortError") {
+      const timeoutErr: any = new Error("The AI took too long to respond (Timeout). Please try again.");
+      timeoutErr.nonRetryable = true;
+      throw timeoutErr;
+    }
+    const isFetchNetworkFailure =
+      !error?.status &&
+      (error instanceof TypeError ||
+        /failed to fetch|networkerror|load failed|network request failed/i.test(error?.message || ""));
+    if (isFetchNetworkFailure) {
+      throw Object.assign(
+        new Error("Unable to reach the AI service right now. Please check your connection and try again."),
+        { isNetworkError: true, cause: error }
+      );
+    }
+    throw error;
   }
 };
 
@@ -436,91 +501,10 @@ export const generateLessonPlan = async (
   duration: string,
   date: string,
   language: Language,
-  equipment: string
+  equipment: string,
+  options?: { allowAnonymousTrial?: boolean }
 ): Promise<LessonPlan> => {
-  const schema = {
-    // ... schema remains same ...
-    type: "OBJECT",
-    properties: {
-      teacher: { type: "STRING" },
-      subject: { type: "STRING" },
-      grade: { type: "STRING" },
-      date: { type: "STRING" },
-      topic: { type: "STRING" },
-      period: { type: "STRING" },
-      termWeek: { type: "STRING" },
-      duration: { type: "STRING" },
-      equipment: { type: "ARRAY", items: { type: "STRING" } },
-      teachingAids: { type: "ARRAY", items: { type: "STRING" } },
-      safety: { type: "ARRAY", items: { type: "STRING" } },
-      keyVocabulary: { type: "ARRAY", items: { type: "STRING" } },
-      sen: {
-        type: "OBJECT",
-        properties: {
-          wave1: { type: "STRING" },
-          wave2: { type: "STRING" },
-          wave3: { type: "STRING" }
-        }
-      },
-      objectives: {
-        type: "OBJECT",
-        properties: {
-          know: { type: "STRING" },
-          understand: { type: "STRING" },
-          beAbleTo: { type: "STRING" }
-        }
-      },
-      successCriteria: {
-        type: "OBJECT",
-        properties: {
-          all: { type: "STRING" },
-          most: { type: "STRING" },
-          some: { type: "STRING" }
-        }
-      },
-      starter: {
-        type: "OBJECT",
-        properties: {
-          time: { type: "STRING" },
-          title: { type: "STRING" },
-          description: { type: "STRING" }
-        }
-      },
-      mainActivity: {
-        type: "OBJECT",
-        properties: {
-          time: { type: "STRING" },
-          activities: {
-            type: "ARRAY",
-            items: {
-              type: "OBJECT",
-              properties: {
-                title: { type: "STRING" },
-                description: { type: "STRING" },
-                coachingPoints: { type: "ARRAY", items: { type: "STRING" } }
-              }
-            }
-          }
-        }
-      },
-      plenary: {
-        type: "OBJECT",
-        properties: {
-          time: { type: "STRING" },
-          title: { type: "STRING" },
-          description: { type: "STRING" }
-        }
-      },
-      homework: { type: "STRING" },
-      collaboration: { type: "STRING" },
-      differentiation: { type: "STRING" },
-      criticalThinking: { type: "STRING" },
-      warmupDiagramPrompt: { type: "STRING" },
-      explanationDiagramPrompt: { type: "STRING" },
-      gameDiagramPrompt: { type: "STRING" }
-    },
-    required: ["objectives", "starter", "mainActivity", "plenary", "warmupDiagramPrompt", "explanationDiagramPrompt"]
-  };
+  const schema = LESSON_PLAN_RESPONSE_SCHEMA;
 
   const safeTopic = redactFreeTextPII(topic);
   const safeSport = redactFreeTextPII(sport);
@@ -528,7 +512,31 @@ export const generateLessonPlan = async (
   let fallbackReason: LessonPlanFallbackReason = 'generic';
 
   try {
-    const response = await callAIBase({
+    // Logged-out teachers in the lesson planner get the anonymous trial
+    // (5 free AI plans, server-capped). Everywhere else stays login-only.
+    let useAnonymousTrial = false;
+    if (options?.allowAnonymousTrial) {
+      if (typeof (auth as any).authStateReady === "function") {
+        try {
+          await (auth as any).authStateReady();
+        } catch {
+          // Fall through to auth.currentUser check below
+        }
+      }
+      useAnonymousTrial = !auth.currentUser;
+    }
+
+    const response = useAnonymousTrial
+      ? await callLessonPlanTrial({
+          board,
+          grade,
+          sport: safeSport,
+          topic: safeTopic,
+          duration,
+          language,
+          equipment: safeEquipment
+        })
+      : await callAIBase({
       model: 'gemini-3.7-flash',
       contents: `Detailed PE Lesson Plan. Board: ${board}, Grade: ${grade}, Sport: ${safeSport}, Topic: ${safeTopic}, Lang: ${language}, Duration: ${duration}, Available Equipment: ${safeEquipment}.`,
       config: {

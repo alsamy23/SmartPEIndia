@@ -30,6 +30,16 @@ import {
   type IncidentEmailData
 } from "./email.js";
 import { redactFreeTextPII, redactPromptContents, sanitizePageUrl, sanitizeTelemetryDetails } from "../utils/privacyRedaction.js";
+import {
+  LESSON_PLAN_RESPONSE_SCHEMA,
+  TRIAL_MAX_BODY_CHARS,
+  buildLessonPlanTrialPrompt,
+  isSameOriginRequest,
+  msUntilUtcMidnight,
+  resolveTrialLimits,
+  utcDayKey,
+  validateLessonPlanTrialRequest
+} from "../utils/lessonPlanTrial.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -2245,6 +2255,124 @@ apiRouter.get("/ai/test", requireAdmin, async (req: AuthenticatedRequest, res) =
   }
 });
 
+/**
+ * Shared Gemini-only server pipeline (no undisclosed third-party fallbacks).
+ * Tries each configured key against each model, with referrer-block retry
+ * and thinking-config stripping. Used by the authenticated /ai/generate
+ * endpoint and the anonymous lesson-plan trial.
+ */
+async function runGeminiPipeline(args: {
+  req: express.Request;
+  models: string[];
+  contents: any;
+  config: Record<string, any>;
+  timeoutMs: number;
+}): Promise<{ ok: true; text: string; model: string } | { ok: false; lastError: any; noKeys: boolean }> {
+  const geminiKeys = getGeminiKeys();
+  if (geminiKeys.length === 0) {
+    return { ok: false, lastError: null, noKeys: true };
+  }
+
+  let lastError: any = null;
+  const uniqueModels = [...new Set(args.models)];
+
+  for (const key of geminiKeys) {
+    let customHeaders: Record<string, string> = { "User-Agent": "aistudio-build" };
+
+    for (const currentModel of uniqueModels) {
+      let stripThinking = false;
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const perModelAbort = new AbortController();
+        const timeoutTimer = setTimeout(() => perModelAbort.abort(), args.timeoutMs);
+        try {
+          const ai = new GoogleGenAI({
+            apiKey: key,
+            httpOptions: { headers: customHeaders }
+          });
+
+          const formattedContents = Array.isArray(args.contents)
+            ? args.contents
+            : (typeof args.contents === "string"
+                ? [{ role: "user", parts: [{ text: args.contents }] }]
+                : [args.contents]);
+
+          const finalConfig: Record<string, any> = { ...args.config };
+          const isSupportedModel = currentModel.includes("gemini-3");
+
+          if (stripThinking || !isSupportedModel) {
+            delete finalConfig.thinkingConfig;
+          } else if (isSupportedModel && !finalConfig.thinkingConfig) {
+            finalConfig.thinkingConfig = { thinkingLevel: "LOW" };
+          }
+
+          const response = await ai.models.generateContent({
+            model: currentModel,
+            contents: formattedContents,
+            config: {
+              ...finalConfig,
+              abortSignal: perModelAbort.signal
+            }
+          });
+
+          clearTimeout(timeoutTimer);
+          return { ok: true, text: response.text || "", model: currentModel };
+        } catch (modelErr: any) {
+          clearTimeout(timeoutTimer);
+          const msg = String(modelErr?.message || "");
+          const lowerMsg = msg.toLowerCase();
+          console.warn(`[AI Core] Gemini model=${currentModel} attempt=${attempt + 1} failed (${modelErr?.status || "error"})`);
+          lastError = modelErr;
+
+          const isReferrerBlocked =
+            msg.includes("API_KEY_HTTP_REFERRER_BLOCKED") ||
+            lowerMsg.includes("referer") ||
+            lowerMsg.includes("referrer");
+          if (isReferrerBlocked && !customHeaders["Referer"]) {
+            const originHeader =
+              (typeof args.req.headers.origin === "string" && args.req.headers.origin) ||
+              (typeof args.req.headers.referer === "string" && args.req.headers.referer) ||
+              "https://smartpeindia.app/";
+            customHeaders = { ...customHeaders, Referer: originHeader };
+            continue;
+          }
+
+          const isBadKey =
+            msg.includes("API_KEY_INVALID") ||
+            lowerMsg.includes("api key not valid") ||
+            msg.includes("API_KEY_SERVICE_BLOCKED") ||
+            msg.includes("CONSUMER_SUSPENDED") ||
+            lowerMsg.includes("permission_denied") ||
+            lowerMsg.includes("api key expired");
+          if (isBadKey) {
+            stripThinking = false;
+            break;
+          }
+
+          if (!stripThinking && lowerMsg.includes("thinking")) {
+            stripThinking = true;
+            continue;
+          }
+
+          break;
+        }
+      }
+
+      const lastMsg = String(lastError?.message || "").toLowerCase();
+      if (
+        lastMsg.includes("api_key_invalid") ||
+        lastMsg.includes("api key not valid") ||
+        lastMsg.includes("api_key_service_blocked") ||
+        lastMsg.includes("consumer_suspended") ||
+        lastMsg.includes("api key expired")
+      ) {
+        break;
+      }
+    }
+  }
+
+  return { ok: false, lastError, noKeys: false };
+}
+
 // AI Generation Endpoint (Authenticated Users Only, Per-User Rate Limiting, Approved Gemini Provider Only)
 apiRouter.post("/ai/generate", requireAuth, async (req: AuthenticatedRequest, res) => {
   try {
@@ -2308,126 +2436,31 @@ apiRouter.post("/ai/generate", requireAuth, async (req: AuthenticatedRequest, re
     };
 
     const resolvedModel = resolveModel(typeof model === "string" ? model : "");
-    const geminiKeys = getGeminiKeys();
 
-    if (geminiKeys.length === 0) {
+    const pipeline = await runGeminiPipeline({
+      req,
+      models: [resolvedModel, "gemini-2.5-flash", "gemini-3.1-flash-lite", "gemini-4-hydrogen"],
+      contents: redactedContents,
+      config: configValidation.config,
+      timeoutMs: (configValidation.config.maxOutputTokens && configValidation.config.maxOutputTokens > 8192) ? 45000 : 18000
+    });
+
+    if (pipeline.ok) {
+      return res.json({
+        text: pipeline.text,
+        provider: "gemini",
+        model: pipeline.model
+      });
+    }
+
+    if (pipeline.noKeys) {
       return res.status(503).json({
         error: "AI service is temporarily unconfigured on this server.",
         message: "Gemini AI service is not configured on the server."
       });
     }
 
-    let lastError: any = null;
-
-    // Gemini-only server pipeline (no undisclosed third-party fallbacks)
-    const keysToTry = [...geminiKeys];
-    const uniqueModels = [
-      ...new Set([
-        resolvedModel,
-        "gemini-2.5-flash",
-        "gemini-3.1-flash-lite",
-        "gemini-4-hydrogen"
-      ])
-    ];
-
-    for (const key of keysToTry) {
-      let customHeaders: Record<string, string> = { "User-Agent": "aistudio-build" };
-
-      for (const currentModel of uniqueModels) {
-        let stripThinking = false;
-        for (let attempt = 0; attempt < 2; attempt++) {
-          const perModelAbort = new AbortController();
-          const timeoutMs = (configValidation.config.maxOutputTokens && configValidation.config.maxOutputTokens > 8192) ? 45000 : 18000;
-          const timeoutTimer = setTimeout(() => perModelAbort.abort(), timeoutMs);
-          try {
-            const ai = new GoogleGenAI({
-              apiKey: key,
-              httpOptions: { headers: customHeaders }
-            });
-
-            const formattedContents = Array.isArray(redactedContents)
-              ? redactedContents
-              : (typeof redactedContents === "string"
-                  ? [{ role: "user", parts: [{ text: redactedContents }] }]
-                  : [redactedContents]);
-
-            const finalConfig: Record<string, any> = { ...configValidation.config };
-            const isSupportedModel = currentModel.includes("gemini-3");
-
-            if (stripThinking || !isSupportedModel) {
-              delete finalConfig.thinkingConfig;
-            } else if (isSupportedModel && !finalConfig.thinkingConfig) {
-              finalConfig.thinkingConfig = { thinkingLevel: "LOW" };
-            }
-
-            const response = await ai.models.generateContent({
-              model: currentModel,
-              contents: formattedContents,
-              config: {
-                ...finalConfig,
-                abortSignal: perModelAbort.signal
-              }
-            });
-
-            clearTimeout(timeoutTimer);
-            return res.json({
-              text: response.text,
-              provider: "gemini",
-              model: currentModel
-            });
-          } catch (modelErr: any) {
-            clearTimeout(timeoutTimer);
-            const msg = String(modelErr?.message || "");
-            const lowerMsg = msg.toLowerCase();
-            console.warn(`[AI Core] Gemini model=${currentModel} attempt=${attempt + 1} failed (${modelErr?.status || "error"})`);
-            lastError = modelErr;
-
-            const isReferrerBlocked =
-              msg.includes("API_KEY_HTTP_REFERRER_BLOCKED") ||
-              lowerMsg.includes("referer") ||
-              lowerMsg.includes("referrer");
-            if (isReferrerBlocked && !customHeaders["Referer"]) {
-              const originHeader =
-                (typeof req.headers.origin === "string" && req.headers.origin) ||
-                (typeof req.headers.referer === "string" && req.headers.referer) ||
-                "https://smartpeindia.app/";
-              customHeaders = { ...customHeaders, Referer: originHeader };
-              continue;
-            }
-
-            const isBadKey =
-              msg.includes("API_KEY_INVALID") ||
-              lowerMsg.includes("api key not valid") ||
-              msg.includes("API_KEY_SERVICE_BLOCKED") ||
-              msg.includes("CONSUMER_SUSPENDED") ||
-              lowerMsg.includes("permission_denied") ||
-              lowerMsg.includes("api key expired");
-            if (isBadKey) {
-              stripThinking = false;
-              break;
-            }
-
-            if (!stripThinking && lowerMsg.includes("thinking")) {
-              stripThinking = true;
-              continue;
-            }
-
-            break;
-          }
-        }
-
-        const lastMsg = String(lastError?.message || "").toLowerCase();
-        if (
-          lastMsg.includes("api_key_invalid") ||
-          lastMsg.includes("api key not valid") ||
-          lastMsg.includes("api_key_service_blocked") ||
-          lastMsg.includes("consumer_suspended") ||
-          lastMsg.includes("api key expired")
-        ) {
-          break;
-        }
-      }
-    }
+    const lastError = pipeline.lastError;
 
     console.error("[AI Core] Gemini pipeline exhausted for /api/ai/generate");
 
@@ -2459,6 +2492,90 @@ apiRouter.post("/ai/generate", requireAuth, async (req: AuthenticatedRequest, re
   } catch (globalError: any) {
     console.error("Critical error in /ai/generate:", globalError?.message || "unknown");
     res.status(500).json({ error: "Internal server error during AI generation." });
+  }
+});
+
+// Anonymous Lesson-Plan Trial (5 free AI plans before login gate).
+// Scope is deliberately narrow: validated planner fields only, prompt built
+// server-side, hashed-IP + global daily caps. Any cap/quota failure returns
+// a quota error and the client serves its honestly-labelled template plan —
+// never an error page, never arbitrary prompt access to the AI key.
+// Rate-limit buckets are in-memory per warm serverless instance
+// (best-effort across instances, same limitation as other limits here).
+apiRouter.post("/ai/lesson-plan-trial", async (req, res) => {
+  try {
+    const contentType = String(req.headers["content-type"] || "").toLowerCase();
+    if (!contentType.includes("application/json")) {
+      return res.status(415).json({ error: "JSON request required." });
+    }
+    if (!isSameOriginRequest(
+      typeof req.headers.origin === "string" ? req.headers.origin : undefined,
+      typeof req.headers.host === "string" ? req.headers.host : undefined
+    )) {
+      return res.status(403).json({ error: "Cross-site trial requests are not allowed." });
+    }
+    if (!isPlainObject(req.body) || JSON.stringify(req.body).length > TRIAL_MAX_BODY_CHARS) {
+      return res.status(400).json({ error: "Invalid trial request." });
+    }
+
+    const validation = validateLessonPlanTrialRequest(req.body);
+    if (!validation.ok) {
+      return res.status(400).json({ error: validation.error });
+    }
+
+    const limits = resolveTrialLimits(process.env);
+    // Hash the IP before it touches any bucket key: no raw IPs stored.
+    const ipHash = crypto.createHash("sha256").update(getClientIp(req)).digest("hex").slice(0, 32);
+    const quotaError = (retryAfter?: number) => {
+      if (retryAfter) res.setHeader("Retry-After", String(retryAfter));
+      return res.status(429).json({
+        error: "Free AI trial quota is busy right now. Please try again in a few moments, or sign in free to continue.",
+        code: "TRIAL_QUOTA",
+        retryAfter
+      });
+    };
+
+    const burst = checkRateLimit(`ai_trial_burst_${ipHash}`, limits.burstPerMinute, 60 * 1000);
+    if (!burst.allowed) return quotaError(burst.retryAfter);
+    const ipDaily = checkRateLimit(`ai_trial_ip_${ipHash}_${utcDayKey()}`, limits.perIpPerDay, msUntilUtcMidnight());
+    if (!ipDaily.allowed) return quotaError(ipDaily.retryAfter);
+    const globalDaily = checkRateLimit(`ai_trial_global_${utcDayKey()}`, limits.globalPerDay, msUntilUtcMidnight());
+    if (!globalDaily.allowed) return quotaError(globalDaily.retryAfter);
+
+    const { contents, systemInstruction } = buildLessonPlanTrialPrompt(validation.fields);
+    const pipeline = await runGeminiPipeline({
+      req,
+      models: ["gemini-3.1-flash-lite", "gemini-2.5-flash"],
+      contents,
+      config: {
+        systemInstruction,
+        thinkingConfig: { thinkingLevel: "LOW" },
+        responseMimeType: "application/json",
+        responseSchema: LESSON_PLAN_RESPONSE_SCHEMA,
+        maxOutputTokens: 6144
+      },
+      timeoutMs: 30000
+    });
+
+    if (pipeline.ok && pipeline.text.trim()) {
+      // No provider/model internals in the anonymous response.
+      return res.json({ text: pipeline.text, source: "ai", trial: true });
+    }
+
+    const errorStr = String(pipeline.ok ? "" : pipeline.lastError?.message || "").toLowerCase();
+    if (errorStr.includes("quota") || errorStr.includes("429") || errorStr.includes("resource_exhausted")) {
+      return quotaError(60);
+    }
+    return res.status(503).json({
+      error: "The AI service is temporarily unavailable. Please try again shortly.",
+      code: "TRIAL_UNAVAILABLE"
+    });
+  } catch (error: any) {
+    console.error("Critical error in /ai/lesson-plan-trial:", error?.message || "unknown");
+    return res.status(503).json({
+      error: "The AI service is temporarily unavailable. Please try again shortly.",
+      code: "TRIAL_UNAVAILABLE"
+    });
   }
 });
 
