@@ -10,9 +10,14 @@ import {
 } from "../utils/lessonPlanTrial.ts";
 import {
   classifyGeminiError,
+  cleanGeminiKey,
   extractGeminiText,
+  extractUpstreamCode,
   geminiFinishReason,
+  isLikelyGeminiKey,
   resolveThinkingConfig,
+  sanitizeUpstreamCode,
+  trialDiagnostics,
   trialErrorCode,
 } from "../utils/aiPipeline.ts";
 
@@ -187,5 +192,50 @@ describe("aiPipeline helpers (trial 503 root-cause fix)", () => {
     assert.equal(trialErrorCode(classifyGeminiError(new Error("PERMISSION_DENIED")), false), "TRIAL_UPSTREAM_CONFIG");
     assert.equal(trialErrorCode(null, true), "TRIAL_UPSTREAM_CONFIG");
     assert.equal(trialErrorCode(classifyGeminiError(new Error("boom")), false), "TRIAL_UNAVAILABLE");
+  });
+});
+
+describe("upstream diagnostics + key filter (2026-12-29 config incident)", () => {
+  it("accepts legacy and new-format Gemini keys, rejects other providers", () => {
+    assert.equal(isLikelyGeminiKey("AIzaSyExampleKey1234567890abcd"), true);
+    assert.equal(isLikelyGeminiKey("AQ.Ab8ExampleNewFormatKey1234567890"), true);
+    assert.equal(isLikelyGeminiKey("  \"AIzaSyExampleKey1234567890abcd\" "), true);
+    assert.equal(cleanGeminiKey(' "AIzaSyExample Key1234567890" '), "AIzaSyExampleKey1234567890");
+    assert.equal(isLikelyGeminiKey("gsk_examplegroqkey1234567890"), false);
+    assert.equal(isLikelyGeminiKey("sk-exampleopenaikey1234567890"), false);
+    assert.equal(isLikelyGeminiKey("short"), false);
+    assert.equal(isLikelyGeminiKey("undefined"), false);
+    assert.equal(isLikelyGeminiKey(""), false);
+  });
+
+  it("extracts reason enum over status enum from Google error JSON", () => {
+    const err = new Error(JSON.stringify({ error: { code: 403, message: "secret detail", status: "PERMISSION_DENIED", details: [{ reason: "API_KEY_INVALID" }] } }));
+    assert.equal(extractUpstreamCode(err), "API_KEY_INVALID");
+    const info = classifyGeminiError(err);
+    assert.equal(info.status, 403);
+    assert.equal(info.code, "API_KEY_INVALID");
+    assert.equal(info.kind, "key");
+  });
+
+  it("sanitizes diagnostic codes and never leaks raw text", () => {
+    assert.equal(sanitizeUpstreamCode("PERMISSION_DENIED"), "PERMISSION_DENIED");
+    assert.equal(sanitizeUpstreamCode("api key AIzaSySecret"), undefined);
+    assert.equal(sanitizeUpstreamCode("https://example.com"), undefined);
+    const diag = trialDiagnostics({
+      info: { kind: "permission", status: 403, code: "PERMISSION_DENIED" },
+      model: "gemini-4-hydrogen",
+      keysConfigured: 2,
+      noKeys: false,
+    });
+    assert.deepEqual(diag, {
+      keysConfigured: 2,
+      noKeys: false,
+      upstreamStatus: 403,
+      upstreamCode: "PERMISSION_DENIED",
+      upstreamKind: "permission",
+      model: "gemini-4-hydrogen",
+    });
+    const empty = trialDiagnostics({ info: null, keysConfigured: 0, noKeys: true });
+    assert.deepEqual(empty, { keysConfigured: 0, noKeys: true });
   });
 });

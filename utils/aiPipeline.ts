@@ -84,16 +84,91 @@ export function resolveThinkingConfig(
 const CODE_PATTERN =
   /(API_KEY_[A-Z_]+|CONSUMER_SUSPENDED|RESOURCE_EXHAUSTED|PERMISSION_DENIED|EMPTY_RESPONSE|MAX_TOKENS)/;
 
+/**
+ * Sanitize an upstream machine code for safe exposure in diagnostics.
+ * Only enum-like values (PERMISSION_DENIED, API_KEY_INVALID, ...) pass;
+ * anything else (free text, key material, URLs) is omitted.
+ */
+export function sanitizeUpstreamCode(value: unknown): string | undefined {
+  return typeof value === 'string' && /^[A-Z][A-Z_]{2,39}$/.test(value)
+    ? value
+    : undefined;
+}
+
+/**
+ * Extract the Google error enum from an SDK error: details[].reason
+ * (e.g. API_KEY_INVALID) is more specific than error.status
+ * (e.g. PERMISSION_DENIED), so prefer reason, then status enum, then
+ * known codes embedded in the message. Raw message is never returned.
+ */
+export function extractUpstreamCode(error: any): string | undefined {
+  const fromField =
+    sanitizeUpstreamCode(error?.code) ||
+    sanitizeUpstreamCode(error?.error?.status) ||
+    sanitizeUpstreamCode(error?.status);
+  const message = String(error?.message || '');
+  const reasonMatch = message.match(/"reason"\s*:\s*"([A-Z][A-Z_]{2,39})"/);
+  if (reasonMatch) return reasonMatch[1];
+  if (fromField) return fromField;
+  const statusMatch = message.match(/"status"\s*:\s*"([A-Z][A-Z_]{2,39})"/);
+  if (statusMatch) return statusMatch[1];
+  return message.match(CODE_PATTERN)?.[1];
+}
+
+/** HTTP status from SDK error shapes (status prop or embedded error.code). */
+export function extractUpstreamStatus(error: any): number | undefined {
+  if (typeof error?.status === 'number') return error.status;
+  if (typeof error?.code === 'number') return error.code;
+  if (typeof error?.error?.code === 'number') return error.error.code;
+  const match = String(error?.message || '').match(/"code"\s*:\s*(\d{3})\b/);
+  return match ? Number(match[1]) : undefined;
+}
+
+/**
+ * Is this env value plausibly a Gemini API key? Legacy keys start with
+ * "AIza"; newer AI Studio keys use different prefixes (e.g. "AQ."), so a
+ * hard AIza-only filter silently discards a valid new key and the server
+ * reports "not configured". Accept plausible key-shaped values while
+ * rejecting known non-Google provider prefixes (Groq gsk_, OpenAI sk-, ...).
+ */
+export function cleanGeminiKey(value: unknown): string {
+  if (typeof value !== 'string') return '';
+  return value.replace(/\s+/g, '').replace(/^["']+|["']+$/g, '');
+}
+
+export function isLikelyGeminiKey(value: unknown): boolean {
+  const clean = cleanGeminiKey(value);
+  if (clean.length < 20 || clean.length > 200) return false;
+  if (/^(sk-|sk_|gsk_|xkeysib-|re_|ghp_|github_pat_)/.test(clean)) return false;
+  if (clean === 'undefined' || clean === 'null') return false;
+  return /^[A-Za-z0-9._-]+$/.test(clean);
+}
+
+/** Safe diagnostic fields for trial error JSON (no key/prompt/raw message). */
+export function trialDiagnostics(args: {
+  info: GeminiErrorInfo | null;
+  model?: string;
+  keysConfigured: number;
+  noKeys: boolean;
+}): Record<string, string | number | boolean> {
+  const diag: Record<string, string | number | boolean> = {
+    keysConfigured: args.keysConfigured,
+    noKeys: args.noKeys,
+  };
+  if (typeof args.info?.status === 'number') diag.upstreamStatus = args.info.status;
+  const code = sanitizeUpstreamCode(args.info?.code);
+  if (code) diag.upstreamCode = code;
+  if (args.info?.kind) diag.upstreamKind = args.info.kind;
+  if (args.model && /^[a-z0-9.-]{3,60}$/.test(args.model)) diag.model = args.model;
+  return diag;
+}
+
 /** Classify an SDK error without ever exposing prompt/key material. */
 export function classifyGeminiError(error: any): GeminiErrorInfo {
   const message = String(error?.message || '');
   const lower = message.toLowerCase();
-  const status = typeof error?.status === 'number' ? error.status : undefined;
-  const codeMatch = message.match(CODE_PATTERN);
-  const code =
-    typeof error?.code === 'string' && /^[A-Z_]+$/.test(error.code)
-      ? error.code
-      : codeMatch?.[1];
+  const status = extractUpstreamStatus(error);
+  const code = extractUpstreamCode(error);
 
   if (status === 429 || /quota|resource_exhausted|too many requests/.test(lower)) {
     return { kind: 'quota', status, code };
