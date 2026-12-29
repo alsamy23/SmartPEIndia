@@ -40,6 +40,13 @@ import {
   utcDayKey,
   validateLessonPlanTrialRequest
 } from "../utils/lessonPlanTrial.js";
+import {
+  classifyGeminiError,
+  extractGeminiText,
+  geminiFinishReason,
+  resolveThinkingConfig,
+  trialErrorCode
+} from "../utils/aiPipeline.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -2297,12 +2304,14 @@ async function runGeminiPipeline(args: {
                 : [args.contents]);
 
           const finalConfig: Record<string, any> = { ...args.config };
-          const isSupportedModel = currentModel.includes("gemini-3");
-
-          if (stripThinking || !isSupportedModel) {
+          // Bounded thinking on every family: 3/4 thinkingLevel, 2.5
+          // thinkingBudget. Stripping it for 2.5 left dynamic thinking
+          // free to exhaust a capped maxOutputTokens with no visible text.
+          const thinking = resolveThinkingConfig(currentModel, finalConfig.thinkingConfig, stripThinking);
+          if (thinking) {
+            finalConfig.thinkingConfig = thinking;
+          } else {
             delete finalConfig.thinkingConfig;
-          } else if (isSupportedModel && !finalConfig.thinkingConfig) {
-            finalConfig.thinkingConfig = { thinkingLevel: "LOW" };
           }
 
           const response = await ai.models.generateContent({
@@ -2315,12 +2324,33 @@ async function runGeminiPipeline(args: {
           });
 
           clearTimeout(timeoutTimer);
-          return { ok: true, text: response.text || "", model: currentModel };
+          const text = extractGeminiText(response);
+          const finishReason = geminiFinishReason(response);
+          // Empty or truncated (MAX_TOKENS) output is a failure, not a
+          // success: fall through to the next model instead of returning
+          // blank/partial JSON to the caller.
+          if (!text.trim() || finishReason === "MAX_TOKENS") {
+            const emptyErr: any = new Error(
+              `EMPTY_RESPONSE finishReason=${finishReason || "unknown"}`
+            );
+            emptyErr.code = "EMPTY_RESPONSE";
+            console.warn(
+              `[AI Core] Gemini model=${currentModel} attempt=${attempt + 1} empty/truncated finishReason=${finishReason || "unknown"}`
+            );
+            lastError = emptyErr;
+            break;
+          }
+          return { ok: true, text, model: currentModel };
         } catch (modelErr: any) {
           clearTimeout(timeoutTimer);
           const msg = String(modelErr?.message || "");
           const lowerMsg = msg.toLowerCase();
-          console.warn(`[AI Core] Gemini model=${currentModel} attempt=${attempt + 1} failed (${modelErr?.status || "error"})`);
+          const info = classifyGeminiError(modelErr);
+          // Safe diagnostics only: model/attempt/status/code, never the
+          // prompt, key, or raw provider message.
+          console.warn(
+            `[AI Core] Gemini model=${currentModel} attempt=${attempt + 1} failed kind=${info.kind} status=${info.status || "error"} code=${info.code || "none"}`
+          );
           lastError = modelErr;
 
           const isReferrerBlocked =
@@ -2552,7 +2582,11 @@ apiRouter.post("/ai/lesson-plan-trial", async (req, res) => {
         thinkingConfig: { thinkingLevel: "LOW" },
         responseMimeType: "application/json",
         responseSchema: LESSON_PLAN_RESPONSE_SCHEMA,
-        maxOutputTokens: 6144
+        // Generous cap: thinking tokens count toward maxOutputTokens, and
+        // the previous 6144 cap could be exhausted before any visible
+        // JSON was produced (empty text -> generic 503). The authenticated
+        // route sets no cap; cost is bounded by thinking + rate limits.
+        maxOutputTokens: 16384
       },
       timeoutMs: 30000
     });
@@ -2562,13 +2596,17 @@ apiRouter.post("/ai/lesson-plan-trial", async (req, res) => {
       return res.json({ text: pipeline.text, source: "ai", trial: true });
     }
 
-    const errorStr = String(pipeline.ok ? "" : pipeline.lastError?.message || "").toLowerCase();
-    if (errorStr.includes("quota") || errorStr.includes("429") || errorStr.includes("resource_exhausted")) {
+    const info = pipeline.ok ? null : classifyGeminiError(pipeline.lastError);
+    const code = trialErrorCode(info, !pipeline.ok && pipeline.noKeys);
+    console.error(
+      `[AI Trial] failed code=${code} kind=${info?.kind || "none"} status=${info?.status || "error"} upstreamCode=${info?.code || "none"}`
+    );
+    if (code === "TRIAL_QUOTA") {
       return quotaError(60);
     }
     return res.status(503).json({
       error: "The AI service is temporarily unavailable. Please try again shortly.",
-      code: "TRIAL_UNAVAILABLE"
+      code
     });
   } catch (error: any) {
     console.error("Critical error in /ai/lesson-plan-trial:", error?.message || "unknown");
