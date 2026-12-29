@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  buildLessonDiagramSvg, detectDiagramSport, diagramContextKind,
-  lessonDiagramDataUrl, wrapCaption,
+  buildDiagramTitle, buildLessonDiagramSvg, detectDiagramSport, diagramContextKind,
+  DIAGRAM_TITLE_MAX_CHARS, lessonDiagramDataUrl, wrapCaption,
 } from '../utils/lessonDiagram.ts';
 
 test('sport detection from sport, topic, prompt', () => {
@@ -164,4 +164,29 @@ test('mobile readability: title, caption, legend and pattern labels use enlarged
   assert.match(svg, /font-size="14" font-weight="700" fill="#334155"/); // caption
   assert.match(svg, /font-size="12" font-weight="700"/); // legend
   assert.match(svg, /font-size="13" font-weight="800"/); // PASS labels
+});
+
+test('title never overlaps legend box (owner screenshot regression)', () => {
+  // Exact owner case: long topic previously ran under the legend at x=442
+  const svg = buildLessonDiagramSvg({
+    prompt: 'Cone Dribble students dribble through cones, partner passing pairs',
+    context: 'technical skill demonstration', sport: 'Football',
+    topic: 'Dribbling and Passing', activity: 'Cone Dribble and Partner Passing',
+  });
+  const title = svg.match(/font-size="16" font-weight="800" fill="#0D2B52">([^<]+)</)?.[1] ?? '';
+  assert.ok(title.length > 0 && title.length <= DIAGRAM_TITLE_MAX_CHARS, `title "${title}" (${title.length})`);
+  assert.equal(title, 'FOOTBALL PITCH • DRIBBLING SLALOM');
+  // Every sport x pattern x long topic stays within the cap
+  const sports = ['badminton', 'tennis', 'basketball', 'football', 'volleyball', 'cricket',
+    'kabaddi', 'kho-kho', 'athletics', 'yoga', 'table-tennis', 'hockey', 'generic'] as const;
+  const patterns = ['passing', 'cone-weave', 'dribbling-slalom', 'shooting', 'service',
+    'relay', 'circle-game', 'tag-chase', 'small-sided', 'stations', 'drill'] as const;
+  for (const sport of sports) {
+    for (const pattern of patterns) {
+      const t = buildDiagramTitle(sport, pattern, 'A very long topic name that would overflow');
+      assert.ok(t.length <= DIAGRAM_TITLE_MAX_CHARS, `${sport}/${pattern}: "${t}"`);
+    }
+  }
+  // Short topic is kept when it fits
+  assert.equal(buildDiagramTitle('football', 'passing', 'Passing'), 'FOOTBALL PITCH • PASSING LANES • PASSING');
 });

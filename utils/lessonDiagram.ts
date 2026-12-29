@@ -322,6 +322,25 @@ function legend(): string {
   </g>`;
 }
 
+/**
+ * Title sits left of the legend box (x=442) at 16px/800 weight, starting
+ * x=28: ~414px available, roughly 9-10px per uppercase character.
+ * Cap the whole title so it can never run under the legend (owner
+ * screenshot: "...DRIBBLING SLALOM • DRIBBLING AND PASSING" overlapped).
+ */
+export const DIAGRAM_TITLE_MAX_CHARS = 42;
+
+export function buildDiagramTitle(sport: DiagramSport, pattern: DiagramPattern, topic = ''): string {
+  const base = `${SPORT_LABEL[sport]} • ${PATTERN_LABEL[pattern]}`;
+  const cleanTopic = topic.replace(/\s+/g, ' ').trim().toUpperCase();
+  const full = cleanTopic ? `${base} • ${cleanTopic}` : base;
+  if (full.length <= DIAGRAM_TITLE_MAX_CHARS) return full;
+  // Prefer dropping the topic over truncating the sport/pattern, which
+  // carries the teaching information; caption below keeps full detail.
+  if (base.length <= DIAGRAM_TITLE_MAX_CHARS) return base;
+  return base.slice(0, DIAGRAM_TITLE_MAX_CHARS - 1).trimEnd() + '…';
+}
+
 const SPORT_LABEL: Record<DiagramSport, string> = {
   badminton: 'BADMINTON COURT', tennis: 'TENNIS COURT', basketball: 'BASKETBALL COURT',
   football: 'FOOTBALL PITCH', volleyball: 'VOLLEYBALL COURT', cricket: 'CRICKET GROUND',
@@ -342,7 +361,7 @@ export function buildLessonDiagramSvg(opts: {
     : fromActivity;
   const { fill, body } = court(sport);
   const kindLabel = kind === 'warmup' ? 'WARM-UP' : kind === 'game' ? 'GAME' : 'DRILL';
-  const title = `${SPORT_LABEL[sport]} • ${PATTERN_LABEL[pattern]}${opts.topic ? ' • ' + opts.topic.toUpperCase().slice(0, 24) : ''}`;
+  const title = buildDiagramTitle(sport, pattern, opts.topic || '');
   const captionLines = wrapCaption(opts.activity ? `${opts.activity} — ${opts.prompt}` : opts.prompt, 74);
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360" role="img" aria-label="${escapeXml(SPORT_LABEL[sport] + ' ' + kindLabel.toLowerCase() + ' diagram')}">
   <defs><marker id="arr" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 z" fill="${GOLD}"/></marker></defs>
@@ -351,7 +370,7 @@ export function buildLessonDiagramSvg(opts: {
   ${body}
   ${patternOverlay(pattern)}
   ${legend()}
-  <text x="28" y="36" font-family="sans-serif" font-size="16" font-weight="800" fill="${NAVY}">SMART PE • ${escapeXml(title)}</text>
+  <text x="28" y="36" font-family="sans-serif" font-size="16" font-weight="800" fill="${NAVY}">${escapeXml(title)}</text>
   ${captionLines.map((line, i) => `<text x="28" y="${328 + i * 19}" font-family="sans-serif" font-size="14" font-weight="700" fill="#334155">${escapeXml(line)}</text>`).join('\n  ')}
 </svg>`;
 }
