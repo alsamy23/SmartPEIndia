@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { 
   Mail, 
   Sparkles, 
@@ -15,7 +15,17 @@ import {
   Share2
 } from 'lucide-react';
 import { Language } from '../types.ts';
-import { generateParentLetter } from '../services/geminiService.ts';
+import { generateParentLetterWithSource } from '../services/geminiService.ts';
+import { onAuthStateChanged } from 'firebase/auth';
+import { auth } from '../services/firebase.ts';
+import {
+  contentSourceBanner,
+  contentSourceLabel,
+  guestTemplateNote,
+  resolveContentSourceInfo,
+  withContentSourceLine,
+  type ContentSourceInfo,
+} from '../utils/contentSource.ts';
 import { storageService } from '../services/storageService.ts';
 import { safeOpenExternal } from '../utils/safeBrowser.ts';
 
@@ -41,6 +51,16 @@ const ParentLetters: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<string | null>(null);
   const [isSaved, setIsSaved] = useState(false);
+  // Honest labelling: guests get a template letter (live AI is login-only);
+  // every letter is labelled AI-generated vs template.
+  const [isGuest, setIsGuest] = useState(false);
+  const [authChecked, setAuthChecked] = useState(false);
+  const [resultSource, setResultSource] = useState<ContentSourceInfo | null>(null);
+
+  useEffect(() => onAuthStateChanged(auth, (user) => {
+    setIsGuest(!user);
+    setAuthChecked(true);
+  }), []);
 
   const handleLoadDpdpConsentTemplate = () => {
     const schoolLabel = localStorage.getItem('smartpe_school_name') || '[School / Institution Name]';
@@ -79,6 +99,7 @@ Issued by: ${teacherName}
 Physical Education Department, ${schoolLabel}`;
     setPurpose("DPDP Parent Consent & PE Assessment Notice");
     setResult(template);
+    setResultSource({ source: 'template', fallbackReason: 'manual' });
     setError(null);
   };
 
@@ -94,8 +115,9 @@ Physical Education Department, ${schoolLabel}`;
     setLoading(true);
     setError(null);
     try {
-      const letter = await generateParentLetter(studentName, teacherName, purpose, details, language);
-      setResult(letter);
+      const letter = await generateParentLetterWithSource(studentName, teacherName, purpose, details, language);
+      setResult(letter.text);
+      setResultSource(resolveContentSourceInfo(letter, { isGuest }));
     } catch (e: any) {
       console.error(e);
       setError(e.message || "Failed to generate letter.");
@@ -110,7 +132,7 @@ Physical Education Department, ${schoolLabel}`;
       type: 'ParentLetter',
       title: `Letter for ${studentName} - ${purpose}`,
       content: result,
-      metadata: { studentName, teacherName, purpose, language }
+      metadata: { studentName, teacherName, purpose, language, source: resolveContentSourceInfo(resultSource, { isGuest }).source, sourceLabel: contentSourceLabel(resultSource, 'parent letter') }
     });
     setIsSaved(true);
     setTimeout(() => setIsSaved(false), 3000);
@@ -122,13 +144,14 @@ Physical Education Department, ${schoolLabel}`;
 
   const handleShareWhatsApp = () => {
     if (!result) return;
-    const text = `Parent Letter for ${studentName}\n\n${result}`;
+    const text = withContentSourceLine(`Parent Letter for ${studentName}\n\n${result}`, resultSource, 'parent letter');
     const url = `https://wa.me/?text=${encodeURIComponent(text)}`;
     safeOpenExternal(url, 'Opening WhatsApp...');
   };
 
   const reset = () => {
     setResult(null);
+    setResultSource(null);
     setStudentName('');
     setDetails('');
     setError(null);
@@ -149,8 +172,11 @@ Physical Education Department, ${schoolLabel}`;
             </div>
             <h1 className="text-4xl font-black tracking-tighter">Parent <span className="text-[#D4A017]">Letters</span></h1>
             <p className="text-slate-400 text-sm font-medium max-w-md">
-              AI-written professional letters to parents in seconds.
+              Professional letters to parents in seconds — AI-written when you are logged in, ready template letters in guest/offline mode. Every letter is labelled.
             </p>
+            {authChecked && isGuest && (
+              <p className="text-amber-300 text-xs font-bold max-w-md">{guestTemplateNote('parent letter')}</p>
+            )}
           </div>
         </div>
       </div>
@@ -295,11 +321,26 @@ Physical Education Department, ${schoolLabel}`;
             </div>
           </div>
 
+          {resultSource && (() => {
+            const banner = contentSourceBanner(resultSource, 'parent letter');
+            return (
+              <div className={`max-w-4xl mx-auto rounded-2xl border p-4 print:hidden ${banner.isTemplate ? 'bg-amber-50 border-amber-200 text-amber-900' : 'bg-emerald-50 border-emerald-200 text-emerald-900'}`}>
+                <p className="text-xs font-black uppercase tracking-widest">{banner.heading}</p>
+                <p className="text-xs font-medium mt-1">{banner.detail}</p>
+              </div>
+            );
+          })()}
+
           <div className="bg-white rounded-[3rem] p-12 md:p-16 border border-slate-100 shadow-2xl max-w-4xl mx-auto print:shadow-none print:border-none print:p-0 print-letter-target">
             <div className="prose prose-slate max-w-none">
               <div className="whitespace-pre-wrap font-serif text-slate-800 leading-relaxed text-lg">
                 {typeof result === 'object' ? JSON.stringify(result) : result}
               </div>
+              {resultSource && (
+                <p className="mt-10 pt-4 border-t border-slate-200 text-[11px] font-bold text-slate-500">
+                  Source: {contentSourceLabel(resultSource, 'parent letter')}. Please review before sending.
+                </p>
+              )}
             </div>
           </div>
         </div>

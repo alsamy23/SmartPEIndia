@@ -21,6 +21,16 @@ import { storageService } from '../services/storageService.ts';
 import { exportToPdf, exportToWord } from '../lib/exportUtils.ts';
 import { safeOpenExternal } from '../utils/safeBrowser.ts';
 import { trackEvent } from '../services/analytics.ts';
+import { onAuthStateChanged } from 'firebase/auth';
+import { auth } from '../services/firebase.ts';
+import {
+  contentSourceBanner,
+  contentSourceLabel,
+  guestTemplateNote,
+  resolveContentSourceInfo,
+  withContentSourceLine,
+  type ContentSourceInfo,
+} from '../utils/contentSource.ts';
 
 const CHAPTERS_12 = [
   'Management of Sporting Events',
@@ -73,6 +83,16 @@ const TestPaperGenerator: React.FC = () => {
   const [loadingStep, setLoadingStep] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<TestPaper | null>(null);
+  // Honest labelling: guests get a template-bank paper (live AI is
+  // login-only); AI papers disclose any template-filled questions.
+  const [isGuest, setIsGuest] = useState(false);
+  const [authChecked, setAuthChecked] = useState(false);
+  const [resultSource, setResultSource] = useState<ContentSourceInfo | null>(null);
+
+  useEffect(() => onAuthStateChanged(auth, (user) => {
+    setIsGuest(!user);
+    setAuthChecked(true);
+  }), []);
   const [showMarkingScheme, setShowMarkingScheme] = useState(false);
   const [isSaved, setIsSaved] = useState(false);
   const contentRef = useRef<HTMLDivElement>(null);
@@ -145,7 +165,10 @@ const TestPaperGenerator: React.FC = () => {
 
       const topicString = `Units: ${selectedChapters.join(', ')}. Difficulty: ${difficulty}. Custom context: ${topic}`;
       const data = await generateTestPaper(grade, topicString, testType, timeAllowed, maxMarks, language);
-      if (isMountedRef.current) setResult(data);
+      if (isMountedRef.current) {
+        setResult(data);
+        setResultSource(resolveContentSourceInfo(data, { isGuest }));
+      }
     } catch (e: any) {
       console.error(e);
       if (isMountedRef.current) setError(e.message || 'Failed to generate CBSE question paper.');
@@ -162,7 +185,7 @@ const TestPaperGenerator: React.FC = () => {
       type: 'TestPaper',
       title: `${result.title} - ${result.grade}`,
       content: result,
-      metadata: { grade, topic, testType }
+      metadata: { grade, topic, testType, source: resolveContentSourceInfo(resultSource, { isGuest }).source, sourceLabel: contentSourceLabel(resultSource, 'question paper') }
     });
     setIsSaved(true);
     if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current);
@@ -173,6 +196,7 @@ const TestPaperGenerator: React.FC = () => {
 
   const reset = () => {
     setResult(null);
+    setResultSource(null);
     setShowMarkingScheme(false);
     setError(null);
   };
@@ -190,12 +214,12 @@ const TestPaperGenerator: React.FC = () => {
 
   const handleShareWhatsApp = () => {
     if (!result) return;
-    const text = `CBSE PHYSICAL EDUCATION (048) QUESTION PAPER (${result.sessionLabel || 'Session 2026-27'})
+    const text = withContentSourceLine(`CBSE PHYSICAL EDUCATION (048) QUESTION PAPER (${result.sessionLabel || 'Session 2026-27'})
 Class: ${result.displayGrade || result.grade} | Pattern: ${testType}
 Max Marks: ${result.maxMarks} | Time: ${result.timeAllowed}
 
 Generate free CBSE 2026-27 pattern PE question papers & marking schemes:
-https://smartpeindia.app/testpaper`;
+https://smartpeindia.app/testpaper`, resultSource, 'question paper');
     trackEvent('resource_shared', {
       resource_type: 'Question Paper Generator',
       channel: 'WhatsApp'
@@ -354,6 +378,7 @@ https://smartpeindia.app/testpaper`;
         <div class="school-header">
           <h1>${escapeHtml(result.title)}</h1>
           <div>${escapeHtml(result.sessionLabel || 'Session 2026-27')} | Subject: Physical Education (Code ${escapeHtml(result.subjectCode || '048')})</div>
+          <div style="font-size:11px; margin-top:6px;">${escapeHtml(contentSourceLabel(resultSource, 'question paper'))}</div>
         </div>
         <div class="exam-meta">
           <div class="meta-row">
@@ -395,6 +420,9 @@ https://smartpeindia.app/testpaper`;
             <p className="text-slate-200 text-sm sm:text-base font-medium leading-relaxed">
               Generate complete CBSE 2026–27 sample-pattern Physical Education papers (Sections A–E, 37 questions, 70 marks, Assertion-Reason, Case Studies &amp; full Marking Scheme).
             </p>
+            {authChecked && isGuest && (
+              <p className="text-amber-300 text-xs font-bold">{guestTemplateNote('question paper')}</p>
+            )}
           </div>
 
           <div className="flex bg-white/10 p-1.5 rounded-xl border border-[#D4A017]/50 shrink-0">
@@ -646,6 +674,15 @@ https://smartpeindia.app/testpaper`;
         </div>
       ) : (
         <div className="space-y-6">
+          {resultSource && (() => {
+            const banner = contentSourceBanner(resultSource, 'question paper');
+            return (
+              <div className={`rounded-2xl border p-4 print:hidden ${banner.isTemplate ? 'bg-amber-50 border-amber-200 text-amber-900' : 'bg-emerald-50 border-emerald-200 text-emerald-900'}`}>
+                <p className="text-xs font-black uppercase tracking-widest">{banner.heading}</p>
+                <p className="text-xs font-medium mt-1">{banner.detail}</p>
+              </div>
+            );
+          })()}
           {/* Action Toolbar */}
           <div className="bg-white p-4 rounded-2xl border-2 border-[#0D2B52] flex flex-wrap items-center justify-between gap-3 print:hidden">
             <button
@@ -725,6 +762,11 @@ https://smartpeindia.app/testpaper`;
               ref={contentRef}
               className="bg-white rounded-2xl p-6 sm:p-10 lg:p-12 border-2 border-[#0D2B52] shadow-lg max-w-4xl mx-auto print:shadow-none print:border-none print:p-0"
             >
+              {resultSource && (
+                <p className="text-center text-[11px] font-black uppercase tracking-widest text-slate-500 border border-dashed border-slate-300 rounded-lg px-3 py-2 mb-6">
+                  {contentSourceLabel(resultSource, showMarkingScheme ? 'marking scheme' : 'question paper')}
+                </p>
+              )}
               {showMarkingScheme ? (
                 <div className="space-y-8">
                   <div className="text-center space-y-2 border-b-2 border-[#0D2B52] pb-6">

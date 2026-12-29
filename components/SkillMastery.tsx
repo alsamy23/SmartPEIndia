@@ -5,6 +5,19 @@ import { generateSkillProgression, generateLessonDiagram } from '../services/gem
 import { storageService } from '../services/storageService.ts';
 import { toast } from '../services/toast.ts';
 import { SkillProgression } from '../types.ts';
+import { onAuthStateChanged } from 'firebase/auth';
+import { auth } from '../services/firebase.ts';
+import { buildSkillProgressionFallback } from '../services/toolFallbacks.ts';
+import {
+  classifyContentError,
+  contentSourceBanner,
+  contentSourceLabel,
+  contentSuccessMessage,
+  guestTemplateNote,
+  isUsableSkillProgression,
+  resolveContentSourceInfo,
+  type ContentSourceInfo,
+} from '../utils/contentSource.ts';
 
 const SkillMastery: React.FC = () => {
   const [sport, setSport] = useState('Cricket');
@@ -12,6 +25,18 @@ const SkillMastery: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [progression, setProgression] = useState<SkillProgression | null>(null);
   const [isSaved, setIsSaved] = useState(false);
+  // Honest labelling: guests get a template progression (live AI is
+  // login-only); malformed AI output shows an error + labelled template,
+  // never a silent empty screen.
+  const [isGuest, setIsGuest] = useState(false);
+  const [authChecked, setAuthChecked] = useState(false);
+  const [resultSource, setResultSource] = useState<ContentSourceInfo | null>(null);
+  const [generationError, setGenerationError] = useState<string | null>(null);
+
+  useEffect(() => onAuthStateChanged(auth, (user) => {
+    setIsGuest(!user);
+    setAuthChecked(true);
+  }), []);
   const saveTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
@@ -28,7 +53,7 @@ const SkillMastery: React.FC = () => {
       type: 'Skill',
       title: `${progression.skillName} Mastery`,
       content: progression,
-      metadata: { sport, skill, level: progression.level }
+      metadata: { sport, skill, level: progression.level, source: resolveContentSourceInfo(resultSource, { isGuest }).source, sourceLabel: contentSourceLabel(resultSource, 'skill progression') }
     });
     setIsSaved(true);
     toast.success('Skill mastery progression saved to history!');
@@ -41,31 +66,48 @@ const SkillMastery: React.FC = () => {
   const handleGenerate = async () => {
     setLoading(true);
     setProgression(null);
+    setResultSource(null);
+    setGenerationError(null);
     try {
       const data = await generateSkillProgression(sport, skill);
-      
-      // Defensive check to prevent crash if AI returns malformed data
-      if (!data || !data.phases || !Array.isArray(data.phases)) {
+
+      // Malformed/empty output must never render as a silent empty
+      // progression: show an honest error and a labelled template instead.
+      if (!isUsableSkillProgression(data)) {
         console.warn("AI returned invalid progression structure", data);
-        // Set a partial state or handle error appropriately
-        setProgression({ 
-          skillName: data?.skillName || skill, 
-          level: data?.level || 'Beginner', 
-          phases: [] 
-        });
+        const fallback = buildSkillProgressionFallback(sport, skill);
+        const info: ContentSourceInfo = { source: 'template', fallbackReason: 'malformed' };
+        setProgression(fallback as SkillProgression);
+        setResultSource(info);
+        setGenerationError(
+          'The AI returned an incomplete progression, so a ready template progression is shown below — it is not AI-generated. Please try Map Progression again.'
+        );
+        toast.error('AI progression was incomplete — template progression shown instead.');
         return;
       }
+
+      const info = resolveContentSourceInfo(data, { isGuest });
 
       // Generate diagrams for each phase
       const phasesWithImages = await Promise.all(data.phases.map(async (phase: any) => {
         const url = await generateLessonDiagram(phase.diagramPrompt, 'skill');
         return { ...phase, diagramUrl: url };
       }));
-      
+
       setProgression({ ...data, phases: phasesWithImages });
+      setResultSource(info);
+      toast.success(contentSuccessMessage(info, 'skill progression'));
     } catch (e) {
       console.error(e);
-      toast.error("Failed to generate progression. Please try again.");
+      // Honest fallback: labelled template + visible error, not a blank screen.
+      const fallback = buildSkillProgressionFallback(sport, skill);
+      const info: ContentSourceInfo = { source: 'template', fallbackReason: classifyContentError(e) };
+      setProgression(fallback as SkillProgression);
+      setResultSource(info);
+      setGenerationError(
+        'AI generation failed, so a ready template progression is shown below — it is not AI-generated. Please try Map Progression again.'
+      );
+      toast.error("AI generation failed — template progression shown instead.");
     } finally {
       setLoading(false);
     }
@@ -79,6 +121,9 @@ const SkillMastery: React.FC = () => {
           <p className="text-indigo-200 text-lg mb-8 leading-relaxed max-w-2xl">
             Unlike standard lessons, Skill Progressions focus on the long-term technical development of a specific move or skill.
           </p>
+          {authChecked && isGuest && (
+            <p className="text-amber-300 text-sm font-bold mb-8 max-w-2xl">{guestTemplateNote('skill progression')}</p>
+          )}
           <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-3 w-full">
             <input 
               className="w-full min-w-0 bg-white/10 border border-white/20 rounded-2xl px-5 py-4 outline-none focus:ring-2 focus:ring-orange-400 transition-all placeholder-indigo-300 text-white font-medium"
@@ -112,8 +157,24 @@ const SkillMastery: React.FC = () => {
         </div>
       )}
 
+      {generationError && !loading && (
+        <div className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-rose-900" role="alert">
+          <p className="text-xs font-black uppercase tracking-widest">AI generation problem</p>
+          <p className="text-sm font-medium mt-1">{generationError}</p>
+        </div>
+      )}
+
       {progression && !loading && (
         <div className="grid grid-cols-1 gap-12 animate-in fade-in slide-in-from-bottom-8 duration-700">
+          {resultSource && (() => {
+            const banner = contentSourceBanner(resultSource, 'skill progression');
+            return (
+              <div className={`rounded-2xl border p-4 ${banner.isTemplate ? 'bg-amber-50 border-amber-200 text-amber-900' : 'bg-emerald-50 border-emerald-200 text-emerald-900'}`}>
+                <p className="text-xs font-black uppercase tracking-widest">{banner.heading}</p>
+                <p className="text-xs font-medium mt-1">{banner.detail}</p>
+              </div>
+            );
+          })()}
           <div className="flex items-center space-x-4 border-b pb-4 border-slate-200">
             <div className="bg-indigo-600 p-3 rounded-2xl text-white">
               <Layers size={24} />
