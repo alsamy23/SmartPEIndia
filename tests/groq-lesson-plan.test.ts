@@ -3,11 +3,15 @@ import assert from "node:assert/strict";
 import {
   buildGroqLessonPlanRequest,
   callGroqLessonPlan,
+  callGroqLessonPlanWithFallback,
   cleanGroqKey,
+  isGroqModelNotFound,
   resolveGroqModel,
+  resolveGroqModels,
   validateLessonPlanJson,
   DEFAULT_GROQ_MODEL,
   GROQ_CHAT_COMPLETIONS_URL,
+  GROQ_FALLBACK_MODELS,
 } from "../utils/groqLessonPlan.ts";
 import { trialDiagnostics } from "../utils/aiPipeline.ts";
 import { buildLessonPlanSupportCode } from "../utils/lessonPlanSource.ts";
@@ -156,6 +160,127 @@ describe("callGroqLessonPlan (mock fetch)", () => {
     const result = await callGroqLessonPlan({ ...baseArgs, timeoutMs: 1000, fetchImpl });
     assert.equal(result.ok, false);
     if (!result.ok) assert.equal(result.info.kind, "timeout");
+  });
+});
+
+describe("Groq model fallback on 404/model_not_found", () => {
+  const fallbackArgs = {
+    apiKey: baseArgs.apiKey,
+    systemInstruction: baseArgs.systemInstruction,
+    contents: baseArgs.contents,
+    timeoutMs: 25000,
+  };
+  const modelNotFound = {
+    ok: false,
+    status: 404,
+    json: async () => ({
+      error: { code: "model_not_found", message: "model does not exist" },
+    }),
+  };
+  const success = {
+    ok: true,
+    status: 200,
+    json: async () => ({
+      choices: [{ message: { content: JSON.stringify(validPlan) } }],
+    }),
+  };
+
+  it("orders candidates: env/default first, then fallbacks, deduped", () => {
+    assert.deepEqual(resolveGroqModels({}), [
+      DEFAULT_GROQ_MODEL,
+      "llama-3.1-8b-instant",
+      "llama-3.3-70b-specdec",
+      "mixtral-8x7b-32768",
+      "gemma2-9b-it",
+    ]);
+    assert.deepEqual([...GROQ_FALLBACK_MODELS], [
+      "llama-3.1-8b-instant",
+      "llama-3.3-70b-specdec",
+      "mixtral-8x7b-32768",
+      "gemma2-9b-it",
+    ]);
+    // Env model first; if it is also a fallback it is not repeated.
+    assert.equal(resolveGroqModels({ GROQ_MODEL: "custom-model-1" })[0], "custom-model-1");
+    const deduped = resolveGroqModels({ GROQ_MODEL: "llama-3.1-8b-instant" });
+    assert.equal(deduped[0], "llama-3.1-8b-instant");
+    assert.equal(deduped.filter((m) => m === "llama-3.1-8b-instant").length, 1);
+    assert.equal(isGroqModelNotFound({ kind: "upstream", status: 404 }), true);
+    assert.equal(isGroqModelNotFound({ kind: "upstream", code: "MODEL_NOT_FOUND" }), true);
+    assert.equal(isGroqModelNotFound({ kind: "quota", status: 429 }), false);
+  });
+
+  it("404 on versatile falls through to 8b-instant and succeeds", async () => {
+    const tried: string[] = [];
+    const fetchImpl = async (_url: string, init: any) => {
+      const model = JSON.parse(init.body).model;
+      tried.push(model);
+      return model === DEFAULT_GROQ_MODEL ? modelNotFound : success;
+    };
+    const result = await callGroqLessonPlanWithFallback({
+      ...fallbackArgs,
+      models: resolveGroqModels({}),
+      fetchImpl,
+    });
+    assert.deepEqual(tried, [DEFAULT_GROQ_MODEL, "llama-3.1-8b-instant"]);
+    assert.equal(result.ok, true);
+    assert.equal(result.model, "llama-3.1-8b-instant");
+    assert.equal(result.attempts, 2);
+    if (result.ok) assert.equal(JSON.parse(result.text).starter.title, "Warm-up");
+  });
+
+  it("walks the whole candidate list; diagnostics model is last tried", async () => {
+    const tried: string[] = [];
+    const fetchImpl = async (_url: string, init: any) => {
+      tried.push(JSON.parse(init.body).model);
+      return modelNotFound;
+    };
+    const result = await callGroqLessonPlanWithFallback({
+      ...fallbackArgs,
+      models: resolveGroqModels({}),
+      fetchImpl,
+    });
+    assert.deepEqual(tried, resolveGroqModels({}));
+    assert.equal(result.ok, false);
+    assert.equal(result.model, "gemma2-9b-it");
+    assert.equal(result.attempts, 5);
+    if (!result.ok) {
+      assert.equal(result.info.status, 404);
+      assert.equal(result.info.code, "MODEL_NOT_FOUND");
+    }
+  });
+
+  it("does not fall back on quota/key errors", async () => {
+    for (const status of [429, 401]) {
+      let calls = 0;
+      const result = await callGroqLessonPlanWithFallback({
+        ...fallbackArgs,
+        models: resolveGroqModels({}),
+        fetchImpl: async () => {
+          calls += 1;
+          return { ok: false, status, json: async () => ({ error: { code: "x" } }) };
+        },
+      });
+      assert.equal(calls, 1);
+      assert.equal(result.ok, false);
+      assert.equal(result.model, DEFAULT_GROQ_MODEL);
+      assert.equal(result.attempts, 1);
+    }
+  });
+
+  it("shares one budget: slow 404s cannot exceed total timeout", async () => {
+    const started = Date.now();
+    const result = await callGroqLessonPlanWithFallback({
+      ...fallbackArgs,
+      timeoutMs: 2200,
+      models: resolveGroqModels({}),
+      fetchImpl: async () => {
+        await new Promise((r) => setTimeout(r, 500));
+        return modelNotFound;
+      },
+    });
+    assert.equal(result.ok, false);
+    assert.ok(result.attempts >= 2 && result.attempts < 5, `attempts=${result.attempts}`);
+    assert.ok(Date.now() - started < 2500, "bounded by shared budget + slack");
   });
 });
 

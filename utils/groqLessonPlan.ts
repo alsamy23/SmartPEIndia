@@ -19,10 +19,36 @@ export const GROQ_CHAT_COMPLETIONS_URL =
   'https://api.groq.com/openai/v1/chat/completions';
 export const DEFAULT_GROQ_MODEL = 'llama-3.3-70b-versatile';
 
+/**
+ * Fallback candidates when a model is unavailable to the account
+ * (live 2026-12-29: llama-3.3-70b-versatile returned 404
+ * MODEL_NOT_FOUND with a valid key). Tried in this order, only on
+ * 404/model_not_found, within the shared Groq budget.
+ */
+export const GROQ_FALLBACK_MODELS = [
+  'llama-3.1-8b-instant',
+  'llama-3.3-70b-specdec',
+  'mixtral-8x7b-32768',
+  'gemma2-9b-it',
+] as const;
+
 /** Env GROQ_MODEL override, sanitized; anything odd falls back. */
 export function resolveGroqModel(env: Record<string, string | undefined>): string {
   const raw = String(env.GROQ_MODEL || '').trim();
   return /^[A-Za-z0-9][A-Za-z0-9._-]{2,79}$/.test(raw) ? raw : DEFAULT_GROQ_MODEL;
+}
+
+/**
+ * Ordered Groq model candidates: env GROQ_MODEL (or the default)
+ * first, then the fallback list, de-duplicated.
+ */
+export function resolveGroqModels(env: Record<string, string | undefined>): string[] {
+  return [...new Set([resolveGroqModel(env), ...GROQ_FALLBACK_MODELS])];
+}
+
+/** True when Groq says the model itself is unavailable (404). */
+export function isGroqModelNotFound(info: GeminiErrorInfo): boolean {
+  return info.status === 404 || info.code === 'MODEL_NOT_FOUND';
 }
 
 /** Clean a Groq key from env (whitespace/quotes from copy-paste). */
@@ -122,13 +148,23 @@ export function buildGroqLessonPlanRequest(args: {
 }
 
 export type GroqLessonPlanResult =
-  | { ok: true; text: string; model: string; provider: 'groq'; elapsedMs: number }
+  | {
+      ok: true;
+      text: string;
+      model: string;
+      provider: 'groq';
+      elapsedMs: number;
+      /** Models attempted (1 for a single call, more after 404 fallbacks). */
+      attempts: number;
+    }
   | {
       ok: false;
       provider: 'groq';
+      /** Last model tried (for diagnostics). */
       model: string;
       info: GeminiErrorInfo;
       elapsedMs: number;
+      attempts: number;
     };
 
 type FetchImpl = (url: string, init: Record<string, any>) => Promise<any>;
@@ -155,6 +191,7 @@ export async function callGroqLessonPlan(args: {
     model: args.model,
     info,
     elapsedMs: elapsed(),
+    attempts: 1,
   });
 
   const controller = new AbortController();
@@ -209,6 +246,7 @@ export async function callGroqLessonPlan(args: {
       model: args.model,
       provider: 'groq',
       elapsedMs: elapsed(),
+      attempts: 1,
     };
   } catch (error: any) {
     if (controller.signal.aborted || error?.name === 'AbortError') {
@@ -218,4 +256,61 @@ export async function callGroqLessonPlan(args: {
   } finally {
     clearTimeout(timer);
   }
+}
+
+/**
+ * Groq attempt across model candidates within ONE shared budget
+ * (timeoutMs, 25s in production). Only a 404/model_not_found moves
+ * to the next candidate — quota/key/timeout/invalid-JSON stop here,
+ * since another model would not fix them and would burn the budget.
+ * Each attempt is bounded by the remaining budget; a 404 returns
+ * fast, so fallbacks keep nearly the full window. The result model
+ * is always the last model tried (diagnostics).
+ */
+export async function callGroqLessonPlanWithFallback(args: {
+  apiKey: string;
+  models: string[];
+  systemInstruction: string;
+  contents: string;
+  /** Total Groq budget across all model attempts. */
+  timeoutMs: number;
+  maxOutputTokens?: number;
+  fetchImpl?: FetchImpl;
+}): Promise<GroqLessonPlanResult> {
+  const startedAt = Date.now();
+  const models = [...new Set(args.models.filter((m) => typeof m === 'string' && m.trim()))];
+  let last: GroqLessonPlanResult | null = null;
+  let attempts = 0;
+
+  for (const model of models) {
+    const remainingMs = args.timeoutMs - (Date.now() - startedAt);
+    if (attempts > 0 && remainingMs < 1000) break;
+    attempts += 1;
+    last = await callGroqLessonPlan({
+      apiKey: args.apiKey,
+      model,
+      systemInstruction: args.systemInstruction,
+      contents: args.contents,
+      timeoutMs: Math.max(1000, remainingMs),
+      maxOutputTokens: args.maxOutputTokens,
+      fetchImpl: args.fetchImpl,
+    });
+    if (last.ok) {
+      return { ...last, elapsedMs: Date.now() - startedAt, attempts };
+    }
+    if (!isGroqModelNotFound(last.info)) break;
+    // Model unavailable to this account: try the next candidate.
+  }
+
+  if (!last) {
+    return {
+      ok: false,
+      provider: 'groq',
+      model: DEFAULT_GROQ_MODEL,
+      info: { kind: 'upstream', code: 'MODEL_NOT_FOUND' },
+      elapsedMs: Date.now() - startedAt,
+      attempts: 0,
+    };
+  }
+  return { ...last, elapsedMs: Date.now() - startedAt, attempts };
 }
