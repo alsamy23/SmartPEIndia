@@ -1,7 +1,8 @@
 
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { jsPDF } from 'jspdf';
-import { getAcademicYearShort } from '../utils/academicYear.ts';
+import { getAcademicYearLabel, getAcademicYearShort } from '../utils/academicYear.ts';
+import { TEST_SESSIONS } from '../utils/baselineComparison.ts';
 import { 
   Heart, 
   Zap, 
@@ -854,7 +855,7 @@ const FitnessTests: React.FC<FitnessTestsProps> = ({
     const student = students.find(s => s.id === id);
     if (student) {
       setAge(student.age.toString());
-      setGender(student.gender);
+      if (student.gender) setGender(student.gender);
       setSelectedGradeFilter(student.grade);
       
       // Automatically select the correct battery for the student's grade (Middle School for classes 6, 7, 8)
@@ -928,6 +929,7 @@ const FitnessTests: React.FC<FitnessTestsProps> = ({
         unit: selectedTest.unit,
         date: new Date().toISOString(),
         term: selectedTerm,
+        academicYear: getAcademicYearLabel(),
         rating: directRating,
         percentile: checked.percentile
       });
@@ -981,6 +983,7 @@ const FitnessTests: React.FC<FitnessTestsProps> = ({
           unit: selectedTest?.unit || '',
           date: new Date().toISOString(),
           term: selectedTerm,
+        academicYear: getAcademicYearLabel(),
           rating: result.tests[0]?.rating,
           percentile: Number.isFinite(parseFloat(result.tests[0]?.percentile)) ? parseFloat(result.tests[0]?.percentile) : 0
         });
@@ -1092,6 +1095,7 @@ const FitnessTests: React.FC<FitnessTestsProps> = ({
               unit: testItem.unit,
               date: new Date().toISOString(),
               term: selectedTerm,
+        academicYear: getAcademicYearLabel(),
               rating: cellRating,
               percentile: checked.percentile
             });
@@ -1160,6 +1164,7 @@ const FitnessTests: React.FC<FitnessTestsProps> = ({
             unit: t.unit,
             date: new Date().toISOString(),
             term: selectedTerm,
+        academicYear: getAcademicYearLabel(),
             rating: singleRating,
             percentile: checked.percentile
           });
@@ -1969,10 +1974,7 @@ const FitnessTests: React.FC<FitnessTestsProps> = ({
                         value={selectedTerm}
                         onChange={e => setSelectedTerm(e.target.value)}
                       >
-                        <option value="Baseline">Baseline</option>
-                        <option value="Term 1">Term 1</option>
-                        <option value="Term 2">Term 2</option>
-                        <option value="Final">Final Report</option>
+{TEST_SESSIONS.map(s => <option key={s.value} value={s.value}>{s.label} · {getAcademicYearLabel()}</option>)}
                       </select>
                     </div>
 

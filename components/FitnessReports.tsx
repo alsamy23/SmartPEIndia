@@ -63,6 +63,7 @@ import { downloadBlobFile } from '../utils/safeBrowser.ts';
 import Logo from './Logo.tsx';
 import { D3StudentProgressChart } from './fitness/D3StudentProgressChart.tsx';
 import { StudentGrowthComparisonChart } from './fitness/StudentGrowthComparisonChart.tsx';
+import { BaselineComparisonReport } from './fitness/BaselineComparisonReport.tsx';
 
 interface FitnessReportsProps {
   initialStudentId?: string;
@@ -1446,7 +1447,7 @@ const FitnessReports: React.FC<FitnessReportsProps> = ({ initialStudentId }) => 
               <span>Record Fitness Tests</span>
             </div>
             <p className="text-xs text-slate-600 leading-relaxed font-semibold">
-              Record each student's actual test measurements in the Student Fitness Assessment section (Baseline, Term 1, Term 2). Only scores you enter appear in reports.
+              Record each student's actual test measurements in the Student Fitness Assessment section (Baseline (Term 1), Term 2, Term 3). Students load from your class register — no retyping. Only scores you enter appear in reports.
             </p>
           </div>
           <div className="space-y-2">
@@ -1460,6 +1461,8 @@ const FitnessReports: React.FC<FitnessReportsProps> = ({ initialStudentId }) => 
           </div>
         </div>
       </div>
+
+      <BaselineComparisonReport students={students} results={results} />
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
         {/* Report Configuration */}
