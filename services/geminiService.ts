@@ -29,7 +29,7 @@ function escapeXmlText(value: unknown): string {
     .replace(/'/g, '&#39;');
 }
 
-export const callAIBase = async (payload: any, retries = 2): Promise<any> => {
+export const callAIBase = async (payload: any, retries = 2, timeoutMs = 65000): Promise<any> => {
   // Map deprecated/legacy names to current best supported model
   const m = (payload.model || "").toLowerCase();
   if (m.includes("3.1-pro") || m.includes("pro-preview") || m.includes("pro")) {
@@ -39,17 +39,24 @@ export const callAIBase = async (payload: any, retries = 2): Promise<any> => {
   } else if (m.includes("4-hydrogen") || m.includes("hydrogen")) {
     payload.model = "gemini-4-hydrogen";
   } else {
-    payload.model = "gemini-3.1-flash-lite";
+    // Unknown/default flash names use the proven hydrogen model.
+    payload.model = "gemini-4-hydrogen";
   }
   
-  // Add ThinkingLevel.LOW to config to minimize latency for speed (ONLY for Gemini 3 models that support it)
+  // ThinkingLevel.LOW bounds latency on Gemini 3 AND 4 (hydrogen).
+  // Previously gemini-4 had thinkingConfig deleted, leaving unbounded
+  // thinking that timed out logged-in lesson plans. MINIMAL is rejected
+  // upstream, so normalize it to LOW.
   if (!payload.config) payload.config = {};
   const isGemini4 = payload.model && payload.model.includes("gemini-4");
-  const supportsThinking = payload.model && payload.model.includes("gemini-3");
-  
-  if (supportsThinking && !payload.config.thinkingConfig) {
-    payload.config.thinkingConfig = { thinkingLevel: 'LOW' };
-  } else if (!supportsThinking && payload.config.thinkingConfig) {
+  const supportsThinking = payload.model && (payload.model.includes("gemini-3") || isGemini4);
+
+  if (supportsThinking) {
+    const level = payload.config.thinkingConfig?.thinkingLevel;
+    payload.config.thinkingConfig = {
+      thinkingLevel: !level || String(level).toUpperCase() === 'MINIMAL' ? 'LOW' : level
+    };
+  } else if (payload.config.thinkingConfig) {
     delete payload.config.thinkingConfig;
   }
 
@@ -62,7 +69,9 @@ export const callAIBase = async (payload: any, retries = 2): Promise<any> => {
   }
   
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 90000); 
+  // Server deadline is 50s; client must wait past it (65s) or it aborts
+  // a generation that would have succeeded, then retries the sweep.
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
   
   try {
     if (typeof (auth as any).authStateReady === "function") {
@@ -149,9 +158,11 @@ export const callAIBase = async (payload: any, retries = 2): Promise<any> => {
       error.status = response.status;
       error.nonRetryable = isNonRetryableClientError || isQuotaError || isInvalidKeyError;
       if (errorData?.originalError) error.originalError = errorData.originalError;
+      if (errorData?.diagnostics) error.diagnostics = errorData.diagnostics;
+      if (errorData?.code) error.code = errorData.code;
 
       if (retries > 0 && !error.nonRetryable && response.status >= 500) {
-        return callAIBase(payload, retries - 1);
+        return callAIBase(payload, retries - 1, timeoutMs);
       }
       throw error;
     }
@@ -188,7 +199,7 @@ export const callAIBase = async (payload: any, retries = 2): Promise<any> => {
         /failed to fetch|networkerror|load failed|network request failed/i.test(error?.message || ''));
 
     if (retries > 0 && !error?.nonRetryable && !error?.status && isFetchNetworkFailure) {
-      return callAIBase(payload, retries - 1);
+      return callAIBase(payload, retries - 1, timeoutMs);
     }
 
     const finalError: any = isFetchNetworkFailure
@@ -537,7 +548,7 @@ export const generateLessonPlan = async (
           equipment: safeEquipment
         })
       : await callAIBase({
-      model: 'gemini-3.7-flash',
+      model: 'gemini-4-hydrogen',
       contents: `Detailed PE Lesson Plan. Board: ${board}, Grade: ${grade}, Sport: ${safeSport}, Topic: ${safeTopic}, Lang: ${language}, Duration: ${duration}, Available Equipment: ${safeEquipment}.`,
       config: {
         thinkingConfig: { thinkingLevel: "LOW" },
@@ -561,9 +572,13 @@ export const generateLessonPlan = async (
       9. Key Vocabulary: Terms students should learn.
       Translate all content to ${language}. Ensure NO fields are empty strings. Use the provided duration (${duration}) to time the activities correctly.`,
         responseMimeType: "application/json",
-        responseSchema: schema
+        responseSchema: schema,
+        maxOutputTokens: 8192
       }
-    });
+      // No client retries: server already tries hydrogen -> 3.8-flash
+      // inside a 50s deadline; retrying repeats the whole sweep and
+      // guarantees a template fallback on slow generations.
+    }, 0, 65000);
 
     // Handle both { text: "..." } and direct object responses
     const aiText = response.text || (typeof response === 'string' ? response : null);
@@ -1466,7 +1481,7 @@ export const generateYearlyPlan = async (
     };
 
     const response = await callAIBase({
-      model: 'gemini-3.7-flash',
+      model: 'gemini-4-hydrogen',
       contents: `Yearly Physical Education Curriculum Plan (Full Year 48-Week Master Plan). 
       Grade: ${grade}, Board: ${board}, Language: ${language}. 
       Cycle: Indian Academic Session (April to March - 12 Months).
@@ -1519,9 +1534,13 @@ export const generateYearlyPlan = async (
         
         TRANSFERS: Translate all Topic and Details to ${language}.`,
         responseMimeType: "application/json",
-        responseSchema: schema
+        responseSchema: schema,
+        maxOutputTokens: 8192
       }
-    });
+      // No client retries: server already tries hydrogen -> 3.8-flash
+      // inside a 50s deadline; retrying repeats the whole sweep and
+      // guarantees a template fallback on slow generations.
+    }, 0, 65000);
 
     const parsed = safeParseJson(response.text || response);
     if (parsed && Array.isArray(parsed.terms) && parsed.terms.length > 0) {
@@ -1614,9 +1633,13 @@ export const generateMindMap = async (grade: string, chapter: string, board: Boa
         Each branch object MUST have 'title', 'description', and 'subTopics' (array of strings).
         Ensure full coverage of the specified chapter according to the 2025-2026 syllabus.`,
         responseMimeType: "application/json",
-        responseSchema: schema
+        responseSchema: schema,
+        maxOutputTokens: 8192
       }
-    });
+      // No client retries: server already tries hydrogen -> 3.8-flash
+      // inside a 50s deadline; retrying repeats the whole sweep and
+      // guarantees a template fallback on slow generations.
+    }, 0, 65000);
     
     const parsed = safeParseJson(response.text || response);
     if (parsed && Array.isArray(parsed.branches) && parsed.branches.length > 0) {
@@ -1688,9 +1711,13 @@ FORMATTING GUIDELINES BY CONTENT TYPE:
 - For 'MCQ': 5 to 8 challenging CBSE board-standard MCQs with 4 options (A, B, C, D), correct answer, and clear rationale.
 - For 'CaseStudy': 2 realistic sports scenarios (e.g., student undergoing Khelo India fitness test, athlete recovering from ligament sprain, coach planning tournament fixtures, sprinter applying Newton's third law) followed by analytical questions and model answers.`,
         responseMimeType: "application/json",
-        responseSchema: schema
+        responseSchema: schema,
+        maxOutputTokens: 8192
       }
-    });
+      // No client retries: server already tries hydrogen -> 3.8-flash
+      // inside a 50s deadline; retrying repeats the whole sweep and
+      // guarantees a template fallback on slow generations.
+    }, 0, 65000);
     const parsed = safeParseJson(response.text || response);
     if (parsed && parsed.content && parsed.title) {
       return parsed;
@@ -1761,9 +1788,13 @@ Provide a structured output matching the schema:`;
       config: {
         thinkingConfig: { thinkingLevel: "LOW" },
         responseMimeType: "application/json",
-        responseSchema: schema
+        responseSchema: schema,
+        maxOutputTokens: 8192
       }
-    });
+      // No client retries: server already tries hydrogen -> 3.8-flash
+      // inside a 50s deadline; retrying repeats the whole sweep and
+      // guarantees a template fallback on slow generations.
+    }, 0, 65000);
 
     const parsed = safeParseJson(response.text || response);
     if (parsed && Array.isArray(parsed.skills) && parsed.skills.length > 0) {
@@ -1852,9 +1883,13 @@ Generate a complete, highly practical, and syllabus-aligned Unit Plan.
 Break the unit down into exactly ${numberOfLessons} progressive lessons, with clear skill progressions, coaching cues, starter warm-ups, core drills, cool-downs, differentiation, safety, and assessment checkpoints.
 Output strictly valid JSON matching the schema.`,
         responseMimeType: "application/json",
-        responseSchema: schema
+        responseSchema: schema,
+        maxOutputTokens: 8192
       }
-    });
+      // No client retries: server already tries hydrogen -> 3.8-flash
+      // inside a 50s deadline; retrying repeats the whole sweep and
+      // guarantees a template fallback on slow generations.
+    }, 0, 65000);
 
     const parsed = safeParseJson(response.text || response);
     if (parsed && parsed.unitTitle && Array.isArray(parsed.weeklyBreakdown) && parsed.weeklyBreakdown.length > 0) {
@@ -1909,9 +1944,13 @@ export const generateAIToolContent = async (toolId: string, params: any) => {
         thinkingConfig: { thinkingLevel: "LOW" },
         systemInstruction: `${selectedInstruction} Ensure the content is relevant to school physical education, actionable, and formatted cleanly into title, content, items array, and summary.`,
         responseMimeType: "application/json",
-        responseSchema: schema
+        responseSchema: schema,
+        maxOutputTokens: 8192
       }
-    });
+      // No client retries: server already tries hydrogen -> 3.8-flash
+      // inside a 50s deadline; retrying repeats the whole sweep and
+      // guarantees a template fallback on slow generations.
+    }, 0, 65000);
     const parsed = safeParseJson(response.text || response);
     if (parsed && parsed.title && parsed.content) {
       return parsed;
@@ -1987,15 +2026,19 @@ export const generateSkillProgression = async (sport: string, skill: string) => 
 
   try {
     const response = await callAIBase({
-      model: 'gemini-3.7-flash',
+      model: 'gemini-4-hydrogen',
       contents: `Skill progression: ${redactFreeTextPII(sport)} - ${redactFreeTextPII(skill)}`,
       config: { 
         thinkingConfig: { thinkingLevel: "LOW" },
         systemInstruction: "Be decisive and do not ask for clarification. Generate a detailed 3-4 phase skill progression. Ensure diagrams prompts are descriptive. Drills must be actionable.",
         responseMimeType: "application/json",
-        responseSchema: schema
+        responseSchema: schema,
+        maxOutputTokens: 8192
       }
-    });
+      // No client retries: server already tries hydrogen -> 3.8-flash
+      // inside a 50s deadline; retrying repeats the whole sweep and
+      // guarantees a template fallback on slow generations.
+    }, 0, 65000);
     const parsed = safeParseJson(response.text || response);
     if (parsed && Array.isArray(parsed.phases) && parsed.phases.length > 0) {
       return parsed;
@@ -2014,7 +2057,7 @@ export const getStateRegulationInsights = async (
 ): Promise<ComplianceInsightsResult> => {
   try {
     const response = await callAIBase({
-      model: 'gemini-3.7-flash',
+      model: 'gemini-4-hydrogen',
       contents: `PE regulation guidance for ${redactFreeTextPII(state)} ${board}: marks weightage, suggested PE hours, curriculum frameworks. HONESTY RULES: this is guidance only, not official advice. Do not invent circular numbers, dates, or notification references. Do not state daily periods or hours as mandatory/compulsory unless you are certain of the source; prefer wording like "the CBSE HPE framework recommends" or "many schools schedule". Tell the reader to verify with the latest board circular and school policy.`,
       config: { thinkingConfig: { thinkingLevel: "LOW" } }
     });
@@ -2299,8 +2342,11 @@ MARKING SCHEME:
 `,
         responseMimeType: "application/json",
         responseSchema: schema
-      }
-    });
+              }
+      // No client retries: server already tries hydrogen -> 3.8-flash
+      // inside a 50s deadline; retrying repeats the whole sweep and
+      // guarantees a template fallback on slow generations.
+    }, 0, 65000);
     const parsed = safeParseJson(response.text || response);
     if (parsed && Array.isArray(parsed.sections) && parsed.sections.length > 0) {
       return normalizeGeneratedPaper(parsed);
@@ -2334,15 +2380,19 @@ export const explainBiomechanics = async (
 
   try {
     const response = await callAIBase({
-      model: 'gemini-3.7-flash',
+      model: 'gemini-4-hydrogen',
       contents: `Explain biomechanics concept '${safeConcept}' in '${safeSport}'. Language: ${language}.`,
       config: {
         thinkingConfig: { thinkingLevel: "LOW" },
         systemInstruction: `Output JSON. Be decisive and do not ask for clarification. Explanation must be simple for school students. Include a visual analogy description. Language: ${language}.`,
         responseMimeType: "application/json",
-        responseSchema: schema
+        responseSchema: schema,
+        maxOutputTokens: 8192
       }
-    });
+      // No client retries: server already tries hydrogen -> 3.8-flash
+      // inside a 50s deadline; retrying repeats the whole sweep and
+      // guarantees a template fallback on slow generations.
+    }, 0, 65000);
     const parsed = safeParseJson(response.text || response);
     if (parsed && parsed.concept && parsed.explanation) {
       return parsed;
@@ -2356,7 +2406,7 @@ export const explainBiomechanics = async (
 export const getSportsRule = async (sport: string, query: string, language: Language) => {
   try {
     const response = await callAIBase({
-      model: 'gemini-3.7-flash',
+      model: 'gemini-4-hydrogen',
       contents: `Rule Check: ${redactFreeTextPII(sport)}. Question: ${redactFreeTextPII(query)}. Language: ${language}`,
       config: {
         thinkingConfig: { thinkingLevel: "LOW" },
@@ -2387,7 +2437,7 @@ export const generateParentLetter = async (
 
   try {
     const response = await callAIBase({
-      model: 'gemini-3.7-flash',
+      model: 'gemini-4-hydrogen',
       contents: `Generate a professional parent letter template. 
       Purpose: ${safePurpose}, 
       Context: ${safeDetails}, 
@@ -2486,7 +2536,7 @@ export const generateWeeklyAcademicPlan = async (
 
   try {
     const response = await callAIBase({
-      model: 'gemini-3.7-flash',
+      model: 'gemini-4-hydrogen',
       contents: `Generate a Weekly Academic Planner for class ${safeClassLabel}, week number ${safeWeekNo}, week range ${safeWeekOf} on the topic of "${safeTopic}". Split the physical education or sport skill of "${safeTopic}" into 3 to 4 sequential weekly sessions or sub-concepts. Language: ${language}.`,
       config: {
         thinkingConfig: { thinkingLevel: "LOW" },
@@ -2502,9 +2552,13 @@ Columns required for each session:
 - additionalRemarks: e.g., proper attire mandatory, stay hydrated, use standard court safety spaces
 Make sure descriptions are realistic, detailed, and professional. Language: ${language}.`,
         responseMimeType: "application/json",
-        responseSchema: schema
+        responseSchema: schema,
+        maxOutputTokens: 8192
       }
-    });
+      // No client retries: server already tries hydrogen -> 3.8-flash
+      // inside a 50s deadline; retrying repeats the whole sweep and
+      // guarantees a template fallback on slow generations.
+    }, 0, 65000);
 
     const parsed = safeParseJson(response.text || response);
     if (parsed && typeof parsed === 'object' && Array.isArray(parsed.rows) && parsed.rows.length > 0) {

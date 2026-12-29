@@ -41,7 +41,10 @@ import {
   validateLessonPlanTrialRequest
 } from "../utils/lessonPlanTrial.js";
 import {
+  AUTHENTICATED_GENERATION,
   TRIAL_GENERATION,
+  authenticatedModels,
+  isLessonPlanRequest,
   classifyGeminiError,
   cleanGeminiKey,
   extractGeminiText,
@@ -2187,7 +2190,11 @@ export function sanitizeGenerateConfig(
       ) {
         return { ok: false, error: "Invalid thinkingLevel." };
       }
-      thinking.thinkingLevel = rawConfig.thinkingConfig.thinkingLevel;
+      // MINIMAL is rejected upstream (verified live); LOW is the floor.
+      thinking.thinkingLevel =
+        rawConfig.thinkingConfig.thinkingLevel === "MINIMAL"
+          ? "LOW"
+          : rawConfig.thinkingConfig.thinkingLevel;
     }
     if (rawConfig.thinkingConfig.thinkingBudget !== undefined) {
       if (
@@ -2495,17 +2502,39 @@ apiRouter.post("/ai/generate", requireAuth, async (req: AuthenticatedRequest, re
       if (m.includes("4-hydrogen") || m.includes("hydrogen")) {
         return "gemini-4-hydrogen";
       }
-      return "gemini-3.1-flash-lite";
+      // Default/unknown flash names (e.g. client "gemini-3.7-flash") map
+      // to the proven hydrogen model, not slow 3.1-flash-lite.
+      return "gemini-4-hydrogen";
     };
 
     const resolvedModel = resolveModel(typeof model === "string" ? model : "");
+    const lessonPlan = isLessonPlanRequest(extractedPrompt, configValidation.config);
+    const generateConfig: Record<string, any> = { ...configValidation.config };
+    if (lessonPlan) {
+      // Exact proven trial settings for logged-in lesson plans.
+      generateConfig.thinkingConfig = { thinkingLevel: AUTHENTICATED_GENERATION.thinkingLevel };
+      if (!generateConfig.maxOutputTokens || generateConfig.maxOutputTokens > AUTHENTICATED_GENERATION.maxOutputTokens) {
+        generateConfig.maxOutputTokens = AUTHENTICATED_GENERATION.maxOutputTokens;
+      }
+      // Gemini 4 rejects deprecated sampling params.
+      delete generateConfig.temperature;
+      delete generateConfig.topP;
+      delete generateConfig.topK;
+      delete generateConfig.candidateCount;
+    }
 
     const pipeline = await runGeminiPipeline({
       req,
-      models: [resolvedModel, "gemini-2.5-flash", "gemini-3.1-flash-lite", "gemini-4-hydrogen"],
+      models: authenticatedModels(resolvedModel, lessonPlan),
       contents: redactedContents,
-      config: configValidation.config,
-      timeoutMs: (configValidation.config.maxOutputTokens && configValidation.config.maxOutputTokens > 8192) ? 45000 : 18000
+      config: generateConfig,
+      timeoutMs:
+        !lessonPlan && generateConfig.maxOutputTokens > AUTHENTICATED_GENERATION.maxOutputTokens
+          ? 40000
+          : AUTHENTICATED_GENERATION.perAttemptTimeoutMs,
+      firstKeyOnly: AUTHENTICATED_GENERATION.firstKeyOnly,
+      maxAttemptsPerModel: AUTHENTICATED_GENERATION.maxAttemptsPerModel,
+      deadlineMs: AUTHENTICATED_GENERATION.deadlineMs
     });
 
     if (pipeline.ok) {
@@ -2525,7 +2554,18 @@ apiRouter.post("/ai/generate", requireAuth, async (req: AuthenticatedRequest, re
 
     const lastError = pipeline.lastError;
 
-    console.error("[AI Core] Gemini pipeline exhausted for /api/ai/generate");
+    const info = classifyGeminiError(lastError);
+    const diagnostics = trialDiagnostics({
+      info,
+      model: pipeline.lastModel,
+      keysConfigured: pipeline.keysConfigured,
+      noKeys: pipeline.noKeys,
+      attempts: pipeline.attempts,
+      elapsedMs: pipeline.elapsedMs
+    });
+    console.error(
+      `[AI Core] Gemini pipeline exhausted for /api/ai/generate lessonPlan=${lessonPlan} kind=${info.kind} status=${info.status || "error"} upstreamCode=${info.code || "none"} attempts=${pipeline.attempts} elapsedMs=${pipeline.elapsedMs}`
+    );
 
     // Sanitize error outputs (never leak prompts, student info, or credentials)
     let statusCode = 503;
@@ -2550,7 +2590,9 @@ apiRouter.post("/ai/generate", requireAuth, async (req: AuthenticatedRequest, re
 
     res.status(statusCode).json({
       error: errorMessage,
-      message: errorMessage
+      message: errorMessage,
+      code: trialErrorCode(info, pipeline.noKeys).replace(/^TRIAL_/, "AI_"),
+      diagnostics
     });
   } catch (globalError: any) {
     console.error("Critical error in /ai/generate:", globalError?.message || "unknown");
@@ -2607,7 +2649,7 @@ apiRouter.post("/ai/lesson-plan-trial", async (req, res) => {
 
     const { contents, systemInstruction } = buildLessonPlanTrialPrompt(validation.fields);
     // Latency-bounded trial (see TRIAL_GENERATION): first key only,
-    // hydrogen -> 3.8-flash, one attempt each, minimal thinking, hard
+    // hydrogen -> 3.8-flash, one attempt each, LOW thinking, hard
     // 50s deadline under the 60s function limit. Worst case returns
     // honest 503 TRIAL_TIMEOUT, never a platform 504.
     const pipeline = await runGeminiPipeline({
@@ -2619,7 +2661,7 @@ apiRouter.post("/ai/lesson-plan-trial", async (req, res) => {
         thinkingConfig: { thinkingLevel: TRIAL_GENERATION.thinkingLevel },
         responseMimeType: "application/json",
         responseSchema: LESSON_PLAN_RESPONSE_SCHEMA,
-        // 8192 with MINIMAL thinking: enough for the lesson-plan JSON
+        // 8192 with LOW thinking: enough for the lesson-plan JSON
         // without the long generations a 16384 cap allowed.
         maxOutputTokens: TRIAL_GENERATION.maxOutputTokens
       },
