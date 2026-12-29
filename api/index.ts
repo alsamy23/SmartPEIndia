@@ -41,6 +41,7 @@ import {
   validateLessonPlanTrialRequest
 } from "../utils/lessonPlanTrial.js";
 import {
+  TRIAL_GENERATION,
   classifyGeminiError,
   cleanGeminiKey,
   extractGeminiText,
@@ -2257,25 +2258,54 @@ async function runGeminiPipeline(args: {
   contents: any;
   config: Record<string, any>;
   timeoutMs: number;
-}): Promise<{ ok: true; text: string; model: string } | { ok: false; lastError: any; noKeys: boolean; lastModel?: string; keysConfigured: number }> {
-  const geminiKeys = getGeminiKeys();
+  /** Trial latency bounds; defaults preserve the authenticated sweep. */
+  firstKeyOnly?: boolean;
+  maxAttemptsPerModel?: number;
+  deadlineMs?: number;
+}): Promise<{ ok: true; text: string; model: string; attempts: number; elapsedMs: number } | { ok: false; lastError: any; noKeys: boolean; lastModel?: string; keysConfigured: number; attempts: number; elapsedMs: number }> {
+  const startedAt = Date.now();
+  const allKeys = getGeminiKeys();
+  // Trial: only GEMINI_API_KEY (first configured). Old extra keys reject
+  // slowly and iterating them blew the function time limit.
+  const geminiKeys = args.firstKeyOnly ? allKeys.slice(0, 1) : allKeys;
   if (geminiKeys.length === 0) {
-    return { ok: false, lastError: null, noKeys: true, keysConfigured: 0 };
+    return { ok: false, lastError: null, noKeys: true, keysConfigured: 0, attempts: 0, elapsedMs: Date.now() - startedAt };
   }
+
+  const maxAttempts = Math.max(1, args.maxAttemptsPerModel ?? 2);
+  const deadlineAt = args.deadlineMs ? startedAt + args.deadlineMs : Number.POSITIVE_INFINITY;
+  let attempts = 0;
+  let deadlineExceeded = false;
 
   let lastError: any = null;
   let lastModel: string | undefined;
   const uniqueModels = [...new Set(args.models)];
 
   for (const key of geminiKeys) {
+    if (deadlineExceeded) break;
     let customHeaders: Record<string, string> = { "User-Agent": "aistudio-build" };
 
     for (const currentModel of uniqueModels) {
+      if (deadlineExceeded) break;
       lastModel = currentModel;
       let stripThinking = false;
-      for (let attempt = 0; attempt < 2; attempt++) {
+      for (let attempt = 0; attempt < maxAttempts; attempt++) {
+        const remainingMs = deadlineAt - Date.now();
+        if (remainingMs <= 0) {
+          // Overall budget spent: stop and report an honest timeout
+          // instead of letting the platform kill the function (504).
+          const timeoutErr: any = new Error("Gemini pipeline deadline exceeded (timeout)");
+          timeoutErr.code = "PIPELINE_TIMEOUT";
+          lastError = timeoutErr;
+          deadlineExceeded = true;
+          break;
+        }
+        attempts++;
         const perModelAbort = new AbortController();
-        const timeoutTimer = setTimeout(() => perModelAbort.abort(), args.timeoutMs);
+        const timeoutTimer = setTimeout(
+          () => perModelAbort.abort(),
+          Math.min(args.timeoutMs, remainingMs)
+        );
         try {
           const ai = new GoogleGenAI({
             apiKey: key,
@@ -2325,9 +2355,17 @@ async function runGeminiPipeline(args: {
             lastError = emptyErr;
             break;
           }
-          return { ok: true, text, model: currentModel };
+          return { ok: true, text, model: currentModel, attempts, elapsedMs: Date.now() - startedAt };
         } catch (modelErr: any) {
           clearTimeout(timeoutTimer);
+          if (perModelAbort.signal.aborted) {
+            // Our per-attempt/deadline abort: normalize so callers map it
+            // to TRIAL_TIMEOUT regardless of SDK abort error shape.
+            const timeoutErr: any = new Error("Gemini request timed out (abort)");
+            timeoutErr.name = "AbortError";
+            timeoutErr.code = "PIPELINE_TIMEOUT";
+            modelErr = timeoutErr;
+          }
           const msg = String(modelErr?.message || "");
           const lowerMsg = msg.toLowerCase();
           const info = classifyGeminiError(modelErr);
@@ -2387,7 +2425,15 @@ async function runGeminiPipeline(args: {
     }
   }
 
-  return { ok: false, lastError, noKeys: false, lastModel, keysConfigured: geminiKeys.length };
+  return {
+    ok: false,
+    lastError,
+    noKeys: false,
+    lastModel,
+    keysConfigured: allKeys.length,
+    attempts,
+    elapsedMs: Date.now() - startedAt
+  };
 }
 
 // AI Generation Endpoint (Authenticated Users Only, Per-User Rate Limiting, Approved Gemini Provider Only)
@@ -2560,22 +2606,27 @@ apiRouter.post("/ai/lesson-plan-trial", async (req, res) => {
     if (!globalDaily.allowed) return quotaError(globalDaily.retryAfter);
 
     const { contents, systemInstruction } = buildLessonPlanTrialPrompt(validation.fields);
+    // Latency-bounded trial (see TRIAL_GENERATION): first key only,
+    // hydrogen -> 3.8-flash, one attempt each, minimal thinking, hard
+    // 50s deadline under the 60s function limit. Worst case returns
+    // honest 503 TRIAL_TIMEOUT, never a platform 504.
     const pipeline = await runGeminiPipeline({
       req,
-      models: ["gemini-4-hydrogen", "gemini-3.8-flash", "gemini-3.1-flash-lite", "gemini-2.5-flash"],
+      models: [...TRIAL_GENERATION.models],
       contents,
       config: {
         systemInstruction,
-        thinkingConfig: { thinkingLevel: "LOW" },
+        thinkingConfig: { thinkingLevel: TRIAL_GENERATION.thinkingLevel },
         responseMimeType: "application/json",
         responseSchema: LESSON_PLAN_RESPONSE_SCHEMA,
-        // Generous cap: thinking tokens count toward maxOutputTokens, and
-        // the previous 6144 cap could be exhausted before any visible
-        // JSON was produced (empty text -> generic 503). The authenticated
-        // route sets no cap; cost is bounded by thinking + rate limits.
-        maxOutputTokens: 16384
+        // 8192 with MINIMAL thinking: enough for the lesson-plan JSON
+        // without the long generations a 16384 cap allowed.
+        maxOutputTokens: TRIAL_GENERATION.maxOutputTokens
       },
-      timeoutMs: 30000
+      timeoutMs: TRIAL_GENERATION.perAttemptTimeoutMs,
+      firstKeyOnly: TRIAL_GENERATION.firstKeyOnly,
+      maxAttemptsPerModel: TRIAL_GENERATION.maxAttemptsPerModel,
+      deadlineMs: TRIAL_GENERATION.deadlineMs
     });
 
     if (pipeline.ok && pipeline.text.trim()) {
@@ -2586,7 +2637,7 @@ apiRouter.post("/ai/lesson-plan-trial", async (req, res) => {
     const info = pipeline.ok ? null : classifyGeminiError(pipeline.lastError);
     const code = trialErrorCode(info, !pipeline.ok && pipeline.noKeys);
     console.error(
-      `[AI Trial] failed code=${code} kind=${info?.kind || "none"} status=${info?.status || "error"} upstreamCode=${info?.code || "none"}`
+      `[AI Trial] failed code=${code} kind=${info?.kind || "none"} status=${info?.status || "error"} upstreamCode=${info?.code || "none"} attempts=${pipeline.attempts} elapsedMs=${pipeline.elapsedMs}`
     );
     if (code === "TRIAL_QUOTA") {
       return quotaError(60);
@@ -2600,7 +2651,9 @@ apiRouter.post("/ai/lesson-plan-trial", async (req, res) => {
         info,
         model: pipeline.ok ? undefined : pipeline.lastModel,
         keysConfigured: pipeline.ok ? 0 : pipeline.keysConfigured,
-        noKeys: !pipeline.ok && pipeline.noKeys
+        noKeys: !pipeline.ok && pipeline.noKeys,
+        attempts: pipeline.attempts,
+        elapsedMs: pipeline.elapsedMs
       })
     });
   } catch (error: any) {
