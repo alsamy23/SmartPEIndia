@@ -58,6 +58,7 @@ import {
 import {
   callGroqLessonPlanWithFallback,
   cleanGroqKey,
+  groqModelFailureSummary,
   resolveGroqModels,
   validateLessonPlanJson
 } from "../utils/groqLessonPlan.js";
@@ -2487,7 +2488,7 @@ async function runGeminiPipeline(args: {
  */
 type LessonPlanProviderResult =
   | { ok: true; text: string; provider: "gemini" | "groq"; model: string; attempts: number; elapsedMs: number; providersTried: string[] }
-  | { ok: false; lastError: any; info: ReturnType<typeof classifyGeminiError> | null; noKeys: boolean; keysConfigured: number; lastModel?: string; provider?: string; attempts: number; elapsedMs: number; providersTried: string[] };
+  | { ok: false; lastError: any; info: ReturnType<typeof classifyGeminiError> | null; noKeys: boolean; keysConfigured: number; lastModel?: string; provider?: string; attempts: number; elapsedMs: number; providersTried: string[]; modelFailures?: string[] };
 
 async function runLessonPlanProviders(args: {
   req: express.Request;
@@ -2554,8 +2555,9 @@ async function runLessonPlanProviders(args: {
   }
 
   providersTried.push("groq");
-  // Model candidates: env GROQ_MODEL (or default) first, then
-  // fallbacks on 404/model_not_found, all inside the 25s Groq budget.
+  // Model candidates: env GROQ_MODEL first when set, then the
+  // candidate list; model-unavailable errors (404 model_not_found,
+  // 400 model_decommissioned) fall through inside the 25s budget.
   const groq = await callGroqLessonPlanWithFallback({
     apiKey: groqKey,
     models: resolveGroqModels(process.env),
@@ -2576,8 +2578,9 @@ async function runLessonPlanProviders(args: {
       providersTried
     };
   }
+  const modelFailures = groqModelFailureSummary(groq.modelFailures);
   console.warn(
-    `[AI LessonPlan] Groq fallback failed kind=${groq.info.kind} status=${groq.info.status || "error"} code=${groq.info.code || "none"} model=${groq.model} attempts=${groq.attempts}`
+    `[AI LessonPlan] Groq fallback failed kind=${groq.info.kind} status=${groq.info.status || "error"} code=${groq.info.code || "none"} model=${groq.model} attempts=${groq.attempts} modelFailures=${modelFailures.join(",") || "none"}`
   );
   const groqErr: any = new Error(
     groq.info.kind === "timeout"
@@ -2599,7 +2602,8 @@ async function runLessonPlanProviders(args: {
     provider: "groq",
     attempts,
     elapsedMs: Date.now() - startedAt,
-    providersTried
+    providersTried,
+    modelFailures
   };
 }
 
@@ -2743,7 +2747,8 @@ apiRouter.post("/ai/generate", requireAuth, async (req: AuthenticatedRequest, re
       attempts: pipeline.attempts,
       elapsedMs: pipeline.elapsedMs,
       providersTried: pipelineAny.providersTried || ["gemini"],
-      provider: pipelineAny.provider || "gemini"
+      provider: pipelineAny.provider || "gemini",
+      modelFailures: pipelineAny.modelFailures
     });
     console.error(
       `[AI Core] Gemini pipeline exhausted for /api/ai/generate lessonPlan=${lessonPlan} kind=${info.kind} status=${info.status || "error"} upstreamCode=${info.code || "none"} attempts=${pipeline.attempts} elapsedMs=${pipeline.elapsedMs}`
@@ -2873,7 +2878,8 @@ apiRouter.post("/ai/lesson-plan-trial", async (req, res) => {
         attempts: pipeline.attempts,
         elapsedMs: pipeline.elapsedMs,
         providersTried: pipeline.providersTried,
-        provider: pipeline.ok ? pipeline.provider : pipeline.provider
+        provider: pipeline.ok ? pipeline.provider : pipeline.provider,
+        modelFailures: pipeline.ok ? undefined : pipeline.modelFailures
       })
     });
   } catch (error: any) {
