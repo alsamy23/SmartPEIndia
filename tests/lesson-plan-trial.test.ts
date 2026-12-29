@@ -254,16 +254,19 @@ describe("upstream diagnostics + key filter (2026-12-29 config incident)", () =>
 describe("trial generation latency budget (2026-12-29 504 + Tennis Volley timeout)", () => {
   it("uses first key only, hydrogen first, one attempt, trimmed output", () => {
     assert.equal(TRIAL_GENERATION.firstKeyOnly, true);
-    assert.deepEqual([...TRIAL_GENERATION.models], ["gemini-4-hydrogen", "gemini-3.8-flash"]);
+    assert.deepEqual([...TRIAL_GENERATION.models], ["gemini-4-hydrogen"]); // never a second Gemini model
     assert.equal(TRIAL_GENERATION.maxAttemptsPerModel, 1);
     assert.equal(TRIAL_GENERATION.thinkingLevel, "LOW");
     assert.equal(TRIAL_GENERATION.maxOutputTokens, 6144);
   });
 
-  it("hydrogen gets a 45s attempt inside a 52s deadline under the 60s limit", () => {
-    // Generation regularly exceeds 25s (37s success; Tennis Volley
-    // TRIAL_TIMEOUT at attempts=2, elapsedMs=25783 under the old cap).
-    assert.equal(TRIAL_GENERATION.perAttemptTimeoutMs, 45000);
+  it("Gemini 20s cap then Groq 25s cap inside a 52s deadline under the 60s limit", () => {
+    // Tennis Volley TRIAL_TIMEOUT attempts=2 elapsedMs=51700: slow
+    // Gemini + second model burned the budget. Now hydrogen once
+    // (20s), then Groq fallback (25s); worst case ~45s + overhead.
+    assert.equal(TRIAL_GENERATION.perAttemptTimeoutMs, 20000);
+    assert.equal(TRIAL_GENERATION.groqTimeoutMs, 25000);
+    assert.ok(TRIAL_GENERATION.perAttemptTimeoutMs + TRIAL_GENERATION.groqTimeoutMs < TRIAL_GENERATION.deadlineMs);
     assert.equal(TRIAL_GENERATION.deadlineMs, 52000);
     assert.ok(TRIAL_GENERATION.perAttemptTimeoutMs < TRIAL_GENERATION.deadlineMs);
     assert.ok(TRIAL_GENERATION.deadlineMs < 60000);
@@ -341,19 +344,18 @@ describe("authenticated generation parity (2026-12-29 logged-in template inciden
     assert.ok(AUTHENTICATED_GENERATION.deadlineMs < 60000);
     assert.deepEqual(authenticatedModels("gemini-3.1-flash-lite", true), [
       "gemini-4-hydrogen",
-      "gemini-3.8-flash",
     ]);
+    assert.equal(AUTHENTICATED_GENERATION.lessonPlanGeminiTimeoutMs, 20000);
+    assert.equal(AUTHENTICATED_GENERATION.groqTimeoutMs, 25000);
   });
 
   it("other tools keep resolved model first, then proven fallbacks, deduped", () => {
     assert.deepEqual(authenticatedModels("gemini-3.1-pro-preview", false), [
       "gemini-3.1-pro-preview",
       "gemini-4-hydrogen",
-      "gemini-3.8-flash",
     ]);
     assert.deepEqual(authenticatedModels("gemini-4-hydrogen", false), [
       "gemini-4-hydrogen",
-      "gemini-3.8-flash",
     ]);
   });
 

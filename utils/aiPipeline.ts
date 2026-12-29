@@ -45,9 +45,16 @@
  * they return an honest error instead of a platform 504.
  */
 export const AUTHENTICATED_GENERATION = {
-  lessonPlanModels: ['gemini-4-hydrogen', 'gemini-3.8-flash'],
+  // Lesson plans: Gemini hydrogen ONCE (20s cap), then Groq fallback
+  // (25s cap) — never a second Gemini model (Tennis Volley
+  // TRIAL_TIMEOUT attempts=2 elapsedMs=51700 burned the budget).
+  lessonPlanModels: ['gemini-4-hydrogen'],
   thinkingLevel: 'LOW',
   maxOutputTokens: 6144,
+  /** Lesson-plan Gemini cap before Groq fallback. */
+  lessonPlanGeminiTimeoutMs: 20000,
+  groqTimeoutMs: 25000,
+  /** Non-lesson tools keep a longer single-model attempt. */
   perAttemptTimeoutMs: 45000,
   deadlineMs: 52000,
   fastFailFallbackMs: 10000,
@@ -61,7 +68,7 @@ export const AUTHENTICATED_GENERATION = {
 export function authenticatedModels(resolvedModel: string, isLessonPlan: boolean): string[] {
   const models = isLessonPlan
     ? [...AUTHENTICATED_GENERATION.lessonPlanModels]
-    : [resolvedModel, 'gemini-4-hydrogen', 'gemini-3.8-flash'];
+    : [resolvedModel, 'gemini-4-hydrogen'];
   return [...new Set(models.filter(Boolean))];
 }
 
@@ -73,10 +80,13 @@ export function isLessonPlanRequest(promptText: string, config: Record<string, a
 }
 
 export const TRIAL_GENERATION = {
-  models: ['gemini-4-hydrogen', 'gemini-3.8-flash'],
+  // Gemini hydrogen once (20s), then Groq (25s). No second Gemini
+  // model: slow Gemini + second model = guaranteed timeout.
+  models: ['gemini-4-hydrogen'],
   thinkingLevel: 'LOW',
   maxOutputTokens: 6144,
-  perAttemptTimeoutMs: 45000,
+  perAttemptTimeoutMs: 20000,
+  groqTimeoutMs: 25000,
   deadlineMs: 52000,
   fastFailFallbackMs: 10000,
   maxAttemptsPerModel: 1,
@@ -246,11 +256,21 @@ export function trialDiagnostics(args: {
   noKeys: boolean;
   attempts?: number;
   elapsedMs?: number;
-}): Record<string, string | number | boolean> {
-  const diag: Record<string, string | number | boolean> = {
+  /** Providers actually tried, e.g. ['gemini', 'groq']. Allowlisted. */
+  providersTried?: string[];
+  provider?: string;
+}): Record<string, string | number | boolean | string[]> {
+  const diag: Record<string, string | number | boolean | string[]> = {
     keysConfigured: args.keysConfigured,
     noKeys: args.noKeys,
   };
+  const providers = (args.providersTried || []).filter(
+    (p) => p === 'gemini' || p === 'groq'
+  );
+  if (providers.length > 0) diag.providersTried = [...new Set(providers)];
+  if (args.provider === 'gemini' || args.provider === 'groq') {
+    diag.provider = args.provider;
+  }
   if (typeof args.attempts === 'number' && Number.isFinite(args.attempts)) {
     diag.attempts = Math.max(0, Math.floor(args.attempts));
   }
@@ -261,7 +281,7 @@ export function trialDiagnostics(args: {
   const code = sanitizeUpstreamCode(args.info?.code);
   if (code) diag.upstreamCode = code;
   if (args.info?.kind) diag.upstreamKind = args.info.kind;
-  if (args.model && /^[a-z0-9.-]{3,60}$/.test(args.model)) diag.model = args.model;
+  if (args.model && /^[A-Za-z0-9][A-Za-z0-9._-]{2,79}$/.test(args.model)) diag.model = args.model;
   return diag;
 }
 

@@ -44,6 +44,14 @@ export function buildLessonPlanSupportCode(err: any): string | undefined {
   if (kind && !parts.includes(kind)) parts.push(kind);
   const upstream = supportToken(err?.diagnostics?.upstreamCode);
   if (upstream && !parts.includes(upstream)) parts.push(upstream);
+  // Providers tried (allowlisted server-side), e.g. GEMINI>GROQ, so a
+  // screenshot shows whether the Groq fallback actually ran.
+  const providers = Array.isArray(err?.diagnostics?.providersTried)
+    ? err.diagnostics.providersTried
+        .map((p: unknown) => supportToken(p))
+        .filter((p: string | null) => p === 'GEMINI' || p === 'GROQ')
+    : [];
+  if (providers.length > 0) parts.push(providers.join('>'));
   if (parts.length === 0) {
     if (err?.isNetworkError) return 'NETWORK';
     if (/timeout|timed out|abort/i.test(String(err?.message || ''))) return 'TIMEOUT';
@@ -55,7 +63,15 @@ export function buildLessonPlanSupportCode(err: any): string | undefined {
 /** Sanitize a support code arriving from saved/stashed plan data. */
 export function sanitizeLessonPlanSupportCode(value: unknown): string | undefined {
   if (typeof value !== 'string') return undefined;
-  const clean = value.replace(/[^A-Z0-9_.\-· ]/gi, '').replace(/\s+/g, ' ').trim().slice(0, 96);
+  // Keep only the provider-chain arrow (GEMINI>GROQ); strip all other
+  // angle brackets so saved data can never smuggle markup.
+  const clean = value
+    .replace(/GEMINI>GROQ/gi, 'GEMINI\u0001GROQ')
+    .replace(/[^A-Z0-9_.\-·\u0001 ]/gi, '')
+    .replace(/\u0001/g, '>')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 96);
   return clean || undefined;
 }
 
