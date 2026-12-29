@@ -248,7 +248,7 @@ export interface Student {
   rollNumber: string;
   grade: string;
   section: string;
-  gender: 'Male' | 'Female';
+  gender?: 'Male' | 'Female'; // optional; used only for Khelo norms when known
   age: number;
   /** How `age` was obtained; 'grade_estimate' must be shown as an estimate.
    *  Exact date of birth is intentionally not collected for students. */
@@ -308,7 +308,8 @@ export interface FitnessResult {
   value: string;
   unit: string;
   date: string;
-  term: string;
+  term: string; // 'Baseline' | 'Term 2' | 'Term 3' (legacy 'Term 1'/'Final' readable)
+  academicYear?: string; // e.g. '2026–2027'; derived from date for older records
   rating?: string;
   percentile?: number;
 }
