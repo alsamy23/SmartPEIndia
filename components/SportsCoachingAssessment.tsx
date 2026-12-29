@@ -456,7 +456,7 @@ export const SportsCoachingAssessment: React.FC = () => {
       const playerProfile: PlayerProfileData = {
         id: currentAthlete.id,
         name: currentAthlete.name,
-        dob: currentAthlete.joiningDate,
+        dob: '', // exact DOB is not collected; joiningDate is not a DOB
         age: currentAthlete.age,
         gender: currentAthlete.gender,
         sport: (currentAthlete.sport as any) || 'football',

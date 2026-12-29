@@ -109,8 +109,8 @@ export const PlayerDirectory: React.FC<PlayerDirectoryProps> = ({
   // Form State for Add / Edit
   const [formData, setFormData] = useState<Partial<PlayerProfileData>>({
     name: '',
-    dob: '2012-01-01',
-    age: 12,
+    dob: '',
+    age: 0,
     gender: 'Male',
     sport: 'football',
     position: 'Midfielder',
@@ -289,11 +289,12 @@ export const PlayerDirectory: React.FC<PlayerDirectoryProps> = ({
     const newRecord: PlayerProfileData = {
       id: editingPlayer ? editingPlayer.id : `athlete-${Date.now()}`,
       name: formData.name || 'Unnamed Player',
-      dob: formData.dob || '',
+      dob: '', // exact DOB is not collected
       age: Number(formData.age) || 0,
       gender: (formData.gender as any) || 'Male',
       sport: s,
       position: formData.position || 'All-Rounder',
+      gradeOrClass: formData.gradeOrClass || undefined,
       batchOrTeam: formData.batchOrTeam || 'General Batch',
       coachName: formData.coachName || 'Coach',
       coachId: formData.coachId || 'coach-001',
@@ -804,19 +805,15 @@ export const PlayerDirectory: React.FC<PlayerDirectoryProps> = ({
                 </div>
 
                 <div>
-                  <label className="block text-slate-700 uppercase tracking-wider mb-1">Date of Birth</label>
+                  <label className="block text-slate-700 uppercase tracking-wider mb-1">Class / Grade (optional)</label>
                   <input
-                    type="date"
-                    value={formData.dob || ''}
-                    onChange={e => {
-                      const dobVal = e.target.value;
-                      const birthYear = new Date(dobVal).getFullYear();
-                      const currentYear = new Date().getFullYear();
-                      const calculatedAge = currentYear - birthYear;
-                      setFormData({ ...formData, dob: dobVal, age: calculatedAge > 0 ? calculatedAge : 12 });
-                    }}
+                    type="text"
+                    value={formData.gradeOrClass || ''}
+                    onChange={e => setFormData({ ...formData, gradeOrClass: e.target.value })}
+                    placeholder="e.g. Class 8 — age can be estimated from class"
                     className="w-full min-h-[48px] bg-slate-50 border-2 border-slate-900 rounded-xl px-3.5 py-2.5 text-base font-bold text-slate-900"
                   />
+                  <p className="text-[11px] text-slate-500 font-medium mt-1">Exact date of birth is not collected.</p>
                 </div>
 
                 <div>
@@ -915,7 +912,7 @@ export const PlayerDirectory: React.FC<PlayerDirectoryProps> = ({
                 </div>
 
                 <div>
-                  <label className="block text-slate-700 uppercase tracking-wider mb-1">Parent / Guardian Name</label>
+                  <label className="block text-slate-700 uppercase tracking-wider mb-1">Parent / Guardian Name (Optional)</label>
                   <input
                     type="text"
                     value={formData.parentName || ''}
@@ -926,7 +923,7 @@ export const PlayerDirectory: React.FC<PlayerDirectoryProps> = ({
                 </div>
 
                 <div>
-                  <label className="block text-slate-700 uppercase tracking-wider mb-1">Parent Contact / Phone</label>
+                  <label className="block text-slate-700 uppercase tracking-wider mb-1">Parent Contact / Phone (Optional — only if needed)</label>
                   <input
                     type="text"
                     value={formData.parentContact || ''}
@@ -1106,7 +1103,7 @@ export const PlayerDirectory: React.FC<PlayerDirectoryProps> = ({
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200">
                       <span className="text-[10px] font-black uppercase text-slate-400 block mb-1">Basic Profile</span>
-                      <p className="font-bold text-slate-900">DOB: {profilePlayer.dob}</p>
+                      <p className="font-bold text-slate-900">{profilePlayer.gradeOrClass || 'Class not recorded'}</p>
                       <p className="text-slate-600 font-medium">Age: {profilePlayer.age} • {profilePlayer.gender}</p>
                       <p className="text-slate-600 font-medium">Joined: {profilePlayer.joiningDate}</p>
                     </div>

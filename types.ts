@@ -250,6 +250,9 @@ export interface Student {
   section: string;
   gender: 'Male' | 'Female';
   age: number;
+  /** How `age` was obtained; 'grade_estimate' must be shown as an estimate.
+   *  Exact date of birth is intentionally not collected for students. */
+  ageSource?: 'dob' | 'manual' | 'grade_estimate' | 'unknown';
   schoolId: string;
   teacherId: string;
   attendance?: number;
