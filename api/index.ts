@@ -51,6 +51,7 @@ import {
   geminiFinishReason,
   isLikelyGeminiKey,
   resolveThinkingConfig,
+  shouldTryFallbackModel,
   trialDiagnostics,
   trialErrorCode
 } from "../utils/aiPipeline.js";
@@ -2269,6 +2270,11 @@ async function runGeminiPipeline(args: {
   firstKeyOnly?: boolean;
   maxAttemptsPerModel?: number;
   deadlineMs?: number;
+  /** Lesson plans: try the fallback model only if the first model
+   *  fails within this many ms with a non-timeout error. A slow or
+   *  timed-out first attempt stops the pipeline instead of burning
+   *  the remaining deadline on a second full generation. */
+  fastFailFallbackMs?: number;
 }): Promise<{ ok: true; text: string; model: string; attempts: number; elapsedMs: number } | { ok: false; lastError: any; noKeys: boolean; lastModel?: string; keysConfigured: number; attempts: number; elapsedMs: number }> {
   const startedAt = Date.now();
   const allKeys = getGeminiKeys();
@@ -2283,18 +2289,21 @@ async function runGeminiPipeline(args: {
   const deadlineAt = args.deadlineMs ? startedAt + args.deadlineMs : Number.POSITIVE_INFINITY;
   let attempts = 0;
   let deadlineExceeded = false;
+  let stopPipeline = false;
 
   let lastError: any = null;
   let lastModel: string | undefined;
   const uniqueModels = [...new Set(args.models)];
 
   for (const key of geminiKeys) {
-    if (deadlineExceeded) break;
+    if (deadlineExceeded || stopPipeline) break;
     let customHeaders: Record<string, string> = { "User-Agent": "aistudio-build" };
 
-    for (const currentModel of uniqueModels) {
-      if (deadlineExceeded) break;
+    for (let modelIndex = 0; modelIndex < uniqueModels.length; modelIndex++) {
+      const currentModel = uniqueModels[modelIndex];
+      if (deadlineExceeded || stopPipeline) break;
       lastModel = currentModel;
+      const modelStartedAt = Date.now();
       let stripThinking = false;
       for (let attempt = 0; attempt < maxAttempts; attempt++) {
         const remainingMs = deadlineAt - Date.now();
@@ -2417,6 +2426,23 @@ async function runGeminiPipeline(args: {
         }
       }
 
+      if (
+        args.fastFailFallbackMs !== undefined &&
+        modelIndex < uniqueModels.length - 1 &&
+        lastError &&
+        !shouldTryFallbackModel({
+          modelElapsedMs: Date.now() - modelStartedAt,
+          errorKind: classifyGeminiError(lastError).kind,
+          fastFailFallbackMs: args.fastFailFallbackMs
+        })
+      ) {
+        // Slow/timed-out first generation: a second model cannot
+        // finish inside the deadline. Stop with the honest error
+        // (diagnostics keep attempts/elapsed) instead of wasting it.
+        stopPipeline = true;
+        break;
+      }
+
       const lastMsg = String(lastError?.message || "").toLowerCase();
       if (
         lastMsg.includes("api_key_invalid") ||
@@ -2534,7 +2560,11 @@ apiRouter.post("/ai/generate", requireAuth, async (req: AuthenticatedRequest, re
           : AUTHENTICATED_GENERATION.perAttemptTimeoutMs,
       firstKeyOnly: AUTHENTICATED_GENERATION.firstKeyOnly,
       maxAttemptsPerModel: AUTHENTICATED_GENERATION.maxAttemptsPerModel,
-      deadlineMs: AUTHENTICATED_GENERATION.deadlineMs
+      deadlineMs: AUTHENTICATED_GENERATION.deadlineMs,
+      // Lesson plans only: 3.8-flash fallback on fast hydrogen
+      // failure (<10s, non-timeout); slow generations get the full
+      // 45s attempt instead of a doomed second model.
+      fastFailFallbackMs: lessonPlan ? AUTHENTICATED_GENERATION.fastFailFallbackMs : undefined
     });
 
     if (pipeline.ok) {
@@ -2649,9 +2679,11 @@ apiRouter.post("/ai/lesson-plan-trial", async (req, res) => {
 
     const { contents, systemInstruction } = buildLessonPlanTrialPrompt(validation.fields);
     // Latency-bounded trial (see TRIAL_GENERATION): first key only,
-    // hydrogen -> 3.8-flash, one attempt each, LOW thinking, hard
-    // 50s deadline under the 60s function limit. Worst case returns
-    // honest 503 TRIAL_TIMEOUT, never a platform 504.
+    // hydrogen gets one 45s attempt (generation regularly exceeds
+    // 25s), 3.8-flash only on fast (<10s, non-timeout) hydrogen
+    // failure, LOW thinking, hard 52s deadline under the 60s
+    // function limit. Worst case returns honest 503 TRIAL_TIMEOUT,
+    // never a platform 504.
     const pipeline = await runGeminiPipeline({
       req,
       models: [...TRIAL_GENERATION.models],
@@ -2661,14 +2693,15 @@ apiRouter.post("/ai/lesson-plan-trial", async (req, res) => {
         thinkingConfig: { thinkingLevel: TRIAL_GENERATION.thinkingLevel },
         responseMimeType: "application/json",
         responseSchema: LESSON_PLAN_RESPONSE_SCHEMA,
-        // 8192 with LOW thinking: enough for the lesson-plan JSON
-        // without the long generations a 16384 cap allowed.
+        // 6144 with bounded LOW thinking + concise prompt: complete
+        // schema fields with shorter, faster generations.
         maxOutputTokens: TRIAL_GENERATION.maxOutputTokens
       },
       timeoutMs: TRIAL_GENERATION.perAttemptTimeoutMs,
       firstKeyOnly: TRIAL_GENERATION.firstKeyOnly,
       maxAttemptsPerModel: TRIAL_GENERATION.maxAttemptsPerModel,
-      deadlineMs: TRIAL_GENERATION.deadlineMs
+      deadlineMs: TRIAL_GENERATION.deadlineMs,
+      fastFailFallbackMs: TRIAL_GENERATION.fastFailFallbackMs
     });
 
     if (pipeline.ok && pipeline.text.trim()) {
