@@ -1,6 +1,6 @@
 
 import React, { useState, useRef } from 'react';
-import { ShieldCheck, Search, Info, CheckCircle2, AlertCircle, FileText, Loader2 } from 'lucide-react';
+import { ShieldCheck, Search, Info, AlertCircle, FileText, Loader2 } from 'lucide-react';
 import { BoardType } from '../types.ts';
 import { getStateRegulationInsights } from '../services/geminiService.ts';
 import { exportToPdf, exportToWord } from '../lib/exportUtils.ts';
@@ -9,6 +9,7 @@ import { trackEvent } from '../services/analytics.ts';
 import { PageEditorialGuide } from './seo/PageEditorialGuide.tsx';
 import { PAGE_EDITORIAL_GUIDES } from './seo/pageGuidesData.ts';
 import { DualActionButtons } from './SiteNavigation.tsx';
+import { whatsappUrl } from '../utils/socialLinks.ts';
 
 interface ComplianceAdvisorProps {
   onNavigate?: (tab: any) => void;
@@ -19,6 +20,8 @@ const ComplianceAdvisor: React.FC<ComplianceAdvisorProps> = ({ onNavigate }) => 
   const [board, setBoard] = useState<BoardType>(BoardType.STATE);
   const [loading, setLoading] = useState(false);
   const [insights, setInsights] = useState<string | null>(null);
+  const [insightsSource, setInsightsSource] = useState<'ai' | 'template' | null>(null);
+  const [insightsError, setInsightsError] = useState<string | null>(null);
   const reportRef = useRef<HTMLDivElement>(null);
 
   const handleDownloadManual = () => {
@@ -40,9 +43,9 @@ const ComplianceAdvisor: React.FC<ComplianceAdvisorProps> = ({ onNavigate }) => 
           <h1>Health &amp; Physical Education (HPE) Compliance Quick Reference</h1>
           <p><strong>Selected State:</strong> ${state} | <strong>Education Board:</strong> ${board}</p>
           <hr />
-          <h2>1. Mandatory Daily PE &amp; Sports Time</h2>
+          <h2>1. Daily PE &amp; Sports Time (Guidance)</h2>
           <ul>
-            <li>Minimum 1 period (40–45 minutes) of Health &amp; Physical Education daily for Grades I–XII under CBSE Mainstreaming HPE guidelines.</li>
+            <li>The CBSE Mainstreaming HPE framework encourages regular daily PE time; many schools schedule 1 period (40–45 minutes) daily for Grades I–XII. Confirm current allocation in the latest CBSE circular and your school policy.</li>
             <li>Equitable strand distribution across Games/Sports, Health &amp; Fitness, SEWA, and Health &amp; Activity Card maintenance.</li>
           </ul>
           <h2>2. Assessment &amp; Health Card Maintenance</h2>
@@ -54,7 +57,7 @@ const ComplianceAdvisor: React.FC<ComplianceAdvisorProps> = ({ onNavigate }) => 
           <ul>
             <li>Integrate yoga, indigenous games, inclusive Adapted PE modifications, and age-appropriate motor progression across Foundational, Preparatory, Middle, and Secondary stages.</li>
           </ul>
-          <p style="margin-top:24px;color:#475569;font-size:12px;">Prepared by SmartPE India. Verify specific state circulars with your District Education Officer (DEO).</p>
+          <p style="margin-top:24px;color:#475569;font-size:12px;">Template guidance prepared by SmartPE India — not official CBSE or state advice. Verify with the latest board circular, your school policy, and your District Education Officer (DEO).</p>
         </body>
       </html>
     `;
@@ -69,12 +72,22 @@ const ComplianceAdvisor: React.FC<ComplianceAdvisorProps> = ({ onNavigate }) => 
 
   const handleAnalyze = async () => {
     setLoading(true);
+    setInsightsError(null);
     try {
-      const text = await getStateRegulationInsights(state, board);
-      setInsights(text || "No insights found.");
+      const result = await getStateRegulationInsights(state, board);
+      if (result.text && result.text.trim()) {
+        setInsights(result.text);
+        setInsightsSource(result.source);
+      } else {
+        setInsights(null);
+        setInsightsSource(null);
+        setInsightsError('No guidance could be generated right now. Please try again.');
+      }
     } catch (e: any) {
-      console.warn("Compliance guidelines fallback triggered:", e?.message || e);
-      setInsights("Unable to load live compliance insights right now. Please try again.");
+      console.warn("Compliance guidance failed:", e?.message || e);
+      setInsights(null);
+      setInsightsSource(null);
+      setInsightsError('Unable to load compliance guidance right now. Please try again, or ask us on WhatsApp.');
     }
     setLoading(false);
   };
@@ -92,7 +105,7 @@ const ComplianceAdvisor: React.FC<ComplianceAdvisorProps> = ({ onNavigate }) => 
           CBSE HPE Strands 1-4 + SEWA Guide for Schools
         </h1>
         <p className="text-sm sm:text-base text-slate-200 max-w-3xl leading-relaxed">
-          Complete CBSE Mainstreaming Health and Physical Education compliance advisor covering Strand 1 Games, Strand 2 Health &amp; Fitness, Strand 3 SEWA, and Strand 4 Health &amp; Activity Cards.
+          CBSE Mainstreaming Health and Physical Education guidance covering Strand 1 Games, Strand 2 Health &amp; Fitness, Strand 3 SEWA, and Strand 4 Health &amp; Activity Cards. Guidance only — not official CBSE advice; always verify with the latest CBSE circular and your school policy.
         </p>
         <DualActionButtons
           onNavigate={navigateSafe}
@@ -102,6 +115,10 @@ const ComplianceAdvisor: React.FC<ComplianceAdvisorProps> = ({ onNavigate }) => 
           className="pt-1"
         />
       </header>
+
+      <div className="bg-amber-50 border border-amber-200 rounded-2xl px-5 py-4 text-sm text-amber-900 font-medium" role="note">
+        <strong>Disclaimer:</strong> This page and the Compliance Finder provide AI/template guidance only — not official CBSE or state advice, and not live verified data. Period allocation and record requirements can change; always verify with the latest CBSE/board circular and your school policy.
+      </div>
 
       <div id="hpe-compliance-content" className="grid grid-cols-1 lg:grid-cols-3 gap-8 scroll-mt-24">
         <div className="lg:col-span-1 space-y-6">
@@ -146,7 +163,7 @@ const ComplianceAdvisor: React.FC<ComplianceAdvisorProps> = ({ onNavigate }) => 
 
           <div className="bg-orange-500 p-8 rounded-[2.5rem] text-white shadow-xl shadow-orange-500/20">
             <h4 className="font-black text-lg mb-2 uppercase tracking-tight">Need Manual?</h4>
-            <p className="text-orange-100 text-sm mb-6 leading-relaxed">Download CBSE-aligned HPE (Health and Physical Education) guidelines or your generated compliance summary.</p>
+            <p className="text-orange-100 text-sm mb-6 leading-relaxed">Download our HPE (Health and Physical Education) template guidance or your generated summary. Verify requirements with the latest board circular.</p>
             <button
               type="button"
               onClick={handleDownloadManual}
@@ -159,21 +176,31 @@ const ComplianceAdvisor: React.FC<ComplianceAdvisorProps> = ({ onNavigate }) => 
         </div>
 
         <div className="lg:col-span-2">
-          {!insights && !loading ? (
+          {insightsError && !loading ? (
+            <div className="bg-white border-2 border-red-100 rounded-[2.5rem] h-full min-h-[400px] flex flex-col items-center justify-center p-12 text-center">
+              <AlertCircle size={48} className="text-red-400 mb-6" />
+              <h3 className="text-2xl font-black text-slate-800 mb-4 tracking-tight">Guidance unavailable</h3>
+              <p className="text-slate-500 max-w-sm font-medium leading-relaxed mb-8">{insightsError}</p>
+              <div className="flex flex-wrap gap-3 justify-center">
+                <button type="button" onClick={handleAnalyze} className="bg-indigo-600 text-white font-black px-6 py-3 rounded-2xl text-xs uppercase hover:bg-indigo-700">Try again</button>
+                <a href={whatsappUrl('Hello SmartPE India, I need help with CBSE HPE compliance guidance.')} target="_blank" rel="noopener noreferrer" className="bg-emerald-600 text-white font-black px-6 py-3 rounded-2xl text-xs uppercase hover:bg-emerald-700">Ask on WhatsApp</a>
+              </div>
+            </div>
+          ) : !insights && !loading ? (
             <div className="bg-white border-4 border-dashed border-slate-100 rounded-[2.5rem] h-full min-h-[500px] flex flex-col items-center justify-center p-12 text-center">
               <div className="w-24 h-24 bg-slate-50 rounded-full flex items-center justify-center mb-8 border border-slate-100 shadow-sm">
                 <ShieldCheck size={48} className="text-slate-200" />
               </div>
               <h3 className="text-2xl font-black text-slate-800 mb-4 tracking-tight">Regulatory Analysis Hub</h3>
               <p className="text-slate-400 max-w-sm font-medium leading-relaxed">
-                Select your State and Board to get real-time analysis of marks weightage, mandatory hours, and curriculum frameworks based on NEP-2020.
+                Select your State and Board to get AI/template guidance on marks weightage, suggested PE hours, and curriculum frameworks. Guidance only — verify with the latest board circular and your school policy.
               </p>
             </div>
           ) : loading ? (
             <div className="bg-white rounded-[2.5rem] h-full min-h-[500px] flex flex-col items-center justify-center p-12">
               <Loader2 className="w-16 h-16 text-indigo-600 animate-spin mb-6" />
-              <h3 className="text-xl font-bold text-slate-800 mb-2">Consulting State Frameworks</h3>
-              <p className="text-slate-400 font-medium">Matching your board with latest regulatory updates...</p>
+              <h3 className="text-xl font-bold text-slate-800 mb-2">Preparing Guidance</h3>
+              <p className="text-slate-400 font-medium">Preparing AI/template guidance for your state and board...</p>
             </div>
           ) : (
             <div ref={reportRef} className="bg-white rounded-[2.5rem] p-10 shadow-sm border border-slate-100 h-full animate-in fade-in zoom-in-95 duration-500 overflow-y-auto">
@@ -183,8 +210,8 @@ const ComplianceAdvisor: React.FC<ComplianceAdvisorProps> = ({ onNavigate }) => 
                 </div>
                 <div>
                   <h3 className="text-2xl font-black text-slate-800">{state} {board} Insights</h3>
-                  <p className="text-emerald-600 font-black text-[10px] uppercase tracking-widest flex items-center">
-                    <CheckCircle2 size={12} className="mr-1" /> Live Verified Data
+                  <p className="text-amber-600 font-black text-[10px] uppercase tracking-widest flex items-center">
+                    <AlertCircle size={12} className="mr-1" /> {insightsSource === 'template' ? 'Template guidance — not live or official data' : 'AI guidance — verify with latest CBSE circular'}
                   </p>
                 </div>
               </div>
@@ -201,7 +228,7 @@ const ComplianceAdvisor: React.FC<ComplianceAdvisorProps> = ({ onNavigate }) => 
                   <div>
                     <h4 className="font-black text-lg mb-1 uppercase tracking-tight">Disclaimer</h4>
                     <p className="text-indigo-200 text-sm leading-relaxed">
-                      This analysis is based on available public frameworks and AI synthesis. Always verify with your specific school administration or local District Education Officer (DEO).
+                      This is AI/template guidance based on general frameworks — not official CBSE or state advice, and not live verified data. Always verify with the latest board circular, your school policy, school administration, or local District Education Officer (DEO).
                     </p>
                   </div>
                 </div>

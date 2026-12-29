@@ -1989,20 +1989,25 @@ export const generateSkillProgression = async (sport: string, skill: string) => 
   return buildSkillProgressionFallback(sport, skill);
 };
 
-export const getStateRegulationInsights = async (state: string, board: BoardType) => {
+export type ComplianceInsightsResult = { text: string; source: 'ai' | 'template' };
+
+export const getStateRegulationInsights = async (
+  state: string,
+  board: BoardType
+): Promise<ComplianceInsightsResult> => {
   try {
     const response = await callAIBase({
       model: 'gemini-3.7-flash',
-      contents: `PE regulations for ${redactFreeTextPII(state)} ${board}. Marks, Hours, Curriculum.`,
+      contents: `PE regulation guidance for ${redactFreeTextPII(state)} ${board}: marks weightage, suggested PE hours, curriculum frameworks. HONESTY RULES: this is guidance only, not official advice. Do not invent circular numbers, dates, or notification references. Do not state daily periods or hours as mandatory/compulsory unless you are certain of the source; prefer wording like "the CBSE HPE framework recommends" or "many schools schedule". Tell the reader to verify with the latest board circular and school policy.`,
       config: { thinkingConfig: { thinkingLevel: "LOW" } }
     });
     if (response?.text && String(response.text).trim()) {
-      return String(response.text);
+      return { text: String(response.text), source: 'ai' };
     }
   } catch (err: any) {
-    console.warn("Live AI compliance lookup unavailable, serving tailored compliance guide:", err?.message || err);
+    console.warn("AI compliance lookup unavailable, serving template compliance guide:", err?.message || err);
   }
-  return buildStateComplianceFallback(state, board);
+  return { text: buildStateComplianceFallback(state, board), source: 'template' };
 };
 
 /**
