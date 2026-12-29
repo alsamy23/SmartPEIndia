@@ -73,8 +73,6 @@ const StudentManagement: React.FC<StudentManagementProps> = ({ onNavigate, onSel
   const [isDeletingBulk, setIsDeletingBulk] = useState(false);
   const [isBulkPurgeModalOpen, setIsBulkPurgeModalOpen] = useState(false);
   const [deleteProgressText, setDeleteProgressText] = useState('');
-  const [seedingGrade12, setSeedingGrade12] = useState(false);
-  const [seedingDemoSchool, setSeedingDemoSchool] = useState(false);
   const searchContainerRef = useRef<HTMLDivElement>(null);
 
   const isAdmin = userProfile?.role === 'admin' || !userProfile?.schoolId || userProfile.schoolId.startsWith('personal_');
@@ -91,29 +89,21 @@ const StudentManagement: React.FC<StudentManagementProps> = ({ onNavigate, onSel
   }, []);
 
   const handleDownloadTemplate = () => {
-    const csvContent = "Name,Roll Number,Grade,Section,Gender,Age\nJohn Doe,101,1,A,Male,6\nJane Smith,102,1,B,Female,6";
+    const csvContent = "Name,Roll Number,Grade,Section,Gender,Age\n";
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
     downloadBlobFile(blob, "student_import_template_blank.csv");
   };
 
-  const handleDownloadSampleCsv = () => {
-    const csvContent = 
+  const handleDownloadExampleTemplate = () => {
+    // Example template only: the single EXAMPLE row shows the format.
+    // Delete/replace it with your real students before importing
+    // (the importer also skips any row whose name starts with EXAMPLE).
+    const csvContent =
 `Name,Roll Number,Grade,Section,Gender,Age
-Aarav Patel,501,5,A,Male,10
-Ananya Sharma,502,5,A,Female,10
-Kabir Roy,503,5,B,Male,11
-Diya Iyer,801,8,A,Female,13
-Rohan Gupta,802,8,A,Male,13
-Ishita Sen,803,8,B,Female,14
-Mohammed Farhan,1001,10,A,Male,15
-Sneha Reddy,1002,10,A,Female,15
-Vikram Joshi,1003,10,B,Male,16
-Arjun Malhotra,1201,12,A,Male,17
-Tanvi Nair,1202,12,A,Female,17
-Kabir Dutt,1203,12,B,Male,18`;
+EXAMPLE - Delete This Row,EXAMPLE-001,5,A,Female,10`;
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    downloadBlobFile(blob, "smartpe_sample_students_dummy_data.csv");
-    toast.success("Downloaded sample CSV with 12 pre-filled students ready to import!");
+    downloadBlobFile(blob, "smartpe_student_import_example_template.csv");
+    toast.success("Downloaded example template. Replace the EXAMPLE row with your real students before importing.");
   };
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -133,6 +123,7 @@ Kabir Dutt,1203,12,B,Male,18`;
       for (let i = 1; i < lines.length; i++) {
         const values = parseCsvLine(lines[i]);
         if (values.length < 6 || !auth.currentUser) continue;
+        if (values[0].trim().toUpperCase().startsWith('EXAMPLE')) continue;
         
         const student: Student = {
           id: Math.random().toString(36).substr(2, 9),
@@ -391,161 +382,6 @@ Kabir Dutt,1203,12,B,Male,18`;
 
     return matchesSearch && matchesGrade && matchesSection;
   });
-
-  const handleSeedGrade12Batch = async () => {
-    setSeedingGrade12(true);
-    try {
-      const currentTeacherId = auth.currentUser?.uid || 'guest_teacher';
-      const schoolId = userProfile?.schoolId || (auth.currentUser ? `personal_${auth.currentUser.uid}` : 'personal_guest');
-
-      const sampleGrade12: Student[] = [
-        { id: `std_1201_${Date.now()}`, rollNumber: '1201', name: 'Aarav Sharma', grade: '12', section: 'A', gender: 'Male', age: 17, schoolId, teacherId: currentTeacherId, attendance: 95, performance: 'Excellent' },
-        { id: `std_1202_${Date.now()}`, rollNumber: '1202', name: 'Diya Patel', grade: '12', section: 'A', gender: 'Female', age: 17, schoolId, teacherId: currentTeacherId, attendance: 92, performance: 'Good' },
-        { id: `std_1203_${Date.now()}`, rollNumber: '1203', name: 'Rohan Verma', grade: '12', section: 'A', gender: 'Male', age: 18, schoolId, teacherId: currentTeacherId, attendance: 88, performance: 'Good' },
-        { id: `std_1204_${Date.now()}`, rollNumber: '1204', name: 'Ananya Iyer', grade: '12', section: 'A', gender: 'Female', age: 17, schoolId, teacherId: currentTeacherId, attendance: 96, performance: 'Excellent' },
-        { id: `std_1205_${Date.now()}`, rollNumber: '1205', name: 'Kabir Singh', grade: '12', section: 'A', gender: 'Male', age: 18, schoolId, teacherId: currentTeacherId, attendance: 85, performance: 'Average' },
-        { id: `std_1206_${Date.now()}`, rollNumber: '1206', name: 'Ishita Kapoor', grade: '12', section: 'A', gender: 'Female', age: 17, schoolId, teacherId: currentTeacherId, attendance: 94, performance: 'Excellent' },
-        { id: `std_1207_${Date.now()}`, rollNumber: '1207', name: 'Mohammed Farhan', grade: '12', section: 'A', gender: 'Male', age: 17, schoolId, teacherId: currentTeacherId, attendance: 90, performance: 'Good' },
-        { id: `std_1208_${Date.now()}`, rollNumber: '1208', name: 'Sneha Reddy', grade: '12', section: 'A', gender: 'Female', age: 17, schoolId, teacherId: currentTeacherId, attendance: 93, performance: 'Good' },
-        { id: `std_1209_${Date.now()}`, rollNumber: '1209', name: 'Vikram Joshi', grade: '12', section: 'A', gender: 'Male', age: 18, schoolId, teacherId: currentTeacherId, attendance: 89, performance: 'Good' },
-        { id: `std_1210_${Date.now()}`, rollNumber: '1210', name: 'Tanvi Nair', grade: '12', section: 'A', gender: 'Female', age: 17, schoolId, teacherId: currentTeacherId, attendance: 97, performance: 'Excellent' },
-      ];
-
-      await fitnessService.bulkSaveStudents(sampleGrade12);
-      setSelectedGrade('12');
-      toast.success('Successfully linked and created 10 CBSE Grade 12 students in the database!');
-    } catch (e) {
-      console.error(e);
-      toast.error('Failed to seed Grade 12 students');
-    } finally {
-      setSeedingGrade12(false);
-    }
-  };
-
-  const handleSeedDemoSchoolAndStudents = async () => {
-    if (seedingDemoSchool) return;
-    setSeedingDemoSchool(true);
-    try {
-      const currentTeacherId = auth.currentUser?.uid || 'guest_teacher';
-      const schoolId = userProfile?.schoolId || (auth.currentUser ? `personal_${auth.currentUser.uid}` : 'personal_guest');
-
-      const demoStudents: Student[] = [
-        // Primary - Class 5
-        { id: `demo_501_${Date.now()}`, rollNumber: '501', name: 'Aarav Patel', grade: '5', section: 'A', gender: 'Male', age: 10, schoolId, teacherId: currentTeacherId, attendance: 95, performance: 'Excellent' },
-        { id: `demo_502_${Date.now()}`, rollNumber: '502', name: 'Ananya Sharma', grade: '5', section: 'A', gender: 'Female', age: 10, schoolId, teacherId: currentTeacherId, attendance: 92, performance: 'Good' },
-        { id: `demo_503_${Date.now()}`, rollNumber: '503', name: 'Kabir Roy', grade: '5', section: 'B', gender: 'Male', age: 11, schoolId, teacherId: currentTeacherId, attendance: 88, performance: 'Good' },
-
-        // Middle - Class 8
-        { id: `demo_801_${Date.now()}`, rollNumber: '801', name: 'Diya Iyer', grade: '8', section: 'A', gender: 'Female', age: 13, schoolId, teacherId: currentTeacherId, attendance: 96, performance: 'Excellent' },
-        { id: `demo_802_${Date.now()}`, rollNumber: '802', name: 'Rohan Gupta', grade: '8', section: 'A', gender: 'Male', age: 13, schoolId, teacherId: currentTeacherId, attendance: 90, performance: 'Good' },
-        { id: `demo_803_${Date.now()}`, rollNumber: '803', name: 'Ishita Sen', grade: '8', section: 'B', gender: 'Female', age: 14, schoolId, teacherId: currentTeacherId, attendance: 94, performance: 'Excellent' },
-
-        // Secondary - Class 10
-        { id: `demo_1001_${Date.now()}`, rollNumber: '1001', name: 'Mohammed Farhan', grade: '10', section: 'A', gender: 'Male', age: 15, schoolId, teacherId: currentTeacherId, attendance: 91, performance: 'Good' },
-        { id: `demo_1002_${Date.now()}`, rollNumber: '1002', name: 'Sneha Reddy', grade: '10', section: 'A', gender: 'Female', age: 15, schoolId, teacherId: currentTeacherId, attendance: 97, performance: 'Excellent' },
-        { id: `demo_1003_${Date.now()}`, rollNumber: '1003', name: 'Vikram Joshi', grade: '10', section: 'B', gender: 'Male', age: 16, schoolId, teacherId: currentTeacherId, attendance: 86, performance: 'Average' },
-
-        // Senior CBSE - Class 12
-        { id: `demo_1201_${Date.now()}`, rollNumber: '1201', name: 'Arjun Malhotra', grade: '12', section: 'A', gender: 'Male', age: 17, schoolId, teacherId: currentTeacherId, attendance: 95, performance: 'Excellent' },
-        { id: `demo_1202_${Date.now()}`, rollNumber: '1202', name: 'Tanvi Nair', grade: '12', section: 'A', gender: 'Female', age: 17, schoolId, teacherId: currentTeacherId, attendance: 98, performance: 'Excellent' },
-        { id: `demo_1203_${Date.now()}`, rollNumber: '1203', name: 'Kabir Dutt', grade: '12', section: 'B', gender: 'Male', age: 18, schoolId, teacherId: currentTeacherId, attendance: 89, performance: 'Good' },
-      ];
-
-      // Save student roster
-      await fitnessService.bulkSaveStudents(demoStudents);
-
-      // Create multi-term test scores for all demo students
-      const demoResults: FitnessResult[] = [];
-      const testBatteries = [
-        { testId: 'bmi', testName: 'BMI (Height & Weight)', unit: 'kg/m²', valB: 18.2, valT1: 18.6 },
-        { testId: 'sprint_50m', testName: '50m Sprint Speed', unit: 'sec', valB: 9.6, valT1: 9.0 },
-        { testId: 'run_600m', testName: '600m Endurance Run', unit: 'min:sec', valB: '3:15', valT1: '2:58' },
-        { testId: 'sit_reach', testName: 'Sit & Reach Flexibility', unit: 'cm', valB: 14, valT1: 17 },
-        { testId: 'broad_jump', testName: 'Standing Broad Jump', unit: 'cm', valB: 142, valT1: 156 },
-        { testId: 'shuttle_4x10', testName: '4×10m Shuttle Run', unit: 'sec', valB: 13.8, valT1: 12.9 },
-      ];
-
-      for (const st of demoStudents) {
-        const ageOffset = (st.age - 10) * 0.1;
-        for (const tb of testBatteries) {
-          let valBStr = String(tb.valB);
-          let valT1Str = String(tb.valT1);
-          if (typeof tb.valB === 'number' && typeof tb.valT1 === 'number') {
-            const numB = (tb.valB + (st.gender === 'Male' ? 0.3 : -0.2) + ageOffset).toFixed(1);
-            const numT1 = (tb.valT1 + (st.gender === 'Male' ? 0.3 : -0.2) + ageOffset).toFixed(1);
-            valBStr = numB;
-            valT1Str = numT1;
-          }
-
-          demoResults.push({
-            id: `${st.id}_${tb.testId}_baseline`,
-            teacherId: currentTeacherId,
-            schoolId,
-            studentId: st.id,
-            testId: tb.testId,
-            testName: tb.testName,
-            value: valBStr,
-            unit: tb.unit,
-            date: '2024-09-12',
-            term: 'Baseline',
-            rating: 'Average'
-          });
-
-          demoResults.push({
-            id: `${st.id}_${tb.testId}_term1`,
-            teacherId: currentTeacherId,
-            schoolId,
-            studentId: st.id,
-            testId: tb.testId,
-            testName: tb.testName,
-            value: valT1Str,
-            unit: tb.unit,
-            date: '2024-12-15',
-            term: 'Term 1',
-            rating: 'Good'
-          });
-        }
-      }
-
-      await Promise.all(demoResults.map(r => fitnessService.saveResult(r)));
-
-      // Save CBSE Practical 30-mark assessments for Class 12 students
-      const grade12Students = demoStudents.filter(s => s.grade === '12');
-      for (const g12 of grade12Students) {
-        await fitnessService.savePracticalAssessment({
-          id: `practical_${g12.id}`,
-          studentId: g12.id,
-          studentName: g12.name,
-          rollNumber: g12.rollNumber,
-          grade: g12.grade,
-          section: g12.section,
-          gender: g12.gender,
-          academicYear: '2024-25',
-          examType: 'CBSE Board Practical Final',
-          schoolId,
-          teacherId: currentTeacherId,
-          date: '2025-01-20',
-          fitnessTestScore: 6,
-          yogicPracticesScore: 6,
-          gameProficiencyScore: 7,
-          recordFileScore: 4,
-          vivaVoceScore: 4,
-          totalMarks: 27,
-          totalMarksInWords: 'Twenty Seven',
-          examinerRemarks: 'Exemplary physical aptitude, consistent leadership in games, and fluent viva responses.',
-          status: 'completed'
-        });
-      }
-
-      setSelectedGrade('all');
-      toast.success('Successfully populated 12 sample students across Classes 5, 8, 10 & 12 with Baseline & Term 1 Fitness Test results & CBSE Practicals!');
-    } catch (e) {
-      console.error(e);
-      toast.error('Failed to seed demo school data');
-    } finally {
-      setSeedingDemoSchool(false);
-    }
-  };
 
   // Top predictive suggestions for dropdown
   const predictiveSuggestions = searchTerm.trim()
@@ -1035,15 +871,6 @@ Kabir Dutt,1203,12,B,Male,18`;
             </button>
           )}
           <button 
-            onClick={handleSeedDemoSchoolAndStudents}
-            disabled={seedingDemoSchool}
-            className="px-5 py-3 bg-[#0D2B52] hover:bg-[#164077] text-[#D4A017] border-2 border-slate-900 rounded-2xl font-black text-xs uppercase tracking-widest shadow-[4px_4px_0px_0px_rgba(15,23,42,1)] transition-all flex items-center gap-2 cursor-pointer disabled:opacity-50"
-            title="Populate 12 sample students across Classes 5, 8, 10, 12 with full multi-term fitness results and CBSE practicals"
-          >
-            {seedingDemoSchool ? <Loader2 size={16} className="animate-spin" /> : <Sparkles size={16} />}
-            <span>⚡ Seed Demo School (12 Students)</span>
-          </button>
-          <button 
             onClick={() => setIsImporting(true)}
             className="px-6 py-3 bg-white border-2 border-slate-900 rounded-2xl font-black text-xs uppercase tracking-widest hover:bg-slate-50 transition-all shadow-[4px_4px_0px_0px_rgba(15,23,42,1)] flex items-center gap-2"
           >
@@ -1346,35 +1173,26 @@ Kabir Dutt,1203,12,B,Male,18`;
                         {selectedGrade !== 'all' ? `No Students in Grade ${selectedGrade}` : 'No Students Found'}
                       </p>
                       <p className="text-xs text-slate-500 font-medium mt-1">
-                        {selectedGrade === '12' || selectedGrade === '11'
-                          ? `There are currently no Class ${selectedGrade} candidates in the student roster.`
-                          : 'Try clearing your filters or searching with a different keyword.'}
+                        {students.length === 0
+                          ? 'Add your real students one by one, or import your class list from a CSV file to get started.'
+                          : selectedGrade !== 'all'
+                            ? `There are currently no Class ${selectedGrade} students in the roster. Add or import real students for this class.`
+                            : 'Try clearing your filters or searching with a different keyword.'}
                       </p>
                     </div>
 
                     <div className="pt-2 flex flex-wrap items-center justify-center gap-2.5">
                       <button
-                        onClick={handleSeedDemoSchoolAndStudents}
-                        disabled={seedingDemoSchool}
-                        className="px-4 py-2.5 bg-[#0D2B52] hover:bg-[#164077] text-[#D4A017] border-2 border-slate-900 rounded-xl font-black text-xs uppercase tracking-wider shadow-sm transition-all flex items-center gap-2 cursor-pointer disabled:opacity-50"
-                        title="Seed 12 students across Classes 5, 8, 10 & 12 with multi-term fitness scores & practicals"
+                        onClick={() => setIsImporting(true)}
+                        className="px-4 py-2.5 bg-[#0D2B52] hover:bg-[#164077] text-[#D4A017] border-2 border-slate-900 rounded-xl font-black text-xs uppercase tracking-wider shadow-sm transition-all flex items-center gap-2 cursor-pointer"
+                        title="Import your real student list from a CSV file"
                       >
-                        {seedingDemoSchool ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />}
-                        <span>⚡ Seed Demo School (12 Students)</span>
+                        <FileUp size={14} />
+                        <span>Import Students (CSV)</span>
                       </button>
-                      {(selectedGrade === '12' || selectedGrade === 'all') && (
-                        <button
-                          onClick={handleSeedGrade12Batch}
-                          disabled={seedingGrade12}
-                          className="px-4 py-2.5 bg-slate-900 hover:bg-slate-800 text-white border-2 border-slate-900 rounded-xl font-black text-xs uppercase tracking-wider shadow-sm transition-all flex items-center gap-2 cursor-pointer disabled:opacity-50"
-                        >
-                          {seedingGrade12 ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />}
-                          <span>⚡ Quick Add 10 Class 12</span>
-                        </button>
-                      )}
                       <button 
                         onClick={() => {
-                          setNewStudent(prev => ({ ...prev, grade: selectedGrade !== 'all' ? selectedGrade : '12' }));
+                          setNewStudent(prev => ({ ...prev, grade: selectedGrade !== 'all' ? selectedGrade : '1' }));
                           setIsAdding(true);
                         }}
                         className="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-black text-xs uppercase tracking-wider transition-all flex items-center gap-1.5 cursor-pointer shadow-sm"
@@ -2161,7 +1979,7 @@ Kabir Dutt,1203,12,B,Male,18`;
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="text-[10px] font-black text-indigo-400 uppercase tracking-widest mb-0.5">CSV Downloads</p>
-                    <p className="text-xs font-black text-indigo-900 uppercase tracking-tight">Need Starter Data or Template?</p>
+                    <p className="text-xs font-black text-indigo-900 uppercase tracking-tight">Need a CSV Template?</p>
                   </div>
                   <div className="flex items-center gap-2">
                     <button 
@@ -2173,32 +1991,20 @@ Kabir Dutt,1203,12,B,Male,18`;
                       <span>Blank Template</span>
                     </button>
                     <button 
-                      onClick={handleDownloadSampleCsv}
+                      onClick={handleDownloadExampleTemplate}
                       className="px-3 py-2 bg-indigo-600 border-2 border-indigo-700 rounded-xl text-[10px] font-black uppercase tracking-widest text-white hover:bg-indigo-700 transition-all flex items-center gap-1.5 cursor-pointer shadow-xs"
-                      title="Download sample CSV populated with 12 dummy students across Classes 5, 8, 10, 12"
+                      title="Download an example template with one EXAMPLE row showing the format. Replace it with your real students before importing."
                     >
                       <Sparkles size={13} />
-                      <span>Sample Dummy CSV</span>
+                      <span>Example Template</span>
                     </button>
                   </div>
                 </div>
 
-                <div className="pt-3 border-t border-indigo-200/60 flex items-center justify-between">
-                  <span className="text-[11px] font-medium text-indigo-800">
-                    Or skip CSV upload & seed right now into Firestore:
-                  </span>
-                  <button
-                    onClick={() => {
-                      handleSeedDemoSchoolAndStudents();
-                      setIsImporting(false);
-                    }}
-                    disabled={seedingDemoSchool}
-                    className="px-3 py-1.5 bg-[#0D2B52] hover:bg-[#164077] text-[#D4A017] rounded-xl text-[10px] font-black uppercase tracking-wider transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-                  >
-                    {seedingDemoSchool ? <Loader2 size={12} className="animate-spin" /> : <Sparkles size={12} />}
-                    <span>⚡ Instant Seed School</span>
-                  </button>
-                </div>
+                <p className="pt-3 border-t border-indigo-200/60 text-[11px] font-medium text-indigo-800">
+                  The example template contains one row labelled EXAMPLE to show the format only.
+                  Delete or replace it with your real students before importing — EXAMPLE rows are never imported.
+                </p>
               </div>
             </div>
           </motion.div>

@@ -23,7 +23,6 @@ import {
   Zap,
   Info,
   Loader2,
-  Database,
   Sparkles,
   Shield,
   UploadCloud,
@@ -75,10 +74,6 @@ const FitnessReports: React.FC<FitnessReportsProps> = ({ initialStudentId }) => 
   const [studentSpecificResults, setStudentSpecificResults] = useState<FitnessResult[]>([]);
   const [teams, setTeams] = useState<Team[]>([]);
   
-  // Playground states
-  const [generatingDemo, setGeneratingDemo] = useState(false);
-  const [showDbExplorer, setShowDbExplorer] = useState(false);
-  const [activeDbTab, setActiveDbTab] = useState<'student' | 'results' | 'rubric'>('student');
   const [loading, setLoading] = useState(true);
   const [selectedType, setSelectedType] = useState<'individual' | 'class' | 'school'>('individual');
   const [selectedId, setSelectedId] = useState<string>(initialStudentId || '');
@@ -417,7 +412,7 @@ const FitnessReports: React.FC<FitnessReportsProps> = ({ initialStudentId }) => 
         targetId = students[0].id;
         setSelectedId(students[0].id);
       } else {
-        toast.info("No students found. Click '⚡ Generate Dummy Student Data' below to test reports.");
+        toast.info("No students found. Add your real students in Student Management, record their fitness tests, then generate a report.");
         return;
       }
     }
@@ -867,188 +862,6 @@ const FitnessReports: React.FC<FitnessReportsProps> = ({ initialStudentId }) => 
       generateReport();
     }
   }, [studentSpecificResults.length, selectedId, selectedType, generateReport]);
-
-  const handleGenerateDummyData = async () => {
-    if (generatingDemo) return;
-    try {
-      setGeneratingDemo(true);
-      const teacherId = auth.currentUser?.uid || 'temp_teacher_id';
-      const schoolId = userProfile?.schoolId || `personal_${teacherId}`;
-      const studentId = 'demo_kabir_dutt';
-
-      const demoStudent: Student = {
-        id: studentId,
-        teacherId,
-        schoolId,
-        name: 'Kabir Dutt',
-        rollNumber: 'PE-2026-07',
-        grade: '8',
-        section: 'A',
-        gender: 'Male',
-        age: 13,
-        attendance: 94,
-        performance: 'Excellent'
-      };
-
-      // 10 tests across 3 terms = 30 results
-      const testCases = [
-        // BMI
-        { testId: 'bmi', testName: 'BMI (Height & Weight)', unit: 'kg/m²', valB: '18.2', valT1: '18.5', valT2: '18.7' },
-        // Speed
-        { testId: 'sprint_50m', testName: '50m Sprint Speed', unit: 'sec', valB: '9.2', valT1: '8.8', valT2: '8.4' },
-        // Endurance
-        { testId: 'run_600m', testName: '600m Endurance Run', unit: 'min:sec', valB: '3:05', valT1: '2:55', valT2: '2:42' },
-        // Power
-        { testId: 'broad_jump', testName: 'Standing Broad Jump', unit: 'cm', valB: '145', valT1: '155', valT2: '165' },
-        // Flexibility
-        { testId: 'sit_reach', testName: 'Sit & Reach Flexibility', unit: 'cm', valB: '14', valT1: '17', valT2: '19' },
-        // Agility
-        { testId: 'shuttle_4x10', testName: '4×10m Shuttle Run', unit: 'sec', valB: '13.5', valT1: '12.8', valT2: '12.2' },
-        
-        // GAME RUBRICS (Football Skills out of 10)
-        { testId: 'rubric_fb_dribble', testName: 'Football: Dribbling & Control (Rubric)', unit: 'rating', valB: '5', valT1: '7', valT2: '9' },
-        { testId: 'rubric_fb_pass', testName: 'Football: Passing & Accuracy (Rubric)', unit: 'rating', valB: '4', valT1: '6', valT2: '8' },
-        { testId: 'rubric_fb_shoot', testName: 'Football: Shooting & Form (Rubric)', unit: 'rating', valB: '4', valT1: '5', valT2: '8' },
-        { testId: 'rubric_fb_tactics', testName: 'Football: Positioning & Tactics (Rubric)', unit: 'rating', valB: '3', valT1: '6', valT2: '9' }
-      ];
-
-      const getRubricRating = (val: number) => {
-        if (val >= 9) return 'Mastery';
-        if (val >= 7) return 'Advanced';
-        if (val >= 5) return 'Proficient';
-        if (val >= 3) return 'Developing';
-        return 'Novice';
-      };
-
-      const resultsToSave: FitnessResult[] = [];
-
-      testCases.forEach(test => {
-        const isRubric = test.testId.startsWith('rubric_');
-        // Baseline
-        resultsToSave.push({
-          id: `${studentId}_${test.testId}_baseline`,
-          teacherId,
-          schoolId,
-          studentId,
-          testId: test.testId,
-          testName: test.testName,
-          value: test.valB,
-          unit: test.unit,
-          date: '2024-09-10',
-          term: 'Baseline',
-          rating: isRubric ? getRubricRating(parseFloat(test.valB)) : 'Average'
-        });
-
-        // Term 1
-        resultsToSave.push({
-          id: `${studentId}_${test.testId}_term1`,
-          teacherId,
-          schoolId,
-          studentId,
-          testId: test.testId,
-          testName: test.testName,
-          value: test.valT1,
-          unit: test.unit,
-          date: '2024-12-12',
-          term: 'Term 1',
-          rating: isRubric ? getRubricRating(parseFloat(test.valT1)) : 'Good'
-        });
-
-        // Term 2
-        resultsToSave.push({
-          id: `${studentId}_${test.testId}_term2`,
-          teacherId,
-          schoolId,
-          studentId,
-          testId: test.testId,
-          testName: test.testName,
-          value: test.valT2,
-          unit: test.unit,
-          date: '2025-03-15',
-          term: 'Term 2',
-          rating: isRubric ? getRubricRating(parseFloat(test.valT2)) : 'Excellent'
-        });
-      });
-
-      // Save to Firestore
-      await fitnessService.saveStudent(demoStudent);
-      const resultPromises = resultsToSave.map(res => fitnessService.saveResult(res));
-      await Promise.all(resultPromises);
-
-      // Select student in the UI
-      setSelectedType('individual');
-      setSelectedId(studentId);
-
-      toast.success('Successfully populated "Kabir Dutt" with Baseline, Term 1 & Term 2 marks and Football rubrics in Firestore!');
-    } catch (err) {
-      console.error('Error generating demo database data:', err);
-      toast.error('Failed to create demo database entry in Firestore.');
-    } finally {
-      setGeneratingDemo(false);
-    }
-  };
-
-  const [seedingSingleStudent, setSeedingSingleStudent] = useState(false);
-
-  const handleSeedScoresForStudent = async (studentToSeed?: Student) => {
-    const student = studentToSeed || students.find(s => s.id === selectedId);
-    if (!student || seedingSingleStudent) return;
-
-    setSeedingSingleStudent(true);
-    try {
-      const teacherId = auth.currentUser?.uid || 'temp_teacher_id';
-      const schoolId = student.schoolId || userProfile?.schoolId || `personal_${teacherId}`;
-
-      const testsToSeed = [
-        { testId: 'bmi', testName: 'BMI (Height & Weight)', unit: 'kg/m²', valB: '18.4', valT1: '18.7' },
-        { testId: 'sprint_50m', testName: '50m Sprint Speed', unit: 'sec', valB: '9.3', valT1: '8.7' },
-        { testId: 'run_600m', testName: '600m Endurance Run', unit: 'min:sec', valB: '3:08', valT1: '2:52' },
-        { testId: 'broad_jump', testName: 'Standing Broad Jump', unit: 'cm', valB: '144', valT1: '158' },
-        { testId: 'sit_reach', testName: 'Sit & Reach Flexibility', unit: 'cm', valB: '14', valT1: '18' },
-        { testId: 'shuttle_4x10', testName: '4×10m Shuttle Run', unit: 'sec', valB: '13.4', valT1: '12.4' },
-      ];
-
-      const newResults: FitnessResult[] = [];
-      for (const t of testsToSeed) {
-        newResults.push({
-          id: `${student.id}_${t.testId}_baseline`,
-          teacherId,
-          schoolId,
-          studentId: student.id,
-          testId: t.testId,
-          testName: t.testName,
-          value: t.valB,
-          unit: t.unit,
-          date: '2024-09-15',
-          term: 'Baseline',
-          rating: 'Average'
-        });
-        newResults.push({
-          id: `${student.id}_${t.testId}_term1`,
-          teacherId,
-          schoolId,
-          studentId: student.id,
-          testId: t.testId,
-          testName: t.testName,
-          value: t.valT1,
-          unit: t.unit,
-          date: '2024-12-18',
-          term: 'Term 1',
-          rating: 'Good'
-        });
-      }
-
-      await Promise.all(newResults.map(r => fitnessService.saveResult(r)));
-      toast.success(`Successfully populated baseline and Term 1 fitness scores for ${student.name}!`);
-      setStudentSpecificResults(newResults);
-      generateReport();
-    } catch (err) {
-      console.error('Error generating scores for student:', err);
-      toast.error('Failed to populate test data');
-    } finally {
-      setSeedingSingleStudent(false);
-    }
-  };
 
   const triggerPrintFriendlyPDF = () => {
     try {
@@ -1615,170 +1428,34 @@ const FitnessReports: React.FC<FitnessReportsProps> = ({ initialStudentId }) => 
         </div>
       </div>
 
-      {/* ⚡ Database & Rubrics Playground */}
-      <div className="bg-slate-50 border-2 border-slate-900 rounded-[2.5rem] p-8 shadow-[8px_8px_0px_0px_rgba(15,23,42,1)] print:hidden space-y-6">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b-2 border-dashed border-slate-200">
-          <div className="flex items-center gap-4">
-            <div className="p-3 bg-amber-500 rounded-2xl border-2 border-slate-900 text-white">
-              <Zap size={28} className="fill-current" />
-            </div>
-            <div>
-              <h3 className="text-xl font-black uppercase tracking-tight text-slate-900">Database & Rubrics Playground</h3>
-              <p className="text-xs font-bold text-slate-500">
-                Generate dummy PE records (Baseline, Term 1 & 2) and skill rubrics, and explore how they map inside Firestore.
-              </p>
-            </div>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <button
-              onClick={handleGenerateDummyData}
-              disabled={generatingDemo}
-              className="px-5 py-3 bg-indigo-600 hover:bg-indigo-700 text-white border-2 border-slate-900 rounded-xl font-black text-xs uppercase tracking-wider shadow-[3px_3px_0px_0px_rgba(15,23,42,1)] hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-[2px_2px_0px_0px_rgba(15,23,42,1)] transition-all flex items-center gap-2"
-            >
-              <Sparkles size={16} className="animate-pulse" />
-              <span>{generatingDemo ? 'Populating...' : '⚡ Generate Dummy Student Data'}</span>
-            </button>
-            <button
-              onClick={() => setShowDbExplorer(!showDbExplorer)}
-              className="px-5 py-3 bg-white hover:bg-slate-50 text-slate-800 border-2 border-slate-900 rounded-xl font-black text-xs uppercase tracking-wider shadow-[3px_3px_0px_0px_rgba(15,23,42,1)] transition-all flex items-center gap-2"
-            >
-              <Database size={16} />
-              <span>{showDbExplorer ? 'Hide Firestore Explorer' : '📂 View Database Schema'}</span>
-            </button>
-          </div>
-        </div>
-
-        {/* DB Schema Explorer Panel */}
-        {showDbExplorer && (
-          <div className="bg-slate-900 rounded-3xl p-6 text-white font-mono text-xs border-2 border-slate-900 shadow-inner space-y-4">
-            <div className="flex flex-col md:flex-row md:items-center justify-between border-b border-slate-800 pb-3 gap-2">
-              <div className="flex items-center gap-2">
-                <span className="w-3 h-3 rounded-full bg-red-500 animate-pulse"></span>
-                <span className="w-3 h-3 rounded-full bg-yellow-500"></span>
-                <span className="w-3 h-3 rounded-full bg-green-500"></span>
-                <span className="text-[10px] text-slate-400 font-bold ml-2 uppercase tracking-wider">FIRESTORE SCHEMA VIEWER</span>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                {(['student', 'results', 'rubric'] as const).map(tab => (
-                  <button
-                    key={tab}
-                    onClick={() => setActiveDbTab(tab)}
-                    className={`px-3 py-1.5 rounded-lg text-[10px] uppercase font-black tracking-widest transition-all ${
-                      activeDbTab === tab 
-                        ? 'bg-indigo-600 text-white' 
-                        : 'bg-slate-800 text-slate-400 hover:text-white'
-                    }`}
-                  >
-                    {tab === 'student' ? 'Student Doc' : tab === 'results' ? 'Physical Result Doc' : 'Sport Rubric Doc'}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {activeDbTab === 'student' && (
-              <div className="space-y-3">
-                <div className="text-slate-400 font-sans">
-                  <p className="font-bold text-slate-300 mb-1">Collection Path: <code className="text-indigo-400 bg-slate-800 px-1.5 py-0.5 rounded">/students/demo_kabir_dutt</code></p>
-                  <p className="text-[11px]">Stores the core student metadata, roll numbers, demographics, and cumulative grades.</p>
-                </div>
-                <pre className="bg-slate-950 p-4 rounded-xl overflow-x-auto text-emerald-400 max-h-64">
-{`{
-  "id": "demo_kabir_dutt",
-  "name": "Kabir Dutt",
-  "rollNumber": "PE-2026-07",
-  "grade": "8",
-  "section": "A",
-  "gender": "Male",
-  "age": 13,
-  "dob": "2013-05-15",
-  "attendance": 94,
-  "performance": "Excellent",
-  "teacherId": "auth_current_user_uid",
-  "schoolId": "personal_auth_current_user_uid"
-}`}
-                </pre>
-              </div>
-            )}
-
-            {activeDbTab === 'results' && (
-              <div className="space-y-3">
-                <div className="text-slate-400 font-sans">
-                  <p className="font-bold text-slate-300 mb-1">Collection Path: <code className="text-indigo-400 bg-slate-800 px-1.5 py-0.5 rounded">/results/demo_kabir_dutt_sprint_50m_baseline</code></p>
-                  <p className="text-[11px]">Stores a single physical measurement result linked back to a student ID and associated with a particular term (Baseline, Term 1, or Term 2).</p>
-                </div>
-                <pre className="bg-slate-950 p-4 rounded-xl overflow-x-auto text-emerald-400 max-h-64">
-{`{
-  "id": "demo_kabir_dutt_sprint_50m_baseline",
-  "studentId": "demo_kabir_dutt",
-  "testId": "sprint_50m",
-  "testName": "50m Sprint Speed",
-  "value": "9.2",
-  "unit": "sec",
-  "date": "2024-09-10",
-  "term": "Baseline",
-  "rating": "Average",
-  "teacherId": "auth_current_user_uid",
-  "schoolId": "personal_auth_current_user_uid"
-}`}
-                </pre>
-              </div>
-            )}
-
-            {activeDbTab === 'rubric' && (
-              <div className="space-y-3">
-                <div className="text-slate-400 font-sans">
-                  <p className="font-bold text-slate-300 mb-1">Collection Path: <code className="text-indigo-400 bg-slate-800 px-1.5 py-0.5 rounded">/results/demo_kabir_dutt_rubric_fb_dribble_term2</code></p>
-                  <p className="text-[11px]">Stores a qualitative sport skill rubric evaluation out of 10. We use <code className="text-amber-400 font-mono">testId</code> prefix <code className="text-amber-400 font-mono">rubric_</code> and specify the unit as <code className="text-amber-400 font-mono">"rating"</code> so that the app separates it from standard physical measurements in charts while displaying it in matrices!</p>
-                </div>
-                <pre className="bg-slate-950 p-4 rounded-xl overflow-x-auto text-emerald-400 max-h-64">
-{`{
-  "id": "demo_kabir_dutt_rubric_fb_dribble_term2",
-  "studentId": "demo_kabir_dutt",
-  "testId": "rubric_fb_dribble",
-  "testName": "Football: Dribbling & Control (Rubric)",
-  "value": "9",
-  "unit": "rating",
-  "date": "2025-03-15",
-  "term": "Term 2",
-  "rating": "Mastery",
-  "teacherId": "auth_current_user_uid",
-  "schoolId": "personal_auth_current_user_uid"
-}`}
-                </pre>
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* Step-by-Step Reporting Guide */}
+      {/* How reports work: real students, real test results */}
+      <div className="bg-slate-50 border-2 border-slate-900 rounded-[2.5rem] p-8 shadow-[8px_8px_0px_0px_rgba(15,23,42,1)] print:hidden">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 bg-white border border-slate-200 rounded-[2rem] p-6 font-sans">
           <div className="space-y-2">
             <div className="flex items-center gap-2 text-indigo-600 font-black text-xs uppercase tracking-wider">
               <span className="w-5 h-5 flex items-center justify-center bg-indigo-100 text-indigo-600 font-black rounded-full text-[10px]">1</span>
-              <span>Generate or Select</span>
+              <span>Add Your Students</span>
             </div>
             <p className="text-xs text-slate-600 leading-relaxed font-semibold">
-              Click the button above to populate Kabir Dutt's records. Alternatively, select any other student from the list in the configuration sidebar.
+              Add your real students in Student Management first. Reports are built only from students you have registered.
             </p>
           </div>
-
           <div className="space-y-2">
             <div className="flex items-center gap-2 text-indigo-600 font-black text-xs uppercase tracking-wider">
               <span className="w-5 h-5 flex items-center justify-center bg-indigo-100 text-indigo-600 font-black rounded-full text-[10px]">2</span>
-              <span>Review Performance & Rubrics</span>
+              <span>Record Fitness Tests</span>
             </div>
             <p className="text-xs text-slate-600 leading-relaxed font-semibold">
-              The dashboard immediately compiles a visual progress report showing the physical radar, multi-term progress lines, and custom Football Game Rubrics.
+              Record each student's actual test measurements in the Student Fitness Assessment section (Baseline, Term 1, Term 2). Only scores you enter appear in reports.
             </p>
           </div>
-
           <div className="space-y-2">
             <div className="flex items-center gap-2 text-indigo-600 font-black text-xs uppercase tracking-wider">
               <span className="w-5 h-5 flex items-center justify-center bg-indigo-100 text-indigo-600 font-black rounded-full text-[10px]">3</span>
-              <span>Download & Print PDF</span>
+              <span>Generate &amp; Download</span>
             </div>
             <p className="text-xs text-slate-600 leading-relaxed font-semibold">
-              <strong className="text-indigo-600">Download Branded PDF:</strong> Click the <strong className="text-[#0D2B52]">"Download PDF"</strong> button on the report menu to export branded, print-ready multi-page documents. <strong className="text-indigo-600">Spreadsheets:</strong> Use <strong className="text-slate-800">"Excel / CSV"</strong> for bulk data.
+              Select a student, class, or the whole school in the configuration sidebar, generate the report, then download the branded PDF or Excel / CSV.
             </p>
           </div>
         </div>
@@ -1896,7 +1573,7 @@ const FitnessReports: React.FC<FitnessReportsProps> = ({ initialStudentId }) => 
                           onChange={e => setSearchQuery(e.target.value)}
                           placeholder={
                             selectedType === 'class'
-                              ? "Type student name (e.g. Kabir, Diya) or class name..."
+                              ? "Type student name or class name..."
                               : "Search student by name, roll, or grade..."
                           }
                           className="w-full bg-slate-50 border-2 border-slate-900 rounded-xl pl-9 pr-8 py-2 text-xs font-bold text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500"
@@ -2168,7 +1845,7 @@ const FitnessReports: React.FC<FitnessReportsProps> = ({ initialStudentId }) => 
                 <BarChart3 size={64} className="mb-6 text-slate-200" />
                 <h3 className="text-2xl font-black uppercase tracking-tight mb-2 text-slate-800">No Report Generated Yet</h3>
                 <p className="max-w-xs font-medium text-xs mb-6 text-slate-500">
-                  Select a student or class from the sidebar and click generate, or use the quick actions below.
+                  Select a student or class from the sidebar and click generate.
                 </p>
                 <div className="flex flex-wrap items-center justify-center gap-3">
                   {students.length > 0 ? (
@@ -2181,14 +1858,9 @@ const FitnessReports: React.FC<FitnessReportsProps> = ({ initialStudentId }) => 
                       <span>⚡ Generate Report for {students[0].name}</span>
                     </button>
                   ) : (
-                    <button
-                      onClick={handleGenerateDummyData}
-                      disabled={generatingDemo}
-                      className="px-5 py-3 bg-[#0D2B52] hover:bg-[#164077] text-[#D4A017] border-2 border-slate-900 rounded-xl font-black text-xs uppercase tracking-wider flex items-center gap-2 cursor-pointer shadow-sm transition-all"
-                    >
-                      <Sparkles size={14} />
-                      <span>{generatingDemo ? 'Populating...' : '⚡ Generate Dummy Student Data'}</span>
-                    </button>
+                    <p className="max-w-sm text-xs font-bold text-slate-500 leading-relaxed">
+                      No students yet. Add your real students in Student Management and record their fitness tests, then come back here to generate their reports.
+                    </p>
                   )}
                 </div>
               </motion.div>
@@ -2326,30 +1998,22 @@ const FitnessReports: React.FC<FitnessReportsProps> = ({ initialStudentId }) => 
                         </div>
                       </div>
 
-                      {/* Zero Results Prompt & 1-Click Seeder */}
+                      {/* Zero Results Prompt */}
                       {reportData.hasNoTestResults && (
                         <div className="p-6 bg-gradient-to-r from-amber-50 to-orange-50 border-2 border-amber-300 rounded-2xl flex flex-col sm:flex-row items-center justify-between gap-4 text-amber-900 shadow-sm print:hidden">
                           <div className="flex items-center gap-3">
                             <div className="p-3 bg-amber-500 text-white rounded-xl shadow-xs">
-                              <Sparkles size={20} />
+                              <Info size={20} />
                             </div>
                             <div>
                               <p className="font-black text-sm uppercase text-slate-900">
                                 No Fitness Assessment Records Found for {reportData.student?.name || 'Selected Student'}
                               </p>
                               <p className="text-xs text-slate-600 mt-0.5">
-                                This student is registered in the roster, but hasn't had test battery measurements logged yet. Auto-populate realistic sample scores across Baseline & Term 1 to test this report immediately.
+                                This student is registered in the roster, but hasn't had test battery measurements logged yet. Record this student's actual measurements in the Student Fitness Assessment section, then regenerate this report to see their real progress.
                               </p>
                             </div>
                           </div>
-                          <button
-                            onClick={() => handleSeedScoresForStudent(reportData.student)}
-                            disabled={seedingSingleStudent}
-                            className="px-5 py-3 bg-[#0D2B52] hover:bg-[#164077] text-[#D4A017] border-2 border-slate-900 rounded-xl font-black text-xs uppercase tracking-wider flex items-center gap-2 shrink-0 shadow-sm transition-all cursor-pointer disabled:opacity-50"
-                          >
-                            {seedingSingleStudent ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />}
-                            <span>{seedingSingleStudent ? 'Populating...' : '⚡ Generate Sample Test Scores'}</span>
-                          </button>
                         </div>
                       )}
 
