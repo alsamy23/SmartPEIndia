@@ -1,5 +1,14 @@
 import { PAGE_EDITORIAL_GUIDES, PageEditorialGuideData } from "../components/seo/pageGuidesData.js";
 import { SOCIAL_LINKS, WHATSAPP_URL } from "../utils/socialLinks.js";
+import {
+  LEGAL_CONTACT_EMAIL,
+  LEGAL_LAST_UPDATED,
+  PRIVACY_HIGHLIGHTS,
+  PRIVACY_SECTIONS,
+  TERMS_HIGHLIGHTS,
+  TERMS_SECTIONS,
+  type LegalSection
+} from "../utils/legalCopy.js";
 import { ALIAS_REDIRECTS } from "../utils/appRoutes.js";
 import { DEPARTMENT_GUIDE_LINKS } from "../components/seo/resourcesData.js";
 import { FREE_DOWNLOADS, freeDownloadsByIds, type FreeDownload } from "../utils/freeDownloads.js";
@@ -626,68 +635,66 @@ function renderAboutBodyHtml(): string {
     </div>`;
 }
 
-function renderPrivacyBodyHtml(): string {
+function renderLegalSectionsHtml(sections: LegalSection[]): string {
+  return sections
+    .map((section) => {
+      const paragraphs = (section.paragraphs || [])
+        .map((paragraph) => `<p>${escapeHtml(paragraph)}</p>`)
+        .join("");
+      const bullets = section.bullets?.length
+        ? `<ul class="ssr-list">${section.bullets
+            .map((bullet) => `<li>${escapeHtml(bullet)}</li>`)
+            .join("")}</ul>`
+        : "";
+      return `<article class="ssr-box"><h2>${escapeHtml(section.heading)}</h2>${paragraphs}${bullets}</article>`;
+    })
+    .join("");
+}
+
+function renderLegalBodyHtml(kind: "privacy" | "terms"): string {
+  const isPrivacy = kind === "privacy";
+  const highlights = isPrivacy ? PRIVACY_HIGHLIGHTS : TERMS_HIGHLIGHTS;
+  const sections = isPrivacy ? PRIVACY_SECTIONS : TERMS_SECTIONS;
   return `
     <div class="smartpe-ssr-shell">
-      ${renderTopNavHtml("/privacy")}
+      ${renderTopNavHtml(isPrivacy ? "/privacy" : "/terms")}
       <main class="ssr-wrap ssr-main">
         <header class="ssr-hero">
           <p class="ssr-hero-brand">SmartPE India</p>
           <p class="ssr-hero-tagline">PLAN SMARTER. TEACH BETTER.</p>
           <p class="ssr-hero-descriptor">Your Digital PE Department</p>
-          <h1>Privacy Policy</h1>
+          <h1>${isPrivacy ? "Privacy Policy" : "Terms of Service"}</h1>
           <p class="ssr-hero-copy">
-            SmartPE India is a Physical Education digital platform built for educators. Schools and academies retain full ownership of all student records, fitness assessments, and uploaded institutional branding.
+            ${
+              isPrivacy
+                ? "SmartPE India is a Physical Education digital platform built for educators. Schools and academies retain ownership of their student records, fitness assessments, and uploaded institutional branding. This page describes, in plain language, what the platform actually does with data."
+                : "Terms governing school data ownership, educator usage guidelines, independent educational notices, and institutional responsibilities on SmartPE India."
+            }
           </p>
+          <p class="ssr-hero-copy">Last updated: ${escapeHtml(LEGAL_LAST_UPDATED)} &middot; Privacy &amp; grievance contact: <a href="mailto:${escapeHtml(LEGAL_CONTACT_EMAIL)}">${escapeHtml(LEGAL_CONTACT_EMAIL)}</a></p>
           <div class="ssr-cta-row">
-            <a href="/terms" class="ssr-btn-gold">Terms of Service</a>
+            <a href="${isPrivacy ? "/terms" : "/privacy"}" class="ssr-btn-gold">${isPrivacy ? "Terms of Service" : "Privacy Policy"}</a>
             <a href="/contact" class="ssr-btn-white">Contact Support</a>
           </div>
         </header>
         <section class="ssr-box">
-          <h2>India DPDP Act, 2023 &amp; School Data Protection</h2>
+          <h2>${isPrivacy ? "Key Privacy Highlights" : "Key Terms Highlights"}</h2>
           <ul class="ssr-list">
-            <li><strong>School Isolation:</strong> Database security rules isolate student and assessment data strictly within your assigned school or academy.</li>
-            <li><strong>Zero Student PII to AI:</strong> Curriculum generators receive only grade and sport prompts&mdash;never student names or scores.</li>
-            <li><strong>Zero Advertising or Sale:</strong> SmartPE India never sells student data or serves targeted advertisements.</li>
-            <li><strong>Export &amp; Delete Anytime:</strong> Schools can export records and delete workspace data anytime, or write to contact@smartpeindia.app.</li>
+            ${highlights.map((highlight) => `<li>${escapeHtml(highlight)}</li>`).join("")}
           </ul>
         </section>
+        ${renderLegalSectionsHtml(sections)}
       </main>
       ${renderFooterHtml()}
     </div>`;
 }
 
+function renderPrivacyBodyHtml(): string {
+  return renderLegalBodyHtml("privacy");
+}
+
 function renderTermsBodyHtml(): string {
-  return `
-    <div class="smartpe-ssr-shell">
-      ${renderTopNavHtml("/terms")}
-      <main class="ssr-wrap ssr-main">
-        <header class="ssr-hero">
-          <p class="ssr-hero-brand">SmartPE India</p>
-          <p class="ssr-hero-tagline">PLAN SMARTER. TEACH BETTER.</p>
-          <p class="ssr-hero-descriptor">Your Digital PE Department</p>
-          <h1>Terms of Service</h1>
-          <p class="ssr-hero-copy">
-            Terms governing school data ownership, educator usage guidelines, independent educational notices, and institutional responsibilities on SmartPE India.
-          </p>
-          <div class="ssr-cta-row">
-            <a href="/privacy" class="ssr-btn-gold">Privacy Policy</a>
-            <a href="/contact" class="ssr-btn-white">Contact Support</a>
-          </div>
-        </header>
-        <section class="ssr-box">
-          <h2>Key Terms &amp; Platform Notice</h2>
-          <ul class="ssr-list">
-            <li><strong>Independent Platform Notice:</strong> SmartPE India is an independent educational platform built for Physical Education and is not endorsed by CBSE, SAI, or Khelo India.</li>
-            <li><strong>Data Ownership:</strong> Schools and academies retain 100% ownership of their student records, assessment histories, and branding assets.</li>
-            <li><strong>Educator Responsibility:</strong> Authorized school educators and administrators manage consent and account credentials responsibly.</li>
-            <li><strong>Support Contact:</strong> General support and data deletion requests can be sent to contact@smartpeindia.app.</li>
-          </ul>
-        </section>
-      </main>
-      ${renderFooterHtml()}
-    </div>`;
+  return renderLegalBodyHtml("terms");
 }
 
 function renderSeoToolPageBodyHtml(page: SeoToolPageData): string {

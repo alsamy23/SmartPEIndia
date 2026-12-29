@@ -310,11 +310,11 @@ const Contact: React.FC<ContactProps> = ({ onNavigate }) => {
             <ul className="space-y-4 text-xs font-semibold text-slate-600 leading-relaxed list-none">
               <li className="flex items-start gap-2.5">
                 <CheckCircle2 size={16} className="text-[#FF6B00] flex-shrink-0 mt-0.5" />
-                <span>We only collect minimal data required to log you in or save lesson planner drafts.</span>
+                <span>We process the account, school, student, support, and usage data described in our Privacy Policy — please enter only what is needed.</span>
               </li>
               <li className="flex items-start gap-2.5">
                 <CheckCircle2 size={16} className="text-[#FF6B00] flex-shrink-0 mt-0.5" />
-                <span>No ad trackers. No advertisements. No targeted profiling of teachers or children; sanitized, aggregated usage analytics only (as described in our Privacy Policy).</span>
+                <span>No advertisements or targeted ads to children. We do use GA4 page/feature analytics (not aggregated-only; student names/scores are stripped from events) and login/usage logs, as described in our Privacy Policy.</span>
               </li>
               <li className="flex items-start gap-2.5">
                 <CheckCircle2 size={16} className="text-[#FF6B00] flex-shrink-0 mt-0.5" />

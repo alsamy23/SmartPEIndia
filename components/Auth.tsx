@@ -924,12 +924,12 @@ const Auth: React.FC<AuthProps> = ({ onBack }) => {
                   </span>
                 </div>
                 <p className="text-emerald-900/90 font-medium">
-                  SmartPE India is an assistive educational utility built for PE teachers. All student fitness metrics and sports assessment records remain the exclusive property of your school/academy and are <strong>never sold, monetized, or shared for marketing</strong>; data is processed solely by our listed service providers (Google Cloud/Firebase, Brevo for transactional email, sanitized Google Analytics 4 usage telemetry, and de-identified curriculum prompts to Gemini AI).
+                  SmartPE India is an assistive educational utility built for PE teachers. All student fitness metrics and sports assessment records remain the exclusive property of your school/academy and are <strong>never sold, monetized, or shared for marketing</strong>; data is processed by the service providers listed in our Privacy Policy (including Vercel, Google Firebase, Gemini/Groq AI, GA4 analytics, and email/WhatsApp providers). Names are kept out of AI prompts, but coaching insights may send age, gender, and scores to Gemini — see /privacy.
                 </p>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-1 pt-1 text-[10px] font-black text-emerald-800">
                   <span className="flex items-center gap-1">✓ School Data Ownership</span>
-                  <span className="flex items-center gap-1">✓ Zero AI Data Mining</span>
-                  <span className="flex items-center gap-1">✓ 1-Click Self Deletion</span>
+                  <span className="flex items-center gap-1">✓ Names Kept Out of AI Prompts</span>
+                  <span className="flex items-center gap-1">✓ Self-Service Export &amp; Delete</span>
                 </div>
               </div>
             )}
@@ -973,7 +973,8 @@ const Auth: React.FC<AuthProps> = ({ onBack }) => {
                   <ul className="list-disc list-inside space-y-0.5 text-slate-500 font-semibold text-[10px]">
                     <li>Enter only information necessary for the intended educational purpose.</li>
                     <li>SmartPE India does <strong>not</strong> sell student data or use it for targeted advertising.</li>
-                    <li>You or your school admin can export or permanently delete workspace data anytime.</li>
+                    <li>Only enter a child's records with parent/guardian consent obtained through your school/academy.</li>
+                    <li>You or your school admin can export and delete workspace data in Data &amp; Privacy; check the scope and verify deletion (see /privacy).</li>
                   </ul>
                 </div>
               </div>
