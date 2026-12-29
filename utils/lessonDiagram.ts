@@ -101,12 +101,24 @@ export function wrapCaption(text: string, maxChars = 88): string[] {
 }
 
 // Court area: x 28..612, y 64..304 (centre 320,184)
+// Helpers merge `extra` attributes over defaults: an extra stroke /
+// stroke-width / fill REPLACES the default instead of duplicating it.
+// Duplicate attributes make the SVG invalid XML, and browsers then
+// refuse to render the data-URL image at all (alt text only on phones).
+function shape(tag: string, geometry: Record<string, number>, defaults: Record<string, string>, extra = ''): string {
+  const attrs = new Map<string, string>();
+  for (const [name, value] of Object.entries(geometry)) attrs.set(name, String(value));
+  for (const [name, value] of Object.entries(defaults)) attrs.set(name, value);
+  for (const match of extra.matchAll(/([\w-]+)="([^"]*)"/g)) attrs.set(match[1], match[2]);
+  const rendered = [...attrs].map(([name, value]) => `${name}="${value}"`).join(' ');
+  return `<${tag} ${rendered}/>`;
+}
 const L = (x1: number, y1: number, x2: number, y2: number, extra = '') =>
-  `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${WHITE}" stroke-width="2.5" ${extra}/>`;
+  shape('line', { x1, y1, x2, y2 }, { stroke: WHITE, 'stroke-width': '2.5' }, extra);
 const R = (x: number, y: number, w: number, h: number, extra = '') =>
-  `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="none" stroke="${WHITE}" stroke-width="2.5" ${extra}/>`;
+  shape('rect', { x, y, width: w, height: h }, { fill: 'none', stroke: WHITE, 'stroke-width': '2.5' }, extra);
 const C = (cx: number, cy: number, r: number, extra = '') =>
-  `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${WHITE}" stroke-width="2.5" ${extra}/>`;
+  shape('circle', { cx, cy, r }, { fill: 'none', stroke: WHITE, 'stroke-width': '2.5' }, extra);
 
 function court(sport: DiagramSport): { fill: string; body: string } {
   switch (sport) {
