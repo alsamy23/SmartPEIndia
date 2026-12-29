@@ -6,99 +6,223 @@
 import * as htmlToImage from 'html-to-image';
 import { jsPDF } from 'jspdf';
 import { toast } from '../services/toast';
+import {
+  BLOB_URL_LIFETIME_MS,
+  PDF_RENDER_TIMEOUT_MS,
+  choosePixelRatio,
+  normalizeExportText,
+  sanitizeExportFilename
+} from '../utils/exportHelpers.ts';
 
-export const exportToPdf = async (element: HTMLElement | null, filename: string) => {
-  if (!element) {
-    console.error("Export element not found");
-    return;
+export interface ExportPdfOptions {
+  /** Plain-text content for the reliable text-PDF fallback. */
+  fallbackText?: string;
+  fallbackTitle?: string;
+}
+
+/** Trigger a blob download; keep the URL alive long enough for mobile
+ *  browsers to actually start the download (150ms revocation cancelled
+ *  downloads on phones). */
+function downloadBlob(blob: Blob, filename: string): void {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  link.rel = 'noopener';
+  document.body.appendChild(link);
+  link.click();
+  setTimeout(() => {
+    if (link.parentNode) document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  }, BLOB_URL_LIFETIME_MS);
+}
+
+function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
+  return Promise.race([
+    promise,
+    new Promise<T>((_resolve, reject) =>
+      setTimeout(() => reject(new Error(`${label} timed out after ${Math.round(ms / 1000)}s`)), ms)
+    )
+  ]);
+}
+
+/**
+ * Reliable text-based PDF: no DOM rasterization, so it works on low-end
+ * phones where canvas rendering of a 9-page lesson plan fails/hangs.
+ */
+export const exportTextToPdf = (title: string, text: string, filename: string): boolean => {
+  const clean = normalizeExportText(text);
+  if (!clean) return false;
+  const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+  const pageWidth = pdf.internal.pageSize.getWidth();
+  const pageHeight = pdf.internal.pageSize.getHeight();
+  const margin = 14;
+  const maxWidth = pageWidth - margin * 2;
+  let y = margin;
+
+  const ensureSpace = (needed: number) => {
+    if (y + needed > pageHeight - margin) {
+      pdf.addPage();
+      y = margin;
+    }
+  };
+
+  pdf.setFont('helvetica', 'bold');
+  pdf.setFontSize(15);
+  for (const line of pdf.splitTextToSize(title || 'SmartPE India', maxWidth)) {
+    ensureSpace(8);
+    pdf.text(line, margin, y);
+    y += 8;
+  }
+  pdf.setFont('helvetica', 'normal');
+  pdf.setFontSize(9);
+  pdf.setTextColor(100);
+  ensureSpace(6);
+  pdf.text('SmartPE India · Plan Smarter. Teach Better. · smartpeindia.app', margin, y);
+  y += 8;
+  pdf.setTextColor(30);
+  pdf.setFontSize(11);
+
+  for (const paragraph of clean.split('\n')) {
+    const trimmed = paragraph.trim();
+    if (!trimmed) {
+      y += 3;
+      continue;
+    }
+    // Short ALL-CAPS / heading-like lines render bold for scannability.
+    const isHeading = trimmed.length <= 70 && trimmed === trimmed.toUpperCase() && /[A-Z]/.test(trimmed);
+    pdf.setFont('helvetica', isHeading ? 'bold' : 'normal');
+    pdf.setFontSize(isHeading ? 12 : 11);
+    for (const line of pdf.splitTextToSize(trimmed, maxWidth)) {
+      ensureSpace(6);
+      pdf.text(line, margin, y);
+      y += 6;
+    }
+    y += 1.5;
   }
 
-  const hiddenElements = Array.from(element.querySelectorAll('.print\\:hidden')) as HTMLElement[];
-  const originalDisplays = hiddenElements.map(el => el.style.display);
+  downloadBlob(pdf.output('blob'), sanitizeExportFilename(filename, 'pdf'));
+  return true;
+};
+
+export const exportToPdf = async (
+  element: HTMLElement | null,
+  filename: string,
+  options: ExportPdfOptions = {}
+): Promise<boolean> => {
+  const safeFilename = sanitizeExportFilename(filename, 'pdf');
+  const fallbackText = normalizeExportText(
+    options.fallbackText || element?.innerText || element?.textContent || ''
+  );
+  const fallbackTitle = options.fallbackTitle || safeFilename.replace(/\.pdf$/i, '').replace(/_/g, ' ');
+
+  if (!element) {
+    if (fallbackText && exportTextToPdf(fallbackTitle, fallbackText, safeFilename)) {
+      toast.success('PDF downloaded.');
+      return true;
+    }
+    toast.error('Nothing to download yet. Generate the plan first, then tap Download PDF again.');
+    return false;
+  }
 
   try {
-    // Hide print:hidden elements temporarily
-    hiddenElements.forEach(el => { el.style.display = 'none'; });
+    const rect = element.getBoundingClientRect();
+    const width = Math.max(element.scrollWidth, rect.width, 1);
+    const height = Math.max(element.scrollHeight, rect.height, 1);
+    // html-to-image (not html2canvas) for Tailwind v4 oklch support.
+    // Bounded pixel ratio: pixelRatio 2 on a tall plan exceeds mobile
+    // canvas limits and the export silently died on phones.
+    const imgData = await withTimeout(
+      htmlToImage.toJpeg(element, {
+        quality: 0.92,
+        backgroundColor: '#ffffff',
+        pixelRatio: choosePixelRatio(width, height),
+        cacheBust: false,
+        // Web-font embedding fetches cross-origin CSS and can fail the
+        // whole render on mobile; system fonts in PDF are acceptable.
+        skipFonts: true,
+        imagePlaceholder:
+          'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7',
+        filter: (node: HTMLElement) => {
+          if (node.classList?.contains('print:hidden')) return false;
+          // Cross-origin images taint/fail canvas export; data/blob and
+          // same-origin images (lesson diagrams) are kept.
+          if (node.tagName === 'IMG') {
+            const src = (node as HTMLImageElement).src || '';
+            return (
+              src.startsWith('data:') ||
+              src.startsWith('blob:') ||
+              src.startsWith(window.location.origin)
+            );
+          }
+          return true;
+        }
+      }),
+      PDF_RENDER_TIMEOUT_MS,
+      'PDF render'
+    );
 
-    // We use html-to-image instead of html2canvas to natively support modern CSS like oklch from Tailwind v4.
-    const imgData = await htmlToImage.toJpeg(element, {
-      quality: 0.98,
-      backgroundColor: '#ffffff',
-      pixelRatio: 2 // High resolution
-    });
-
-    // Restore hidden elements
-    hiddenElements.forEach((el, i) => { el.style.display = originalDisplays[i]; });
-    
-    // Calculate PDF dimensions (A4 portrait)
-    const pdf = new jsPDF({
-      orientation: 'portrait',
-      unit: 'mm',
-      format: 'a4'
-    });
-    
+    const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
     const pdfWidth = pdf.internal.pageSize.getWidth();
     const pdfHeight = pdf.internal.pageSize.getHeight();
-    
-    // Create an image element to get the intrinsic dimensions
     const img = new Image();
-    await new Promise((resolve, reject) => {
-      img.onload = resolve;
-      img.onerror = () => reject(new Error('Failed to load image data for PDF export'));
-      img.src = imgData;
-    });
+    await withTimeout(
+      new Promise<void>((resolve, reject) => {
+        img.onload = () => resolve();
+        img.onerror = () => reject(new Error('Failed to load rendered image for PDF export'));
+        img.src = imgData;
+      }),
+      10000,
+      'PDF image load'
+    );
 
-    // Calculate image dimensions to fit PDF page margin
     const margin = 10;
-    const imgWidth = pdfWidth - (margin * 2);
+    const imgWidth = pdfWidth - margin * 2;
     const imgHeight = (img.height * imgWidth) / img.width;
-    
     let heightLeft = imgHeight;
     let position = margin;
-
-    // First page
     pdf.addImage(imgData, 'JPEG', margin, position, imgWidth, imgHeight);
-    heightLeft -= (pdfHeight - (margin * 2));
-
-    // Subsequent pages
+    heightLeft -= pdfHeight - margin * 2;
     while (heightLeft > 0) {
-      position = heightLeft - imgHeight + margin; // Shift image up
+      position = heightLeft - imgHeight + margin;
       pdf.addPage();
       pdf.addImage(imgData, 'JPEG', margin, position, imgWidth, imgHeight);
-      heightLeft -= (pdfHeight - (margin * 2));
+      heightLeft -= pdfHeight - margin * 2;
     }
 
-    pdf.save(filename.endsWith('.pdf') ? filename : `${filename}.pdf`);
-    console.log("PDF export completed successfully");
+    downloadBlob(pdf.output('blob'), safeFilename);
+    toast.success('PDF downloaded.');
+    return true;
   } catch (err: any) {
-    console.error("PDF export failed:", err);
-    toast.error(`PDF export fallback: ${err?.message || err}. Opening browser print dialog.`);
-    window.print();
-  } finally {
-    // Ensure hidden elements are restored even if an error occurs
-    hiddenElements.forEach((el, i) => { el.style.display = originalDisplays[i]; });
+    console.error('PDF canvas export failed, using text PDF fallback:', err);
+    // Never leave the teacher with nothing: text PDF from plan content.
+    try {
+      if (fallbackText && exportTextToPdf(fallbackTitle, fallbackText, safeFilename)) {
+        toast.success('PDF downloaded (simple text format).');
+        return true;
+      }
+    } catch (fallbackErr) {
+      console.error('Text PDF fallback failed:', fallbackErr);
+    }
+    toast.error('PDF download failed. Please tap Print, or try Download PDF again.');
+    return false;
   }
 };
 
-export const exportToWord = (htmlContent: string, filename: string) => {
+export const exportToWord = (htmlContent: string, filename: string): boolean => {
   try {
+    if (!htmlContent?.trim()) {
+      toast.error('Nothing to download yet. Generate the plan first, then try again.');
+      return false;
+    }
     const blob = new Blob(['\ufeff', htmlContent], { type: 'application/msword' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = filename.endsWith('.doc') || filename.endsWith('.docx') ? filename : `${filename}.doc`;
-    document.body.appendChild(link);
-    link.click();
-    
-    // Cleanup
-    setTimeout(() => {
-        if (link.parentNode) document.body.removeChild(link);
-        URL.revokeObjectURL(url);
-    }, 150);
-    console.log("Word export triggered successfully");
+    downloadBlob(blob, sanitizeExportFilename(filename, 'doc'));
+    toast.success('Word file downloaded.');
+    return true;
   } catch (err) {
-    console.error("Word export failed:", err);
-    toast.error("Failed to export Word document.");
+    console.error('Word export failed:', err);
+    toast.error('Word download failed. Please try again, or use Download PDF.');
+    return false;
   }
 };
 
@@ -356,7 +480,7 @@ export const exportYearlyPlanToIcs = (
     setTimeout(() => {
       document.body.removeChild(link);
       URL.revokeObjectURL(url);
-    }, 100);
+    }, BLOB_URL_LIFETIME_MS);
     console.log(`Calendar .ics export completed with ${eventCount} curriculum events.`);
   } catch (err) {
     console.error("Calendar .ics export failed:", err);

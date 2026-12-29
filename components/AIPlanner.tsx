@@ -442,7 +442,53 @@ const AIPlanner: React.FC<AIPlannerProps> = ({ onNavigate, onOpenAuth, hideEdito
       resource_type: 'Lesson Plan',
       format: 'PDF'
     });
-    exportToPdf(contentRef.current, `LessonPlan_${sport}_${grade}_${language}`).catch(err => {
+    // Structured plain text so the text-PDF fallback (used when canvas
+    // rendering fails on mobile) still contains the full plan.
+    const list = (v: any) => (Array.isArray(v) ? v.join(', ') : v || '');
+    const fallbackText = plan ? [
+      `${sport}: ${plan.topic}`,
+      `Grade ${grade} | ${board} | Teacher: ${plan.teacher} | Date: ${plan.date} | Duration: ${plan.duration} | Period: ${plan.period}`,
+      lessonPlanSourceLabel(plan),
+      '',
+      'LEARNING OBJECTIVES',
+      `Know: ${plan.objectives?.know || ''}`,
+      `Understand: ${plan.objectives?.understand || ''}`,
+      `Apply: ${plan.objectives?.beAbleTo || ''}`,
+      '',
+      'SUCCESS CRITERIA',
+      `All: ${plan.successCriteria?.all || ''}`,
+      `Most: ${plan.successCriteria?.most || ''}`,
+      `Some: ${plan.successCriteria?.some || ''}`,
+      '',
+      'EQUIPMENT & SAFETY',
+      `Equipment: ${list(plan.equipment)}`,
+      `Teaching Aids: ${list(plan.teachingAids)}`,
+      `Safety: ${list(plan.safety)}`,
+      `Vocabulary: ${list(plan.keyVocabulary)}`,
+      '',
+      `1. STARTER ACTIVITY (${plan.starter?.time || ''})`,
+      plan.starter?.title || '',
+      plan.starter?.description || '',
+      '',
+      `2. MAIN ACTIVITIES (${plan.mainActivity?.time || ''})`,
+      ...(Array.isArray(plan.mainActivity?.activities) ? plan.mainActivity.activities : []).flatMap((act: any, i: number) => [
+        `${i + 1}. ${act.title || 'Activity'}`,
+        act.description || '',
+        `Coaching Points: ${list(act.coachingPoints)}`
+      ]),
+      '',
+      `3. PLENARY & COOLING DOWN (${plan.plenary?.time || ''})`,
+      plan.plenary?.title || '',
+      plan.plenary?.description || '',
+      '',
+      'DIFFERENTIATION & ASSESSMENT',
+      `Differentiation: ${plan.differentiation || ''}`,
+      `Assessment: ${plan.criticalThinking || ''}`
+    ].join('\n') : undefined;
+    exportToPdf(contentRef.current, `LessonPlan_${sport}_${grade}_${language}`, {
+      fallbackText,
+      fallbackTitle: `${sport}: ${plan?.topic || topic} (Grade ${grade})`
+    }).catch(err => {
       console.error("PDF Export error:", err);
     });
   };
