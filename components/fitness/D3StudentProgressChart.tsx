@@ -585,15 +585,23 @@ export const D3StudentProgressChart: React.FC<D3StudentProgressChartProps> = ({
       .attr('stroke-linejoin', 'round')
       .attr('d', lineGenerator);
 
-    // Animate line draw
+    // Animate line draw. d3-transition is a side-effect module that
+    // tree-shaking can drop from the bundle, leaving selection.transition
+    // undefined in production (seen in errorReports on /fitness-reports:
+    // ".transition is not a function"). Guard it so the chart always draws.
     const totalLength = path.node()?.getTotalLength() || 0;
     path
       .attr('stroke-dasharray', `${totalLength} ${totalLength}`)
-      .attr('stroke-dashoffset', totalLength)
-      .transition()
-      .duration(900)
-      .ease(d3.easeCubicOut)
-      .attr('stroke-dashoffset', 0);
+      .attr('stroke-dashoffset', totalLength);
+    if (typeof (path as unknown as { transition?: unknown }).transition === 'function') {
+      path
+        .transition()
+        .duration(900)
+        .ease(d3.easeCubicOut)
+        .attr('stroke-dashoffset', 0);
+    } else {
+      path.attr('stroke-dashoffset', 0);
+    }
 
     // Draw Interactive Data Nodes (Dots)
     const dots = g.selectAll('.data-dot')
@@ -628,11 +636,12 @@ export const D3StudentProgressChart: React.FC<D3StudentProgressChartProps> = ({
       .attr('stroke-width', 2.5)
       .attr('cursor', 'pointer')
       .on('mouseover', function (event, d) {
-        d3.select(this).transition().duration(150).attr('r', 8.5).attr('fill', '#4f46e5');
+        // No .transition() here: d3-transition may be tree-shaken out (see above).
+        d3.select(this).attr('r', 8.5).attr('fill', '#4f46e5');
         setHoveredPoint(d);
       })
       .on('mouseout', function (event, d) {
-        d3.select(this).transition().duration(150).attr('r', 5.5).attr('fill', metrics?.bestEntry?.id === d.id ? '#f59e0b' : '#ffffff');
+        d3.select(this).attr('r', 5.5).attr('fill', metrics?.bestEntry?.id === d.id ? '#f59e0b' : '#ffffff');
         setHoveredPoint(null);
       });
 
