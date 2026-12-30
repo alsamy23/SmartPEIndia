@@ -474,8 +474,10 @@ describe("SmartPE Step 2 Auth Security Suite (Option A - Firebase Admin SDK)", (
     it("Regression checks: /api/health, /api/email/nurture/evaluate (with teacher token), and optionalAuth behave cleanly", async () => {
       const healthRes = await requestJson(realAppBaseUrl, "/api/health", { method: "GET" });
       assert.equal(healthRes.status, 200);
-      assert.ok(healthRes.json.status === "ok" || healthRes.json.status === "missing");
-      assert.equal(typeof healthRes.json.emailConfigured, "boolean");
+      assert.equal(healthRes.json.status, "ok");
+      // Minimal public health (audit 2026-12-30): no config fingerprinting.
+      assert.equal(healthRes.json.emailConfigured, undefined);
+      assert.equal(healthRes.json.hasGemini, undefined);
 
       const teacherToken = signTestFirebaseIdToken({
         sub: "teacher-nurture-1",
