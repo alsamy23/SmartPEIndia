@@ -21,6 +21,7 @@ import { submitSchoolInvoiceRequest } from '../services/emailService';
 import { PageEditorialGuide } from './seo/PageEditorialGuide.tsx';
 import { PAGE_EDITORIAL_GUIDES } from './seo/pageGuidesData.ts';
 import { DualActionButtons } from './SiteNavigation.tsx';
+import { saveLead } from '../services/leadService.ts';
 
 interface PricingAndPlansProps {
   userEmail?: string | null;
@@ -94,7 +95,7 @@ export const PricingAndPlans: React.FC<PricingAndPlansProps> = ({
         'School Purchase Order & Tax Invoice Support',
         'Dedicated Onboarding Assistance by Founder L Samy'
       ],
-      buttonText: 'Book Free 1-Term Pilot',
+      buttonText: 'Start Free School Pilot',
       buttonVariant: 'outline' as const
     }
   ];
@@ -120,6 +121,7 @@ export const PricingAndPlans: React.FC<PricingAndPlansProps> = ({
     }
     setIsSubmitting(true);
     try {
+      const lead = await saveLead({ name: schoolName.trim() || 'School enquiry', email: userEmail || 'no-email@smartpeindia.app', schoolName: schoolName.trim(), topic: 'pilot', message: `Free school pilot / invoice request: ${selectedPlanModal}`, phone: phone.trim(), source: 'pricing' });
       const result = await submitSchoolInvoiceRequest({
         planName: selectedPlanModal,
         billingCycle: 'annual',
@@ -127,7 +129,7 @@ export const PricingAndPlans: React.FC<PricingAndPlansProps> = ({
         phone: phone.trim(),
         contactEmail: userEmail || undefined
       });
-      if (result.success) {
+      if (result.success || lead.ok) {
         trackEvent('pilot_enquiry', { source: 'pricing_invoice_submit', plan_name: selectedPlanModal });
         toast.success(`Request for "${selectedPlanModal}" sent! We will contact you at ${phone || userEmail}.`);
         setSelectedPlanModal(null);
@@ -256,14 +258,14 @@ export const PricingAndPlans: React.FC<PricingAndPlansProps> = ({
             className="px-8 py-4 bg-primary text-white font-black text-xs uppercase tracking-widest rounded-2xl hover:bg-primary-container transition-all shadow-lg flex items-center justify-center space-x-2"
           >
             <FileText size={16} />
-            <span>Book Free Pilot / Request Invoice</span>
+            <span>Start Free School Pilot / Request Invoice</span>
           </button>
           <a
             href="mailto:contact@smartpeindia.app?subject=School%20Purchase%20Order%20Inquiry"
             className="px-8 py-4 bg-white/10 text-white border border-white/20 font-black text-xs uppercase tracking-widest rounded-2xl hover:bg-white/20 transition-all flex items-center justify-center space-x-2"
           >
             <PhoneCall size={16} />
-            <span>Contact Founder</span>
+            <span>contact@smartpeindia.app</span>
           </a>
         </div>
       </div>

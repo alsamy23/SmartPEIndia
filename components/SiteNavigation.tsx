@@ -4,6 +4,7 @@ import { trackEvent } from '../services/analytics.ts';
 import { SOCIAL_LINKS, whatsappUrl } from '../utils/socialLinks.ts';
 import Logo from './Logo.tsx';
 import ReportProblemButton from './ReportProblemButton.tsx';
+import { CONTACT_EMAIL, PILOT_CONTACT_HREF, rememberPilotIntent } from '../utils/contactLead.ts';
 
 export interface TopMenuLink {
   id: string;
@@ -283,16 +284,17 @@ export const DualActionButtons: React.FC<DualActionButtonsProps> = ({
       </a>
 
       <a
-        href="/contact"
+        href={PILOT_CONTACT_HREF}
         onClick={(e) => {
           if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
           e.preventDefault();
-          openOfficialWhatsApp(whatsappMessage);
+          rememberPilotIntent();
+          onNavigate('contact');
         }}
         className="min-h-[48px] px-6 py-3.5 bg-white hover:bg-slate-50 text-[#0D2B52] font-extrabold text-sm rounded-xl border border-slate-200 hover:border-slate-300 inline-flex items-center justify-center gap-2 transition-colors shadow-sm whitespace-nowrap"
       >
         <MessageCircle size={17} className="shrink-0 text-[#0D2B52]" />
-        <span>WhatsApp Us</span>
+        <span>Start Free School Pilot</span>
       </a>
     </div>
   );
@@ -370,18 +372,24 @@ export const SiteFooter: React.FC<SiteFooterProps> = ({ onNavigate }) => {
             </p>
           </div>
 
-          <a
-            href="/contact"
-            onClick={(e) => {
-              if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
-              e.preventDefault();
-              openOfficialWhatsApp();
-            }}
-            className="min-h-[44px] px-5 py-2.5 bg-[#D4A017] hover:bg-[#BE8E14] text-[#0D2B52] font-extrabold text-sm rounded-xl inline-flex items-center justify-center gap-2 transition-colors self-start md:self-auto"
-          >
-            <MessageCircle size={17} />
-            <span>Contact: WhatsApp Us</span>
-          </a>
+          <div className="flex flex-col gap-2 self-start md:self-auto">
+            <a
+              href={PILOT_CONTACT_HREF}
+              onClick={(e) => {
+                if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+                e.preventDefault();
+                rememberPilotIntent();
+                onNavigate('contact');
+              }}
+              className="min-h-[44px] px-5 py-2.5 bg-[#D4A017] hover:bg-[#BE8E14] text-[#0D2B52] font-extrabold text-sm rounded-xl inline-flex items-center justify-center gap-2 transition-colors"
+            >
+              <MessageCircle size={17} />
+              <span>Start Free School Pilot — no card, no payment</span>
+            </a>
+            <p className="text-sm text-white/90">
+              Contact: <a href={`mailto:${CONTACT_EMAIL}`} className="font-bold text-[#D4A017] underline underline-offset-4">{CONTACT_EMAIL}</a>
+            </p>
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-xs sm:text-sm">
