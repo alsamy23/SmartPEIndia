@@ -778,7 +778,7 @@ export const PlayerDirectory: React.FC<PlayerDirectoryProps> = ({
                   {editingPlayer ? `Edit Student Profile (${editingPlayer.name})` : 'Register New Student / Player'}
                 </h2>
                 <p className="text-xs text-slate-500 font-medium">
-                  Bas naam, batch aur game chahiye. Baaki sab optional hai.
+                  Only name, batch and game are needed. Everything else is optional.
                 </p>
               </div>
               <button
@@ -797,7 +797,7 @@ export const PlayerDirectory: React.FC<PlayerDirectoryProps> = ({
                 onClick={() => setShowOptionalFields(v => !v)}
                 className="min-h-[44px] px-4 bg-slate-100 hover:bg-slate-200 text-[#0D2B52] rounded-xl font-extrabold text-xs cursor-pointer"
               >
-                {showOptionalFields ? 'Optional details band karo' : 'Optional details dikhao (class, age, parent, skills)'}
+                {showOptionalFields ? 'Hide optional details' : 'Show optional details (class, age, parent, skills)'}
               </button>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div>

@@ -96,17 +96,17 @@ export const AcademyProfilePanel: React.FC<{ onClose: () => void }> = ({ onClose
   const checkSlug = async () => {
     const err = academySlugError(draft.slug);
     if (err) { setSlugStatus(err); return; }
-    setSlugStatus('Check ho raha hai…');
+    setSlugStatus('Checking…');
     try {
       const result = await checkAcademySlug(draft.slug);
       setSlugStatus(
-        result === 'available' ? '✅ Ye link available hai.'
-          : result === 'mine' ? '✅ Ye aapka apna profile link hai.'
-            : result === 'taken' ? '❌ Ye link kisi aur academy ka hai, doosra chuno.'
-              : 'Abhi check nahi ho paya (rules activation pending ho sakta hai).',
+        result === 'available' ? '✅ This link is available.'
+          : result === 'mine' ? '✅ This is your own profile link.'
+            : result === 'taken' ? '❌ This link belongs to another academy, choose another one.'
+              : 'Could not check right now (rules activation may be pending).',
       );
     } catch {
-      setSlugStatus('Check fail hua, internet dekho.');
+      setSlugStatus('Check failed, please check your internet.');
     }
   };
 
@@ -121,10 +121,10 @@ export const AcademyProfilePanel: React.FC<{ onClose: () => void }> = ({ onClose
       publishedSlugRef.current = snapshot.slug;
       setDraft(next);
       toast.success(published
-        ? `Profile live hai: ${academyProfileUrl(snapshot.slug, origin)}`
-        : 'Profile band (unpublish) kar diya. Link ab kaam nahi karega.');
+        ? `Profile is live: ${academyProfileUrl(snapshot.slug, origin)}`
+        : 'Profile unpublished. The link will not work now.');
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Publish nahi ho paya.');
+      toast.error(err instanceof Error ? err.message : 'Could not publish.');
     } finally {
       setBusy(false);
     }
@@ -137,9 +137,9 @@ export const AcademyProfilePanel: React.FC<{ onClose: () => void }> = ({ onClose
       const next = { ...draft, published: false };
       setDraft(next);
       saveAcademyProfileDraft(next);
-      toast.success('Profile band kar diya. Dobara publish kar sakte ho, link wahi rahega.');
+      toast.success('Profile unpublished. You can publish again, the link will stay the same.');
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Unpublish nahi ho paya.');
+      toast.error(err instanceof Error ? err.message : 'Could not unpublish.');
     } finally {
       setBusy(false);
     }
@@ -148,9 +148,9 @@ export const AcademyProfilePanel: React.FC<{ onClose: () => void }> = ({ onClose
   const copyLink = async () => {
     try {
       await navigator.clipboard.writeText(profileUrl);
-      toast.success('Profile link copy ho gaya.');
+      toast.success('Profile link copied.');
     } catch {
-      toast.error('Copy nahi hua, link manually copy karo.');
+      toast.error('Copy failed, please copy the link manually.');
     }
   };
 
@@ -163,9 +163,9 @@ export const AcademyProfilePanel: React.FC<{ onClose: () => void }> = ({ onClose
   };
 
   const printPoster = () => {
-    if (!qrDataUrl) { toast.error('QR ready nahi hai, slug pehle sahi karo.'); return; }
+    if (!qrDataUrl) { toast.error('QR is not ready, please fix the slug first.'); return; }
     const w = window.open('', '_blank', 'width=800,height=1000');
-    if (!w) { toast.error('Popup blocked hai, browser mein popup allow karo.'); return; }
+    if (!w) { toast.error('Popup is blocked, please allow popups in your browser.'); return; }
     const batchRows = parseBatchLines(batchText)
       .map((b) => `<div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #e2e8f0"><strong>${escapeHtml(b.name)}${b.ageGroup ? ` · ${escapeHtml(b.ageGroup)}` : ''}</strong><span>${escapeHtml(b.timing)}</span></div>`)
       .join('');
@@ -176,7 +176,7 @@ export const AcademyProfilePanel: React.FC<{ onClose: () => void }> = ({ onClose
 <h1 style="font-size:40px;margin:10px 0">${escapeHtml(draft.academyName)}</h1>
 <p style="font-size:18px">Coach ${escapeHtml(draft.coachName)}</p>
 <img src="${qrDataUrl}" alt="QR code" style="width:320px;height:320px" />
-<p style="font-size:20px;font-weight:900">Scan karo — batch timing dekho,<br/>WhatsApp par admission enquiry karo</p>
+<p style="font-size:20px;font-weight:900">Scan — see batch timings,<br/>send an admission enquiry on WhatsApp</p>
 <p style="font-size:15px;word-break:break-all">${escapeHtml(profileUrl)}</p>
 <div style="text-align:left;max-width:520px;margin:16px auto">${batchRows}</div>
 <p style="color:#64748b;font-size:13px;font-weight:700">Powered by SmartPE India · Plan Smarter. Teach Better.</p>
@@ -197,11 +197,11 @@ export const AcademyProfilePanel: React.FC<{ onClose: () => void }> = ({ onClose
             <Globe size={18} className="text-[#0D2B52]" /> Public Academy Profile + QR
           </h3>
           <p className="text-sm text-slate-600">
-            Parents ko ek link/QR do — batch timing dekhenge, WhatsApp par admission enquiry
-            seedha aapke number par aayegi. Koi player/child data public nahi hoga.
+            Give parents one link/QR — they will see batch timings, and the WhatsApp admission
+            enquiry will come directly to your number. No player/child data will be public.
           </p>
         </div>
-        <button type="button" onClick={onClose} aria-label="Band karo"
+        <button type="button" onClick={onClose} aria-label="Close"
           className="min-h-[44px] min-w-[44px] rounded-xl bg-slate-100 flex items-center justify-center cursor-pointer">
           <X size={18} />
         </button>
@@ -209,13 +209,13 @@ export const AcademyProfilePanel: React.FC<{ onClose: () => void }> = ({ onClose
 
       <div className={`rounded-xl px-3 py-2 text-sm font-extrabold ${draft.published ? 'bg-emerald-50 text-emerald-900' : 'bg-amber-50 text-amber-900'}`}>
         {draft.published
-          ? `✅ Live hai: ${profileUrl}`
-          : 'Abhi live nahi hai — draft save hota rahega, Preview dekho, phir Publish karo.'}
-        {!auth.currentUser && ' Publish ke liye login chahiye.'}
+          ? `✅ Live: ${profileUrl}`
+          : 'Not live yet — the draft keeps saving, view the Preview, then Publish.'}
+        {!auth.currentUser && ' Login is needed to publish.'}
       </div>
 
       <div className="grid sm:grid-cols-2 gap-3">
-        <label className={labelCls}>Academy naam *
+        <label className={labelCls}>Academy name *
           <input value={draft.academyName} className={inputCls} placeholder="Star Football Academy"
             onChange={(e) => update({
               academyName: e.target.value,
@@ -237,11 +237,11 @@ export const AcademyProfilePanel: React.FC<{ onClose: () => void }> = ({ onClose
           <input value={draft.city} className={inputCls} placeholder="Pune"
             onChange={(e) => update({ city: e.target.value })} />
         </label>
-        <label className={labelCls}>Coach naam *
-          <input value={draft.coachName} className={inputCls} placeholder="Coach ka naam"
+        <label className={labelCls}>Coach name *
+          <input value={draft.coachName} className={inputCls} placeholder="Coach name"
             onChange={(e) => update({ coachName: e.target.value })} />
         </label>
-        <label className={labelCls}>WhatsApp number (enquiry ke liye) *
+        <label className={labelCls}>WhatsApp number (for enquiries) *
           <input value={draft.whatsappNumber} className={inputCls} inputMode="tel"
             placeholder="98765 43210"
             onChange={(e) => update({ whatsappNumber: e.target.value })} />
@@ -264,11 +264,11 @@ export const AcademyProfilePanel: React.FC<{ onClose: () => void }> = ({ onClose
 
       <label className={labelCls}>About academy
         <textarea value={draft.about} rows={3} className="mt-1 w-full border-2 border-slate-300 rounded-xl p-3 font-medium"
-          placeholder="Chhoti academy, badi progress report. Har bacche ki baseline se progress parents ko dikhayi jaati hai."
+          placeholder="Small academy, big progress report. Every child's progress from the baseline is shown to parents."
           onChange={(e) => update({ about: e.target.value })} />
       </label>
 
-      <label className={labelCls}>Batches — ek batch har line: Naam | Timing | Age group
+      <label className={labelCls}>Batches — one batch on each line: Name | Timing | Age group
         <textarea value={batchText} rows={4} className="mt-1 w-full border-2 border-slate-300 rounded-xl p-3 font-medium"
           placeholder={'Morning Batch | Mon-Fri 6-7 AM | U-12\nEvening Batch | Mon-Fri 5-6 PM | U-16'}
           onChange={(e) => {
@@ -286,7 +286,7 @@ export const AcademyProfilePanel: React.FC<{ onClose: () => void }> = ({ onClose
               onChange={(e) => { update({ slug: e.target.value.trim().toLowerCase() }); setSlugStatus(''); }} />
             <button type="button" onClick={checkSlug}
               className="min-h-[48px] px-4 bg-white border-2 border-[#0D2B52] text-[#0D2B52] rounded-xl font-extrabold cursor-pointer">
-              Available hai?
+              Check availability
             </button>
           </div>
         </label>
@@ -303,7 +303,7 @@ export const AcademyProfilePanel: React.FC<{ onClose: () => void }> = ({ onClose
         <button type="button" disabled={busy || errors.length > 0} onClick={() => publish(true)}
           className="min-h-[52px] px-5 bg-[#0D2B52] text-white rounded-xl font-extrabold flex items-center gap-2 disabled:opacity-50 cursor-pointer">
           {busy ? <Loader2 size={18} className="animate-spin" /> : <CheckCircle2 size={18} className="text-[#D4A017]" />}
-          {draft.published ? 'Update publish karo' : 'Publish karo'}
+          {draft.published ? 'Publish update' : 'Publish'}
         </button>
         {draft.published && (
           <button type="button" disabled={busy} onClick={unpublishOnly}
@@ -329,8 +329,8 @@ export const AcademyProfilePanel: React.FC<{ onClose: () => void }> = ({ onClose
           <div className="space-y-2 text-center sm:text-left">
             <p className="font-extrabold text-[#0D2B52] break-all">{profileUrl}</p>
             <p className="text-sm text-slate-600">
-              QR poster ground/academy par lagao — parent scan karke enquiry karega.
-              {!draft.published && ' Publish karne ke baad hi link live hoga.'}
+              Put the QR poster at the ground/academy — parents will scan it and send an enquiry.
+              {!draft.published && ' The link will go live only after publishing.'}
             </p>
             <div className="flex flex-wrap gap-2 justify-center sm:justify-start">
               <button type="button" onClick={printPoster}

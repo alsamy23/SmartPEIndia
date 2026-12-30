@@ -131,8 +131,8 @@ export const AcademyHome: React.FC<AcademyHomeProps> = ({
     });
     if (plan.toAdd.length === 0) {
       toast.error(plan.skippedDuplicates.length
-        ? 'Ye names pehle se batch mein hain — duplicates skipped.'
-        : 'Pehle names paste karo, ek naam har line mein.');
+        ? 'These names are already in the batch — duplicates skipped.'
+        : 'Paste the names first, one name on each line.');
       return;
     }
     if (!batches.some((b) => b.name === batchName)) {
@@ -159,9 +159,9 @@ export const AcademyHome: React.FC<AcademyHomeProps> = ({
 
   const steps: Array<{ key: string; label: string; done: boolean; action: () => void }> = [
     { key: 'profile', label: 'Academy profile', done: checklist.profile, action: onOpenSettings },
-    { key: 'batch', label: 'Batch banao', done: checklist.batch, action: () => setView('paste') },
+    { key: 'batch', label: 'Create a batch', done: checklist.batch, action: () => setView('paste') },
     { key: 'players', label: 'Paste player names', done: checklist.players, action: () => setView('paste') },
-    { key: 'attendance', label: "Aaj ki attendance", done: checklist.attendanceToday, action: () => openAttendance() },
+    { key: 'attendance', label: "Today's attendance", done: checklist.attendanceToday, action: () => openAttendance() },
     { key: 'rating', label: 'Monthly 6-skill rating', done: Boolean(checklist.ratingThisMonth), action: () => setView('rating') },
   ];
 
@@ -173,7 +173,7 @@ export const AcademyHome: React.FC<AcademyHomeProps> = ({
             Academy Routine
           </p>
           <h2 className="text-lg font-black text-slate-900">
-            Aaj ka next step: {NEXT_STEP_COPY[nextStep].title}
+            Today's next step: {NEXT_STEP_COPY[nextStep].title}
           </h2>
           <p className="text-sm text-slate-600">{NEXT_STEP_COPY[nextStep].hint}</p>
         </div>
@@ -255,8 +255,8 @@ export const AcademyHome: React.FC<AcademyHomeProps> = ({
             <ClipboardPaste size={18} /> Paste player names
           </h3>
           <p className="text-sm text-slate-600">
-            Ek naam har line mein. Roll number automatic, duplicates skip.
-            Date of birth / medical details nahi chahiye.
+            One name on each line. Roll numbers are automatic, duplicates are skipped.
+            No date of birth or medical details needed.
           </p>
           <ConsentGateBanner gate={consentGate}
             requiredScopes={['student_records']} existingStudentCount={players.length} />
@@ -291,7 +291,7 @@ export const AcademyHome: React.FC<AcademyHomeProps> = ({
             </button>
             <button type="button" onClick={() => setView('home')}
               className="min-h-[52px] px-5 bg-slate-100 text-slate-800 rounded-xl font-bold cursor-pointer">
-              Band karo
+              Close
             </button>
           </div>
         </div>
@@ -301,7 +301,7 @@ export const AcademyHome: React.FC<AcademyHomeProps> = ({
         <div className="border-2 border-[#0D2B52] rounded-2xl p-4 space-y-3">
           <h3 className="font-black text-slate-900">30-second attendance</h3>
           <p className="text-sm text-slate-600">
-            Sab present hain. Sirf absent player par tap karo, phir Save.
+            Everyone is present. Tap only the absent players, then Save.
           </p>
           <div className="flex flex-wrap gap-2">
             {batchNames.map((name) => (
@@ -320,7 +320,7 @@ export const AcademyHome: React.FC<AcademyHomeProps> = ({
 
           {attPlayers.length === 0 ? (
             <div className="text-sm text-slate-600 space-y-2">
-              <p>Is batch mein players nahi hain. Pehle names paste karo.</p>
+              <p>There are no players in this batch. Paste names first.</p>
               <button type="button" onClick={() => setView('paste')}
                 className="min-h-[48px] px-4 bg-emerald-700 text-white rounded-xl font-extrabold cursor-pointer">
                 Paste names
@@ -363,7 +363,7 @@ export const AcademyHome: React.FC<AcademyHomeProps> = ({
                 </button>
                 <button type="button" onClick={() => setAbsentIds(new Set())}
                   className="min-h-[52px] px-5 bg-slate-100 text-slate-800 rounded-xl font-bold cursor-pointer">
-                  Sab present
+                  All present
                 </button>
               </div>
             </>

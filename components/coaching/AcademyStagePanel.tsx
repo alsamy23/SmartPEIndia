@@ -128,7 +128,7 @@ export const AcademyStagePanel: React.FC<AcademyStagePanelProps> = ({
     } else {
       setReportPlayerId(currentPlayer.id);
       setMode('report');
-      toast.success('Batch rating complete — stage reports ready hain. 🎉');
+      toast.success('Batch rating complete — stage reports are ready. 🎉');
     }
   };
 
@@ -150,7 +150,7 @@ export const AcademyStagePanel: React.FC<AcademyStagePanelProps> = ({
   const printReport = () => {
     if (!report) return;
     const win = window.open('', '_blank', 'width=800,height=900');
-    if (!win) { toast.error('Print window blocked — PDF download use karo.'); return; }
+    if (!win) { toast.error('Print window blocked — use the PDF download.'); return; }
     const rows = report.rows.map((r) => `<tr>
       <td>${escapeHtml(r.skillName)}</td>
       <td>${r.baselineScore ?? '—'}/5</td>
@@ -163,10 +163,10 @@ export const AcademyStagePanel: React.FC<AcademyStagePanelProps> = ({
       .gold{color:#D4A017}.small{font-size:12px;color:#555}</style></head><body>
       <h1>${escapeHtml(report.playerName)} — Progress Report</h1>
       <p>Batch: ${escapeHtml(report.batchName)} · SmartPE India</p>
-      ${report.stage ? `<p><strong>Stage: ${escapeHtml(report.stage.stage.name)} · Level: ${escapeHtml(report.stage.level.name)}</strong><br>${escapeHtml(report.stage.stage.parentMeaning)}</p>` : '<p>Abhi skill rating nahi hui hai.</p>'}
-      <table><tr><th>Skill</th><th>Baseline</th><th>Ab</th><th>Change</th></tr>${rows}</table>
-      <p>Attendance: ${report.attendancePercent !== null ? `${report.attendancePercent}%` : 'abhi record nahi hai'}</p>
-      ${report.nextFocus ? `<p><strong>Agla focus:</strong> ${escapeHtml(report.nextFocus.skillName)}. ${escapeHtml(report.nextFocus.tip)}</p>` : ''}
+      ${report.stage ? `<p><strong>Stage: ${escapeHtml(report.stage.stage.name)} · Level: ${escapeHtml(report.stage.level.name)}</strong><br>${escapeHtml(report.stage.stage.parentMeaning)}</p>` : '<p>Skill rating is not done yet.</p>'}
+      <table><tr><th>Skill</th><th>Baseline</th><th>Now</th><th>Change</th></tr>${rows}</table>
+      <p>Attendance: ${report.attendancePercent !== null ? `${report.attendancePercent}%` : 'not recorded yet'}</p>
+      ${report.nextFocus ? `<p><strong>Next focus:</strong> ${escapeHtml(report.nextFocus.skillName)}. ${escapeHtml(report.nextFocus.tip)}</p>` : ''}
       <p class="small">${escapeHtml(report.disclaimer)}</p>
       <p class="small">Powered by SmartPE India · Plan Smarter. Teach Better. · smartpeindia.app</p>
       </body></html>`);
@@ -180,11 +180,11 @@ export const AcademyStagePanel: React.FC<AcademyStagePanelProps> = ({
       <div className="border-2 border-[#0D2B52] rounded-2xl p-4 space-y-3">
         <h3 className="font-black text-slate-900">6-skill rating + stage report</h3>
         <p className="text-sm text-slate-600">
-          Pehle batch mein player names paste karo, phir monthly rating shuru hogi.
+          Paste player names in a batch first, then the monthly rating can start.
         </p>
         <button type="button" onClick={onClose}
           className="min-h-[48px] px-4 bg-slate-100 rounded-xl font-bold cursor-pointer">
-          Wapas
+          Back
         </button>
       </div>
     );
@@ -201,11 +201,11 @@ export const AcademyStagePanel: React.FC<AcademyStagePanelProps> = ({
           <button type="button"
             onClick={() => setMode(mode === 'rating' ? 'report' : 'rating')}
             className="min-h-[44px] px-3.5 bg-white border-2 border-[#0D2B52] text-[#0D2B52] rounded-xl font-extrabold text-sm cursor-pointer">
-            {mode === 'rating' ? 'Stage report dekho' : 'Rating karo'}
+            {mode === 'rating' ? 'View stage report' : 'Do rating'}
           </button>
           <button type="button" onClick={onClose}
             className="min-h-[44px] px-3.5 bg-slate-100 rounded-xl font-bold text-sm cursor-pointer">
-            Band karo
+            Close
           </button>
         </div>
       </div>
@@ -235,14 +235,14 @@ export const AcademyStagePanel: React.FC<AcademyStagePanelProps> = ({
             </label>
             <p className="text-sm font-extrabold text-[#0D2B52]">
               {monthLabel(month)}: {due.ratedCount}/{due.totalPlayers} rated
-              {due.baselinePending ? ' · Baseline rating pending hai' : ''}
+              {due.baselinePending ? ' · Baseline rating is pending' : ''}
             </p>
           </div>
 
           <div>
             <div className="flex justify-between text-xs font-extrabold text-slate-500 mb-1">
               <span>Player {Math.min(playerIndex + 1, batchPlayers.length)}/{batchPlayers.length}</span>
-              <span>Poora batch ~5 minute</span>
+              <span>Full batch ~5 minutes</span>
             </div>
             <div className="h-2.5 bg-slate-200 rounded-full overflow-hidden">
               <div className="h-full bg-[#D4A017] transition-all"
@@ -252,14 +252,14 @@ export const AcademyStagePanel: React.FC<AcademyStagePanelProps> = ({
 
           <div className="bg-[#0D2B52] text-white rounded-2xl p-4">
             <p className="text-xs font-extrabold uppercase tracking-wider text-[#D4A017]">
-              {isBaselineRating ? 'Baseline rating — pehli rating' : `${monthLabel(month)} rating`}
-              {existingThisMonth ? ' · saved rating edit ho rahi hai' : ''}
+              {isBaselineRating ? 'Baseline rating — first rating' : `${monthLabel(month)} rating`}
+              {existingThisMonth ? ' · editing the saved rating' : ''}
             </p>
             <h4 className="text-xl font-black">
               {currentPlayer.rollNo ? `${currentPlayer.rollNo}. ` : ''}{currentPlayer.name}
             </h4>
             <p className="text-sm text-slate-200">
-              {currentTemplate.name} · 6 skills par 1–5 tap karo
+              {currentTemplate.name} · Tap 1–5 for 6 skills
               {lastRating ? ` · Last rating ${monthLabel(lastRating.month)}: ${lastRating.average}/5` : ''}
             </p>
           </div>
@@ -273,7 +273,7 @@ export const AcademyStagePanel: React.FC<AcademyStagePanelProps> = ({
                   <p className="text-sm font-bold text-[#0D2B52]">
                     {scores[skill.id]
                       ? `${scores[skill.id]} · ${RATING_LEVEL_WORDS[scores[skill.id]]}`
-                      : 'Tap karo'}
+                      : 'Tap to rate'}
                   </p>
                 </div>
                 <div className="grid grid-cols-5 gap-2" role="radiogroup"
@@ -301,7 +301,7 @@ export const AcademyStagePanel: React.FC<AcademyStagePanelProps> = ({
             <button type="button" disabled={playerIndex === 0}
               onClick={() => setPlayerIndex(Math.max(0, playerIndex - 1))}
               className="min-h-[52px] px-4 bg-slate-100 rounded-xl font-bold flex items-center gap-1 disabled:opacity-40 cursor-pointer">
-              <ArrowLeft size={17} /> Peeche
+              <ArrowLeft size={17} /> Back
             </button>
             <button type="button" onClick={saveAndNext} disabled={!allRated}
               className="min-h-[52px] px-6 bg-[#0D2B52] text-white rounded-xl font-extrabold flex items-center gap-1.5 disabled:opacity-40 cursor-pointer">
@@ -316,7 +316,7 @@ export const AcademyStagePanel: React.FC<AcademyStagePanelProps> = ({
           </div>
           {!allRated && (
             <p className="text-sm text-slate-500 font-medium">
-              Save ke liye sab 6 skills par tap karo. Skip karne par koi rating save nahi hogi.
+              Tap all 6 skills to save. If you skip, no rating will be saved.
             </p>
           )}
         </div>
@@ -335,7 +335,7 @@ export const AcademyStagePanel: React.FC<AcademyStagePanelProps> = ({
                       ? 'bg-[#D4A017] text-[#0D2B52] border-2 border-[#0D2B52]'
                       : 'bg-white border-2 border-slate-300 text-slate-700'}`}>
                   {p.rollNo ? `${p.rollNo}. ` : ''}{p.name}
-                  {hasRating ? '' : ' · rating baki'}
+                  {hasRating ? '' : ' · rating pending'}
                 </button>
               );
             })}
@@ -356,12 +356,12 @@ export const AcademyStagePanel: React.FC<AcademyStagePanelProps> = ({
             {!report.stage ? (
               <div className="space-y-3">
                 <p className="text-sm text-slate-700 font-medium">
-                  Abhi skill rating nahi hui hai. Pehli rating baseline hogi —
-                  uske baad har month baseline se progress dikhega.
+                  Skill rating is not done yet. The first rating will be the baseline —
+                  after that, progress from the baseline will show every month.
                 </p>
                 <button type="button" onClick={() => setMode('rating')}
                   className="min-h-[52px] px-5 bg-[#0D2B52] text-white rounded-xl font-extrabold cursor-pointer">
-                  Baseline rating shuru karo
+                  Start baseline rating
                 </button>
               </div>
             ) : (
@@ -372,9 +372,6 @@ export const AcademyStagePanel: React.FC<AcademyStagePanelProps> = ({
                   </p>
                   <p className="text-lg font-black">
                     {report.stage.stage.name} · {report.stage.level.name}
-                    <span className="text-sm font-bold text-slate-200">
-                      {' '}({report.stage.level.english})
-                    </span>
                   </p>
                   <p className="text-sm text-slate-100">{report.stage.stage.parentMeaning}</p>
                   <p className="text-sm text-slate-200">
@@ -391,7 +388,7 @@ export const AcademyStagePanel: React.FC<AcademyStagePanelProps> = ({
                     <p className="text-xs text-slate-500">{monthLabel(report.baselineMonth || '')}</p>
                   </div>
                   <div className="bg-slate-50 border border-slate-200 rounded-xl p-3">
-                    <p className="text-[11px] font-extrabold uppercase text-slate-500">Ab</p>
+                    <p className="text-[11px] font-extrabold uppercase text-slate-500">Now</p>
                     <p className="font-black text-[#0D2B52]">{report.latestAverage}/5</p>
                     <p className="text-xs text-slate-500">{monthLabel(report.latestMonth || '')}</p>
                   </div>
@@ -406,7 +403,7 @@ export const AcademyStagePanel: React.FC<AcademyStagePanelProps> = ({
                     </p>
                     <p className="text-xs text-slate-500">
                       {report.isBaselineOnly
-                        ? 'agli rating mein progress'
+                        ? 'progress in the next rating'
                         : `${report.improvedSkills} skill improved`}
                     </p>
                   </div>
@@ -414,15 +411,15 @@ export const AcademyStagePanel: React.FC<AcademyStagePanelProps> = ({
                     <p className="text-[11px] font-extrabold uppercase text-slate-500">Attendance</p>
                     <p className="font-black text-[#0D2B52]">
                       {report.attendancePercent !== null
-                        ? `${report.attendancePercent}%` : 'Record nahi'}
+                        ? `${report.attendancePercent}%` : 'No record'}
                     </p>
-                    <p className="text-xs text-slate-500">regular aana = progress</p>
+                    <p className="text-xs text-slate-500">regular attendance = progress</p>
                   </div>
                 </div>
 
                 <div className="space-y-3">
                   <p className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
-                    Skill-wise baseline → ab
+                    Skill-wise baseline → now
                   </p>
                   {report.rows.map((row) => (
                     <div key={row.skillId} className="space-y-1">
@@ -452,7 +449,7 @@ export const AcademyStagePanel: React.FC<AcademyStagePanelProps> = ({
                 {report.nextFocus && (
                   <div className="bg-amber-50 border-2 border-[#D4A017] rounded-2xl p-4">
                     <p className="font-black text-[#0D2B52]">
-                      Agla focus: {report.nextFocus.skillName} ({report.nextFocus.score}/5)
+                      Next focus: {report.nextFocus.skillName} ({report.nextFocus.score}/5)
                     </p>
                     <p className="text-sm text-slate-700">{report.nextFocus.tip}</p>
                   </div>
@@ -487,7 +484,7 @@ export const AcademyStagePanel: React.FC<AcademyStagePanelProps> = ({
             </button>
           </div>
           <p className="text-xs text-slate-500">
-            WhatsApp par parent number store nahi hota — coach khud chat choose karta hai.
+            The parent number is not stored for WhatsApp — the coach chooses the chat.
           </p>
         </div>
       )}
