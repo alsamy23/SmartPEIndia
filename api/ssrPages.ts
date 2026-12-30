@@ -1,5 +1,5 @@
 import { PAGE_EDITORIAL_GUIDES, PageEditorialGuideData } from "../components/seo/pageGuidesData.js";
-import { SOCIAL_LINKS, WHATSAPP_URL } from "../utils/socialLinks.js";
+import { SOCIAL_LINKS } from "../utils/socialLinks.js";
 import {
   LEGAL_CONTACT_EMAIL,
   LEGAL_LAST_UPDATED,
@@ -198,8 +198,8 @@ const SSR_ROUTE_MAP: Record<string, SsrRouteMetadata> = {
     guideKey: "contact",
     title: "Contact SmartPE India - Book Free School Pilot & Support",
     description:
-      "Contact SmartPE India for a free 1-term school PE pilot, CBSE onboarding, or WhatsApp help. Speak directly with founder L Samy and our PE educator team.",
-    keywords: "Contact SmartPE India, book free PE school pilot, WhatsApp PE support"
+      "Contact SmartPE India for a free 1-term school PE pilot (no card, no payment) or support. Email contact@smartpeindia.app and speak directly with founder L Samy.",
+    keywords: "Contact SmartPE India, free school pilot, PE teacher support"
   },
   "/cbse-physical-education": {
     canonicalPath: "/cbse-physical-education",
@@ -399,6 +399,7 @@ function renderFooterHtml(): string {
         <div class="ssr-footer-links"><strong>Quick Links:</strong> ${quickLinks}</div>
         <div class="ssr-footer-links"><strong>Free Resources:</strong> ${resourceLinks}</div>
         <div class="ssr-footer-links"><strong>About &amp; Legal:</strong> ${legalLinks}</div>
+        <div class="ssr-footer-links"><strong>Contact:</strong> <a href="mailto:contact@smartpeindia.app">contact@smartpeindia.app</a> <span aria-hidden="true">|</span> <a href="/contact?intent=pilot">Start Free School Pilot — no card, no payment</a> <span aria-hidden="true">|</span> <a href="/contact">Contact</a></div>
         <nav aria-label="SmartPE India on social media" class="ssr-footer-links"><strong>Follow SmartPE India:</strong> ${socialLinks}</nav>
         <div class="ssr-footer-meta">
           <p><strong>SmartPE India is a Physical Education platform for schools. Not a payment, recharge or wallet app.</strong></p>
@@ -430,13 +431,13 @@ function renderHomeBodyHtml(): string {
           <p class="ssr-hero-tagline">PLAN SMARTER. TEACH BETTER.</p>
           <p class="ssr-hero-descriptor">Your Digital PE Department</p>
           <p class="ssr-hero-copy">
-            Plan PE lessons in 60 seconds, assess fitness, and generate inspection-ready reports for CBSE schools.
+            Plan PE lessons in about 60 seconds, record fitness tests, and prepare reports for CBSE schools. 5 free AI lesson plans, no login needed.
           </p>
           <div class="ssr-cta-row">
-            <a href="/cbse-pe-lesson-planner" class="ssr-btn-gold">Try 1 Free Lesson Plan</a>
-            <a href="${escapeHtml(WHATSAPP_URL)}" target="_blank" rel="noopener noreferrer" class="ssr-btn-white">WhatsApp Us</a>
+            <a href="/cbse-pe-lesson-planner" class="ssr-btn-gold">Try Free Lesson Plan</a>
+            <a href="/contact?intent=pilot" class="ssr-btn-white">Start Free School Pilot</a>
           </div>
-          <p class="ssr-hero-copy">Built by L Samy, PE teacher with 15+ years experience &middot; Free 1-term school pilot &middot; No card needed</p>
+          <p class="ssr-hero-copy">Built by L Samy, PE teacher with 15+ years experience &middot; Free 1-term school pilot &middot; No card, no payment &middot; Contact: <a href="mailto:contact@smartpeindia.app">contact@smartpeindia.app</a></p>
         </section>
 
         <section id="quick-tools" class="ssr-section" aria-label="Quick Tools">
@@ -463,12 +464,12 @@ function renderHomeBodyHtml(): string {
           <h2>Built by L Samy, PE Teacher, 15+ years, Founder and Physical Education Lead</h2>
           <p>
             SmartPE India is crafted directly from real Indian CBSE PE staffrooms for PE Teachers, HODs, and Principals.
-            Every school workspace keeps student records private, supports offline field access, and delivers inspection-ready PDF reports in one click.
+            Each school workspace keeps its student records separate, and teachers can export reports as PDF or print them.
           </p>
           <ul>
             <li>1. CBSE HPE Strands 1&ndash;4 &amp; Class 11&ndash;12 30-mark ready</li>
-            <li>2. Instant Khelo India &amp; SAI fitness percentile scoring</li>
-            <li>3. Free 1-Term School Pilot with zero setup hassle</li>
+            <li>2. Khelo India fitness test scoring and records</li>
+            <li>3. Free 1-term school pilot — no card, no payment</li>
           </ul>
         </section>
       </main>
@@ -546,7 +547,7 @@ function renderGuideBodyHtml(meta: SsrRouteMetadata, guide: PageEditorialGuideDa
                     ? "View School Plans"
                     : "Try 1 Free Lesson Plan"
             )}</a>
-            <a href="${escapeHtml(WHATSAPP_URL)}" target="_blank" rel="noopener noreferrer" class="ssr-btn-white">WhatsApp Us</a>
+            <a href="/contact?intent=pilot" class="ssr-btn-white">Start Free School Pilot</a>
           </div>
         </header>
 
@@ -792,7 +793,7 @@ function renderSeoToolPageBodyHtml(page: SeoToolPageData): string {
           <p class="ssr-hero-copy">${escapeHtml(page.subtitle)}</p>
           <div class="ssr-cta-row">
             <a href="#interactive-tool" class="ssr-btn-gold">${escapeHtml(page.freeToolButtonLabel)}</a>
-            <a href="${escapeHtml(WHATSAPP_URL)}" target="_blank" rel="noopener noreferrer" class="ssr-btn-white">WhatsApp Us</a>
+            <a href="/contact?intent=pilot" class="ssr-btn-white">Start Free School Pilot</a>
           </div>
         </header>
 
@@ -847,7 +848,7 @@ function renderSeoToolPageBodyHtml(page: SeoToolPageData): string {
           <div class="ssr-grid-3">${relatedLinksHtml}</div>
           <div class="ssr-disclaimer ssr-disclaimer-row" role="note">
             <p>${escapeHtml(page.disclaimer)}</p>
-            <a href="${escapeHtml(WHATSAPP_URL)}" target="_blank" rel="noopener noreferrer" class="ssr-btn-navy">WhatsApp Us</a>
+            <a href="/contact?intent=pilot" class="ssr-btn-navy">Start Free School Pilot</a>
           </div>
         </section>
       </main>
@@ -881,9 +882,9 @@ function renderPilotCtaHtml(): string {
   return `
         <section class="ssr-hero" aria-label="Free School Pilot">
           <h2>Want this for your whole PE department?</h2>
-          <p class="ssr-hero-copy">Schools get a free 1-term pilot, no card needed. Lesson plans, fitness records, practical award sheets and inspection reports in one place.</p>
+          <p class="ssr-hero-copy">Schools get a free 1-term pilot, no card and no payment. Lesson plans, fitness records, practical award sheets and reports in one place. Questions: contact@smartpeindia.app.</p>
           <div class="ssr-cta-row">
-            <a href="${escapeHtml(WHATSAPP_URL)}" target="_blank" rel="noopener noreferrer" class="ssr-btn-gold">Book Free Pilot on WhatsApp</a>
+            <a href="/contact?intent=pilot" class="ssr-btn-gold">Start Free School Pilot</a>
             <a href="/pricing" class="ssr-btn-white">Pricing / Pilot</a>
           </div>
         </section>`;
@@ -937,7 +938,7 @@ function renderNotFoundBodyHtml(): string {
           <p class="ssr-hero-copy">Sorry, this link may have been typed incorrectly, or the page has moved. Popular free tools are below — start from there. Need something else? Ask us on WhatsApp and we will send you the right link.</p>
           <div class="ssr-cta-row">
             <a href="/" class="ssr-btn-gold">Go to Home</a>
-            <a href="${escapeHtml(WHATSAPP_URL)}" target="_blank" rel="noopener noreferrer" class="ssr-btn-white">WhatsApp Help</a>
+            <a href="mailto:contact@smartpeindia.app" class="ssr-btn-white">contact@smartpeindia.app</a>
           </div>
         </header>
         <section class="ssr-section" aria-label="Popular pages">
@@ -1090,7 +1091,7 @@ function renderResourceArticleBodyHtml(page: ResourcePageData): string {
           <p class="ssr-hero-copy">By L Samy, PE teacher, 15+ years &middot; Free &middot; No login needed</p>
           <div class="ssr-cta-row">
             <a href="${escapeHtml(page.toolLink.href)}" class="ssr-btn-gold">${escapeHtml(page.toolLink.label)}</a>
-            <a href="${escapeHtml(WHATSAPP_URL)}" target="_blank" rel="noopener noreferrer" class="ssr-btn-white">WhatsApp Us</a>
+            <a href="/contact?intent=pilot" class="ssr-btn-white">Start Free School Pilot</a>
           </div>
         </header>
 

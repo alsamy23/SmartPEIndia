@@ -1224,7 +1224,7 @@ apiRouter.post("/support/message", optionalAuth, async (req: AuthenticatedReques
         incidentId,
         delivered: { email: false, whatsappCount: 0 },
         error:
-          "We could not deliver your message right now. Please tap WhatsApp Us to chat with us directly, or email contact@smartpeindia.app.",
+          "We could not deliver your message right now. Please email contact@smartpeindia.app.",
         timestamp
       });
     }
