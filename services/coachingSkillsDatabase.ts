@@ -729,7 +729,7 @@ export const YOGA_FITNESS_SKILLS: SkillItem[] = generate40SkillsForSport(
     { id: 'mental_stillness_meditation', name: 'Mental Stillness & Meditation Focus (Dhyana)', isCore: true, desc: 'Sitting quietly in Sukhasana for 5-10 minutes with calm breath.', cue: 'Observe thoughts without reacting, return to breath.' },
     { id: 'coachability_alignment_cues', name: 'Listening to Alignment Adjustments from Teacher', isCore: true, desc: 'Accepting hands-on or verbal alignment cues willingly.', cue: 'Adjust posture immediately based on teacher cues.' },
     { id: 'cleanliness_mat_etiquette', name: 'Saucha (Cleanliness & Studio Etiquette)', isCore: true, desc: 'Keeping yoga mat clean, entering studio barefoot quietly.', cue: 'Remove shoes, wipe mat, maintain quiet peaceful space.' },
-    { id: 'positive_attitude_gratitude', name: 'Positive Attitude & Gratitude Practice', isCore: true, desc: 'Ending every practice session with genuine gratitude (Namaste).', cue: 'Bring hands to heart center, acknowledge your effort.' },
+    { id: 'positive_attitude_gratitude', name: 'Positive Attitude & Gratitude Practice', isCore: true, desc: 'Ending every practice session with genuine gratitude.', cue: 'Bring hands to heart center, acknowledge your effort.' },
     { id: 'daily_consistency_grit', name: 'Dedication to Daily Discipline (Tapas)', isCore: true, desc: 'Showing up on the yoga mat regularly even when unmotivated.', cue: 'Consistency is the key to mental and physical mastery.' }
   ]
 );
