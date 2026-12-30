@@ -6,5 +6,7 @@ Disallow: /login
 Disallow: /super-admin
 Disallow: /logs
 Disallow: /brand-welcome
+Disallow: /parent-report/
+Disallow: /academy/
 
 Sitemap: https://smartpeindia.app/sitemap.xml
