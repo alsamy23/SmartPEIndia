@@ -13,7 +13,7 @@ import type { FitnessResult, KIFTBattery, KIFTTest, Student } from '../types.ts'
 import { classKey } from './consentGate.ts';
 import { resolveAge } from './studentAge.ts';
 import { getAcademicYearLabel } from './academicYear.ts';
-import { resultAcademicYear, sessionLabel } from './baselineComparison.ts';
+import { resultAcademicYear, sessionLabel, termOrder } from './baselineComparison.ts';
 
 /* ------------------------------------------------------------------ */
 /* Paste-names bulk add                                                */
@@ -247,11 +247,19 @@ export function classProgress(
   const yearResults = results.filter((r) => resultAcademicYear(r) === academicYear);
   const baselineIds = new Set<string>();
   const latestIds = new Set<string>();
+  // Earliest result per student+test counts as baseline even if entered
+  // under Term 2 (December calendar default); later ones count as latest.
+  const byStudentTest = new Map<string, FitnessResult[]>();
   for (const r of yearResults) {
     if (!r.studentId || r.studentId === 'manual_entry') continue;
     if (!String(r.value ?? '').trim()) continue;
-    if (!r.term || r.term === 'Baseline') baselineIds.add(r.studentId);
-    else latestIds.add(r.studentId);
+    const key = `${r.studentId}::${r.testId || r.testName}`;
+    byStudentTest.set(key, [...(byStudentTest.get(key) || []), r]);
+  }
+  for (const list of byStudentTest.values()) {
+    const sorted = [...list].sort((a, b) => termOrder(a.term) - termOrder(b.term));
+    baselineIds.add(sorted[0].studentId);
+    if (sorted.length > 1) latestIds.add(sorted[0].studentId);
   }
   return groupClasses(students).map((group) => {
     const baselineDone = group.students.filter((s) => baselineIds.has(s.id)).length;

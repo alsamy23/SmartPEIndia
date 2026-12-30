@@ -28,13 +28,13 @@ check('lower-better improvement + higher-better decline', () => {
   assert.equal(c.rows.find(r => r.studentId === '2')!.status, 'needs_attention');
   assert.equal(c.topImprovers[0].studentName, 'Asha');
 });
-check('missing latest = baseline_only, missing baseline = not_tested, never estimated', () => {
+check('earliest entered result is baseline even if saved as Term 2 (December default)', () => {
   const c = buildBaselineComparison([stu('1', 'Asha'), stu('2', 'Bala')], [
     res('1', 'sprint_50m', '50m Sprint', '9.0', 'Baseline'),
     res('2', 'sprint_50m', '50m Sprint', '8.5', 'Term 2'),
   ], '2026–2027');
   assert.equal(c.rows[0].status, 'baseline_only'); assert.equal(c.rows[0].latestValue, null);
-  assert.equal(c.rows[1].status, 'not_tested'); assert.equal(c.rows[1].baselineValue, null);
+  assert.equal(c.rows[1].status, 'baseline_only'); assert.equal(c.rows[1].baselineValue, '8.5'); assert.equal(c.studentsWithBaseline, 2);
   assert.equal(c.averages[0].pairedStudents, 0);
 });
 check('same value, class average paired only, legacy Final readable, year filter', () => {

@@ -98,8 +98,12 @@ export function buildBaselineComparison(
     for (const testId of testIds) {
       const forTest = mine.filter(r => (r.testId || r.testName) === testId)
         .sort((a, b) => termOrder(a.term) - termOrder(b.term) || String(a.date).localeCompare(String(b.date)));
-      const baseline = forTest.find(r => isBaselineTerm(r.term)) || null;
-      const later = forTest.filter(r => !isBaselineTerm(r.term));
+      // Teachers often enter their first (baseline) data under whatever
+      // session the calendar defaulted to (e.g. Term 2 in December).
+      // Earliest entered result IS their baseline — show it, never hide it
+      // as "Not tested" just because the term label differs.
+      const baseline = forTest.find(r => isBaselineTerm(r.term)) || forTest[0] || null;
+      const later = forTest.filter(r => r !== baseline && termOrder(r.term) >= termOrder(baseline?.term));
       const latest = later.length ? later[later.length - 1] : null;
       const ref = latest || baseline || forTest[0];
       const direction = testDirection(ref.testId, ref.testName);
