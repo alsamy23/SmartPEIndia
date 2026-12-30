@@ -189,9 +189,9 @@ const TeacherHome: React.FC<TeacherHomeProps> = ({ user, onNavigate }) => {
               }`}
             >
               <span className="flex items-center justify-center gap-1 text-[11px] sm:text-xs font-black">
-                {step.done ? <CheckCircle2 size={15} /> : <span>{i + 1}</span>}
-                <span className="hidden sm:inline">{step.label}</span>
-                <span className="sm:hidden">{step.label.split(' ')[0]}</span>
+                <span>{i + 1}</span>
+                {step.done && <CheckCircle2 size={15} />}
+                <span>{step.label}</span>
               </span>
             </li>
           ))}

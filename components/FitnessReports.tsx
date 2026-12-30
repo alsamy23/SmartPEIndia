@@ -148,41 +148,46 @@ const FitnessReports: React.FC<FitnessReportsProps> = ({ initialStudentId }) => 
         const profile = await fitnessService.getSchoolMember(auth.currentUser.uid);
         setUserProfile(profile);
 
-        if (profile) {
+        {
+          // Same data source as TeacherHome/FitnessTests: subscribe even
+          // when the school profile lookup returns null (personal register),
+          // otherwise Report wrongly shows "add students" for a teacher
+          // whose register already exists.
+          const effectiveProfile = profile || ({ schoolId: undefined, role: 'teacher' } as any);
           try {
-            const schoolData = await fitnessService.getSchool(profile.schoolId, true);
+            const schoolData = profile?.schoolId ? await fitnessService.getSchool(profile.schoolId, true) : null;
             setSchool(schoolData);
             if (schoolData?.name) {
               setEditableSchoolName(schoolData.name);
-            } else if (profile.schoolName) {
-              setEditableSchoolName(profile.schoolName);
+            } else if (profile?.schoolName) {
+              setEditableSchoolName(profile!.schoolName);
             }
 
             if (schoolData?.logoUrl) {
               setSchoolLogoUrl(schoolData.logoUrl);
-            } else if (profile.schoolLogo) {
-              setSchoolLogoUrl(profile.schoolLogo);
+            } else if (profile?.schoolLogo) {
+              setSchoolLogoUrl(profile!.schoolLogo);
             }
           } catch (schoolErr) {
             console.error("Error loading school info:", schoolErr);
           }
 
-          const isAdmin = profile.role === 'admin';
+          const isAdmin = effectiveProfile.role === 'admin';
           unsubResults = fitnessService.subscribeToResults(
             auth.currentUser.uid,
-            profile.schoolId,
+            effectiveProfile.schoolId,
             isAdmin,
             setResults
           );
           unsubTeams = fitnessService.subscribeToTeams(
             auth.currentUser.uid,
-            profile.schoolId,
+            effectiveProfile.schoolId,
             isAdmin,
             setTeams
           );
           unsubStudents = fitnessService.subscribeToStudents(
             auth.currentUser.uid,
-            profile.schoolId,
+            effectiveProfile.schoolId,
             isAdmin,
             (data) => {
               setStudents(data);
@@ -195,8 +200,6 @@ const FitnessReports: React.FC<FitnessReportsProps> = ({ initialStudentId }) => 
               });
             }
           );
-        } else {
-          setLoading(false);
         }
       } catch (err) {
         console.error("Error in FitnessReports data fetch:", err);

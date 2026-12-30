@@ -310,10 +310,10 @@ export function setupChecklist(students: Student[], results: FitnessResult[], da
   const baselineComplete = hasStudents && progress.every((p) => p.pendingBaseline === 0);
   const anyBaseline = progress.some((p) => p.baselineDone > 0);
   return [
-    { id: 'add_class', label: 'Add class', done: hasStudents },
-    { id: 'add_students', label: 'Add students', done: hasStudents },
-    { id: 'baseline', label: 'Baseline test', done: baselineComplete, started: anyBaseline },
-    { id: 'done', label: 'Done — report ready', done: baselineComplete },
+    { id: 'add_class', label: 'Class', done: hasStudents },
+    { id: 'add_students', label: 'Students', done: hasStudents },
+    { id: 'baseline', label: 'Baseline', done: baselineComplete, started: anyBaseline },
+    { id: 'done', label: 'Report', done: baselineComplete },
   ] as const;
 }
 
