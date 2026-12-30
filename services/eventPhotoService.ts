@@ -12,7 +12,7 @@ const mapDoc = (id: string, d: Record<string, unknown>): EventPhotoRecord => ({
 export const isPermissionDenied = (e: unknown): boolean =>
   Boolean(e && typeof e === 'object' && (e as {code?: string}).code === 'permission-denied');
 export const EVENT_PHOTO_RULES_PENDING =
-  'Photo upload abhi activate nahi hua: updated Firestore rules (eventPhotos) publish karne ke baad hi photo save/publish hoga. Koi fake photo live nahi dikhaya gaya.';
+  'Photo upload is not active yet: photos can be saved or published only after the updated Firestore rules (eventPhotos) are published. No fake photo has been shown live.';
 
 export async function listPublishedEventPhotos(eventSlug: string): Promise<EventPhotoRecord[]> {
   const snap = await getDocs(query(collection(db, COL), where('eventSlug', '==', eventSlug), where('published', '==', true), where('consentConfirmed', '==', true)));
@@ -24,13 +24,13 @@ export async function listAllEventPhotosAdmin(eventSlug: string): Promise<EventP
 }
 export async function addEventPhoto(input: {eventSlug: string; caption: string; imageDataUrl: string; published: boolean; consentConfirmed: boolean; uploadedByEmail: string}): Promise<string> {
   const existing = await listAllEventPhotosAdmin(input.eventSlug);
-  if (existing.length >= MAX_EVENT_PHOTOS) throw new Error(`Maximum ${MAX_EVENT_PHOTOS} photos. Pehle purani photo delete karo.`);
-  if (input.published && !input.consentConfirmed) throw new Error('Publish ke liye parent/school permission confirm karna zaroori hai.');
+  if (existing.length >= MAX_EVENT_PHOTOS) throw new Error(`Maximum ${MAX_EVENT_PHOTOS} photos. Please delete an old photo first.`);
+  if (input.published && !input.consentConfirmed) throw new Error('Parent/school permission must be confirmed before publishing.');
   const ref = await addDoc(collection(db, COL), { ...input, caption: input.caption.slice(0, 120), createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
   return ref.id;
 }
 export async function setEventPhotoPublished(id: string, published: boolean, consentConfirmed: boolean): Promise<void> {
-  if (published && !consentConfirmed) throw new Error('Publish ke liye permission confirm karo.');
+  if (published && !consentConfirmed) throw new Error('Please confirm permission before publishing.');
   await updateDoc(doc(db, COL, id), { published, consentConfirmed, updatedAt: serverTimestamp() });
 }
 export async function deleteEventPhoto(id: string): Promise<void> { await deleteDoc(doc(db, COL, id)); }
@@ -47,5 +47,5 @@ export async function compressPhotoToWebp(file: File): Promise<string> {
     const url = canvas.toDataURL('image/webp', q);
     if (url.length * 0.75 <= 200 * 1024) return url;
   }
-  throw new Error('Photo bahut badi hai, chhoti photo try karo (max 200KB compressed).');
+  throw new Error('This photo is too large. Please try a smaller photo (max 200KB compressed).');
 }

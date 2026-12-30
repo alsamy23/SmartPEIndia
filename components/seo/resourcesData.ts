@@ -62,7 +62,7 @@ export const RESOURCES_HUB = {
     'free resources for PE teachers India, CBSE PE viva questions, Class 12 PE practical file format, Khelo India fitness test guide, CBSE HPE strands explained, CBSE PE lesson plan format, SmartPE India',
   h1: 'Free Resources for PE Teachers in India',
   subtitle:
-    'Practical file formats, viva questions, fitness test protocols, HPE guidance and printable PDFs — free, no login needed. PE teachers ke liye seedha kaam ki cheezein, ek hi jagah.'
+    'Practical file formats, viva questions, fitness test protocols, HPE guidance and printable PDFs — free, no login needed. Practical tools for PE teachers, all in one place.'
 };
 
 const BOARD_DISCLAIMER =
@@ -302,7 +302,7 @@ export const RESOURCE_PAGES: ResourcePageData[] = [
       'Khelo India fitness test guide, fitness test protocols units, plate tapping 25 cycles, partial curl ups 30 seconds, flamingo balance test, SmartPE India',
     h1: 'Khelo India Fitness Test Guide for PE Teachers',
     subtitle:
-      'Every test with the correct unit and protocol, age groups explained simply, and how honest scoring works — blank test matlab Not Tested, guess nahi.',
+      'Every test with the correct unit and protocol, age groups explained simply, and how honest scoring works — a blank test means Not Tested, never a guess.',
     introParagraphs: [
       'The Khelo India fitness battery divides school children into two clear age bands: ages 5 to 8 (Classes 1 to 3) focus on foundational body composition, balance, and limb coordination, while ages 9 to 18 (Classes 4 to 12) measure BMI alongside speed, cardiovascular endurance, flexibility, core strength, and upper-body strength. Most scoring mistakes in schools come not from the ground, but from wrong units — curl-ups counted for 60 seconds instead of 30, plate tapping entered as taps instead of seconds, or a 600m time typed as 2.45 instead of 2:45.',
       'This guide fixes one protocol per test, the same protocols our free calculator uses. Scores and percentiles come only from norm tables — never from AI estimation. A test that was not conducted stays "Not Tested" in the report; it is never estimated and never given a middle score. That honesty is what makes the report useful for parents, principals and inspection files.'
@@ -502,7 +502,7 @@ export const RESOURCE_PAGES: ResourcePageData[] = [
       'CBSE PE lesson plan format, physical education lesson plan format, 40 minute PE period plan, warm up skill game cool down, SmartPE India',
     h1: 'CBSE PE Lesson Plan Format (40-Minute Period)',
     subtitle:
-      'The sections every PE lesson plan register needs — with minute-wise timings from a real Class 8 sample plan. Format samjho, phir 60 seconds mein plan banao.',
+      'The sections every PE lesson plan register needs — with minute-wise timings from a real Class 8 sample plan. Understand the format, then make a plan in 60 seconds.',
     introParagraphs: [
       'A good CBSE PE lesson plan is not a long essay. It is a one-page period sheet that any PE teacher — including a substitute — can pick up and teach from: class and strand, equipment, minute-wise activity split, teaching cues, safety notes, and how learning will be checked. PE teachers handling back-to-back ground periods across Classes 1 to 12 need this format to be quick to write and easy to show during principal checks and inspections.',
       'Below is the format our free lesson planner generates: a structured 40-minute plan with warm-up, main skill progression, small-sided lead-up game, cool-down and rubric, mapped to CBSE HPE Strands 1 to 4. Timings come from our sample Class 8 football plan; adjust the split for 45-minute periods or younger classes.'

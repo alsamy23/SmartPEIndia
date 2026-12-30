@@ -115,34 +115,34 @@ export const FALLBACK_REASON_COPY: Record<
   { heading: string; detail: string }
 > = {
   auth: {
-    heading: 'Template plan — AI custom plan ke liye login chahiye',
+    heading: 'Template plan — log in for a custom AI plan',
     detail:
-      'Ye ready template plan hai, AI-generated nahi. Google se free login karne par AI aapke class, sport aur language ke hisaab se custom plan banayega.',
+      'This is a ready template plan, not AI-generated. Log in free with Google and AI will create a custom plan for your class, sport and language.',
   },
   quota: {
-    heading: 'Template plan — AI abhi busy hai',
+    heading: 'Template plan — AI is busy right now',
     detail:
-      'AI planner abhi busy hai (zyada teachers use kar rahe hain), isliye ye ready template plan diya hai — AI-generated nahi. Ek minute baad dobara Generate try karein.',
+      'The AI planner is busy right now (many teachers are using it), so here is a ready template plan — not AI-generated. Please try Generate again in one minute.',
   },
   network: {
     heading: 'Template plan — connection problem',
     detail:
-      'AI service se connect nahi ho paya, isliye ye ready template plan diya hai — AI-generated nahi. Internet check karke dobara Generate try karein.',
+      'We could not connect to the AI service, so here is a ready template plan — not AI-generated. Please check your internet and try Generate again.',
   },
   key: {
-    heading: 'Template plan — AI service abhi unavailable hai',
+    heading: 'Template plan — AI service is unavailable right now',
     detail:
-      'AI service mein abhi kuch problem hai, isliye ye ready template plan diya hai — AI-generated nahi. Thodi der baad dobara Generate try karein.',
+      'There is a problem with the AI service right now, so here is a ready template plan — not AI-generated. Please try Generate again in a little while.',
   },
   blocked: {
-    heading: 'Template plan — topic change karke try karein',
+    heading: 'Template plan — try a different topic',
     detail:
-      'AI ne is topic par plan nahi banaya, isliye ye ready template plan diya hai. Standard school sport ya PE topic likhkar dobara try karein.',
+      'AI did not create a plan for this topic, so here is a ready template plan. Please enter a standard school sport or PE topic and try again.',
   },
   generic: {
-    heading: 'Template plan — AI abhi available nahi hai',
+    heading: 'Template plan — AI is not available right now',
     detail:
-      'AI abhi plan nahi bana paya, isliye ye ready template plan diya hai — AI-generated nahi. Dobara Generate try karein.',
+      'AI could not create a plan right now, so here is a ready template plan — not AI-generated. Please try Generate again.',
   },
 };
 
@@ -159,7 +159,7 @@ export function lessonPlanLanguageNote(info: LessonPlanSourceInfo | undefined): 
   const actual = (info?.planLanguage || '').trim();
   if (!requested || !actual) return null;
   if (requested.toLowerCase() === actual.toLowerCase()) return null;
-  return `Note: Aapne ${requested} select kiya tha, lekin ye template plan ${actual} mein hai. AI wapas aane par ${requested} plan milega.`;
+  return `Note: You selected ${requested}, but this template plan is in ${actual}. When AI is back, you will get a ${requested} plan.`;
 }
 
 /** Only a successful AI generation may burn one of the free plans. */

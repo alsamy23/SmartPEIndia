@@ -933,8 +933,8 @@ function renderNotFoundBodyHtml(): string {
           <p class="ssr-hero-brand">SmartPE India</p>
           <p class="ssr-hero-tagline">PLAN SMARTER. TEACH BETTER.</p>
           <p class="ssr-hero-descriptor">Your Digital PE Department</p>
-          <h1>Page not found — ye page nahi mila</h1>
-          <p class="ssr-hero-copy">Sorry sir/madam, ye link galat type ho gaya hoga, ya page move ho gaya hai. Neeche popular free tools hain — wahin se shuru kijiye. Kuch aur chahiye to WhatsApp par poochh lijiye, hum sahi link bhej denge.</p>
+          <h1>Page not found</h1>
+          <p class="ssr-hero-copy">Sorry, this link may have been typed incorrectly, or the page has moved. Popular free tools are below — start from there. Need something else? Ask us on WhatsApp and we will send you the right link.</p>
           <div class="ssr-cta-row">
             <a href="/" class="ssr-btn-gold">Go to Home</a>
             <a href="${escapeHtml(WHATSAPP_URL)}" target="_blank" rel="noopener noreferrer" class="ssr-btn-white">WhatsApp Help</a>
@@ -957,9 +957,9 @@ function renderNotFoundBodyHtml(): string {
  */
 export function renderNotFoundHtml(templateHtml: string): string {
   let html = templateHtml;
-  const title = "Page Not Found — Ye Page Nahi Mila | SmartPE India";
+  const title = "Page Not Found | SmartPE India";
   const description =
-    "Ye page nahi mila. Open free CBSE PE tools instead: lesson planner, Khelo India calculator, Class 12 practical, free resources and PDF downloads for PE teachers.";
+    "This page was not found. Open free CBSE PE tools instead: lesson planner, Khelo India calculator, Class 12 practical, free resources and PDF downloads for PE teachers.";
   html = replaceTag(html, /<title>[\s\S]*?<\/title>/i, `<title>${escapeHtml(title)}</title>`);
   html = replaceTag(
     html,
