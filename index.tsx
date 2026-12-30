@@ -3,6 +3,17 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import './index.css';
 import App from './App.tsx';
+import { isChunkLoadError, recoverFromStaleChunk } from './utils/chunkRecovery.ts';
+
+// Vite fires this when a lazy chunk 404s after a deploy (stale shell on
+// the phone). Recover automatically: clear caches + one reload.
+window.addEventListener('vite:preloadError', (event) => {
+  event.preventDefault();
+  void recoverFromStaleChunk();
+});
+window.addEventListener('unhandledrejection', (event) => {
+  if (isChunkLoadError(event.reason)) void recoverFromStaleChunk();
+});
 
 // Register Service Worker for Outdoor Offline Field Mode
 if ('serviceWorker' in navigator && process.env.NODE_ENV === 'production') {
@@ -12,6 +23,15 @@ if ('serviceWorker' in navigator && process.env.NODE_ENV === 'production') {
       // Check for a newer worker on every load so fixes reach phones
       // without waiting for the browser's periodic update check.
       reg.update().catch(() => {});
+      const hadController = Boolean(navigator.serviceWorker.controller);
+      let reloadingForUpdate = false;
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        // First-ever install also fires this — only reload when an old
+        // worker was replaced under an already-open page.
+        if (!hadController || reloadingForUpdate) return;
+        reloadingForUpdate = true;
+        void recoverFromStaleChunk();
+      });
       if (reg.waiting) reg.waiting.postMessage({ type: 'SKIP_WAITING' });
       reg.addEventListener('updatefound', () => {
         const worker = reg.installing;

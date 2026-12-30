@@ -3,6 +3,7 @@ import React, { Component, ErrorInfo, ReactNode } from 'react';
 import { AlertTriangle, RefreshCcw, Home } from 'lucide-react';
 import { logError } from '../services/logService';
 import { isBenignError } from '../services/telemetryService';
+import { isChunkLoadError, recoverFromStaleChunk } from '../utils/chunkRecovery.ts';
 
 interface Props {
   children: ReactNode;
@@ -24,6 +25,12 @@ class ErrorBoundary extends Component<Props, State> {
   }
 
   public componentDidCatch(error: Error, errorInfo: ErrorInfo) {
+    // Stale hashed chunk after a deploy: clear caches + reload once,
+    // automatically. Teacher should never see a scary error for an update.
+    if (isChunkLoadError(error)) {
+      void recoverFromStaleChunk();
+      return;
+    }
     console.error('Uncaught rendering error:', error, errorInfo);
     logError(error, 'react_error', { componentStack: errorInfo.componentStack });
   }
@@ -80,6 +87,12 @@ class ErrorBoundary extends Component<Props, State> {
 
   private handleReset = () => {
     this.setState({ hasError: false, error: null });
+    if (isChunkLoadError(this.state.error)) {
+      void recoverFromStaleChunk().then((reloading) => {
+        if (!reloading) window.location.reload();
+      });
+      return;
+    }
     window.location.reload();
   };
 
@@ -92,12 +105,16 @@ class ErrorBoundary extends Component<Props, State> {
               <AlertTriangle size={40} />
             </div>
             
-            <h1 className="text-3xl font-black text-slate-900 mb-4 tracking-tight uppercase">Something went wrong</h1>
+            <h1 className="text-3xl font-black text-slate-900 mb-4 tracking-tight uppercase">
+              {isChunkLoadError(this.state.error) ? 'App update ho gaya hai' : 'Something went wrong'}
+            </h1>
             <p className="text-slate-500 text-sm font-medium mb-8 leading-relaxed">
-              The application encountered an unexpected error. This might be due to a temporary connection issue or a system glitch.
+              {isChunkLoadError(this.state.error)
+                ? 'Naya version aa gaya hai. Page khud refresh ho raha hai — ek second rukiye. Agar na ho, Reload App dabaiye. Aapka data safe hai.'
+                : 'The application encountered an unexpected error. This might be due to a temporary connection issue or a system glitch.'}
             </p>
 
-            {this.state.error && (
+            {this.state.error && !isChunkLoadError(this.state.error) && (
               <div className="bg-slate-50 p-4 rounded-2xl border border-slate-100 mb-8 text-left overflow-hidden">
                 <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2">Error Details</p>
                 <p className="text-xs font-mono text-rose-600 break-words font-bold">
