@@ -14,6 +14,8 @@ import {
   revokeParentReportLink, RULES_PENDING_MESSAGE, type ParentReportLink,
 } from '../../services/parentReportService.ts';
 import { toast } from '../../services/toast.ts';
+import { normalizedClassKey } from '../../utils/teacherFlow.ts';
+import { registerSummary } from '../../utils/registerView.ts';
 
 /**
  * Teacher UI: generate per-student parent QR report links for a class.
@@ -27,14 +29,12 @@ export const ParentReportLinksPanel: React.FC<{
   schoolId: string;
   teacherUid: string;
 }> = ({ students, results, schoolName, schoolId, teacherUid }) => {
-  const classes = useMemo(
-    () => [...new Set(students.map((s) => `${s.grade}|${s.section || ''}`))].sort(),
-    [students],
-  );
+  const summary = useMemo(() => registerSummary(students, results), [students, results]);
+  const classes = summary.classes;
   const [classKey, setClassKey] = useState('');
-  const activeClass = classKey || classes[0] || '';
+  const activeClass = classKey || summary.defaultClassKey;
   const classStudentsRaw = useMemo(
-    () => students.filter((s) => `${s.grade}|${s.section || ''}` === activeClass),
+    () => students.filter((s) => normalizedClassKey(s.grade, s.section) === activeClass),
     [students, activeClass],
   );
   const [links, setLinks] = useState<Record<string, ParentReportLink>>({});
@@ -188,7 +188,7 @@ export const ParentReportLinksPanel: React.FC<{
       <p className="text-sm font-semibold text-slate-600 mt-2">Pehle Student Register mein class ke naam add karein, phir Baseline test lein. Uske baad yahan ek tap mein har parent ke liye alag QR slip banegi.</p>
     </div>
   );
-  const classLabel = activeClass ? `Class ${activeClass.replace('|', '-')}` : 'Class';
+  const classLabel = activeClass ? `Class ${activeClass}` : 'Class';
   const activeSlips = classStudents.filter((s) => links[s.id] && parentReportState(links[s.id]) === 'active');
 
   return (
@@ -203,7 +203,7 @@ export const ParentReportLinksPanel: React.FC<{
         </div>
         <div className="flex flex-wrap gap-2">
           <select aria-label="Class" className="p-3 border border-slate-300 rounded-xl font-bold text-sm" value={activeClass} onChange={(e) => setClassKey(e.target.value)}>
-            {classes.map((c) => <option key={c} value={c}>Class {c.replace('|', '-')}</option>)}
+            {classes.map((c) => <option key={c.key} value={c.key}>{c.label} ({c.count})</option>)}
           </select>
           <select aria-label="Link expiry" className="p-3 border border-slate-300 rounded-xl font-bold text-sm" value={expiryDays} onChange={(e) => setExpiryDays(Number(e.target.value))}>
             {PARENT_REPORT_EXPIRY_OPTIONS.map((d) => <option key={d} value={d}>Expiry {d} days</option>)}

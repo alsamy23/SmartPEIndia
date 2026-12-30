@@ -1,5 +1,5 @@
 // SmartPE India - Service Worker for Outdoor Offline Field Mode
-const CACHE_NAME = 'smartpeindia-v7-cache'; // bumped 2026-12-30: per-chunk recovery + no precached shell; old caches deleted
+const CACHE_NAME = 'smartpeindia-v8-cache'; // bumped 2026-12-30: never cache '/' shell at all; old caches deleted
 // Never precache '/' — a precached shell references hashed chunks that a
 // later deploy deletes, which is exactly the stale-chunk error teachers saw.
 const PRECACHE_ASSETS = [
@@ -70,15 +70,9 @@ self.addEventListener('fetch', (event) => {
   // Handle SPA navigation requests
   if (event.request.mode === 'navigate') {
     event.respondWith(
-      fetch(event.request).then((networkResponse) => {
-        // Only the real homepage may refresh the cached app shell — never
-        // cache other pages (or a 404) as '/'.
-        if (networkResponse.status === 200 && url.pathname === '/') {
-          const responseToCache = networkResponse.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put('/', responseToCache));
-        }
-        return networkResponse;
-      }).catch(() => {
+      // Never cache the HTML shell: it references hashed chunks a later
+      // deploy deletes, causing the stale-chunk Report error.
+      fetch(event.request, { cache: 'no-store' }).then((networkResponse) => networkResponse).catch(() => {
         return caches.match('/') || caches.match('/index.html');
       })
     );

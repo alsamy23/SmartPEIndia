@@ -5,6 +5,8 @@ import type { FitnessResult, Student } from '../../types.ts';
 import { getAcademicYearLabel } from '../../utils/academicYear.ts';
 import { buildBaselineComparison, comparisonCsv, resultAcademicYear, STATUS_LABEL } from '../../utils/baselineComparison.ts';
 import { downloadBlobFile } from '../../utils/safeBrowser.ts';
+import { groupClasses, normalizedClassKey } from '../../utils/teacherFlow.ts';
+import { pageOf, registerSummary } from '../../utils/registerView.ts';
 
 const statusClass: Record<string, string> = {
   improved: 'bg-emerald-100 text-emerald-800', same: 'bg-slate-100 text-slate-700',
@@ -14,15 +16,23 @@ const statusClass: Record<string, string> = {
 const fmt = (n: number | null) => n === null ? 'Not tested' : (Math.round(n * 100) / 100).toString();
 
 export const BaselineComparisonReport: React.FC<{ students: Student[]; results: FitnessResult[] }> = ({ students, results }) => {
-  const classes = useMemo(() => [...new Set(students.map(s => `${s.grade}|${s.section || ''}`))].sort(), [students]);
+  const summary = useMemo(() => registerSummary(students, results), [students, results]);
+  const classes = summary.classes;
   const [classKey, setClassKey] = useState('');
   const years = useMemo(() => [...new Set([getAcademicYearLabel(), ...results.map(resultAcademicYear)])].sort().reverse(), [results]);
-  const [year, setYear] = useState(getAcademicYearLabel());
-  const activeClass = classKey || classes[0] || '';
-  const classStudents = useMemo(() => students.filter(s => `${s.grade}|${s.section || ''}` === activeClass)
+  const [yearChoice, setYearChoice] = useState('');
+  // Default to a year that actually has entered results, not an empty current year.
+  const year = yearChoice || (results.some(r => resultAcademicYear(r) === getAcademicYearLabel()) ? getAcademicYearLabel() : years.find(y => results.some(r => resultAcademicYear(r) === y)) || getAcademicYearLabel());
+  const setYear = setYearChoice;
+  // Default to the class with entered results (Roman/numeric grades merged),
+  // not the alphabetically-first class which may have no tests yet.
+  const activeClass = classKey || summary.defaultClassKey;
+  const classStudents = useMemo(() => students.filter(s => normalizedClassKey(s.grade, s.section) === activeClass)
     .sort((a, b) => String(a.rollNumber).localeCompare(String(b.rollNumber), undefined, { numeric: true })), [students, activeClass]);
   const comparison = useMemo(() => buildBaselineComparison(classStudents, results, year), [classStudents, results, year]);
-  const classLabel = activeClass ? `Class ${activeClass.replace('|', '-')}` : 'Class';
+  const classLabel = activeClass ? `Class ${activeClass}` : 'Class';
+  const [visibleRows, setVisibleRows] = useState(100);
+  const rowsPage = pageOf(comparison.rows, visibleRows);
 
   if (students.length === 0) return (
     <div className="bg-white border-2 border-slate-900 rounded-[2rem] p-8 print:hidden">
@@ -56,11 +66,11 @@ export const BaselineComparisonReport: React.FC<{ students: Student[]; results: 
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 print:hidden">
         <div>
           <h3 className="text-2xl font-black uppercase tracking-tight flex items-center gap-2"><TrendingUp /> Baseline Comparison</h3>
-          <p className="text-sm text-slate-500 font-medium">Baseline (Term 1) vs latest term test, from your class register. Missing tests stay “Not tested” — never estimated.</p>
+          <p className="text-sm text-slate-500 font-medium">{summary.totalStudents} students already registered in {summary.classCount} classes · {summary.totalResults} results entered. Baseline (Term 1) vs latest term test. Missing tests stay “Not tested” — never estimated.</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <select aria-label="Class" className="p-3 border border-slate-300 rounded-xl font-bold text-sm" value={activeClass} onChange={e => setClassKey(e.target.value)}>
-            {classes.map(c => <option key={c} value={c}>Class {c.replace('|', '-')}</option>)}
+            {classes.map(c => <option key={c.key} value={c.key}>{c.label} ({c.count} students{c.withResults ? `, ${c.withResults} tested` : ''})</option>)}
           </select>
           <select aria-label="Academic year" className="p-3 border border-slate-300 rounded-xl font-bold text-sm" value={year} onChange={e => setYear(e.target.value)}>
             {years.map(y => <option key={y} value={y}>{y}</option>)}
@@ -106,14 +116,14 @@ export const BaselineComparisonReport: React.FC<{ students: Student[]; results: 
         <div><h4 className="font-black uppercase text-sm mb-2">Student-wise comparison</h4>
           <div className="overflow-x-auto"><table className="w-full text-sm">
             <thead><tr className="text-left text-[10px] uppercase tracking-widest text-slate-500"><th className="p-2">Roll</th><th className="p-2">Student</th><th className="p-2">Test</th><th className="p-2">Baseline (Term 1)</th><th className="p-2">Latest</th><th className="p-2">Change</th><th className="p-2">Status</th></tr></thead>
-            <tbody>{comparison.rows.map((r, i) => (
+            <tbody>{rowsPage.page.map((r, i) => (
               <tr key={`${r.studentId}-${r.testId}-${i}`} className="border-t border-slate-100">
                 <td className="p-2">{r.rollNumber}</td><td className="p-2 font-bold">{r.studentName}</td><td className="p-2">{r.testName}</td>
                 <td className="p-2">{r.baselineValue ?? 'Not tested'} {r.baselineValue ? r.unit : ''}</td>
                 <td className="p-2">{r.latestValue ?? 'Not tested'} {r.latestValue ? `${r.unit} (${r.latestTerm})` : ''}</td>
                 <td className="p-2">{r.change === null ? '—' : `${r.change > 0 ? '+' : ''}${fmt(r.change)} ${r.unit}`}</td>
                 <td className="p-2"><span className={`px-2 py-1 rounded-full text-xs font-bold ${statusClass[r.status]}`}>{STATUS_LABEL[r.status]}</span></td></tr>
-            ))}</tbody></table></div></div>
+            ))}</tbody></table></div>{rowsPage.hasMore && <button className="mt-3 p-3 border-2 border-slate-900 rounded-xl font-bold text-sm print:hidden" onClick={() => setVisibleRows(v => v + 100)}>Show more students ({rowsPage.remaining} remaining)</button>}</div>
       </>)}
     </div>
   );
