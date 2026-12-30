@@ -12,7 +12,7 @@ import {
   Trophy,
   Users
 } from 'lucide-react';
-import { openOfficialWhatsApp } from './SiteNavigation.tsx';
+import { CONTACT_EMAIL, PILOT_CONTACT_HREF, rememberPilotIntent } from '../utils/contactLead.ts';
 import { FreeDownloads } from './FreeDownloads.tsx';
 import TeacherHome from './TeacherHome.tsx';
 
@@ -99,7 +99,7 @@ const DEPARTMENT_CARDS = [
     id: 'principal-dashboard',
     href: '/principal-dashboard',
     title: 'Principal Dashboard',
-    line: 'Inspection Ready Report in 1 click',
+    line: 'Fitness coverage & reports for Principals',
     buttonText: 'See Dashboard',
     icon: ShieldCheck
   },
@@ -157,7 +157,7 @@ const Dashboard: React.FC<DashboardProps> = ({ onNavigate, mobileBelowHeroSearch
           </p>
 
           <p className="text-sm sm:text-lg text-slate-100 leading-relaxed max-w-2xl pt-0.5">
-            Plan PE lessons in 60 seconds, assess fitness, and generate inspection-ready reports for CBSE schools.
+            Plan PE lessons in about 60 seconds, record fitness tests, and prepare reports for CBSE schools. 5 free AI lesson plans, no login needed.
           </p>
 
           <div className="grid grid-cols-2 gap-2.5 sm:gap-3.5 max-w-lg pt-2">
@@ -167,22 +167,22 @@ const Dashboard: React.FC<DashboardProps> = ({ onNavigate, mobileBelowHeroSearch
               className="min-h-[46px] sm:min-h-[48px] px-2 min-[360px]:px-3 sm:px-5 py-3 bg-[#D4A017] hover:bg-[#BE8E14] text-[#0D2B52] font-extrabold text-[11.5px] min-[360px]:text-xs sm:text-sm rounded-xl inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-colors shadow-sm min-w-0"
             >
               <Sparkles size={15} className="shrink-0" />
-              <span className="whitespace-nowrap">Try 1 Free Lesson Plan</span>
+              <span className="whitespace-nowrap">Try Free Lesson Plan</span>
             </a>
 
-            <button
-              type="button"
-              onClick={() => openOfficialWhatsApp()}
+            <a
+              href={PILOT_CONTACT_HREF}
+              onClick={(e) => { if (!(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)) { e.preventDefault(); rememberPilotIntent(); handleNavigate('contact'); } }}
               className="min-h-[46px] sm:min-h-[48px] px-2 min-[360px]:px-3 sm:px-5 py-3 bg-white hover:bg-slate-50 text-[#0D2B52] font-extrabold text-[11.5px] min-[360px]:text-xs sm:text-sm rounded-xl border border-slate-200 hover:border-slate-300 inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-colors shadow-sm cursor-pointer min-w-0"
             >
               <MessageCircle size={15} className="shrink-0 text-[#0D2B52]" />
-              <span className="whitespace-nowrap">WhatsApp Us</span>
-            </button>
+              <span className="whitespace-nowrap">Start Free School Pilot</span>
+            </a>
           </div>
 
           <p className="text-xs sm:text-sm text-slate-200 pt-1">
             Built by <strong className="text-white">L Samy, PE teacher with 15+ years</strong> experience
-            &middot; Free 1-term school pilot &middot; No card needed
+            &middot; Free 1-term school pilot &middot; No card, no payment &middot; Contact: <a href={`mailto:${CONTACT_EMAIL}`} className="font-bold text-[#D4A017] underline underline-offset-4">{CONTACT_EMAIL}</a>
           </p>
         </div>
       </section>
@@ -258,7 +258,7 @@ const Dashboard: React.FC<DashboardProps> = ({ onNavigate, mobileBelowHeroSearch
             Everything Your School PE Department Needs
           </h2>
           <p className="text-xs sm:text-sm text-slate-600">
-            Practical marks, HPE + SEWA compliance, Principal inspection reports, and free school pilots.
+            Practical marks, HPE + SEWA guidance, Principal reports, and free school pilots.
           </p>
         </div>
 
@@ -336,18 +336,18 @@ const Dashboard: React.FC<DashboardProps> = ({ onNavigate, mobileBelowHeroSearch
               Built by L Samy, PE Teacher, 15+ years, Founder and Physical Education Lead
             </h2>
             <p className="text-sm sm:text-base text-slate-700 leading-relaxed">
-              SmartPE India is crafted directly from real Indian CBSE PE staffrooms for PE Teachers, HODs, and Principals. Every school workspace keeps student records private, supports offline field access, and delivers inspection-ready PDF reports in one click.
+              SmartPE India is built from real Indian CBSE PE staffroom experience for PE Teachers, HODs, and Principals. Each school workspace keeps its student records separate, and teachers can export reports as PDF or print them.
             </p>
           </div>
 
           <div className="lg:col-span-4 bg-slate-50 border border-slate-200 rounded-xl p-5 space-y-3">
             <h3 className="text-sm font-black text-[#0D2B52] uppercase tracking-wide">
-              Why CBSE Schools Choose SmartPE India
+              What SmartPE India Includes
             </h3>
             <ul className="space-y-2 text-sm text-slate-700">
               <li>1. CBSE HPE Strands 1–4 &amp; Class 11–12 30-mark ready</li>
-              <li>2. Instant Khelo India &amp; SAI fitness percentile scoring</li>
-              <li>3. Free 1-Term School Pilot with zero setup hassle</li>
+              <li>2. Khelo India fitness test scoring and records</li>
+              <li>3. Free 1-term school pilot — no card, no payment</li>
             </ul>
           </div>
         </div>
