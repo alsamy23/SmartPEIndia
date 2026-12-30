@@ -15,41 +15,19 @@ window.addEventListener('unhandledrejection', (event) => {
   if (isChunkLoadError(event.reason)) void recoverFromStaleChunk(event.reason);
 });
 
-// Register Service Worker for Outdoor Offline Field Mode
-if ('serviceWorker' in navigator && process.env.NODE_ENV === 'production') {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js').then(reg => {
-      console.log('SmartPE Service Worker registered successfully:', reg.scope);
-      // Check for a newer worker on every load so fixes reach phones
-      // without waiting for the browser's periodic update check.
-      reg.update().catch(() => {});
-      const hadController = Boolean(navigator.serviceWorker.controller);
-      let reloadingForUpdate = false;
-      navigator.serviceWorker.addEventListener('controllerchange', () => {
-        // First-ever install also fires this — only reload when an old
-        // worker was replaced under an already-open page.
-        if (!hadController || reloadingForUpdate) return;
-        reloadingForUpdate = true;
-        window.location.reload();
-      });
-      if (reg.waiting) reg.waiting.postMessage({ type: 'SKIP_WAITING' });
-      reg.addEventListener('updatefound', () => {
-        const worker = reg.installing;
-        worker?.addEventListener('statechange', () => {
-          if (worker.state === 'installed' && navigator.serviceWorker.controller) {
-            worker.postMessage({ type: 'SKIP_WAITING' });
-          }
-        });
-      });
-    }).catch(err => {
-      console.warn('SmartPE Service Worker registration failed:', err);
-    });
-  });
-} else if ('serviceWorker' in navigator) {
-  // Also register in dev mode for testing offline capability
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js').catch(err => console.warn(err));
-  });
+// No service worker (permanent stale-chunk fix, 2026-12-30): a caching
+// worker served old shells referencing deleted hashed chunks. Clean up
+// any worker/cache left on this phone; /sw.js is now a kill switch that
+// does the same for pages still running the old shell.
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.getRegistrations()
+    .then((regs) => Promise.all(regs.map((reg) => reg.unregister())))
+    .catch(() => {});
+  if ('caches' in window) {
+    caches.keys()
+      .then((keys) => Promise.all(keys.map((key) => caches.delete(key))))
+      .catch(() => {});
+  }
 }
 
 const rootElement = document.getElementById('root');

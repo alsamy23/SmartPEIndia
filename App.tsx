@@ -68,51 +68,54 @@ import { UserSupportModal } from './components/UserSupportModal.tsx';
 import TeacherFeedbackModal from './components/TeacherFeedbackModal.tsx';
 import PrivacyPolicyPage from './components/privacy/PrivacyPolicyPage.tsx';
 import { NotFoundPage } from './components/NotFoundPage.tsx';
+// Eager (not lazy): Report is a core teacher route — a lazy chunk that a
+// deploy invalidates must never block it again (permanent stale-chunk fix).
+import FitnessReports from './components/FitnessReports.tsx';
+import { lazyWithRetry } from './utils/lazyWithRetry.ts';
 
 // Lazy-loaded heavy & secondary modules to keep initial mobile load under 3 seconds
-const YearlyPlanner = lazy(() => import('./components/YearlyPlanner.tsx'));
-const SkillMastery = lazy(() => import('./components/SkillMastery.tsx'));
-const AIToolCenter = lazy(() => import('./components/AIToolCenter.tsx'));
-const TheoryHub = lazy(() => import('./components/TheoryHub.tsx'));
-const RulesBot = lazy(() => import('./components/RulesBot.tsx'));
-const FitnessDashboard = lazy(() => import('./components/FitnessDashboard.tsx'));
-const StudentManagement = lazy(() => import('./components/StudentManagement.tsx'));
-const TeamManagement = lazy(() => import('./components/TeamManagement.tsx'));
-const TestPaperGenerator = lazy(() => import('./components/TestPaperGenerator.tsx'));
-const TournamentMaker = lazy(() => import('./components/TournamentMaker.tsx'));
-const LiveTournamentViewer = lazy(() => import('./components/tournament/LiveTournamentViewer.tsx'));
-const ParentLetters = lazy(() => import('./components/ParentLetters.tsx'));
-const ParentReportPage = lazy(() =>
+const YearlyPlanner = lazyWithRetry(() => import('./components/YearlyPlanner.tsx'));
+const SkillMastery = lazyWithRetry(() => import('./components/SkillMastery.tsx'));
+const AIToolCenter = lazyWithRetry(() => import('./components/AIToolCenter.tsx'));
+const TheoryHub = lazyWithRetry(() => import('./components/TheoryHub.tsx'));
+const RulesBot = lazyWithRetry(() => import('./components/RulesBot.tsx'));
+const FitnessDashboard = lazyWithRetry(() => import('./components/FitnessDashboard.tsx'));
+const StudentManagement = lazyWithRetry(() => import('./components/StudentManagement.tsx'));
+const TeamManagement = lazyWithRetry(() => import('./components/TeamManagement.tsx'));
+const TestPaperGenerator = lazyWithRetry(() => import('./components/TestPaperGenerator.tsx'));
+const TournamentMaker = lazyWithRetry(() => import('./components/TournamentMaker.tsx'));
+const LiveTournamentViewer = lazyWithRetry(() => import('./components/tournament/LiveTournamentViewer.tsx'));
+const ParentLetters = lazyWithRetry(() => import('./components/ParentLetters.tsx'));
+const ParentReportPage = lazyWithRetry(() =>
   import('./components/ParentReportPage.tsx').then((m) => ({ default: m.ParentReportPage }))
 );
-const AcademyProfilePage = lazy(() =>
+const AcademyProfilePage = lazyWithRetry(() =>
   import('./components/AcademyProfilePage.tsx').then((m) => ({ default: m.AcademyProfilePage }))
 );
-const ClassroomWidgets = lazy(() => import('./components/ClassroomWidgets.tsx'));
-const FitnessManagementIntro = lazy(() => import('./components/FitnessManagementIntro.tsx'));
-const SchoolAdmin = lazy(() => import('./components/SchoolAdmin.tsx'));
-const FitnessReports = lazy(() => import('./components/FitnessReports.tsx'));
-const SkillAnalysis = lazy(() => import('./components/SkillAnalysis.tsx'));
-const AdminLogs = lazy(() => import('./components/AdminLogs.tsx'));
-const DepartmentWorkloadPlanner = lazy(() => import('./components/DepartmentWorkloadPlanner.tsx'));
-const AcademicWeeklyPlanner = lazy(() => import('./components/AcademicWeeklyPlanner.tsx'));
-const DepartmentOffice = lazy(() => import('./components/DepartmentOffice.tsx'));
-const BrandWelcomeHub = lazy(() => import('./components/BrandWelcomeHub.tsx'));
+const ClassroomWidgets = lazyWithRetry(() => import('./components/ClassroomWidgets.tsx'));
+const FitnessManagementIntro = lazyWithRetry(() => import('./components/FitnessManagementIntro.tsx'));
+const SchoolAdmin = lazyWithRetry(() => import('./components/SchoolAdmin.tsx'));
+const SkillAnalysis = lazyWithRetry(() => import('./components/SkillAnalysis.tsx'));
+const AdminLogs = lazyWithRetry(() => import('./components/AdminLogs.tsx'));
+const DepartmentWorkloadPlanner = lazyWithRetry(() => import('./components/DepartmentWorkloadPlanner.tsx'));
+const AcademicWeeklyPlanner = lazyWithRetry(() => import('./components/AcademicWeeklyPlanner.tsx'));
+const DepartmentOffice = lazyWithRetry(() => import('./components/DepartmentOffice.tsx'));
+const BrandWelcomeHub = lazyWithRetry(() => import('./components/BrandWelcomeHub.tsx'));
 import type { CoachingSubTab } from './components/coaching/CoachingAcademyHub.tsx';
-const CoachingAcademyHub = lazy(() =>
+const CoachingAcademyHub = lazyWithRetry(() =>
   import('./components/coaching/CoachingAcademyHub.tsx').then((m) => ({ default: m.CoachingAcademyHub }))
 );
-const UnifiedPhysicalDevelopmentHub = lazy(() =>
+const UnifiedPhysicalDevelopmentHub = lazyWithRetry(() =>
   import('./components/fitness/UnifiedPhysicalDevelopmentHub.tsx').then((m) => ({
     default: m.UnifiedPhysicalDevelopmentHub
   }))
 );
-const AICameraFitnessModule = lazy(() =>
+const AICameraFitnessModule = lazyWithRetry(() =>
   import('./components/fitness/AICameraFitnessModule.tsx').then((m) => ({
     default: m.AICameraFitnessModule
   }))
 );
-const SuperAdminDashboard = lazy(() => import('./components/SuperAdminDashboard.tsx'));
+const SuperAdminDashboard = lazyWithRetry(() => import('./components/SuperAdminDashboard.tsx'));
 
 import { logError } from './services/logService.ts';
 import { fitnessService } from './services/fitnessService.ts';
