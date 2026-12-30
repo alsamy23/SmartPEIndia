@@ -55,17 +55,17 @@ assert.equal(corrected.updatedAt, '2026-12-30T00:00:00.000Z');
 
 // Stage engine: skill-led, attendance helps but cannot carry a beginner
 const beginner = calculateStage({ average: 1, attendancePercent: 100 });
-assert.equal(beginner.stage.name, 'Khel-Kood Foundation');
-assert.equal(beginner.level.name, 'Pakka'); // regular aana counts within stage
+assert.equal(beginner.stage.name, 'Movement Foundation');
+assert.equal(beginner.level.name, 'Confident'); // regular aana counts within stage
 const developing = calculateStage({ average: 2, attendancePercent: 80 });
-assert.equal(developing.stage.name, 'Skill Seekhna');
+assert.equal(developing.stage.name, 'Learning Skills');
 const training = calculateStage({ average: 3, attendancePercent: 80 });
-assert.equal(training.stage.name, 'Training Samajhna');
+assert.equal(training.stage.name, 'Understanding Training');
 const competition = calculateStage({ average: 4, attendancePercent: 80 });
 assert.equal(competition.stage.name, 'Competition Ready');
 const active = calculateStage({ average: 5, attendancePercent: 90 });
 assert.equal(active.stage.name, 'Active for Life');
-assert.equal(active.level.name, 'Pakka');
+assert.equal(active.level.name, 'Confident');
 // Poor attendance lowers level even with top skills
 const irregular = calculateStage({ average: 5, attendancePercent: 0 });
 assert.ok(irregular.readiness < active.readiness);
@@ -100,7 +100,7 @@ assert.equal(report.rows.length, 6);
 assert.equal(report.rows[0].delta, 2);
 assert.equal(report.nextFocus?.skillName, 'Skill 3'); // weakest latest skill
 assert.match(report.disclaimer, /talent prediction/);
-assert.match(report.disclaimer, /ranking nahi/);
+assert.match(report.disclaimer, /not ranked/);
 
 // Baseline-only report: no fake progress delta
 const baselineReport = buildStageReport({
@@ -111,7 +111,7 @@ assert.equal(baselineReport.isBaselineOnly, true);
 assert.equal(baselineReport.averageDelta, null);
 assert.equal(baselineReport.rows[0].delta, null);
 assert.match(stageReportShareText(baselineReport), /Baseline rating/);
-assert.match(stageReportShareText(baselineReport), /Attendance: abhi record nahi/);
+assert.match(stageReportShareText(baselineReport), /Attendance: not recorded yet/);
 
 // No rating yet: honest empty report, no invented stage
 const emptyReport = buildStageReport({
@@ -119,15 +119,15 @@ const emptyReport = buildStageReport({
   sport: 'football', ratings: [baseline], attendancePercent: 90,
 });
 assert.equal(emptyReport.stage, null);
-assert.match(stageReportShareText(emptyReport), /Abhi skill rating nahi hui/);
+assert.match(stageReportShareText(emptyReport), /Skill rating is not done yet/);
 
-// WhatsApp share text: Hinglish, baseline -> now, disclaimer, no ranking
+// WhatsApp share text: English, baseline -> now, disclaimer, no ranking
 const share = stageReportShareText(report);
 assert.match(share, /Aarav — Progress Report/);
 assert.match(share, /Baseline 2\/5/);
-assert.match(share, /Ab 3\/5/);
+assert.match(share, /Now 3\/5/);
 assert.match(share, /Attendance: 85%/);
-assert.match(share, /Agla focus: Skill 3/);
+assert.match(share, /Next focus: Skill 3/);
 assert.match(share, /Powered by SmartPE India/);
 
 // Monthly due logic for academy home next step

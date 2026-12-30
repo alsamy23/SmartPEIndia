@@ -68,7 +68,7 @@ check('whatsapp normalize: Indian 10-digit, +91, leading 0, invalid', () => {
   assert.equal(normalizeWhatsAppNumber('abcdefghij'), '');
 });
 
-check('draft validation: good draft passes, missing fields Hinglish errors', () => {
+check('draft validation: good draft passes, missing fields English errors', () => {
   assert.deepEqual(validateAcademyProfileDraft(draft), []);
   const bad = validateAcademyProfileDraft({
     ...emptyAcademyProfileDraft(), slug: 'Bad Slug', logoUrl: 'http://x.test/logo.png',

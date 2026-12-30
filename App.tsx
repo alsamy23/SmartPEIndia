@@ -1904,7 +1904,7 @@ const App: React.FC = () => {
             fallback={
               <div className="min-h-[320px] flex flex-col items-center justify-center p-8 text-center">
                 <Loader2 className="animate-spin text-[#0D2B52] mb-3" size={36} />
-                <p className="text-sm font-bold text-slate-600">Academy profile load ho raha hai…</p>
+                <p className="text-sm font-bold text-slate-600">Loading academy profile…</p>
               </div>
             }
           >
@@ -1924,7 +1924,7 @@ const App: React.FC = () => {
             fallback={
               <div className="min-h-[320px] flex flex-col items-center justify-center p-8 text-center">
                 <Loader2 className="animate-spin text-[#0D2B52] mb-3" size={36} />
-                <p className="text-sm font-bold text-slate-600">Report load ho rahi hai…</p>
+                <p className="text-sm font-bold text-slate-600">Loading report…</p>
               </div>
             }
           >
