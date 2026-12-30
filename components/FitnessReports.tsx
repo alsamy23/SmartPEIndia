@@ -65,6 +65,8 @@ import { D3StudentProgressChart } from './fitness/D3StudentProgressChart.tsx';
 import { StudentGrowthComparisonChart } from './fitness/StudentGrowthComparisonChart.tsx';
 import { BaselineComparisonReport } from './fitness/BaselineComparisonReport.tsx';
 import { ParentReportLinksPanel } from './fitness/ParentReportLinksPanel.tsx';
+import { filterRegister, pageOf, REGISTER_PAGE_SIZE, registerSummary, resultCountMap } from '../utils/registerView.ts';
+import { normalizedClassKey } from '../utils/teacherFlow.ts';
 
 interface FitnessReportsProps {
   initialStudentId?: string;
@@ -87,6 +89,10 @@ const FitnessReports: React.FC<FitnessReportsProps> = ({ initialStudentId }) => 
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedViaStudent, setSelectedViaStudent] = useState<string | null>(null);
+  const [registerQuery, setRegisterQuery] = useState('');
+  const [registerClass, setRegisterClass] = useState('ALL');
+  const [registerVisible, setRegisterVisible] = useState(REGISTER_PAGE_SIZE);
+  const [dropdownVisible, setDropdownVisible] = useState(REGISTER_PAGE_SIZE);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
@@ -345,6 +351,15 @@ const FitnessReports: React.FC<FitnessReportsProps> = ({ initialStudentId }) => 
       (s.section && `section ${s.section}`.toLowerCase().includes(q))
     );
   }, [selectedType, searchQuery, students]);
+
+  const summary = React.useMemo(() => registerSummary(students, results), [students, results]);
+  const resultCounts = React.useMemo(() => resultCountMap(results), [results]);
+  const registerList = React.useMemo(
+    () => filterRegister(students, { classKey: registerClass, query: registerQuery }),
+    [students, registerClass, registerQuery],
+  );
+  const registerPage = pageOf(registerList, registerVisible);
+  const dropdownPage = pageOf(filteredStudents, dropdownVisible);
 
   // Selected item display label for dropdown trigger
   const selectedDisplayLabel = React.useMemo(() => {
@@ -1439,16 +1454,16 @@ const FitnessReports: React.FC<FitnessReportsProps> = ({ initialStudentId }) => 
           <div className="space-y-2">
             <div className="flex items-center gap-2 text-indigo-600 font-black text-xs uppercase tracking-wider">
               <span className="w-5 h-5 flex items-center justify-center bg-indigo-100 text-indigo-600 font-black rounded-full text-[10px]">1</span>
-              <span>Add Your Students</span>
+              <span>{students.length > 0 ? 'Register Ready' : 'Add Your Students'}</span>
             </div>
             <p className="text-xs text-slate-600 leading-relaxed font-semibold">
-              Add your real students in Student Management first. Reports are built only from students you have registered.
+              {students.length > 0 ? `${summary.totalStudents} students already registered in ${summary.classCount} classes — no need to add again. Pick from the list below.` : 'Add your real students in Student Management first. Reports are built only from students you have registered.'}
             </p>
           </div>
           <div className="space-y-2">
             <div className="flex items-center gap-2 text-indigo-600 font-black text-xs uppercase tracking-wider">
               <span className="w-5 h-5 flex items-center justify-center bg-indigo-100 text-indigo-600 font-black rounded-full text-[10px]">2</span>
-              <span>Record Fitness Tests</span>
+              <span>{results.length > 0 ? 'Results Entered' : 'Record Fitness Tests'}</span>
             </div>
             <p className="text-xs text-slate-600 leading-relaxed font-semibold">
               Record each student's actual test measurements in the Student Fitness Assessment section (Baseline (Term 1), Term 2, Term 3). Students load from your class register — no retyping. Only scores you enter appear in reports.
@@ -1465,6 +1480,65 @@ const FitnessReports: React.FC<FitnessReportsProps> = ({ initialStudentId }) => 
           </div>
         </div>
       </div>
+
+
+      {students.length > 0 && (
+        <div className="bg-white border-2 border-[#0D2B52] rounded-[2rem] p-6 sm:p-8 space-y-4 print:hidden">
+          <div>
+            <h3 className="text-2xl font-black uppercase tracking-tight text-[#0D2B52]">Students already registered: {summary.totalStudents}</h3>
+            <p className="text-sm text-slate-600 font-semibold mt-1">
+              {summary.classCount} classes · {summary.totalResults} results entered · {summary.studentsWithResults} students tested.
+              Same register as dashboard — tap a student for their report.
+            </p>
+          </div>
+          <div className="flex flex-col sm:flex-row gap-2">
+            <input
+              aria-label="Search registered students"
+              value={registerQuery}
+              onChange={(e) => { setRegisterQuery(e.target.value); setRegisterVisible(REGISTER_PAGE_SIZE); }}
+              placeholder="Search name, roll or class…"
+              className="flex-1 p-3 border-2 border-slate-300 rounded-xl font-semibold text-sm"
+            />
+            <select
+              aria-label="Filter by class"
+              value={registerClass}
+              onChange={(e) => { setRegisterClass(e.target.value); setRegisterVisible(REGISTER_PAGE_SIZE); }}
+              className="p-3 border-2 border-slate-300 rounded-xl font-bold text-sm"
+            >
+              <option value="ALL">All classes ({summary.totalStudents})</option>
+              {summary.classes.map((c) => (
+                <option key={c.key} value={c.key}>{c.label} ({c.count})</option>
+              ))}
+            </select>
+          </div>
+          <p className="text-xs font-black uppercase tracking-widest text-slate-500">
+            Showing {registerPage.page.length} of {registerList.length} students
+          </p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            {registerPage.page.map((s) => (
+              <button
+                key={s.id}
+                type="button"
+                onClick={() => { setSelectedType('individual'); setSelectedId(s.id); }}
+                className="text-left p-3 rounded-xl border border-slate-200 hover:border-[#D4A017] bg-[#F5F7FA] cursor-pointer"
+              >
+                <span className="block text-sm font-black text-slate-900 truncate">{s.name}</span>
+                <span className="block text-xs font-semibold text-slate-600">
+                  Class {normalizedClassKey(s.grade, s.section)} · Roll {s.rollNumber || '—'} · {(resultCounts.get(s.id) || 0) > 0 ? `${resultCounts.get(s.id)} result(s) entered` : 'No test yet'}
+                </span>
+              </button>
+            ))}
+          </div>
+          {registerList.length === 0 && (
+            <p className="text-sm font-bold text-slate-500">No student matches this search/filter. Clear search or choose All classes.</p>
+          )}
+          {registerPage.hasMore && (
+            <button type="button" onClick={() => setRegisterVisible((v) => v + REGISTER_PAGE_SIZE)} className="p-3 border-2 border-slate-900 rounded-xl font-bold text-sm cursor-pointer">
+              Show more students ({registerPage.remaining} remaining)
+            </button>
+          )}
+        </div>
+      )}
 
       <BaselineComparisonReport students={students} results={results} />
 
@@ -1752,14 +1826,14 @@ const FitnessReports: React.FC<FitnessReportsProps> = ({ initialStudentId }) => 
                         <div className="max-h-64 overflow-y-auto space-y-1 pr-1">
                           <div className="text-[10px] font-black uppercase tracking-wider text-slate-400 px-1 pb-1 flex items-center justify-between">
                             <span>Registered Students</span>
-                            <span className="text-[9px]">{filteredStudents.length} of {students.length}</span>
+                            <span className="text-[9px]">Showing {dropdownPage.page.length} of {filteredStudents.length} (total {students.length})</span>
                           </div>
                           {filteredStudents.length === 0 ? (
                             <div className="p-4 text-center text-xs font-bold text-slate-400">
                               No students found matching "{searchQuery}".
                             </div>
                           ) : (
-                            filteredStudents.map(s => {
+                            dropdownPage.page.map(s => {
                               const isSelected = selectedId === s.id;
                               return (
                                 <button
@@ -1791,6 +1865,11 @@ const FitnessReports: React.FC<FitnessReportsProps> = ({ initialStudentId }) => 
                                 </button>
                               );
                             })
+                          )}
+                          {dropdownPage.hasMore && (
+                            <button type="button" onClick={() => setDropdownVisible((v) => v + REGISTER_PAGE_SIZE)} className="w-full p-2.5 rounded-xl border border-slate-300 text-xs font-black cursor-pointer">
+                              Show more ({dropdownPage.remaining} remaining) — or search name
+                            </button>
                           )}
                         </div>
                       )}
