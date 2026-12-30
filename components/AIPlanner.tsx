@@ -379,7 +379,7 @@ const AIPlanner: React.FC<AIPlannerProps> = ({ onNavigate, onOpenAuth, hideEdito
       savedUserStateRef.current = null;
     }
     setLoading(true);
-    setLoadingStep('AI plan ban raha hai, 30-60 seconds lag sakte hain...');
+    setLoadingStep('Your AI plan is being created. It may take 30-60 seconds...');
     setError(null);
     try {
       const generated = await generateLessonPlan(
@@ -807,16 +807,16 @@ https://smartpeindia.app/cbse-pe-lesson-planner`;
 
             {loading && (
               <p className="text-center text-xs font-bold text-slate-500" role="status">
-                AI plan ban raha hai, 30-60 seconds lag sakte hain. Page band na karein.
+                Your AI plan is being created. It may take 30-60 seconds. Please do not close this page.
               </p>
             )}
 
             {authChecked && !currentUser && (
               <p className="text-center text-xs font-bold text-slate-500">
                 {freePlansUsed >= FREE_LESSON_PLAN_LIMIT
-                  ? 'Free plans complete — Google login se 1 year free Founding Pass milega.'
+                  ? 'Your free plans are complete — log in with Google to get a free 1-year Founding Pass.'
                   : `${FREE_LESSON_PLAN_LIMIT} free AI lesson plans, no login needed${
-                      freePlansUsed > 0 ? ` · ${freePlansRemaining(freePlansUsed)} free bache hain` : ''
+                      freePlansUsed > 0 ? ` · ${freePlansRemaining(freePlansUsed)} free left` : ''
                     }`}
               </p>
             )}
@@ -928,13 +928,13 @@ https://smartpeindia.app/cbse-pe-lesson-planner`;
                      </p>
                      <p className="text-xs mt-0.5 leading-relaxed">
                        {isExample
-                         ? 'Ye sample template plan hai, AI-generated nahi. Apna plan banane ke liye form bhar kar Generate karein.'
+                         ? 'This is a sample template plan, not AI-generated. Fill in the form and tap Generate to create your own plan.'
                          : FALLBACK_REASON_COPY[plan.fallbackReason || 'generic'].detail}
                      </p>
                      {lessonPlanLanguageNote(plan) && (
                        <p className="text-xs font-bold mt-1">{lessonPlanLanguageNote(plan)}</p>
                      )}
-                     <p className="text-[11px] mt-1 opacity-80">Template plan free hai — aapke free AI plans mein se count nahi hua.</p>
+                     <p className="text-[11px] mt-1 opacity-80">This template plan is free — it did not use one of your free AI plans.</p>
                     {!isExample && plan.fallbackSupportCode && (
                       <p className="text-[10px] mt-1 font-mono opacity-70">Support code: {plan.fallbackSupportCode}</p>
                     )}
@@ -953,7 +953,7 @@ https://smartpeindia.app/cbse-pe-lesson-planner`;
                          disabled={loading}
                          className="px-4 py-2 rounded-xl bg-[#0D2B52] text-white font-black text-xs uppercase tracking-wider hover:bg-slate-800 transition-colors cursor-pointer disabled:opacity-50"
                        >
-                         Dobara Generate Try Karein
+                         Try Generate Again
                        </button>
                      ) : null}
                    </div>

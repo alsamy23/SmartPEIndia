@@ -20,8 +20,8 @@ export const SoftLoginGate: React.FC<SoftLoginGateProps> = ({ open, reason, onCl
 
   const heading =
     reason === 'save'
-      ? 'Save this plan free — bas ek Google login'
-      : 'Aapke 5 free lesson plans ho gaye!';
+      ? 'Save this plan free — just log in with Google'
+      : 'You have used your 5 free lesson plans!';
 
   return (
     <div
@@ -50,8 +50,8 @@ export const SoftLoginGate: React.FC<SoftLoginGateProps> = ({ open, reason, onCl
         <p className="text-sm text-slate-600 leading-relaxed">
           Continue with Google and your <strong className="text-slate-800">Founding Educator Pass</strong> starts
           free for <strong className="text-slate-800">1 full year</strong> — unlimited lesson plans, save your
-          plans and classes, sab kuch ek jagah. No card, no payment, no auto-charge. Kabhi bhi band kar sakte hain,
-          aapka data aapka rahega.
+          plans and classes, all in one place. No card, no payment, no auto-charge. You can stop anytime,
+          and your data stays yours.
         </p>
 
         <div className="space-y-3 mt-6">
@@ -76,7 +76,7 @@ export const SoftLoginGate: React.FC<SoftLoginGateProps> = ({ open, reason, onCl
             onClick={onClose}
             className="w-full min-h-[44px] py-2 text-slate-500 hover:text-slate-800 font-bold text-sm cursor-pointer"
           >
-            Abhi nahi, baad mein
+            Not now, maybe later
           </button>
         </div>
       </div>
@@ -97,7 +97,7 @@ export const SoftSavePrompt: React.FC<SoftSavePromptProps> = ({ onLogin, onDismi
       <div>
         <p className="text-sm font-black">Save this lesson plan free — continue with Google</p>
         <p className="text-xs text-slate-200 mt-0.5">
-          Founding Educator Pass: 1 year free, no card. Aapke plans hamesha safe rahenge.
+          Founding Educator Pass: 1 year free, no card. Your plans will always stay safe.
         </p>
       </div>
     </div>

@@ -728,7 +728,7 @@ const YearlyPlanner: React.FC<YearlyPlannerProps> = ({ onNavigate }) => {
       }));
       setLessonGeneratingError(generated.source === 'ai'
         ? "AI lesson plan generated successfully. Please review before use."
-        : "Template lesson plan ready hai — AI abhi available nahi tha, isliye ye AI-generated nahi hai.");
+        : "Template lesson plan is ready — AI was not available, so this is not AI-generated.");
     } catch (err: any) {
       console.warn("AI Lesson Gen failed, falling back to senior curriculum local engine", err);
       const defaults = getCurriculumPlanLocal(week.topic, week.details, termFocus, plan.grade);

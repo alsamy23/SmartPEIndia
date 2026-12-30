@@ -25,7 +25,7 @@ import {
 const LOCAL_DRAFT_KEY = 'smartpe_academy_public_profile_draft_v1';
 
 export const ACADEMY_PROFILE_RULES_PENDING_MESSAGE =
-  'Public profile abhi activate nahi hua: Firebase Console mein updated Firestore rules (academyProfiles) deploy karne ke baad hi profile live hoga. Draft save hai, preview dekh sakte ho — koi fake link nahi banaya gaya.';
+  'The public profile is not active yet: the profile will go live only after the updated Firestore rules (academyProfiles) are deployed in Firebase Console. Your draft is saved and you can see the preview — no fake link has been created.';
 
 export const isPermissionDenied = (err: unknown): boolean =>
   Boolean(err && typeof err === 'object' && (err as { code?: string }).code === 'permission-denied');
@@ -103,7 +103,7 @@ export interface PublishResult {
 
 /**
  * Publish (or update/unpublish) the coach's profile. Throws with a
- * Hinglish message on validation / slug-taken / rules-pending.
+ * English message on validation / slug-taken / rules-pending.
  * Changing slug removes the old profile doc after the new one is live.
  */
 export async function publishAcademyProfile(args: {
@@ -111,7 +111,7 @@ export async function publishAcademyProfile(args: {
   previousSlug?: string;
 }): Promise<PublishResult> {
   const user = auth.currentUser;
-  if (!user) throw new Error('Profile publish karne ke liye pehle login karo. Draft save hai.');
+  if (!user) throw new Error('Please log in first to publish the profile. Your draft is saved.');
   const errors = validateAcademyProfileDraft(args.draft);
   if (errors.length) throw new Error(errors[0]);
 
@@ -121,9 +121,9 @@ export async function publishAcademyProfile(args: {
     throw err;
   });
   if (availability === 'taken') {
-    throw new Error(`smartpeindia.app/academy/${slug} pehle se kisi aur academy ka hai. Doosra slug chuno, jaise ${slug}-${args.draft.city.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'india'}.`);
+    throw new Error(`smartpeindia.app/academy/${slug} already belongs to another academy. Choose another slug, for example ${slug}-${args.draft.city.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'india'}.`);
   }
-  if (availability === 'invalid') throw new Error('Slug sahi nahi hai.');
+  if (availability === 'invalid') throw new Error('The slug is not valid.');
 
   // Preserve createdAt when updating own profile.
   let createdAt: string | undefined;
@@ -161,7 +161,7 @@ export async function publishAcademyProfile(args: {
 
 /** Unpublish without deleting content (coach can re-publish same slug). */
 export async function unpublishAcademyProfile(slug: string): Promise<void> {
-  if (!auth.currentUser) throw new Error('Login chahiye.');
+  if (!auth.currentUser) throw new Error('Login is needed.');
   try {
     await updateDoc(doc(db, 'academyProfiles', slug), {
       published: false, updatedAt: Timestamp.now(),
@@ -182,7 +182,7 @@ export interface AcademyProfileFetch {
 /**
  * Public read. Rules deny `get` for unpublished profiles (except owner),
  * so permission-denied = unpublished / rules pending — shown honestly as
- * "profile abhi live nahi hai", never as a fake academy.
+ * "profile is not live yet", never as a fake academy.
  */
 export async function fetchAcademyProfile(slug: string): Promise<AcademyProfileFetch> {
   if (!isValidAcademySlug(slug)) return { state: 'missing', profile: null };
