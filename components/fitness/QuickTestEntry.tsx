@@ -98,11 +98,11 @@ export const QuickTestEntry: React.FC<QuickTestEntryProps> = ({
       <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-end sm:items-center justify-center p-3">
         <div className="bg-white rounded-3xl p-6 max-w-md w-full space-y-3">
           <h3 className="text-xl font-black text-[#0D2B52]">
-            {hasRegister ? 'Test list load nahi hui' : 'Add students first'}
+            {hasRegister ? 'Test list could not be loaded' : 'Add students first'}
           </h3>
           <p className="text-sm text-slate-600">
             {hasRegister
-              ? `Aapke ${students.length} students register mein hain — dobara naam add karne ki zaroorat nahi. Is class ke liye test list nahi mili; class ka grade check karke phir try karein, ya Fitness Tests page se entry karein.`
+              ? `Your ${students.length} students are already in the register — you do not need to add names again. No test list was found for this class; please check the class grade and try again, or enter scores from the Fitness Tests page.`
               : 'Quick test entry needs a class register. Add your class and paste student names — it takes one minute.'}
           </p>
           <button

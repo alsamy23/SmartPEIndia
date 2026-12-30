@@ -58,13 +58,13 @@ export const NotFoundPage: React.FC<{ onNavigate: (tabId: any) => void }> = ({ o
       <div className="flex items-start gap-3">
         <SearchX size={36} className="text-[#D4A017] shrink-0 mt-1" aria-hidden="true" />
         <h1 className="text-2xl sm:text-3xl lg:text-4xl font-black leading-tight font-display">
-          Page not found — ye page nahi mila
+          Page not found
         </h1>
       </div>
       <p className="text-sm sm:text-base text-slate-200 leading-relaxed max-w-3xl">
-        Sorry sir/madam, ye link galat type ho gaya hoga, ya page move ho gaya hai. Neeche popular
-        free tools hain — wahin se shuru kijiye. Kuch aur chahiye to WhatsApp par poochh lijiye, hum
-        sahi link bhej denge.
+        Sorry, this link may have been typed incorrectly, or the page has moved. Popular free
+        tools are below — start from there. Need something else? Ask us on WhatsApp and we will
+        send you the right link.
       </p>
       <div className="flex flex-wrap gap-3 pt-1">
         <button

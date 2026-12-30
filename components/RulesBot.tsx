@@ -67,7 +67,7 @@ const RulesBot: React.FC = () => {
   const [messages, setMessages] = useState<{ role: 'user' | 'bot'; text: string; timestamp?: string }[]>([
     {
       role: 'bot',
-      text: 'Namaste Coaches & Teachers! I am your Official Sports & Board Games Rules Engine.\n\n🎙️ You can speak directly with your microphone to ask any rule doubt (e.g. Chess En Passant, Carrom Queen cover, Kabaddi Bonus, or Football Offside).',
+      text: 'Hello Coaches & Teachers! I am your Official Sports & Board Games Rules Engine.\n\n🎙️ You can speak directly with your microphone to ask any rule doubt (e.g. Chess En Passant, Carrom Queen cover, Kabaddi Bonus, or Football Offside).',
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
     }
   ]);
