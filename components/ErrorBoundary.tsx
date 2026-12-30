@@ -4,6 +4,8 @@ import { AlertTriangle, RefreshCcw, Home } from 'lucide-react';
 import { logError } from '../services/logService';
 import { isBenignError } from '../services/telemetryService';
 import { isChunkLoadError, recoverFromStaleChunk } from '../utils/chunkRecovery.ts';
+import { reportError } from '../services/errorReportService.ts';
+import ReportProblemButton from './ReportProblemButton.tsx';
 
 interface Props {
   children: ReactNode;
@@ -28,11 +30,13 @@ class ErrorBoundary extends Component<Props, State> {
     // Stale hashed chunk after a deploy: clear caches + reload once,
     // automatically. Teacher should never see a scary error for an update.
     if (isChunkLoadError(error)) {
+      void reportError({ type: 'chunk_load', error });
       void recoverFromStaleChunk(error);
       return;
     }
     console.error('Uncaught rendering error:', error, errorInfo);
     logError(error, 'react_error', { componentStack: errorInfo.componentStack });
+    void reportError({ type: 'react_error', error });
   }
 
   private handleGlobalError = (event: ErrorEvent) => {
@@ -42,6 +46,7 @@ class ErrorBoundary extends Component<Props, State> {
 
     console.error('Caught global error:', event.error);
     logError(error, 'error');
+    void reportError({ type: 'error', error });
   };
 
   private handleUnhandledRejection = (event: PromiseRejectionEvent) => {
@@ -72,6 +77,7 @@ class ErrorBoundary extends Component<Props, State> {
         location: window.location.href,
         userAgent: navigator.userAgent
       }).catch(() => {});
+      void reportError({ type: 'promise_rejection', message });
     } catch (e) {}
   };
 
@@ -129,6 +135,7 @@ class ErrorBoundary extends Component<Props, State> {
                 <span>Go Home</span>
               </button>
             </div>
+            <div className="mt-4"><ReportProblemButton variant="error" /></div>
           </div>
         </div>
       );
