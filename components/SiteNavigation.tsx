@@ -3,6 +3,7 @@ import { ChevronDown, Instagram, MessageCircle, Sparkles, Youtube } from 'lucide
 import { trackEvent } from '../services/analytics.ts';
 import { SOCIAL_LINKS, whatsappUrl } from '../utils/socialLinks.ts';
 import Logo from './Logo.tsx';
+import ReportProblemButton from './ReportProblemButton.tsx';
 
 export interface TopMenuLink {
   id: string;
@@ -417,6 +418,8 @@ export const SiteFooter: React.FC<SiteFooterProps> = ({ onNavigate }) => {
               )}
             </React.Fragment>
           ))}
+                  <span className="text-white/30" aria-hidden="true">|</span>
+          <ReportProblemButton />
         </div>
 
         <SocialLinks variant="dark" className="text-xs sm:text-sm" />

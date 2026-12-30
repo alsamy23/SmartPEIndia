@@ -115,7 +115,7 @@ export function sanitizePageUrl(rawUrl?: unknown): string | undefined {
   const trimmed = rawUrl.trim();
   try {
     const parsed = new URL(trimmed, 'https://smartpeindia.app');
-    const safePath = parsed.pathname.replace(/^\/live\/[^/]+(?:\/.*)?$/i, '/live/tournament');
+    const safePath = parsed.pathname.replace(/^\/live\/[^/]+(?:\/.*)?$/i, '/live/tournament').replace(/^\/parent-report(?:\/.*)?$/i, '/parent-report').replace(/^\/academy(?:\/.*)?$/i, '/academy');
     return `${parsed.origin}${safePath}`.slice(0, 200);
   } catch {
     const base = trimmed.split(/[?#]/)[0].replace(/\/live\/[^/]+(?:\/.*)?$/i, '/live/tournament');

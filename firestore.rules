@@ -939,6 +939,29 @@ service cloud.firestore {
       allow delete: if isSuperAdmin();
     }
 
+    // 18i. Error reports (monitoring): anyone may create a small validated
+    // privacy-scrubbed report; only super-admin reads/deletes. No public read.
+    function isValidErrorReport(data) {
+      return data.keys().hasOnly(['version','type','message','page','browser','device','appVersion','chunk','userNote','signedIn','createdAt']) &&
+        data.version == 1 &&
+        data.type in ['react_error','error','promise_rejection','manual','chunk_load'] &&
+        data.message is string && data.message.size() > 0 && data.message.size() <= 500 &&
+        data.page is string && data.page.size() > 0 && data.page.size() <= 160 && data.page.matches('^/[^ ]*$') &&
+        !data.page.matches('^/parent-report/.+') && !data.page.matches('^/academy/.+') &&
+        data.browser is string && data.browser.size() <= 30 &&
+        data.device is string && data.device.size() <= 30 &&
+        data.appVersion is string && data.appVersion.size() <= 60 &&
+        data.chunk is string && data.chunk.size() <= 120 &&
+        data.userNote is string && data.userNote.size() <= 300 &&
+        data.signedIn is bool &&
+        data.createdAt is timestamp;
+    }
+    match /errorReports/{reportId} {
+      allow create: if isValidErrorReport(request.resource.data);
+      allow get, list, delete: if isSuperAdmin();
+      allow update: if false;
+    }
+
     // 19. Default fallback: Strictly deny all unmatched paths
     match /{document=**} {
       allow read, write: if false;
