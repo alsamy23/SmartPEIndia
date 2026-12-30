@@ -155,10 +155,10 @@ export function academyNextStep(c: AcademyChecklist): AcademyNextStep {
 }
 
 export const NEXT_STEP_COPY: Record<AcademyNextStep, { title: string; hint: string }> = {
-  profile: { title: 'Set academy profile', hint: 'Academy name ek baar set karo — Academy Settings mein.' },
-  batch: { title: 'Create your first batch', hint: 'Ek batch banao, jaise Morning Batch ya U-12.' },
-  players: { title: 'Paste player names', hint: 'Names ek-ek line mein paste karo. Roll number automatic.' },
-  attendance: { title: "Take today's attendance", hint: 'Sab present default hain — sirf absent par tap karo. 30 second.' },
-  rating: { title: 'Is month ki 6-skill rating baki hai', hint: 'Player-by-player 6 tap — poora batch lagbhag 5 minute. Parent report auto banega.' },
-  done: { title: 'Aaj ka kaam ho gaya', hint: 'Attendance aur rating done. Stage report parents ko bhejne ke liye ready hai.' },
+  profile: { title: 'Set academy profile', hint: 'Set the academy name once — in Academy Settings.' },
+  batch: { title: 'Create your first batch', hint: 'Create a batch, for example Morning Batch or U-12.' },
+  players: { title: 'Paste player names', hint: 'Paste names, one on each line. Roll numbers are automatic.' },
+  attendance: { title: "Take today's attendance", hint: 'Everyone is present by default — tap only the absent players. 30 seconds.' },
+  rating: { title: 'This month\'s 6-skill rating is pending', hint: '6 taps per player — the full batch takes about 5 minutes. The parent report is made automatically.' },
+  done: { title: 'Today\'s work is done', hint: 'Attendance and rating are done. The stage report is ready to send to parents.' },
 };

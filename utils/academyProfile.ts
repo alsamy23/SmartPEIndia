@@ -44,11 +44,11 @@ export function isValidAcademySlug(slug: unknown): slug is string {
 
 export function academySlugError(slug: string): string | null {
   const s = String(slug || '').trim();
-  if (!s) return 'Profile link naam (slug) chahiye, jaise star-football-pune.';
-  if (s !== s.toLowerCase()) return 'Slug sirf chhote akshar (lowercase) mein rakho.';
-  if (RESERVED_SLUGS.has(s)) return 'Ye naam reserved hai, doosra slug chuno.';
+  if (!s) return 'A profile link name (slug) is needed, for example star-football-pune.';
+  if (s !== s.toLowerCase()) return 'Keep the slug in lowercase letters only.';
+  if (RESERVED_SLUGS.has(s)) return 'This name is reserved, choose another slug.';
   if (!isValidAcademySlug(s)) {
-    return 'Slug 3–48 characters: sirf a-z, 0-9 aur beech mein hyphen (-).';
+    return 'Slug must be 3–48 characters: only a-z, 0-9 and hyphens (-) in between.';
   }
   return null;
 }
@@ -157,20 +157,20 @@ export function batchLines(batches: AcademyProfileBatch[]): string {
     .join('\n');
 }
 
-/** Validation errors in Hinglish; empty array = ready to publish. */
+/** Validation errors in simple English; empty array = ready to publish. */
 export function validateAcademyProfileDraft(draft: AcademyProfileDraft): string[] {
   const errors: string[] = [];
   const slugErr = academySlugError(draft.slug);
   if (slugErr) errors.push(slugErr);
-  if (clean(draft.academyName, 80).length < 3) errors.push('Academy ka naam likho (kam se kam 3 akshar).');
-  if (!clean(draft.sport, 60)) errors.push('Sport chuno/likho, jaise Football.');
-  if (!clean(draft.city, 60)) errors.push('City likho, parents ko area samajh aayega.');
-  if (!clean(draft.coachName, 80)) errors.push('Coach ka naam likho.');
+  if (clean(draft.academyName, 80).length < 3) errors.push('Write the academy name (at least 3 letters).');
+  if (!clean(draft.sport, 60)) errors.push('Choose/write the sport, for example Football.');
+  if (!clean(draft.city, 60)) errors.push('Write the city, so parents understand the area.');
+  if (!clean(draft.coachName, 80)) errors.push('Write the coach name.');
   if (!normalizeWhatsAppNumber(draft.whatsappNumber)) {
-    errors.push('Sahi WhatsApp number likho (10-digit mobile), admission enquiry isi par aayegi.');
+    errors.push('Write a correct WhatsApp number (10-digit mobile); admission enquiries will come to this number.');
   }
   if (draft.logoUrl && !cleanLogoUrl(draft.logoUrl)) {
-    errors.push('Logo URL sirf https:// se shuru hona chahiye, ya khali chhodo.');
+    errors.push('The logo URL must start with https://, or leave it empty.');
   }
   return errors;
 }
@@ -213,7 +213,7 @@ export function academyEnquiryWhatsAppUrl(profile: {
 }): string {
   const number = normalizeWhatsAppNumber(profile.whatsappNumber);
   if (!number) return '';
-  const text = `Namaste Coach, mujhe ${profile.academyName} (${profile.sport}, ${profile.city}) mein admission ki jaankari chahiye. Kripya batch timing aur fees bata dijiye.`;
+  const text = `Hello Coach, I want admission information for ${profile.academyName} (${profile.sport}, ${profile.city}). Please share the batch timings and fees.`;
   return `https://wa.me/${number}?text=${encodeURIComponent(text)}`;
 }
 
@@ -221,7 +221,7 @@ export function academyEnquiryWhatsAppUrl(profile: {
 export function academyShareWhatsAppUrl(profile: {
   academyName: string; sport: string; city: string; url: string;
 }): string {
-  const text = `${profile.academyName} — ${profile.sport} academy, ${profile.city}. Batch timing aur admission enquiry ke liye profile dekho: ${profile.url}`;
+  const text = `${profile.academyName} — ${profile.sport} academy, ${profile.city}. See the profile for batch timings and admission enquiry: ${profile.url}`;
   return `https://wa.me/?text=${encodeURIComponent(text)}`;
 }
 
@@ -233,5 +233,5 @@ export function academySeoDescription(profile: {
   academyName: string; sport: string; area: string; city: string; coachName: string;
 }): string {
   const place = [profile.area, profile.city].filter(Boolean).join(', ');
-  return `${profile.academyName} — ${profile.sport} coaching${place ? ` in ${place}` : ''} by Coach ${profile.coachName}. Batch timings dekho aur WhatsApp par admission enquiry karo. Powered by SmartPE India.`;
+  return `${profile.academyName} — ${profile.sport} coaching${place ? ` in ${place}` : ''} by Coach ${profile.coachName}. See batch timings and send an admission enquiry on WhatsApp. Powered by SmartPE India.`;
 }

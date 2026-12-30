@@ -55,11 +55,11 @@ export const AcademyProfileCard: React.FC<{ profile: CardProfile; preview?: bool
         {enquiryUrl && (
           <a href={enquiryUrl} target="_blank" rel="noopener noreferrer"
             className="inline-flex items-center gap-2 min-h-[52px] px-6 rounded-xl bg-[#25D366] text-[#06351b] font-black text-base">
-            <MessageCircle size={20} /> WhatsApp par Admission Enquiry
+            <MessageCircle size={20} /> Admission Enquiry on WhatsApp
           </a>
         )}
         <p className="text-xs text-slate-300">
-          Enquiry seedha coach ke WhatsApp par jayegi. SmartPE aapka number store nahi karta.
+          The enquiry will go directly to the coach's WhatsApp. SmartPE does not store your number.
         </p>
       </section>
 
@@ -69,7 +69,7 @@ export const AcademyProfileCard: React.FC<{ profile: CardProfile; preview?: bool
         </h2>
         {profile.batches.length === 0 ? (
           <p className="text-sm font-semibold text-slate-600">
-            Batch timing ke liye coach se WhatsApp par poochhein.
+            Please ask the coach on WhatsApp for batch timings.
           </p>
         ) : (
           <ul className="divide-y divide-slate-100">
@@ -137,7 +137,7 @@ export const AcademyProfilePage: React.FC<{ slug: string }> = ({ slug }) => {
         </header>
         {children}
         <footer className="text-center text-xs font-semibold text-slate-500 pt-2">
-          Powered by SmartPE India · Chhoti academy, badi progress report.
+          Powered by SmartPE India · Small academy, big progress report.
         </footer>
       </div>
     </div>
@@ -147,24 +147,24 @@ export const AcademyProfilePage: React.FC<{ slug: string }> = ({ slug }) => {
     return shell(
       <div className="bg-white border-2 border-slate-900 rounded-[2rem] p-10 text-center">
         <Loader2 className="animate-spin mx-auto text-[#0D2B52]" size={36} />
-        <p className="mt-3 text-sm font-bold text-slate-600">Academy profile load ho raha hai…</p>
+        <p className="mt-3 text-sm font-bold text-slate-600">Loading academy profile…</p>
       </div>,
     );
   }
 
   if (failed || !result || result.state !== 'published' || !result.profile) {
     const message = failed
-      ? 'Profile abhi load nahi ho paya. Internet check karke dobara try karein.'
+      ? 'The profile could not load right now. Please check your internet and try again.'
       : result?.state === 'missing'
-        ? 'Is link par koi academy profile nahi hai. Link dobara check karein, ya coach se sahi link maangein.'
-        : 'Ye academy profile abhi live nahi hai. Coach ne profile publish nahi kiya hai ya band kar diya hai.';
+        ? 'There is no academy profile at this link. Please check the link again, or ask the coach for the correct link.'
+        : 'This academy profile is not live yet. The coach has not published the profile, or has unpublished it.';
     return shell(
       <div className="bg-white border-2 border-slate-900 rounded-[2rem] p-8 text-center space-y-3">
         <ShieldCheck className="mx-auto text-[#0D2B52]" size={40} />
-        <h1 className="text-xl font-black uppercase tracking-tight">Profile Live Nahi Hai</h1>
+        <h1 className="text-xl font-black uppercase tracking-tight">Profile Not Live</h1>
         <p className="text-sm font-semibold text-slate-600 leading-relaxed">{message}</p>
         <a href="/coaching-academy" className="inline-block font-extrabold text-[#0D2B52] underline">
-          Apni academy ka free profile banao →
+          Create a free profile for your academy →
         </a>
       </div>,
     );

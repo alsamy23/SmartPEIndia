@@ -23,7 +23,7 @@ export interface AcademySkillRating {
   skillId: string;
   skillName: string;
   category: string;
-  /** Coach tap rating, 1 (seekh raha hai) to 5 (bahut badhiya). */
+  /** Coach tap rating, 1 (learning) to 5 (excellent). */
   score: number;
 }
 
@@ -43,16 +43,16 @@ export interface AcademyMonthlyRating {
 }
 
 export const RATING_LEVEL_WORDS: Record<number, string> = {
-  1: 'Seekh raha hai',
-  2: 'Thoda aa raha hai',
-  3: 'Theek ho raha hai',
-  4: 'Achha hai',
-  5: 'Bahut badhiya',
+  1: 'Learning',
+  2: 'Getting there',
+  3: 'Improving',
+  4: 'Good',
+  5: 'Excellent',
 };
 
 export const STAGE_DISCLAIMER =
-  'Ye stage sirf coaching guidance hai — talent prediction ya medical advice nahi. ' +
-  'Progress bachche ke apne baseline se hai, doosre bachcho se ranking nahi.';
+  'This stage is only coaching guidance — not talent prediction or medical advice. ' +
+  'Progress is measured from the child\'s own baseline, not ranked against other children.';
 
 export interface AcademyStage {
   index: number; // 1..5
@@ -64,40 +64,40 @@ export interface AcademyStage {
 export const ACADEMY_STAGES: AcademyStage[] = [
   {
     index: 1,
-    name: 'Khel-Kood Foundation',
-    parentMeaning: 'Movement seekh raha hai — bhaagna, koodna, balance.',
-    focus: 'Agility, balance, coordination, speed aur fun games.',
+    name: 'Movement Foundation',
+    parentMeaning: 'Learning movement — running, jumping and balance.',
+    focus: 'Agility, balance, coordination, speed and fun games.',
   },
   {
     index: 2,
-    name: 'Skill Seekhna',
-    parentMeaning: 'Sport ki basic skill pakki ho rahi hai.',
-    focus: 'Core technique aur chhote-sided games.',
+    name: 'Learning Skills',
+    parentMeaning: 'The basic skills of the sport are becoming strong.',
+    focus: 'Core technique and small-sided games.',
   },
   {
     index: 3,
-    name: 'Training Samajhna',
-    parentMeaning: 'Training ka discipline aur fitness badh raha hai.',
-    focus: 'Fitness base, tactical basics aur regular practice habit.',
+    name: 'Understanding Training',
+    parentMeaning: 'Training discipline and fitness are improving.',
+    focus: 'Fitness base, tactical basics and a regular practice habit.',
   },
   {
     index: 4,
     name: 'Competition Ready',
-    parentMeaning: 'Match pressure mein perform karna seekh raha hai.',
-    focus: 'Match intelligence, role samajhna aur pressure mein decision.',
+    parentMeaning: 'Learning to perform under match pressure.',
+    focus: 'Match intelligence, understanding the role and decisions under pressure.',
   },
   {
     index: 5,
     name: 'Active for Life',
-    parentMeaning: 'Fitness habit ban gayi hai.',
-    focus: 'Lifelong activity, recreational play aur healthy routine.',
+    parentMeaning: 'Fitness has become a habit.',
+    focus: 'Lifelong activity, recreational play and a healthy routine.',
   },
 ];
 
 export const STAGE_LEVELS = [
-  { index: 1, name: 'Shuruaat', english: 'Beginning' },
-  { index: 2, name: 'Badh raha hai', english: 'Developing' },
-  { index: 3, name: 'Pakka', english: 'Confident' },
+  { index: 1, name: 'Beginning', english: 'Beginning' },
+  { index: 2, name: 'Developing', english: 'Developing' },
+  { index: 3, name: 'Confident', english: 'Confident' },
 ] as const;
 
 /**
@@ -203,7 +203,7 @@ export interface StageResult {
 
 /**
  * Stage from rating average + attendance consistency.
- * Skill carries 85% weight, attendance 15% — regular aana matters, but
+ * Skill carries 85% weight, attendance 15% — regular attendance matters, but
  * attendance alone can never push a beginner into a high stage. When
  * attendance is not recorded, stage uses rating only and says so.
  */
@@ -288,20 +288,20 @@ export interface StageReportData {
 }
 
 const FOCUS_TIPS: Array<{ match: RegExp; tip: string }> = [
-  { match: /pass/i, tip: 'Ghar/ground par wall passing ya partner ke saath 10 minute passing practice.' },
-  { match: /dribbl|ball control|first touch/i, tip: 'Cones/bottles ke beech slow dribble, dono pairon se, roz 10 minute.' },
-  { match: /shoot|smash|strike/i, tip: 'Target par slow, sahi technique se practice — power baad mein.' },
-  { match: /bat|bowl|field/i, tip: 'Shadow practice aur soft-ball se technique repeat karo, coach ki cue yaad rakho.' },
-  { match: /serve/i, tip: 'Roz 20 slow serves sahi toss/grip ke saath, target box mein.' },
-  { match: /footwork|agility|speed|sprint|movement/i, tip: 'Chhote ladder/cone drills aur skipping, hafte mein 3 din.' },
-  { match: /stamina|fitness|endurance|strength|core/i, tip: 'Roz 15-20 minute active play, skipping ya halki running.' },
-  { match: /decision|awareness|position|tactical|reading|game/i, tip: 'Match dekhte waqt coach se poochho — is situation mein sahi decision kya tha?' },
-  { match: /discipline|listening|team|respect|composure|focus/i, tip: 'Practice mein coach ki baat dhyaan se sunna aur team-mates ko encourage karna.' },
+  { match: /pass/i, tip: '10 minutes of wall passing at home or on the ground, or passing practice with a partner.' },
+  { match: /dribbl|ball control|first touch/i, tip: 'Slow dribbling between cones or bottles, with both feet, 10 minutes daily.' },
+  { match: /shoot|smash|strike/i, tip: 'Practise slowly at a target with correct technique — power comes later.' },
+  { match: /bat|bowl|field/i, tip: 'Repeat the technique with shadow practice and a soft ball, and remember the coach\'s cue.' },
+  { match: /serve/i, tip: '20 slow serves daily with the correct toss and grip, into the target box.' },
+  { match: /footwork|agility|speed|sprint|movement/i, tip: 'Short ladder and cone drills and skipping, 3 days a week.' },
+  { match: /stamina|fitness|endurance|strength|core/i, tip: '15-20 minutes of active play, skipping or light running daily.' },
+  { match: /decision|awareness|position|tactical|reading|game/i, tip: 'While watching a match, ask the coach — what was the right decision in this situation?' },
+  { match: /discipline|listening|team|respect|composure|focus/i, tip: 'Listen carefully to the coach in practice and encourage team-mates.' },
 ];
 
 export function focusTip(skillName: string): string {
   return FOCUS_TIPS.find((t) => t.match.test(skillName))?.tip
-    || 'Coach ki batayi drill hafte mein 3 din, 10-15 minute repeat karo.';
+    || 'Repeat the drill given by the coach for 10-15 minutes, 3 days a week.';
 }
 
 export function buildStageReport(input: {
@@ -371,42 +371,42 @@ export function buildStageReport(input: {
   };
 }
 
-/** Hinglish WhatsApp share text for one player's stage report. */
+/** English WhatsApp share text for one player's stage report. */
 export function stageReportShareText(report: StageReportData): string {
   const lines: string[] = [
     `🏃 ${report.playerName} — Progress Report (SmartPE India)`,
     `Batch: ${report.batchName}`,
   ];
   if (!report.stage || report.latestAverage === null) {
-    lines.push('Abhi skill rating nahi hui hai. Pehli rating baseline hogi.');
+    lines.push('Skill rating is not done yet. The first rating will be the baseline.');
     return lines.join('\n');
   }
   lines.push(
-    `Stage: ${report.stage.stage.name} · Level: ${report.stage.level.name} (${report.stage.level.english})`,
+    `Stage: ${report.stage.stage.name} · Level: ${report.stage.level.name}`,
     report.stage.stage.parentMeaning,
   );
   if (report.isBaselineOnly) {
     lines.push(
       `Baseline rating (${monthLabel(report.baselineMonth || '')}): ${report.latestAverage}/5. ` +
-      'Agli rating mein is baseline se progress dikhega.',
+      'Progress from this baseline will show in the next rating.',
     );
   } else if (report.averageDelta !== null) {
     const arrow = report.averageDelta > 0 ? '📈' : report.averageDelta < 0 ? '📉' : '➡️';
     lines.push(
       `${arrow} Baseline ${report.baselineAverage}/5 (${monthLabel(report.baselineMonth || '')}) ` +
-      `→ Ab ${report.latestAverage}/5 (${monthLabel(report.latestMonth || '')})`,
+      `→ Now ${report.latestAverage}/5 (${monthLabel(report.latestMonth || '')})`,
     );
     if (report.improvedSkills > 0) {
-      lines.push(`${report.improvedSkills} skill mein improvement hua hai. 👏`);
+      lines.push(`${report.improvedSkills} skill${report.improvedSkills === 1 ? '' : 's'} improved. 👏`);
     }
   }
   lines.push(
     report.attendancePercent !== null
       ? `Attendance: ${report.attendancePercent}%`
-      : 'Attendance: abhi record nahi hai.',
+      : 'Attendance: not recorded yet.',
   );
   if (report.nextFocus) {
-    lines.push(`Agla focus: ${report.nextFocus.skillName}. ${report.nextFocus.tip}`);
+    lines.push(`Next focus: ${report.nextFocus.skillName}. ${report.nextFocus.tip}`);
   }
   lines.push('', report.disclaimer, 'Powered by SmartPE India · smartpeindia.app');
   return lines.join('\n');
