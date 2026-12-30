@@ -48,6 +48,8 @@ const ALL_SLUGS = [
   ...SEO_TOOL_PAGES.map((p) => p.slug),
   ...EXTRA_PUBLIC_SLUGS,
   'resources',
+  'events',
+  'events/inter-school-football-tournament-2026',
   ...RESOURCE_PAGES.map((p) => `resources/${p.slug}`)
 ];
 

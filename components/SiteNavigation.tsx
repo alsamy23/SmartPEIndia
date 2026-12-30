@@ -18,6 +18,7 @@ export const TOP_MENU_ITEMS: TopMenuLink[] = [
   { id: 'compliance', label: 'HPE + SEWA', href: '/compliance' },
   { id: 'principal-dashboard', label: 'Principal Dashboard', href: '/principal-dashboard' },
   { id: 'resources', label: 'Resources', href: '/resources' },
+  { id: 'events', label: 'Events', href: '/events' },
   { id: 'subscription-plans', label: 'Pricing / Pilot', href: '/pricing' },
   { id: 'contact', label: 'Contact', href: '/contact' }
 ];
@@ -45,6 +46,7 @@ export const FOOTER_QUICK_LINKS: TopMenuLink[] = [
   { id: 'cbse-physical-education', label: 'CBSE Physical Education Guide', href: '/cbse-physical-education' },
   { id: 'physical-education-assessment', label: 'PE Assessment & Report Cards', href: '/physical-education-assessment' },
   { id: 'resources', label: 'Free Resources for PE Teachers', href: '/resources' },
+  { id: 'events', label: 'Events & Tournaments', href: '/events' },
   { id: 'subscription-plans', label: 'Pricing / Pilot', href: '/pricing' }
 ];
 

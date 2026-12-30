@@ -315,6 +315,16 @@ const Dashboard: React.FC<DashboardProps> = ({ onNavigate, mobileBelowHeroSearch
         </a>
       </section>
 
+      <section aria-label="SmartPE India Events and Tournaments" className="bg-white border-2 border-[#D4A017] rounded-2xl p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4 print:hidden">
+        <div className="space-y-1">
+          <h2 className="text-xl sm:text-2xl font-black font-display text-[#0D2B52]">First Inter-School Football Tournament Conducted in Chennai</h2>
+          <p className="text-sm text-slate-600 leading-relaxed">U8 &amp; U10 school and club teams, trophies, medals and certificates — see photos from the first edition.</p>
+        </div>
+        <a href="/events" onClick={(e) => { if (!(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)) { e.preventDefault(); onNavigate?.('events'); } }} className="min-h-[44px] px-5 py-3 bg-[#0D2B52] text-white font-extrabold text-sm rounded-xl inline-flex items-center justify-center gap-2 shrink-0">
+          <span>See Events</span><ArrowRight size={16} />
+        </a>
+      </section>
+
       {/* 1 Trust Section */}
       <section
         aria-label="Trust and Founder Credentials"

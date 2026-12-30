@@ -9,6 +9,7 @@ import {
   SeoToolPageSlug
 } from './seo/seoToolPagesData.ts';
 import { RESOURCE_PAGES_BY_SLUG, RESOURCES_HUB, ResourceSlug } from './seo/resourcesData.ts';
+import { EVENTS_HUB, TOURNAMENT_EVENT } from '../utils/eventsData.ts';
 
 interface SEOHeadProps {
   activeTab?: string;
@@ -60,6 +61,7 @@ export const SEOHead: React.FC<SEOHeadProps> = ({
     ? RESOURCE_PAGES_BY_SLUG[activeTab.replace('resources/', '') as ResourceSlug]
     : undefined;
   const isResourcesHub = activeTab === 'resources';
+  const eventMeta = activeTab === 'events' ? EVENTS_HUB : activeTab === 'events/inter-school-football-tournament-2026' ? { path: TOURNAMENT_EVENT.path, title: TOURNAMENT_EVENT.title, description: TOURNAMENT_EVENT.description, keywords: EVENTS_HUB.keywords } : undefined;
   const routeOverride = config.routeOverrides?.[activeTab] || DEFAULT_SEO_CONFIG.routeOverrides[activeTab] || {};
   const currentPathname = typeof window !== 'undefined' ? window.location.pathname.toLowerCase() : '/';
   const isDuplicateHome = DUPLICATE_HOME_PATHS.has(currentPathname);
@@ -68,11 +70,11 @@ export const SEOHead: React.FC<SEOHeadProps> = ({
     ? '/'
     : activeTab === 'live-tournament'
       ? '/school-tournament-fixture-generator'
-      : seoToolPage?.path || resourcePage?.path || (isResourcesHub ? RESOURCES_HUB.path : routeOverride.canonicalPath) || (activeTab === 'dashboard' ? '/' : `/${activeTab}`));
+      : seoToolPage?.path || resourcePage?.path || eventMeta?.path || (isResourcesHub ? RESOURCES_HUB.path : routeOverride.canonicalPath) || (activeTab === 'dashboard' ? '/' : `/${activeTab}`));
   const normalizedSubPath = subPath === '/' ? '/' : subPath.startsWith('/') ? subPath : `/${subPath}`;
   const canonicalFullUrl = `${CANONICAL_ORIGIN}${normalizedSubPath}`;
 
-  const pageTitlePart = customTitle || (activeTab === 'not-found' ? 'Page Not Found — Ye Page Nahi Mila | SmartPE India' : undefined) || seoToolPage?.title || resourcePage?.title || (isResourcesHub ? RESOURCES_HUB.title : routeOverride.title);
+  const pageTitlePart = customTitle || (activeTab === 'not-found' ? 'Page Not Found — Ye Page Nahi Mila | SmartPE India' : undefined) || seoToolPage?.title || resourcePage?.title || eventMeta?.title || (isResourcesHub ? RESOURCES_HUB.title : routeOverride.title);
   let fullTitle: string;
   if (!pageTitlePart) {
     fullTitle = 'SmartPE India: CBSE PE Lesson Planner, Khelo India & Practical 30M Tools';
@@ -82,7 +84,7 @@ export const SEOHead: React.FC<SEOHeadProps> = ({
     fullTitle = `${pageTitlePart} | SmartPE India`;
   }
 
-  const metaDescription = customDescription || seoToolPage?.description || resourcePage?.description || (isResourcesHub ? RESOURCES_HUB.description : routeOverride.description) || config.metaDescription;
+  const metaDescription = customDescription || seoToolPage?.description || resourcePage?.description || eventMeta?.description || (isResourcesHub ? RESOURCES_HUB.description : routeOverride.description) || config.metaDescription;
   const keywords = seoToolPage?.keywords
     ? `${seoToolPage.keywords}, ${config.keywords}`
     : resourcePage?.keywords
