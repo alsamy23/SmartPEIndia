@@ -1,5 +1,5 @@
 /**
- * Pure, zero-Firebase data catalog for the 6 public indexable SmartPE India SEO pages.
+ * Pure, zero-Firebase data catalog for the 8 public indexable SmartPE India SEO pages.
  * Shared across React (SeoToolLandingPage, SEOHead), Express SSR (api/ssrPages.ts),
  * and build-time static prerendering (scripts/prerenderSeo.ts).
  */
@@ -21,7 +21,9 @@ export type SeoToolPageSlug =
   | 'cbse-pe-lesson-planner'
   | 'cbse-pe-record-file'
   | 'school-tournament-fixture-generator'
-  | 'coaching-academy';
+  | 'coaching-academy'
+  | 'coaching-assessment'
+  | 'theory';
 
 export interface SeoFaqEntry {
   question: string;
@@ -651,6 +653,176 @@ export const SEO_TOOL_PAGES: SeoToolPageData[] = [
         question: 'Do I need to pay before opening the Coaching & Academy workspace?',
         answer:
           'You can open the workspace and explore its layout directly without signing in. Sign in with your educator or coach account to sync records securely to your private cloud workspace.'
+      }
+    ]
+  },
+  {
+    slug: 'coaching-assessment',
+    tabId: 'coaching-assessment',
+    path: '/coaching-assessment',
+    navLabel: 'Coaching Assessment',
+    cardTitle: 'Coaching Assessment',
+    cardSubtitle: '6-skill rating & parent reports',
+    cardButtonText: 'Open Assessment',
+    title: 'Sports Coaching Assessment & Player Progress Report | SmartPE India',
+    description:
+      'Free coaching assessment for small academies in India: monthly 6-skill rating, attendance, development stage and a parent progress report parents understand.',
+    keywords:
+      'coaching assessment India, player progress report, sports academy assessment, 6 skill rating, parent report academy, SmartPE India',
+    shareImage: SEO_SHARE_IMAGE_URL,
+    shareImageAlt: 'SmartPE India - Coaching Assessment and Player Progress Report',
+    h1: 'Coaching Assessment & Player Progress Reports for Academies',
+    subtitle:
+      'Rate six core skills once a month, mark attendance in seconds, and show every parent a clear baseline-to-progress report for their own child.',
+    freeToolButtonLabel: 'Open Free Assessment Workspace',
+    freeToolTargetTab: 'coaching-assessment',
+    freeToolTargetHref: '#interactive-tool',
+    toolSectionHeading: 'Free Coaching Assessment Workspace',
+    toolSectionHint: 'Paste player names into a batch, tap attendance, then rate six skills player by player.',
+    whatsappPrefill:
+      'Hello SmartPE India, I run a sports academy and would like help with coaching assessment and parent progress reports.',
+    introParagraphs: [
+      'Small academies and school after-school programmes often track nothing on paper, so when a parent asks how their child is improving, the coach has only memory to rely on. Big analytics platforms are built and priced for large academies, which leaves a coach with five to forty players without a simple way to show real progress.',
+      'SmartPE India keeps assessment deliberately small. Paste your player names into a batch once, tap attendance each session, and once a month rate six core skills for your sport on a simple one-to-five scale. The first rating becomes the player baseline. Later ratings are compared only with that same player baseline, never ranked publicly against other children, so parents see honest development instead of a predicted score.',
+      'From those ratings and attendance, the workspace builds a development stage and a parent progress report that shows what improved, what to practise next, and how regularly the player attended. Coaches can share the report with each parent individually, and the same workspace also holds batches, player profiles and tournament fixtures when the academy is ready for them.'
+    ],
+    structuredKind: 'checklist',
+    structuredHeading: 'Coaching Assessment — Simple Monthly Routine',
+    structuredCaption: 'Paste names once, then three small habits: attendance, monthly rating, parent report.',
+    checklistItems: [
+      {
+        title: 'Paste Names, Batch Ready',
+        detail: 'Add a whole batch by pasting one player name per line. No date of birth or medical details are asked.'
+      },
+      {
+        title: '30-Second Attendance',
+        detail: 'Everyone starts marked present; tap only the absent players and save the session for the batch.'
+      },
+      {
+        title: 'Monthly 6-Skill Rating',
+        detail: 'Rate six core skills per sport on big one-to-five stars, player by player, in about five minutes a batch.'
+      },
+      {
+        title: 'Baseline to Progress',
+        detail: 'The first rating is the baseline. Later months show improvement against the player own starting point.'
+      },
+      {
+        title: 'Parent Progress Report',
+        detail: 'Share a clear stage and progress report with each parent individually, never in a group chat.'
+      }
+    ],
+    disclaimer: GENERAL_INDEPENDENT_DISCLAIMER,
+    applicationCategory: 'SportsApplication',
+    faqs: [
+      {
+        question: 'How long does a monthly coaching assessment take?',
+        answer:
+          'For a typical small batch, rating six skills player by player takes about five minutes once a month. Attendance is a separate thirty-second tap routine each session.'
+      },
+      {
+        question: 'Are players ranked against each other?',
+        answer:
+          'No. Every player is compared only with their own baseline rating, and there is no public ranking of children. Parents see development, not a league table.'
+      },
+      {
+        question: 'What personal details are needed for a player?',
+        answer:
+          'Only the player name and batch are essential. Exact date of birth and medical details are not required, and the coach can delete or export records at any time.'
+      },
+      {
+        question: 'Which sports have six-skill assessment templates?',
+        answer:
+          'Templates cover twelve sports including football, basketball, cricket, tennis, badminton and athletics, each reduced to six core skills a coach can rate quickly.'
+      },
+      {
+        question: 'Can parents see other children progress?',
+        answer:
+          'No. Each parent report covers only their own child and should be shared individually, never through a bulk or group message.'
+      }
+    ]
+  },
+  {
+    slug: 'theory',
+    tabId: 'theory',
+    path: '/theory',
+    navLabel: 'CBSE PE Theory',
+    cardTitle: 'CBSE PE Theory 2026-27',
+    cardSubtitle: 'Class 11-12 chapters & notes',
+    cardButtonText: 'Open Theory',
+    title: 'CBSE Class 11-12 PE Theory Notes 2026-27 | SmartPE India',
+    description:
+      'Free CBSE Class 11 and 12 Physical Education theory support for 2026-27: chapter notes, key terms, viva-linked concepts and question practice for PE teachers.',
+    keywords:
+      'CBSE PE theory 2026-27, Class 12 Physical Education notes, Class 11 PE theory, code 048 theory, SmartPE India',
+    shareImage: SEO_SHARE_IMAGE_URL,
+    shareImageAlt: 'SmartPE India - CBSE Class 11-12 PE Theory Notes 2026-27',
+    h1: 'CBSE Class 11–12 PE Theory Support (2026–27)',
+    subtitle:
+      'Chapter-wise theory notes, key definitions and exam-linked concepts for Physical Education Code 048, organised for quick classroom teaching.',
+    freeToolButtonLabel: 'Open Free Theory Workspace',
+    freeToolTargetTab: 'theory',
+    freeToolTargetHref: '#interactive-tool',
+    toolSectionHeading: 'Free CBSE PE Theory Workspace',
+    toolSectionHint: 'Pick a class and chapter below. Always verify against the current NCERT textbook and latest CBSE circular.',
+    whatsappPrefill:
+      'Hello SmartPE India, I would like help with CBSE Class 11-12 PE theory teaching for 2026-27.',
+    introParagraphs: [
+      'Physical Education theory for Classes 11 and 12 carries serious marks, yet many PE teachers get very few theory periods in the school timetable. Students then depend on last-minute notes, and teachers spend evenings preparing definitions, diagrams and likely questions chapter by chapter for the 2026-27 session.',
+      'The SmartPE India theory workspace organises Class 11 and 12 Physical Education content by chapter so a teacher can open one topic, teach the key concepts and definitions, and connect the same material to viva questions and the practical record file. Notes are written in simple English for classroom use across India, with the important terms students must reproduce accurately in the examination hall.',
+      'Theory support sits beside the other SmartPE India tools, so a teacher can move from a chapter to a lesson plan, a question paper or the thirty-mark practical award sheet without starting again in a different app. Content is guidance for teaching and revision; teachers should always verify syllabus details against the current NCERT textbook and the latest CBSE circular before examinations.'
+    ],
+    structuredKind: 'checklist',
+    structuredHeading: 'CBSE PE Theory — What Teachers Get',
+    structuredCaption: 'Chapter notes first, then viva links, question practice and practical connections.',
+    checklistItems: [
+      {
+        title: 'Chapter-Wise Notes 2026-27',
+        detail: 'Class 11 and 12 theory chapters organised for quick teaching in limited theory periods.'
+      },
+      {
+        title: 'Key Terms and Definitions',
+        detail: 'The exact definitions and terms students need for short and long examination answers.'
+      },
+      {
+        title: 'Viva-Linked Concepts',
+        detail: 'Concepts that also appear in practical viva, so theory teaching supports the thirty-mark practical.'
+      },
+      {
+        title: 'Question Practice',
+        detail: 'Move from a chapter into question paper generation for class tests and revision.'
+      },
+      {
+        title: 'Verify With NCERT and CBSE',
+        detail: 'Guidance only. Always confirm the current syllabus with the NCERT textbook and latest CBSE circular.'
+      }
+    ],
+    disclaimer: GENERAL_INDEPENDENT_DISCLAIMER,
+    applicationCategory: 'EducationalApplication',
+    faqs: [
+      {
+        question: 'Which classes does the PE theory workspace cover?',
+        answer:
+          'It supports CBSE Class 11 and Class 12 Physical Education theory, Subject Code 048, for the 2026-27 session.'
+      },
+      {
+        question: 'Is this a replacement for the NCERT textbook?',
+        answer:
+          'No. It is teaching and revision guidance organised chapter by chapter. Teachers and students should verify every syllabus detail against the current NCERT textbook and latest CBSE circular.'
+      },
+      {
+        question: 'Does theory support connect to the practical examination?',
+        answer:
+          'Yes. Key concepts are linked to viva topics and the record file, so theory periods also prepare students for the thirty-mark practical.'
+      },
+      {
+        question: 'Can I make a question paper from a chapter?',
+        answer:
+          'Yes. The same workspace includes a question paper generator for class tests and revision, with generated and template content clearly labelled.'
+      },
+      {
+        question: 'Is the theory workspace free to open?',
+        answer:
+          'Yes, teachers can open and explore the theory workspace without payment. Signing in with Google saves school records securely to the teacher workspace.'
       }
     ]
   }

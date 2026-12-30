@@ -199,11 +199,6 @@
       "permanent": true
     },
     {
-      "source": "/coaching-assessment",
-      "destination": "/coaching-academy",
-      "permanent": true
-    },
-    {
       "source": "/hpe-sewa",
       "destination": "/compliance",
       "permanent": true
@@ -275,7 +270,7 @@
     },
     {
       "source": "/instagram",
-      "destination": "https://www.instagram.com/smartpeindia_official/",
+      "destination": "/",
       "permanent": true
     },
     {
@@ -312,6 +307,14 @@
     {
       "source": "/coaching-academy",
       "destination": "/coaching-academy/index.html"
+    },
+    {
+      "source": "/coaching-assessment",
+      "destination": "/coaching-assessment/index.html"
+    },
+    {
+      "source": "/theory",
+      "destination": "/theory/index.html"
     },
     {
       "source": "/pricing",
@@ -430,12 +433,12 @@
       "destination": "/index.html"
     },
     {
-      "source": "/theory",
-      "destination": "/index.html"
+      "source": "/theory/",
+      "destination": "/theory/index.html"
     },
     {
-      "source": "/theory/",
-      "destination": "/index.html"
+      "source": "/coaching-assessment/",
+      "destination": "/coaching-assessment/index.html"
     },
     {
       "source": "/physical-development",

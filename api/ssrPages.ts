@@ -846,8 +846,7 @@ function renderSeoToolPageBodyHtml(page: SeoToolPageData): string {
             <a href="/" class="ssr-back-home">Back to SmartPE India Home &rarr;</a>
           </div>
           <div class="ssr-grid-3">${relatedLinksHtml}</div>
-          <div class="ssr-disclaimer ssr-disclaimer-row" role="note">
-            <p>${escapeHtml(page.disclaimer)}</p>
+          <div class="ssr-disclaimer-row">
             <a href="/contact?intent=pilot" class="ssr-btn-navy">Start Free School Pilot</a>
           </div>
         </section>

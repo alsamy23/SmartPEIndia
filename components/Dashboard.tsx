@@ -75,6 +75,22 @@ const QUICK_TOOLS_CARDS = [
     line: 'Player profiles & skill tracking',
     buttonText: 'Open Academy',
     icon: Users
+  },
+  {
+    id: 'coaching-assessment',
+    href: '/coaching-assessment',
+    title: 'Coaching Assessment',
+    line: '6-skill rating & parent reports',
+    buttonText: 'Open Assessment',
+    icon: Activity
+  },
+  {
+    id: 'theory',
+    href: '/theory',
+    title: 'CBSE PE Theory 2026-27',
+    line: 'Class 11-12 theory chapters & notes',
+    buttonText: 'Open Theory',
+    icon: FileCheck2
   }
 ];
 
@@ -198,7 +214,7 @@ const Dashboard: React.FC<DashboardProps> = ({ onNavigate, mobileBelowHeroSearch
       )}
       </div>
 
-      {/* 6-Card Quick Tools Grid (Uniform Height) */}
+      {/* Quick Tools Grid (Uniform Height) */}
       <section id="quick-tools" aria-label="Quick Tools" className="space-y-3.5 sm:space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-1.5">
           <div>
@@ -211,7 +227,7 @@ const Dashboard: React.FC<DashboardProps> = ({ onNavigate, mobileBelowHeroSearch
           </div>
         </div>
 
-        <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-5 items-stretch">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5 items-stretch">
           {QUICK_TOOLS_CARDS.map((card) => {
             const Icon = card.icon;
             return (

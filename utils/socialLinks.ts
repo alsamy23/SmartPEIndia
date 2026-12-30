@@ -4,8 +4,8 @@
  * Contact link follows. (index.html JSON-LD `sameAs` is static HTML and
  * must be kept in sync manually.)
  */
-export const INSTAGRAM_URL = 'https://www.instagram.com/smartpeindia_official/';
-export const INSTAGRAM_HANDLE = '@smartpeindia_official';
+// Instagram account was permanently disabled 2026-12-29 — do not link it.
+// Add a fresh handle here only after a new account is live and verified.
 
 export const YOUTUBE_URL = 'https://www.youtube.com/@smartpeindiaapp';
 export const YOUTUBE_HANDLE = '@smartpeindiaapp';
@@ -27,7 +27,7 @@ export const whatsappUrl = (message: string = WHATSAPP_MESSAGE): string =>
 export const WHATSAPP_URL = whatsappUrl();
 
 export interface SocialLink {
-  id: 'instagram' | 'youtube';
+  id: 'youtube';
   label: string;
   handle: string;
   href: string;
@@ -35,13 +35,6 @@ export interface SocialLink {
 }
 
 export const SOCIAL_LINKS: SocialLink[] = [
-  {
-    id: 'instagram',
-    label: 'Instagram',
-    handle: INSTAGRAM_HANDLE,
-    href: INSTAGRAM_URL,
-    ariaLabel: `SmartPE India on Instagram (${INSTAGRAM_HANDLE})`
-  },
   {
     id: 'youtube',
     label: 'YouTube',

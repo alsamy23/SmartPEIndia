@@ -192,7 +192,7 @@ const AIToolCenter: React.FC = () => {
                   <label className="block text-[10px] font-black uppercase text-slate-400 tracking-wider mb-1">Curriculum / Context</label>
                   <input 
                     className="w-full bg-slate-50 border border-slate-200 p-3.5 rounded-xl font-bold text-sm text-slate-800 outline-none focus:ring-2 focus:ring-indigo-300" 
-                    placeholder="e.g. CBSE 2025-26, ICSE, Khelo India" 
+                    placeholder="e.g. CBSE 2026-27, ICSE, Khelo India" 
                     value={formData.curriculum || ''}
                     onChange={e => setFormData({...formData, curriculum: e.target.value})} 
                   />

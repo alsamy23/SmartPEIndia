@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { ChevronDown, Instagram, MessageCircle, Sparkles, Youtube } from 'lucide-react';
+import { ChevronDown, MessageCircle, Sparkles, Youtube } from 'lucide-react';
 import { trackEvent } from '../services/analytics.ts';
 import { SOCIAL_LINKS, whatsappUrl } from '../utils/socialLinks.ts';
 import Logo from './Logo.tsx';
@@ -43,6 +43,8 @@ export const FOOTER_QUICK_LINKS: TopMenuLink[] = [
   { id: 'cbse-pe-record-file', label: 'CBSE PE Record File', href: '/cbse-pe-record-file' },
   { id: 'school-tournament-fixture-generator', label: 'Tournament Fixture Generator', href: '/school-tournament-fixture-generator' },
   { id: 'coaching-academy', label: 'Coaching & Academy', href: '/coaching-academy' },
+  { id: 'coaching-assessment', label: 'Coaching Assessment & Player Reports', href: '/coaching-assessment' },
+  { id: 'theory', label: 'CBSE PE Theory (2026-27)', href: '/theory' },
   { id: 'compliance', label: 'HPE + SEWA Compliance', href: '/compliance' },
   { id: 'principal-dashboard', label: 'Principal Dashboard', href: '/principal-dashboard' },
   { id: 'cbse-physical-education', label: 'CBSE Physical Education Guide', href: '/cbse-physical-education' },
@@ -63,8 +65,7 @@ const NAV_TAB_CANONICAL_MAP: Record<string, string> = {
   planner: 'cbse-pe-lesson-planner',
   khelo: 'khelo-india-fitness-test-calculator',
   'cbse-practical': 'cbse-class-12-pe-practical',
-  'tournament-fixtures': 'school-tournament-fixture-generator',
-  'coaching-assessment': 'coaching-academy'
+  'tournament-fixtures': 'school-tournament-fixture-generator'
 };
 
 const normalizeNavTab = (tabId: string): string => NAV_TAB_CANONICAL_MAP[tabId] || tabId;
@@ -336,11 +337,7 @@ export const SocialLinks: React.FC<SocialLinksProps> = ({
               : 'min-h-[40px] px-4 py-2 rounded-xl bg-[#0D2B52] hover:bg-[#123a6b] text-white text-xs sm:text-sm font-bold border border-[#D4A017] inline-flex items-center gap-2 transition-colors'
           }
         >
-          {link.id === 'instagram' ? (
-            <Instagram size={16} className="shrink-0 text-[#D4A017]" aria-hidden="true" />
-          ) : (
-            <Youtube size={16} className="shrink-0 text-[#D4A017]" aria-hidden="true" />
-          )}
+<Youtube size={16} className="shrink-0 text-[#D4A017]" aria-hidden="true" />
           <span>
             {link.label} · {link.handle}
           </span>

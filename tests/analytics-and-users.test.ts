@@ -165,7 +165,7 @@ describe('GA4 Privacy Sanitizer & Configuration Checks', () => {
     assert.equal(normalizeAnalyticsPath('/khelo-india-fitness-assessment'), '/khelo-india-fitness-test-calculator');
     assert.equal(normalizeAnalyticsPath('/cbse-practical'), '/cbse-class-12-pe-practical');
     assert.equal(normalizeAnalyticsPath('/terms'), '/terms');
-    assert.equal(normalizeAnalyticsPath('/coaching-assessment'), '/coaching-academy');
+    assert.equal(normalizeAnalyticsPath('/coaching-assessment'), '/coaching-assessment');
   });
 
   it('unifies apex and www origins, strips query/hash, masks live IDs in sanitizer, and blocks /super-admin-dashboard', () => {

@@ -15,6 +15,8 @@ import {
 } from './seoToolPagesData.ts';
 import { openOfficialWhatsApp } from '../SiteNavigation.tsx';
 import { FreeDownloads } from '../FreeDownloads.tsx';
+import { RelatedResources } from './ResourcesPage.tsx';
+import { RELATED_RESOURCES_BY_PAGE } from './resourcesData.ts';
 
 interface SeoToolLandingPageProps {
   slug: SeoToolPageSlug;
@@ -240,6 +242,8 @@ export const SeoToolLandingPage: React.FC<SeoToolLandingPageProps> = ({
 
       {slug === 'cbse-pe-record-file' && <FreeDownloads ids={['record-file-sample']} />}
 
+      <RelatedResources slugs={RELATED_RESOURCES_BY_PAGE[slug] || []} onNavigate={onNavigate} />
+
       {/* 5 FAQs — ALL visible by default without login or button click */}
       <section className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-7 space-y-4 shadow-sm print:hidden">
         <div className="flex items-center gap-2">
@@ -299,9 +303,6 @@ export const SeoToolLandingPage: React.FC<SeoToolLandingPageProps> = ({
         </div>
 
         <div className="pt-2 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <p className="text-xs text-slate-600 font-medium leading-relaxed">
-            {page.disclaimer}
-          </p>
           <button
             type="button"
             onClick={() => openOfficialWhatsApp(page.whatsappPrefill)}

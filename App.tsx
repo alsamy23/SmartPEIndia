@@ -149,8 +149,7 @@ const CANONICAL_TAB_MAP: Partial<Record<Tab, Tab>> = {
   'khelo': 'khelo-india-fitness-test-calculator',
   'khelo-india-fitness-assessment': 'khelo-india-fitness-test-calculator',
   'cbse-practical': 'cbse-class-12-pe-practical',
-  'tournament-fixtures': 'school-tournament-fixture-generator',
-  'coaching-assessment': 'coaching-academy'
+  'tournament-fixtures': 'school-tournament-fixture-generator'
 };
 
 const canonicalizeTab = (tab: Tab): Tab => CANONICAL_TAB_MAP[tab] || tab;
@@ -161,7 +160,7 @@ const TAB_ROUTES: Record<Tab, string> = {
   'super-admin-dashboard': '/super-admin',
   'brand-welcome': '/welcome',
   'coaching-academy': '/coaching-academy',
-  'coaching-assessment': '/coaching-academy',
+  'coaching-assessment': '/coaching-assessment',
   'cbse-class-12-pe-practical': '/cbse-class-12-pe-practical',
   'khelo-india-fitness-test-calculator': '/khelo-india-fitness-test-calculator',
   'cbse-pe-lesson-planner': '/cbse-pe-lesson-planner',
@@ -306,6 +305,9 @@ const getInitialTab = (): Tab => {
     'khelo-india-fitness-assessment': 'khelo-india-fitness-test-calculator',
     'ai-pe-lesson-planner': 'cbse-pe-lesson-planner',
     'physical-education-assessment': 'physical-education-assessment',
+    'coaching-academy': 'coaching-academy',
+    'coaching-assessment': 'coaching-assessment',
+    'theory': 'theory',
     'resources': 'resources',
     'resources/cbse-class-12-pe-viva-questions': 'resources/cbse-class-12-pe-viva-questions',
     'resources/cbse-class-12-pe-practical-file-format': 'resources/cbse-class-12-pe-practical-file-format',
@@ -326,7 +328,7 @@ const getInitialTab = (): Tab => {
     'cbse-practical': 'cbse-class-12-pe-practical',
     'cbse-practical-alt': 'cbse-class-12-pe-practical',
     'coaching-academy': 'coaching-academy',
-    'coaching-assessment': 'coaching-academy',
+    'coaching-assessment': 'coaching-assessment',
     'lesson-planner': 'cbse-pe-lesson-planner',
     'planner': 'cbse-pe-lesson-planner',
     'yearly-planner': 'yearly',
@@ -396,59 +398,34 @@ const navigation = [
   { id: 'dashboard', name: 'Dashboard', icon: LayoutDashboard },
 
   {
-    section: 'Super Admin',
+    section: 'Core Tools',
     items: [
-      { id: 'super-admin-dashboard', name: 'Super Admin Hub', icon: Shield, protected: true, superAdminOnly: true, subtitle: 'Registered schools, assigned teachers, app usage, downloads & teacher feedback.' },
+      { id: 'planner', name: 'PE Lesson Plan', icon: Sparkles, subtitle: 'Generate today\'s PE lesson in under 60 seconds.' },
+      { id: 'physical-development', name: 'PE Fitness & Development', icon: Activity, isNew: true, subtitle: 'Fitness tests & BMI, 100-mark term grading (30+20+50) & report cards.' },
+      { id: 'khelo', name: 'Khelo India Battery', icon: Trophy, subtitle: 'Standardized fitness battery tests and student profiles.' },
+      { id: 'cbse-practical', name: 'CBSE Practical (30M)', icon: ClipboardCheck, subtitle: 'Class 11 & 12 30-mark practical scoring & award sheet.' },
+      { id: 'fitness-reports', name: 'Fitness Reports', icon: FileText, protected: true, subtitle: 'Generate progress and performance reports.' },
+      { id: 'coaching-academy', name: 'Coaching & Academy', icon: Trophy, isNew: true, subtitle: 'Individual player development, sports library, assessments & parent reports.' }
     ]
   },
 
-  { 
-    section: 'Coaching & Academy',
+  {
+    section: 'More Tools / Beta',
     items: [
-      { id: 'coaching-academy', name: 'Coaching & Academy', icon: Trophy, isNew: true, subtitle: 'Individual player development, sports library, assessments & parent reports.' },
-    ]
-  },
-  
-  { 
-    section: 'Plan',
-    items: [
-      { id: 'planner', name: 'PE Lesson Plan', icon: Sparkles, subtitle: 'Generate today\'s PE lesson in under 60 seconds.' },
       { id: 'yearly', name: 'Yearly Planner', icon: CalendarRange, subtitle: 'Auto-map 40 weeks of PE for your classes.' },
       { id: 'weekly-planner', name: 'Weekly Academic Planner', icon: CalendarRange, subtitle: '1-click lesson & homework splitter for classes.' },
       { id: 'workload-planner', name: 'Workload & Timetable', icon: CalendarRange, subtitle: 'Schedules, curriculum slots, and lessons suggester.' },
       { id: 'skillmastery', name: 'Skill Progressions', icon: Target, subtitle: 'Long-term curriculum maps and checklists.' },
       { id: 'theory', name: 'Theory Master (CBSE)', icon: GraduationCap, subtitle: 'Resources matched to CBSE guidelines.' },
-    ]
-  },
-
-  { 
-    section: 'Assess',
-    items: [
-      { id: 'physical-development', name: 'PE Fitness & Development', icon: Activity, isNew: true, subtitle: 'Fitness tests & BMI, 100-mark term grading (30+20+50) & report cards.' },
       { id: 'ai-camera-fitness', name: 'AI Camera Fitness (SAI)', icon: Camera, isNew: true, subtitle: 'One-click MediaPipe rep counter, 50m tripwire & SAI percentiles.' },
-      { id: 'cbse-practical', name: 'CBSE Practical (30M)', icon: ClipboardCheck, subtitle: 'Class 11 & 12 30-mark practical scoring & award sheet.' },
-      { id: 'khelo', name: 'Khelo India Battery', icon: Trophy, subtitle: 'Standardized fitness battery tests and student profiles.' },
       { id: 'tournament-fixtures', name: 'Tournament Fixtures', icon: Trophy, subtitle: 'Generate Knockout Brackets & Round Robin League schedules.' },
       { id: 'testpaper', name: 'Question Paper Generator', icon: ClipboardList, subtitle: 'Create MCQ and theory papers for PE.' },
       { id: 'skill-analysis', name: 'Skill Analysis Lab', icon: Video, subtitle: 'Compare and analyze sports techniques.' },
       { id: 'rules', name: 'Game Rules Bot', icon: Book, subtitle: 'Ask AI about sports rules and doubts.' },
-    ]
-  },
-
-  { 
-    section: 'Record',
-    items: [
       { id: 'principal-dashboard', name: 'Principal Dashboard', icon: ShieldCheck, subtitle: 'Deliver inspection-ready reports to decision makers.' },
       { id: 'school-students', name: 'Student Directory', icon: Users, protected: true },
       { id: 'school-overview', name: 'School Fitness Database', icon: Zap, subtitle: 'Store and track every student\'s scores.' },
       { id: 'school-results', name: 'Live Results', icon: Activity, protected: true },
-      { id: 'fitness-reports', name: 'Fitness Reports', icon: FileText, protected: true, subtitle: 'Generate progress and performance reports.' },
-    ]
-  },
-
-  { 
-    section: 'Communicate & Admin',
-    items: [
       { id: 'department-office', name: 'PE Department Office', icon: ClipboardList, subtitle: 'Substitute plans, equipment logs, and house points.' },
       { id: 'parentletters', name: 'Parent Letters', icon: Mail, subtitle: 'Draft ready-to-print letters for parents.' },
       { id: 'school-teams', name: 'Teams/Classes', icon: UserCheck, protected: true },
@@ -456,18 +433,25 @@ const navigation = [
       { id: 'compliance', name: 'HPE + SEWA Compliance', icon: ShieldCheck, subtitle: 'CBSE and NEP 2020 alignment.' },
       { id: 'tools', name: 'AI Tool Center', icon: Wrench, subtitle: 'AI tools that save you time daily.' },
       { id: 'school-admin', name: 'School Settings', icon: Shield, protected: true, subtitle: 'Manage school profile, logo branding, and add/remove teachers.' },
-      { id: 'logs', name: 'System Logs', icon: Terminal, protected: true, superAdminOnly: true, subtitle: 'Monitor real-time error reports.' },
+      { id: 'logs', name: 'System Logs', icon: Terminal, protected: true, superAdminOnly: true, subtitle: 'Monitor real-time error reports.' }
     ]
   },
 
-  { 
+  {
     section: 'Corporate Info',
     items: [
       { id: 'brand-welcome', name: 'Brand & Email Console', icon: Sparkles, superAdminOnly: true, subtitle: 'Internal Brevo diagnostics, nurture simulator & welcome email templates.' },
       { id: 'subscription-plans', name: 'Pricing / Pilot', icon: Zap, subtitle: 'View 1-Term Free Pilot & affordable school plans.' },
       { id: 'privacy', name: 'Privacy & Terms', icon: ShieldCheck, subtitle: 'Data privacy policy, student protection & terms.' },
       { id: 'about', name: 'About SmartPE India', icon: GraduationCap, subtitle: 'Meet the founder L Samy and our mission.' },
-      { id: 'contact', name: 'Contact & Support', icon: Mail, subtitle: 'Get help, report a bug, or collaborate directly.' },
+      { id: 'contact', name: 'Contact & Support', icon: Mail, subtitle: 'Get help, report a bug, or collaborate directly.' }
+    ]
+  },
+
+  {
+    section: 'Super Admin',
+    items: [
+      { id: 'super-admin-dashboard', name: 'Super Admin Hub', icon: Shield, protected: true, superAdminOnly: true, subtitle: 'Registered schools, assigned teachers, app usage, downloads & teacher feedback.' }
     ]
   }
 ];
@@ -1159,7 +1143,6 @@ const App: React.FC = () => {
       'cbse-practical': { tab: 'cbse-class-12-pe-practical', path: '/cbse-class-12-pe-practical' },
       'cbse-practical-alt': { tab: 'cbse-class-12-pe-practical', path: '/cbse-class-12-pe-practical' },
       'tournament-fixtures': { tab: 'school-tournament-fixture-generator', path: '/school-tournament-fixture-generator' },
-      'coaching-assessment': { tab: 'coaching-academy', path: '/coaching-academy' },
       'privacy-policy': { tab: 'privacy', path: '/privacy' }
     };
     if (rawPath === 'privacy' && rawHash === 'terms') {
@@ -1760,7 +1743,12 @@ const App: React.FC = () => {
       case 'principal-dashboard': return <PrincipalDashboard onNavigate={handleTabChange} onOpenAuth={openAuth} />;
       case 'department-office': return <DepartmentOffice />;
       case 'tools': return <AIToolCenter />;
-      case 'theory': return <TheoryHub />;
+      case 'theory':
+        return (
+          <SeoToolLandingPage slug="theory" onNavigate={handleTabChange}>
+            <TheoryHub />
+          </SeoToolLandingPage>
+        );
       case 'planner': return <AIPlanner onNavigate={handleTabChange} onOpenAuth={openAuth} />;
       case 'skillmastery': return <SkillMastery />;
       case 'compliance': return <ComplianceAdvisor onNavigate={handleTabChange} />;
@@ -1832,7 +1820,7 @@ const App: React.FC = () => {
         );
         if (coachingSubTab === 'dashboard' && !coachingReportId) {
           return (
-            <SeoToolLandingPage slug="coaching-academy" onNavigate={handleTabChange}>
+            <SeoToolLandingPage slug={activeTab === 'coaching-assessment' ? 'coaching-assessment' : 'coaching-academy'} onNavigate={handleTabChange}>
               {academyHub}
             </SeoToolLandingPage>
           );

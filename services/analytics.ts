@@ -42,7 +42,6 @@ const ANALYTICS_PATH_ALIASES: Record<string, string> = {
   '/cbse-practical': '/cbse-class-12-pe-practical',
   '/cbse-practical-alt': '/cbse-class-12-pe-practical',
   '/tournament-fixtures': '/school-tournament-fixture-generator',
-  '/coaching-assessment': '/coaching-academy',
   '/privacy-policy': '/privacy'
 };
 

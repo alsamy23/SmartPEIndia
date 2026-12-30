@@ -25,7 +25,6 @@ export const SPA_ONLY_PATHS: string[] = [
   '/weekly-planner',
   '/workload-planner',
   '/skill-progressions',
-  '/theory',
   '/physical-development',
   '/fitness-tests',
   '/ai-camera-fitness',
@@ -76,7 +75,6 @@ export const ALIAS_REDIRECTS: Record<string, string> = {
   '/tournament': '/school-tournament-fixture-generator',
   '/fixtures': '/school-tournament-fixture-generator',
   '/tournament-fixtures': '/school-tournament-fixture-generator',
-  '/coaching-assessment': '/coaching-academy',
   '/hpe-sewa': '/compliance',
   '/privacy-policy': '/privacy',
   '/fitness': '/fitness-tests',
@@ -91,7 +89,7 @@ export const ALIAS_REDIRECTS: Record<string, string> = {
   '/brand-welcome': '/welcome',
   '/downloads': '/resources',
   '/free-downloads': '/resources',
-  '/instagram': 'https://www.instagram.com/smartpeindia_official/',
+  '/instagram': '/',
   '/youtube': 'https://www.youtube.com/@smartpeindiaapp'
 };
 
