@@ -914,6 +914,31 @@ service cloud.firestore {
         isAuthenticated() && resource.data.ownerUid == request.auth.uid;
     }
 
+
+    // 18h. Event photos: admin-only write (verified super-admin), public
+    // read only published + consent-confirmed. Capped compressed image.
+    function isValidEventPhoto(data) {
+      return data.keys().hasOnly(['eventSlug','caption','imageDataUrl','published','consentConfirmed','uploadedByEmail','createdAt','updatedAt']) &&
+        data.eventSlug is string && data.eventSlug.size() > 0 && data.eventSlug.size() <= 80 &&
+        data.caption is string && data.caption.size() <= 120 &&
+        data.imageDataUrl is string && data.imageDataUrl.size() > 0 && data.imageDataUrl.size() <= 280000 &&
+        data.imageDataUrl.matches('^data:image/(webp|jpeg|png);base64,.*$') &&
+        data.published is bool && data.consentConfirmed is bool &&
+        (data.published == false || data.consentConfirmed == true) &&
+        data.uploadedByEmail is string && data.uploadedByEmail.size() <= 120 &&
+        data.createdAt is timestamp && data.updatedAt is timestamp;
+    }
+    match /eventPhotos/{photoId} {
+      allow get, list: if resource != null && (
+        (resource.data.published == true && resource.data.consentConfirmed == true) || isSuperAdmin()
+      );
+      allow create: if isSuperAdmin() && isValidEventPhoto(request.resource.data);
+      allow update: if isSuperAdmin() && resource != null && isValidEventPhoto(request.resource.data) &&
+        request.resource.data.eventSlug == resource.data.eventSlug &&
+        request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if isSuperAdmin();
+    }
+
     // 19. Default fallback: Strictly deny all unmatched paths
     match /{document=**} {
       allow read, write: if false;
