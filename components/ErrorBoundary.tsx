@@ -28,7 +28,7 @@ class ErrorBoundary extends Component<Props, State> {
     // Stale hashed chunk after a deploy: clear caches + reload once,
     // automatically. Teacher should never see a scary error for an update.
     if (isChunkLoadError(error)) {
-      void recoverFromStaleChunk();
+      void recoverFromStaleChunk(error);
       return;
     }
     console.error('Uncaught rendering error:', error, errorInfo);
@@ -88,9 +88,7 @@ class ErrorBoundary extends Component<Props, State> {
   private handleReset = () => {
     this.setState({ hasError: false, error: null });
     if (isChunkLoadError(this.state.error)) {
-      void recoverFromStaleChunk().then((reloading) => {
-        if (!reloading) window.location.reload();
-      });
+      void recoverFromStaleChunk(this.state.error, { force: true });
       return;
     }
     window.location.reload();
@@ -114,14 +112,6 @@ class ErrorBoundary extends Component<Props, State> {
                 : 'The application encountered an unexpected error. This might be due to a temporary connection issue or a system glitch.'}
             </p>
 
-            {this.state.error && !isChunkLoadError(this.state.error) && (
-              <div className="bg-slate-50 p-4 rounded-2xl border border-slate-100 mb-8 text-left overflow-hidden">
-                <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2">Error Details</p>
-                <p className="text-xs font-mono text-rose-600 break-words font-bold">
-                  {this.state.error.message}
-                </p>
-              </div>
-            )}
 
             <div className="grid grid-cols-2 gap-4">
               <button

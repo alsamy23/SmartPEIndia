@@ -1,7 +1,8 @@
 // SmartPE India - Service Worker for Outdoor Offline Field Mode
-const CACHE_NAME = 'smartpeindia-v6-cache'; // bumped 2026-12-30: stale-chunk recovery; old caches deleted on activate
+const CACHE_NAME = 'smartpeindia-v7-cache'; // bumped 2026-12-30: per-chunk recovery + no precached shell; old caches deleted
+// Never precache '/' — a precached shell references hashed chunks that a
+// later deploy deletes, which is exactly the stale-chunk error teachers saw.
 const PRECACHE_ASSETS = [
-  '/',
   '/robots.txt',
   '/sitemap.xml'
 ];

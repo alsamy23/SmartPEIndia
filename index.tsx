@@ -9,10 +9,10 @@ import { isChunkLoadError, recoverFromStaleChunk } from './utils/chunkRecovery.t
 // the phone). Recover automatically: clear caches + one reload.
 window.addEventListener('vite:preloadError', (event) => {
   event.preventDefault();
-  void recoverFromStaleChunk();
+  void recoverFromStaleChunk((event as any).payload);
 });
 window.addEventListener('unhandledrejection', (event) => {
-  if (isChunkLoadError(event.reason)) void recoverFromStaleChunk();
+  if (isChunkLoadError(event.reason)) void recoverFromStaleChunk(event.reason);
 });
 
 // Register Service Worker for Outdoor Offline Field Mode
