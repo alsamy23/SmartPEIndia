@@ -108,18 +108,14 @@ const SSR_ROUTE_MAP: Record<string, SsrRouteMetadata> = {
     isEventsHub: true,
     title: EVENTS_HUB.title,
     description: EVENTS_HUB.description,
-    keywords: EVENTS_HUB.keywords,
-    shareImage: `${CANONICAL_ORIGIN}${TOURNAMENT_EVENT.heroPhoto.src}`,
-    shareImageAlt: TOURNAMENT_EVENT.heroPhoto.alt
+    keywords: EVENTS_HUB.keywords
   },
   "/events/inter-school-football-tournament-2026": {
     canonicalPath: "/events/inter-school-football-tournament-2026",
     isEventDetail: true,
     title: TOURNAMENT_EVENT.title,
     description: TOURNAMENT_EVENT.description,
-    keywords: EVENTS_HUB.keywords,
-    shareImage: `${CANONICAL_ORIGIN}${TOURNAMENT_EVENT.heroPhoto.src}`,
-    shareImageAlt: TOURNAMENT_EVENT.heroPhoto.alt
+    keywords: EVENTS_HUB.keywords
   },
   ...RESOURCE_PAGES.reduce(
     (acc, page) => {
@@ -459,7 +455,7 @@ function renderHomeBodyHtml(): string {
 
         <section class="ssr-box" aria-label="SmartPE India Events and Tournaments">
           <h2>First Inter-School Football Tournament Conducted in Chennai</h2>
-          <p>U8 &amp; U10 school and club teams, trophies, medals and certificates — see photos from the first edition.</p>
+          <p>U8 &amp; U10 school and club teams, trophies, medals and certificates — see details from the first edition.</p>
           <a href="/events" class="ssr-btn-navy">See Events &rarr;</a>
         </section>
 
@@ -1128,7 +1124,6 @@ function renderResourceArticleBodyHtml(page: ResourcePageData): string {
 
 function renderEventsBodyHtml(detail: boolean): string {
   const ev = TOURNAMENT_EVENT;
-  const gallery = ev.photos.map((p) => `<figure><img src="${escapeHtml(p.src)}" alt="${escapeHtml(p.alt)}" loading="lazy"><figcaption>${escapeHtml(p.caption)}</figcaption></figure>`).join("");
   const highlights = ev.highlights.map((h) => `<li>${escapeHtml(h)}</li>`).join("");
   return `
     <div class="smartpe-ssr-shell">
@@ -1146,7 +1141,7 @@ function renderEventsBodyHtml(detail: boolean): string {
             <a href="/school-tournament-fixture-generator" class="ssr-btn-white">Free Fixture Generator</a>
           </div>
         </header>
-        <section><img class="ssr-event-hero-img" src="${escapeHtml(ev.heroPhoto.src)}" alt="${escapeHtml(ev.heroPhoto.alt)}"><p class="ssr-photo-caption">${escapeHtml(ev.heroPhoto.caption)}</p></section>
+        <section class="ssr-box" aria-hidden="true"><h2>Plan Smarter. Teach Better.</h2><p>U8 · U10 · 5-a-side · Chennai</p></section>
         <section class="ssr-grid-3" aria-label="Tournament details">
           <article class="ssr-card"><h3>Date</h3><p>${escapeHtml(ev.dateLabel)}</p></article>
           <article class="ssr-card"><h3>Venue</h3><p>${escapeHtml(ev.venue)}</p></article>
@@ -1159,14 +1154,6 @@ function renderEventsBodyHtml(detail: boolean): string {
           <ul class="ssr-list">${highlights}</ul>
           <p>Planning your own school or academy tournament? Use the free <a href="/school-tournament-fixture-generator">tournament fixture generator</a> for knockout and round-robin fixtures, or read free guides in <a href="/resources">Resources</a>.</p>
         </section>
-        <section class="ssr-box" aria-label="Tournament poster">
-          <h2>First Edition Poster</h2>
-          <div class="ssr-gallery"><figure><img src="${escapeHtml(ev.posterPhoto.src)}" alt="${escapeHtml(ev.posterPhoto.alt)}" loading="lazy" style="height:auto"><figcaption>${escapeHtml(ev.posterPhoto.caption)}</figcaption></figure></div>
-        </section>
-        <section class="ssr-box" aria-label="Tournament photo gallery">
-          <h2>Tournament Gallery</h2>
-          <div class="ssr-gallery">${gallery}</div>
-        </section>
         <section class="ssr-box" aria-label="Tournament centre concept">
           <h2>Tournament Centre — everything linked in one place</h2>
           <p>Different from other apps: registration, fixtures, points, results, photos and certificates for one tournament, linked game-wise — for schools, academies, coaches and parents.</p>
@@ -1176,7 +1163,7 @@ function renderEventsBodyHtml(detail: boolean): string {
             <li><strong>Fixtures &amp; Schedule:</strong> free fixture generator live; published schedule and reschedule updates coming.</li>
             <li><strong>Points Table:</strong> game-wise points from real match results coming — no fake table.</li>
             <li><strong>Live Results:</strong> match-wise scores during tournament day coming.</li>
-            <li><strong>Live Pictures &amp; Sharing:</strong> gallery live; tournament-day uploads with permission coming.</li>
+            <li><strong>Live Pictures &amp; Sharing:</strong> tournament-day pictures only with permission coming.</li>
             <li><strong>Certificates:</strong> printable participation and winner certificates coming.</li>
           </ul>
         </section>
@@ -1213,7 +1200,6 @@ function buildEventJsonLd(meta: SsrRouteMetadata, canonicalUrl: string): string 
       eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
       location: { "@type": "Place", name: ev.venue, address: { "@type": "PostalAddress", addressLocality: "Chennai", addressRegion: "Tamil Nadu", addressCountry: "IN" } },
       organizer: { "@type": "Organization", name: "SmartPE India", url: `${CANONICAL_ORIGIN}/` },
-      image: [`${CANONICAL_ORIGIN}${ev.heroPhoto.src}`],
       url: canonicalUrl
     });
   } else {

@@ -6,11 +6,6 @@
     <lastmod>2026-12-20</lastmod>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
-    <image:image>
-      <image:loc>https://smartpeindia.app/logo.png</image:loc>
-      <image:title>SmartPE India - Your Digital PE Department</image:title>
-      <image:caption>SmartPE India: PLAN SMARTER. TEACH BETTER. Physical Education platform for CBSE schools.</image:caption>
-    </image:image>
   </url>
   <url>
     <loc>https://smartpeindia.app/cbse-class-12-pe-practical</loc>
@@ -149,9 +144,5 @@
     <lastmod>2026-12-30</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
-    <image:image>
-      <image:loc>https://smartpeindia.app/events/certificates-banner.webp</image:loc>
-      <image:title>SmartPE India Inter-School Football Tournament Chennai</image:title>
-    </image:image>
   </url>
 </urlset>
