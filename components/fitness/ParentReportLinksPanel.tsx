@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import QRCode from 'qrcode';
-import { Copy, Link2, Loader2, MessageCircle, Printer, QrCode, RefreshCw, ShieldOff } from 'lucide-react';
+import { AlertTriangle, Copy, Download, Eye, Link2, Loader2, MessageCircle, Printer, QrCode, RefreshCw, ShieldOff } from 'lucide-react';
+import { jsPDF } from 'jspdf';
+import { bulkProgressPercent, chunkSlips, resultCountByStudent, sortStudentsForSlips, type SlipSort } from '../../utils/parentReportDelivery.ts';
 import type { FitnessResult, Student } from '../../types.ts';
 import { getAcademicYearLabel } from '../../utils/academicYear.ts';
 import {
@@ -31,10 +33,8 @@ export const ParentReportLinksPanel: React.FC<{
   );
   const [classKey, setClassKey] = useState('');
   const activeClass = classKey || classes[0] || '';
-  const classStudents = useMemo(
-    () => students
-      .filter((s) => `${s.grade}|${s.section || ''}` === activeClass)
-      .sort((a, b) => String(a.rollNumber).localeCompare(String(b.rollNumber), undefined, { numeric: true })),
+  const classStudentsRaw = useMemo(
+    () => students.filter((s) => `${s.grade}|${s.section || ''}` === activeClass),
     [students, activeClass],
   );
   const [links, setLinks] = useState<Record<string, ParentReportLink>>({});
@@ -43,8 +43,13 @@ export const ParentReportLinksPanel: React.FC<{
   const [busy, setBusy] = useState<string | null>(null);
   const [rulesPending, setRulesPending] = useState(false);
   const [showSlips, setShowSlips] = useState(false);
+  const [sort, setSort] = useState<SlipSort>('roll');
+  const [progress, setProgress] = useState<{done:number;total:number;success:number;failedIds:string[]}|null>(null);
   const origin = typeof window !== 'undefined' ? window.location.origin : 'https://smartpeindia.app';
   const academicYear = getAcademicYearLabel();
+  const classStudents = useMemo(() => sortStudentsForSlips(classStudentsRaw, sort), [classStudentsRaw, sort]);
+  const resultCounts = useMemo(() => resultCountByStudent(results), [results]);
+  const noTestCount = classStudents.filter((s) => !resultCounts[s.id]).length;
 
   const refreshQr = useCallback(async (next: Record<string, ParentReportLink>) => {
     const images: Record<string, string> = {};
@@ -88,27 +93,56 @@ export const ParentReportLinksPanel: React.FC<{
       previousToken: links[student.id]?.token ?? null,
     });
 
-  const generateClass = async () => {
+  const generateMany = async (targets: Student[]) => {
+    if (targets.length === 0) return;
+    const allActive = targets.every((s) => links[s.id] && parentReportState(links[s.id]) === 'active');
+    if (allActive && !window.confirm('Regenerate poori class? Purani QR slips/links band ho jayenge. Term test ke baad hi karein.')) return;
     setBusy('class');
     const next = { ...links };
-    let created = 0;
-    try {
-      for (const student of classStudents) {
+    const failedIds: string[] = [];
+    let success = 0; let firstError: unknown = null;
+    setProgress({ done: 0, total: targets.length, success: 0, failedIds: [] });
+    for (const student of targets) {
+      try {
         next[student.id] = await createParentReportLink({
           student, results, schoolName, schoolId, academicYear,
           createdByUid: teacherUid, expiryDays,
           previousToken: links[student.id]?.token ?? null,
         });
-        created++;
-      }
-      applyLinks(next);
-      toast.success(`Parent report links created for ${created} students. Share each link only with that student's parent.`);
-    } catch (err) {
-      if (created > 0) applyLinks(next);
-      handleError(err);
-    } finally {
-      setBusy(null);
+        success++;
+      } catch (err) { failedIds.push(student.id); firstError ??= err; }
+      applyLinks({ ...next });
+      setProgress({ done: success + failedIds.length, total: targets.length, success, failedIds: [...failedIds] });
     }
+    setBusy(null);
+    if (failedIds.length === 0) toast.success(`${success} parent links ready. Ab Print QR slips karke diary mein lagayein.`);
+    else { toast.error(`${success} ready, ${failedIds.length} fail. Neeche Retry failed dabayein.`, 8000); if (firstError && isPermissionDenied(firstError)) setRulesPending(true); }
+  };
+  const generateClass = () => generateMany(classStudents);
+  const retryFailed = () => generateMany(classStudents.filter((s) => progress?.failedIds.includes(s.id)));
+
+  const downloadSlipsPdf = () => {
+    const slips = classStudents.filter((s) => links[s.id] && parentReportState(links[s.id]) === 'active' && qrImages[s.id]);
+    if (!slips.length) return;
+    const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+    chunkSlips(slips).forEach((page, pi) => {
+      if (pi > 0) pdf.addPage();
+      page.forEach((student, i) => {
+        const x = 10 + (i % 3) * 65; const y = 10 + Math.floor(i / 3) * 70;
+        pdf.setDrawColor(120); pdf.setLineDashPattern([2, 2], 0); pdf.rect(x, y, 62, 67); pdf.setLineDashPattern([], 0);
+        pdf.setFontSize(9); pdf.setFont('helvetica', 'bold');
+        pdf.text(pdf.splitTextToSize(schoolName, 58), x + 31, y + 6, { align: 'center' });
+        pdf.setFontSize(8); pdf.text('Physical Fitness Report', x + 31, y + 12, { align: 'center' });
+        pdf.addImage(qrImages[student.id], 'PNG', x + 16, y + 14, 30, 30);
+        pdf.setFontSize(10); pdf.text(pdf.splitTextToSize(student.name, 58), x + 31, y + 48, { align: 'center' });
+        pdf.setFont('helvetica', 'normal'); pdf.setFontSize(8);
+        pdf.text(`${classLabel} | Roll ${student.rollNumber || '-'}`, x + 31, y + 53, { align: 'center' });
+        pdf.text('QR scan karke apne bacche ki', x + 31, y + 57, { align: 'center' });
+        pdf.text('fitness report dekhein', x + 31, y + 61, { align: 'center' });
+        pdf.setFontSize(6); pdf.text('SmartPE India - Plan Smarter. Teach Better.', x + 31, y + 65, { align: 'center' });
+      });
+    });
+    pdf.save(`parent-qr-slips-${classLabel.replace(/\s+/g, '-')}.pdf`);
   };
 
   const generateOne = async (student: Student) => {
@@ -148,7 +182,12 @@ export const ParentReportLinksPanel: React.FC<{
     }
   };
 
-  if (students.length === 0) return null;
+  if (students.length === 0) return (
+    <div className="bg-white border-2 border-slate-900 rounded-[2rem] p-6 print:hidden">
+      <h3 className="text-xl font-black uppercase flex items-center gap-2"><QrCode /> Parent QR Fitness Report</h3>
+      <p className="text-sm font-semibold text-slate-600 mt-2">Pehle Student Register mein class ke naam add karein, phir Baseline test lein. Uske baad yahan ek tap mein har parent ke liye alag QR slip banegi.</p>
+    </div>
+  );
   const classLabel = activeClass ? `Class ${activeClass.replace('|', '-')}` : 'Class';
   const activeSlips = classStudents.filter((s) => links[s.id] && parentReportState(links[s.id]) === 'active');
 
@@ -169,6 +208,9 @@ export const ParentReportLinksPanel: React.FC<{
           <select aria-label="Link expiry" className="p-3 border border-slate-300 rounded-xl font-bold text-sm" value={expiryDays} onChange={(e) => setExpiryDays(Number(e.target.value))}>
             {PARENT_REPORT_EXPIRY_OPTIONS.map((d) => <option key={d} value={d}>Expiry {d} days</option>)}
           </select>
+          <select aria-label="Sort slips" className="p-3 border border-slate-300 rounded-xl font-bold text-sm" value={sort} onChange={(e) => setSort(e.target.value as SlipSort)}>
+            <option value="roll">Roll number order</option><option value="name">Name order</option>
+          </select>
           <button
             className="p-3 bg-[#0D2B52] text-white rounded-xl font-bold text-sm flex items-center gap-1 disabled:opacity-50"
             disabled={busy !== null || classStudents.length === 0}
@@ -177,16 +219,31 @@ export const ParentReportLinksPanel: React.FC<{
             {busy === 'class' ? <Loader2 size={16} className="animate-spin" /> : <Link2 size={16} />}
             Generate links for {classLabel}
           </button>
-          <button
-            className="p-3 border-2 border-slate-900 rounded-xl font-bold text-sm flex items-center gap-1 disabled:opacity-50"
-            disabled={activeSlips.length === 0}
-            onClick={() => { setShowSlips(true); setTimeout(() => window.print(), 150); }}
-          >
-            <Printer size={16} /> Print QR slips
+          <button className="p-3 bg-[#D4A017] text-slate-900 rounded-xl font-black text-sm flex items-center gap-1 disabled:opacity-50" disabled={activeSlips.length === 0} onClick={() => { setShowSlips(true); setTimeout(() => window.print(), 200); }}>
+            <Printer size={16} /> Print QR slips ({activeSlips.length})
+          </button>
+          <button className="p-3 border-2 border-slate-900 rounded-xl font-bold text-sm flex items-center gap-1 disabled:opacity-50" disabled={activeSlips.length === 0} onClick={() => setShowSlips((v) => !v)}>
+            <Eye size={16} /> {showSlips ? 'Hide preview' : 'Preview slips'}
+          </button>
+          <button className="p-3 border-2 border-slate-900 rounded-xl font-bold text-sm flex items-center gap-1 disabled:opacity-50" disabled={activeSlips.length === 0} onClick={downloadSlipsPdf}>
+            <Download size={16} /> PDF slips
           </button>
         </div>
       </div>
 
+      <div className="grid sm:grid-cols-3 gap-3 print:hidden text-sm font-semibold">
+        <div className="bg-blue-50 border border-blue-200 rounded-2xl p-3"><b>Step 1:</b> Generate links for class (ek tap, sabke alag QR)</div>
+        <div className="bg-amber-50 border border-amber-300 rounded-2xl p-3"><b>Step 2 (best):</b> Print QR slips → kaatkar diary/report card mein lagayein. WhatsApp one-by-one ki zaroorat nahi.</div>
+        <div className="bg-rose-50 border border-rose-200 rounded-2xl p-3 flex gap-2"><AlertTriangle className="shrink-0 text-rose-600" size={18} /><span><b>Privacy:</b> WhatsApp group/bulk mein kabhi na bhejein — doosre parent doosre bacche ki report dekh sakte hain. WhatsApp sirf ek parent ko alag se.</span></div>
+      </div>
+      {noTestCount > 0 && <div className="bg-amber-50 border border-amber-300 rounded-2xl p-3 text-sm font-semibold print:hidden">⚠️ {noTestCount} student ka abhi koi fitness test record nahi hai. Pehle Baseline test lein, phir QR dein — warna parent ko “Not tested” dikhega.</div>}
+      {progress && (
+        <div className="print:hidden border border-slate-200 rounded-2xl p-3">
+          <div className="flex justify-between text-sm font-black"><span>Generating {progress.done}/{progress.total}</span><span>{progress.success} ready{progress.failedIds.length ? ` · ${progress.failedIds.length} fail` : ''}</span></div>
+          <div className="h-3 bg-slate-100 rounded-full mt-2 overflow-hidden"><div className="h-full bg-[#0D2B52] transition-all" style={{ width: `${bulkProgressPercent(progress.done, progress.total)}%` }} /></div>
+          {progress.failedIds.length > 0 && busy === null && <button className="mt-3 p-2 bg-rose-600 text-white rounded-lg text-sm font-bold" onClick={retryFailed}>Retry failed only ({progress.failedIds.length})</button>}
+        </div>
+      )}
       {rulesPending && (
         <div className="bg-amber-50 border border-amber-300 rounded-2xl p-4 text-sm font-semibold text-amber-900 print:hidden">
           ⚠️ {RULES_PENDING_MESSAGE} (Firebase Console → Firestore → Rules → publish updated
@@ -207,7 +264,7 @@ export const ParentReportLinksPanel: React.FC<{
                 <div className="w-20 h-20 shrink-0 bg-slate-50 border border-dashed border-slate-300 rounded-xl flex items-center justify-center text-slate-400"><QrCode size={28} /></div>
               )}
               <div className="flex-1 min-w-0">
-                <div className="font-black text-sm">{student.rollNumber ? `${student.rollNumber}. ` : ''}{student.name}</div>
+                <div className="font-black text-sm">{student.rollNumber ? `${student.rollNumber}. ` : ''}{student.name}{!resultCounts[student.id] && <span className="ml-2 text-[10px] bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full">NO TEST YET</span>}</div>
                 {link ? (
                   <>
                     <div className="text-xs font-semibold text-slate-500 break-all">{url}</div>
@@ -246,15 +303,22 @@ export const ParentReportLinksPanel: React.FC<{
       </div>
 
       {showSlips && activeSlips.length > 0 && (
-        <div className="hidden print:grid grid-cols-3 gap-4">
-          {activeSlips.map((student) => (
-            <div key={student.id} className="border-2 border-slate-900 rounded-2xl p-4 text-center break-inside-avoid">
-              <div className="font-black text-sm">{schoolName}</div>
-              <div className="text-xs font-bold text-slate-600">Physical Fitness Report</div>
-              {qrImages[student.id] && <img src={qrImages[student.id]} alt="" className="w-32 h-32 mx-auto my-2" />}
-              <div className="font-black">{student.name}</div>
-              <div className="text-xs font-semibold text-slate-600">{classLabel} · Scan karke apne bacche ki fitness report dekhein</div>
-              <div className="text-[10px] font-bold text-slate-400 mt-1">Powered by SmartPE India · Plan Smarter. Teach Better.</div>
+        <div className="space-y-4">
+          <p className="text-sm font-bold print:hidden">A4 preview — 12 slips per page ({chunkSlips(activeSlips).length} page). Dashed line par kaatein, diary mein lagayein.</p>
+          {chunkSlips(activeSlips).map((page, pi) => (
+            <div key={pi} className="grid grid-cols-2 sm:grid-cols-3 gap-0 border border-slate-300 print:border-0" style={{ pageBreakAfter: pi < chunkSlips(activeSlips).length - 1 ? 'always' : 'auto' }}>
+              {page.map((student) => (
+                <div key={student.id} className="border border-dashed border-slate-400 p-3 text-center break-inside-avoid">
+                  <div className="font-black text-xs">{schoolName}</div>
+                  <div className="text-[11px] font-bold text-slate-600">Physical Fitness Report</div>
+                  {qrImages[student.id] && <img src={qrImages[student.id]} alt="" className="w-28 h-28 mx-auto my-1" />}
+                  <div className="font-black text-sm">{student.name}</div>
+                  <div className="text-[11px] font-semibold text-slate-600">{classLabel} · Roll {student.rollNumber || '-'}</div>
+                  <div className="text-[11px] font-bold">QR scan karke apne bacche ki fitness report dekhein</div>
+                  <div className="text-[10px] font-semibold text-slate-500">Link sirf aapke bacche ke liye hai · Expires {new Date(links[student.id].expiresAt).toLocaleDateString('en-IN')}</div>
+                  <div className="text-[9px] font-bold text-slate-400">Powered by SmartPE India · Plan Smarter. Teach Better.</div>
+                </div>
+              ))}
             </div>
           ))}
         </div>
