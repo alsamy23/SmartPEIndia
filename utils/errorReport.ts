@@ -67,3 +67,16 @@ export function parseSentryDsn(dsn?: string | null): { envelopeUrl: string; publ
     return { publicKey: u.username, envelopeUrl: `${u.protocol}//${u.host}/api/${projectId}/envelope/` };
   } catch { return null; }
 }
+
+/** Safe, non-sensitive category shown to the user for diagnosis. */
+export function errorCategory(message: string): string {
+  const m = String(message || '').toLowerCase();
+  if (/dynamically imported module|chunk|loading css/.test(m)) return 'app update (stale file)';
+  if (/cannot read propert|undefined|null/.test(m)) return 'missing data field';
+  if (/is not a function/.test(m)) return 'data format';
+  if (/invalid date|invalid time/.test(m)) return 'invalid date';
+  if (/maximum update depth|too many re-renders/.test(m)) return 'render loop';
+  if (/hooks|rendered (more|fewer) hooks/.test(m)) return 'component state';
+  if (/network|fetch|offline/.test(m)) return 'network';
+  return 'unexpected error';
+}
