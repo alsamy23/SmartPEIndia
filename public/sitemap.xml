@@ -138,4 +138,20 @@
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
+  <url>
+    <loc>https://smartpeindia.app/events</loc>
+    <lastmod>2026-12-30</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://smartpeindia.app/events/inter-school-football-tournament-2026</loc>
+    <lastmod>2026-12-30</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://smartpeindia.app/events/certificates-banner.webp</image:loc>
+      <image:title>SmartPE India Inter-School Football Tournament Chennai</image:title>
+    </image:image>
+  </url>
 </urlset>
