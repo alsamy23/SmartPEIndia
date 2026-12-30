@@ -435,6 +435,8 @@
           if (!p.startsWith('/')) p = '/' + p;
           if (p.length > 1) p = p.replace(/\/+$/, '');
           if (/^\/live(?:\/[^/]+)*$/.test(p)) return '/live/tournament';
+          if (/^\/parent-report(?:\/[^/]+)*$/.test(p)) return '/parent-report';
+          if (/^\/academy(?:\/[^/]+)*$/.test(p)) return '/academy';
           if (/^\/(?:merit-report|report)(?:\/|-|$)/.test(p)) return '/coaching-academy';
           var aliases = {
             '/home': '/',

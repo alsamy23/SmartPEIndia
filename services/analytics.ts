@@ -75,6 +75,14 @@ export function normalizeAnalyticsPath(rawPath?: string | null, rawSearch?: stri
     return '/live/tournament';
   }
 
+  // Parent-report token + academy slug must never reach GA4 (audit 2026-12-30).
+  if (/^\/parent-report(?:\/[^/]+)*$/i.test(normalized)) {
+    return '/parent-report';
+  }
+  if (/^\/academy(?:\/[^/]+)*$/i.test(normalized)) {
+    return '/academy';
+  }
+
   if (/^\/(?:merit-report|report)(?:\/|-|$)/i.test(normalized)) {
     return '/coaching-academy';
   }

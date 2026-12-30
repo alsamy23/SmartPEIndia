@@ -67,6 +67,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const app = express();
+app.disable("x-powered-by");
 const PORT = 3000;
 
 // Respect X-Forwarded-For from Vercel / Cloud Run reverse proxies for accurate per-IP rate limiting
@@ -404,11 +405,12 @@ const requireAuth = async (req: AuthenticatedRequest, res: express.Response, nex
   next();
 };
 
+// Super-admin allowlist (security audit 2026-12-30): owner Google account +
+// admin mailbox only. contact@/info@ are public-facing mailboxes and must
+// never grant admin. TODO: migrate to Firebase custom claim superAdmin:true.
 const SUPER_ADMIN_EMAILS = new Set([
   "alsamy36@gmail.com",
-  "admin@smartpeindia.app",
-  "contact@smartpeindia.app",
-  "info@smartpeindia.app"
+  "admin@smartpeindia.app"
 ]);
 
 function isVerifiedSuperAdminUser(user?: VerifiedTokenPayload): boolean {
@@ -825,18 +827,9 @@ apiRouter.use((req, res, next) => {
 });
 
 apiRouter.get("/health", (req, res) => {
-  try {
-    const status = getAI();
-    const emailStatus = getEmailConfig();
-    res.json({ 
-      status: status.hasGemini ? "ok" : "missing",
-      emailConfigured: emailStatus.configured,
-      hasGemini: status.hasGemini
-    });
-  } catch (err: any) {
-    console.error("Health check error:", err);
-    res.status(500).json({ status: "error", message: "Health check failed" });
-  }
+  // Minimal public health: no config fingerprinting (audit 2026-12-30).
+  // Detailed AI/email status is admin-only (/email/status, /ai/test).
+  res.json({ status: "ok" });
 });
 
 // Check transactional email service configuration (Admin Only)
@@ -2048,7 +2041,7 @@ apiRouter.post("/email/announcement", requireAdmin, async (req: AuthenticatedReq
       return res.status(400).json({ success: false, error: "Valid feature title (under 160 characters) is required" });
     }
     if (typeof featureDescription !== "string" || !featureDescription.trim() || featureDescription.length > 4000) {
-      return res.status(400).json({ success: false, error: "Valid feature description (under 4,000 characters) is required" });
+      return res.status(400).json({ success: false, error: "Valid feature description (under 6,000 characters) is required" });
     }
     if (actionUrl !== undefined && actionUrl !== null && String(actionUrl).trim() !== "" && !isSafeHttpsUrl(actionUrl)) {
       return res.status(400).json({ success: false, error: "Action URL must be a valid https:// URL." });
@@ -2111,8 +2104,8 @@ export function sanitizeGenerateConfig(
   const clean: Record<string, any> = {};
 
   if (rawConfig.systemInstruction !== undefined) {
-    if (typeof rawConfig.systemInstruction !== "string" || rawConfig.systemInstruction.length > 8000) {
-      return { ok: false, error: "System instruction must be a string under 8,000 characters." };
+    if (typeof rawConfig.systemInstruction !== "string" || rawConfig.systemInstruction.length > 6000) {
+      return { ok: false, error: "System instruction must be a string under 6,000 characters." };
     }
     clean.systemInstruction = redactFreeTextPII(rawConfig.systemInstruction);
   }
@@ -2139,10 +2132,11 @@ export function sanitizeGenerateConfig(
   }
 
   if (rawConfig.maxOutputTokens !== undefined) {
-    if (typeof rawConfig.maxOutputTokens !== "number" || !Number.isInteger(rawConfig.maxOutputTokens) || rawConfig.maxOutputTokens < 1 || rawConfig.maxOutputTokens > 16384) {
+    if (typeof rawConfig.maxOutputTokens !== "number" || !Number.isInteger(rawConfig.maxOutputTokens) || rawConfig.maxOutputTokens < 1) {
       return { ok: false, error: "Invalid maxOutputTokens value." };
     }
-    clean.maxOutputTokens = rawConfig.maxOutputTokens;
+    // Server cap (audit 2026-12-30): clamp, never honour client escalation.
+    clean.maxOutputTokens = Math.min(rawConfig.maxOutputTokens, 8192);
   }
 
   if (rawConfig.candidateCount !== undefined) {
@@ -2607,11 +2601,39 @@ async function runLessonPlanProviders(args: {
   };
 }
 
-// AI Generation Endpoint (Authenticated Users Only, Per-User Rate Limiting, Approved Gemini Provider Only)
+// AI abuse caps (security audit 2026-12-30): verified email + per-user
+// daily cap + server-picked model. Env-tunable, clamped sane.
+export function resolveAiDailyCap(env: NodeJS.ProcessEnv, name: string, fallback: number, max: number): number {
+  const raw = Number(env[name]);
+  if (!Number.isFinite(raw) || raw < 1) return fallback;
+  return Math.min(Math.floor(raw), max);
+}
+function requireVerifiedEmail(req: AuthenticatedRequest, res: express.Response): boolean {
+  if (req.user?.emailVerified === true) return true;
+  res.status(403).json({
+    error: "Email verification required",
+    code: "EMAIL_NOT_VERIFIED",
+    message: "Please verify your email address (or sign in with Google) to use AI tools. Template plans remain available."
+  });
+  return false;
+}
+
+// AI Generation Endpoint (Verified Users Only, Per-User Rate + Daily Caps, Server-Picked Model)
 apiRouter.post("/ai/generate", requireAuth, async (req: AuthenticatedRequest, res) => {
   try {
+    if (!requireVerifiedEmail(req, res)) return;
     const userKey = `u:${req.user!.uid}`;
-    const rl = checkRateLimit(`ai_generate_${userKey}`, 45, 60 * 1000);
+    const dailyCap = resolveAiDailyCap(process.env, "AI_GENERATE_PER_USER_DAILY", 50, 500);
+    const daily = checkRateLimit(`ai_generate_day_${userKey}_${utcDayKey()}`, dailyCap, msUntilUtcMidnight());
+    if (!daily.allowed) {
+      res.setHeader("Retry-After", String(daily.retryAfter || 3600));
+      return res.status(429).json({
+        error: "Daily AI limit reached for your account. Please try again tomorrow; template plans remain available.",
+        code: "AI_DAILY_LIMIT",
+        retryAfter: daily.retryAfter
+      });
+    }
+    const rl = checkRateLimit(`ai_generate_${userKey}`, 10, 60 * 1000);
     if (!rl.allowed) {
       res.setHeader("Retry-After", String(rl.retryAfter || 60));
       return res.status(429).json({
@@ -2640,11 +2662,11 @@ apiRouter.post("/ai/generate", requireAuth, async (req: AuthenticatedRequest, re
     } catch {
       return res.status(400).json({ error: "Malformed AI prompt payload." });
     }
-    if (serializedContentsLength === 0 || serializedContentsLength > 32000) {
+    if (serializedContentsLength === 0 || serializedContentsLength > 20000) {
       return res.status(400).json({
         error: serializedContentsLength === 0
           ? "Prompt contents cannot be empty."
-          : "Prompt exceeds maximum allowed length (32,000 characters)."
+          : "Prompt exceeds maximum allowed length (20,000 characters)."
       });
     }
 
@@ -2655,23 +2677,10 @@ apiRouter.post("/ai/generate", requireAuth, async (req: AuthenticatedRequest, re
 
     const redactedContents = redactPromptContents(contents);
 
-    const resolveModel = (modelName: string): string => {
-      const m = (modelName || "").toLowerCase();
-      if (m.includes("3.1-pro") || m.includes("pro-preview") || m.includes("pro")) {
-        return "gemini-3.1-pro-preview";
-      }
-      if (m.includes("3.8-flash") || m.includes("flash-large")) {
-        return "gemini-3.8-flash";
-      }
-      if (m.includes("4-hydrogen") || m.includes("hydrogen")) {
-        return "gemini-4-hydrogen";
-      }
-      // Default/unknown flash names (e.g. client "gemini-3.7-flash") map
-      // to the proven hydrogen model, not slow 3.1-flash-lite.
-      return "gemini-4-hydrogen";
-    };
-
-    const resolvedModel = resolveModel(typeof model === "string" ? model : "");
+    // Server-picked model only (audit 2026-12-30): client model names are
+    // ignored entirely — no "pro" escalation, no arbitrary model probing.
+    void model;
+    const resolvedModel = "gemini-4-hydrogen";
     const lessonPlan = isLessonPlanRequest(extractedPrompt, configValidation.config);
     const generateConfig: Record<string, any> = { ...configValidation.config };
     if (lessonPlan) {
@@ -2904,10 +2913,21 @@ const ALLOWED_AUDIO_MIME_TYPES = new Set([
 ]);
 
 // Dedicated Audio Transcription Endpoint (Authenticated Users Only, Per-User Rate Limiting, Approved Audio MIME Only)
-apiRouter.post("/ai/transcribe", express.json({ limit: "15mb" }), requireAuth, async (req: AuthenticatedRequest, res) => {
+apiRouter.post("/ai/transcribe", express.json({ limit: "8mb" }), requireAuth, async (req: AuthenticatedRequest, res) => {
   try {
+    if (!requireVerifiedEmail(req, res)) return;
     const userKey = `u:${req.user!.uid}`;
-    const rl = checkRateLimit(`ai_transcribe_${userKey}`, 20, 60 * 1000);
+    const dailyCap = resolveAiDailyCap(process.env, "AI_TRANSCRIBE_PER_USER_DAILY", 30, 300);
+    const daily = checkRateLimit(`ai_transcribe_day_${userKey}_${utcDayKey()}`, dailyCap, msUntilUtcMidnight());
+    if (!daily.allowed) {
+      res.setHeader("Retry-After", String(daily.retryAfter || 3600));
+      return res.status(429).json({
+        error: "Daily voice limit reached for your account. Please try again tomorrow.",
+        code: "AI_DAILY_LIMIT",
+        retryAfter: daily.retryAfter
+      });
+    }
+    const rl = checkRateLimit(`ai_transcribe_${userKey}`, 6, 60 * 1000);
     if (!rl.allowed) {
       res.setHeader("Retry-After", String(rl.retryAfter || 60));
       return res.status(429).json({
@@ -2942,8 +2962,8 @@ apiRouter.post("/ai/transcribe", express.json({ limit: "15mb" }), requireAuth, a
     }
 
     // Protect against massive memory bloat (>10MB decoded audio)
-    if (audioBase64.length > 14 * 1024 * 1024) {
-      return res.status(413).json({ error: "Audio recording exceeds maximum permitted length (10MB). Please record shorter voice notes." });
+    if (audioBase64.length > 7 * 1024 * 1024) {
+      return res.status(413).json({ error: "Audio recording exceeds maximum permitted length (5MB). Please record shorter voice notes." });
     }
 
     const cleanBase64 = audioBase64.replace(/^data:[^;]+;base64,/, "").trim();
@@ -3034,7 +3054,7 @@ const ACADEMY_INVITE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
 export function generateStrongInviteCode(): string {
   let code = "CP-";
-  for (let i = 0; i < 8; i++) {
+  for (let i = 0; i < 12; i++) { // 12-char codes (audit 2026-12-30); old shorter codes still accepted on join
     code += ACADEMY_INVITE_ALPHABET.charAt(crypto.randomInt(0, ACADEMY_INVITE_ALPHABET.length));
   }
   return code;
