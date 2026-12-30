@@ -95,8 +95,9 @@ export const ParentReportLinksPanel: React.FC<{
 
   const generateMany = async (targets: Student[]) => {
     if (targets.length === 0) return;
-    const allActive = targets.every((s) => links[s.id] && parentReportState(links[s.id]) === 'active');
-    if (allActive && !window.confirm('Regenerate for the whole class? Old QR slips/links will stop working. Do this only after the term test.')) return;
+    // Active links are refreshed on the SAME token, so QR slips and WhatsApp
+    // links already shared with parents keep working. Only missing, revoked
+    // or expired links get a new token.
     setBusy('class');
     const next = { ...links };
     const failedIds: string[] = [];
@@ -104,10 +105,12 @@ export const ParentReportLinksPanel: React.FC<{
     setProgress({ done: 0, total: targets.length, success: 0, failedIds: [] });
     for (const student of targets) {
       try {
+        const existing = links[student.id];
         next[student.id] = await createParentReportLink({
           student, results, schoolName, schoolId, academicYear,
           createdByUid: teacherUid, expiryDays,
-          previousToken: links[student.id]?.token ?? null,
+          previousToken: existing && parentReportState(existing) !== 'active' ? existing.token : null,
+          reuseToken: existing && parentReportState(existing) === 'active' ? existing.token : null,
         });
         success++;
       } catch (err) { failedIds.push(student.id); firstError ??= err; }
@@ -115,8 +118,8 @@ export const ParentReportLinksPanel: React.FC<{
       setProgress({ done: success + failedIds.length, total: targets.length, success, failedIds: [...failedIds] });
     }
     setBusy(null);
-    if (failedIds.length === 0) toast.success(`${success} parent links ready. Now print QR slips and paste them in the diary.`);
-    else { toast.error(`${success} ready, ${failedIds.length} fail. Neeche Retry failed dabayein.`, 8000); if (firstError && isPermissionDenied(firstError)) setRulesPending(true); }
+    if (failedIds.length === 0) toast.success(`${success} parent links ready. Links already shared stay active. Now print QR slips and paste them in the diary.`);
+    else { toast.error(`${success} ready, ${failedIds.length} failed. Tap Retry failed below.`, 8000); if (firstError && isPermissionDenied(firstError)) setRulesPending(true); }
   };
   const generateClass = () => generateMany(classStudents);
   const retryFailed = () => generateMany(classStudents.filter((s) => progress?.failedIds.includes(s.id)));
@@ -146,6 +149,9 @@ export const ParentReportLinksPanel: React.FC<{
   };
 
   const generateOne = async (student: Student) => {
+    const existing = links[student.id];
+    if (existing && parentReportState(existing) === 'active'
+      && !window.confirm(`Regenerate link for ${student.name}? The old QR slip and WhatsApp link already shared will stop working. To only update the report data, use "Generate links for class" — shared links stay active.`)) return;
     setBusy(student.id);
     try {
       const link = await generateFor(student);
@@ -273,7 +279,7 @@ export const ParentReportLinksPanel: React.FC<{
                         ? <span className="text-emerald-700">Active · expires {new Date(link.expiresAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
                         : state === 'revoked'
                           ? <span className="text-rose-600">Revoked — link is closed</span>
-                          : <span className="text-amber-700">Expired — naya link banayein</span>}
+                          : <span className="text-amber-700">Expired — generate a new link</span>}
                     </div>
                   </>
                 ) : (

@@ -150,40 +150,40 @@ export function buildParentReportSnapshot(args: {
   };
 }
 
-/** Hinglish status line a parent can understand without PE knowledge. */
+/** Simple English status line a parent can understand without PE knowledge. */
 export const PARENT_STATUS_LABEL: Record<ComparisonStatus, string> = {
-  improved: 'Sudhaar hua ✅ (Improved)',
-  same: 'Utna hi hai (Same)',
-  needs_attention: 'Thoda dhyaan chahiye (Needs attention)',
-  not_tested: 'Test nahi hua (Not tested)',
-  baseline_only: 'Pehla test ho gaya, agla test baaki hai (Baseline done)',
-  recorded: 'Record ho gaya (Recorded)',
+  improved: 'Improved ✅',
+  same: 'Same',
+  needs_attention: 'Needs attention',
+  not_tested: 'Not tested',
+  baseline_only: 'Baseline done, next test pending',
+  recorded: 'Recorded',
 };
 
 const TIP_RULES: { match: string[]; tip: string }[] = [
-  { match: ['sprint', 'dash', '50m', '100m'], tip: 'Roz 10 minute tez daud (short sprint) park ya ground mein, beech mein rest lekar.' },
-  { match: ['600m', '800m', '1000m', 'run', 'shuttle'], tip: 'Hafte mein 3 baar 15-20 minute halki jog / tez walk — stamina badhega.' },
-  { match: ['curl', 'sit-up', 'sit up'], tip: 'Ghar par roz 2 set curl-ups (10-15 baar), pet ki taakat ke liye.' },
-  { match: ['push'], tip: 'Roz wall push-ups se shuru karke floor push-ups tak badhein, 2 set.' },
-  { match: ['jump', 'broad'], tip: 'Rassi kood (skipping) roz 5 minute — pairon ki taakat aur jump dono sudhrenge.' },
-  { match: ['plate', 'tapping', 'flamingo', 'balance'], tip: 'Ek pair par khade hokar balance practice aur ball catch-throw se coordination sudhrega.' },
-  { match: ['reach', 'flexib', 'sit and reach', 'sit & reach'], tip: 'Roz 5 minute stretching — pair chhoone ki koshish, zor nahi lagana hai.' },
-  { match: ['bmi', 'weight', 'height'], tip: 'Ghar ka khana, kam junk food, roz 60 minute khel-kood aur poori neend sabse best hai.' },
+  { match: ['sprint', 'dash', '50m', '100m'], tip: 'Practice short sprints for 10 minutes daily in a park or ground, with rest between runs.' },
+  { match: ['600m', '800m', '1000m', 'run', 'shuttle'], tip: 'Jog lightly or walk fast for 15-20 minutes, 3 times a week, to build stamina.' },
+  { match: ['curl', 'sit-up', 'sit up'], tip: 'Do 2 sets of curl-ups (10-15 each) at home daily for core strength.' },
+  { match: ['push'], tip: 'Start with wall push-ups and progress to floor push-ups, 2 sets daily.' },
+  { match: ['jump', 'broad'], tip: 'Skip rope for 5 minutes daily to improve leg strength and jumping.' },
+  { match: ['plate', 'tapping', 'flamingo', 'balance'], tip: 'Practice standing on one leg and ball catch-and-throw to improve balance and coordination.' },
+  { match: ['reach', 'flexib', 'sit and reach', 'sit & reach'], tip: 'Stretch gently for 5 minutes daily. Do not force the movement.' },
+  { match: ['bmi', 'weight', 'height'], tip: 'Home food, less junk food, 60 minutes of play daily and full sleep are best.' },
 ];
 
-/** Practice-at-home tips for tests that need attention (max 3, Hinglish). */
+/** Practice-at-home tips for tests that need attention (max 3, simple English). */
 export function practiceTips(rows: ParentReportResultRow[]): string[] {
   const tips: string[] = [];
   for (const row of rows) {
     if (row.status !== 'needs_attention') continue;
     const key = row.testName.toLowerCase();
     const rule = TIP_RULES.find((t) => t.match.some((m) => key.includes(m)));
-    const tip = rule ? rule.tip : 'Roz 30-60 minute outdoor khel aur school PE period mein regular practice se sudhaar hoga.';
+    const tip = rule ? rule.tip : '30-60 minutes of outdoor play daily and regular practice in the school PE period will help.';
     if (!tips.includes(tip)) tips.push(tip);
     if (tips.length >= 3) break;
   }
   if (tips.length === 0) {
-    tips.push('Bahut badhiya! Roz 60 minute khel-kood jaari rakhein, yahi fitness ki sabse achhi aadat hai.');
+    tips.push('Very good! Continue 60 minutes of play daily — it is the best fitness habit.');
   }
   return tips;
 }
@@ -195,10 +195,10 @@ export function parentReportWhatsAppUrl(args: {
   url: string;
 }): string {
   const text = [
-    `Namaste! ${args.schoolName} ki taraf se ${args.studentName} ki Physical Fitness Report taiyaar hai.`,
-    'Is link par aap apne bacche ka baseline aur latest fitness test, sudhaar aur ghar par practice tips dekh sakte hain:',
+    `Hello! The Physical Fitness Report for ${args.studentName} from ${args.schoolName} is ready.`,
+    "Open this link to see your child's baseline and latest fitness test, improvement and practice tips for home:",
     args.url,
-    'Ye link sirf aapke bacche ke liye hai. Kripya kisi aur ke saath share na karein. — SmartPE India',
+    'This link is only for your child. Please do not share it with anyone else. — SmartPE India',
   ].join('\n');
   return `https://wa.me/?text=${encodeURIComponent(text)}`;
 }

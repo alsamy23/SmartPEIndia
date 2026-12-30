@@ -72,13 +72,23 @@ export async function createParentReportLink(args: {
   createdByUid: string;
   expiryDays: number;
   previousToken?: string | null;
+  /** Refresh snapshot on the SAME token so already-shared links stay active. */
+  reuseToken?: string | null;
 }): Promise<ParentReportLink> {
   const snapshot = buildParentReportSnapshot({
     student: args.student, results: args.results, schoolName: args.schoolName,
     schoolId: args.schoolId, academicYear: args.academicYear,
     createdByUid: args.createdByUid, expiryDays: args.expiryDays,
   });
-  const token = generateParentReportToken();
+  let token = generateParentReportToken();
+  if (args.reuseToken && isValidParentReportToken(args.reuseToken)) {
+    // Only reuse if the existing link was not revoked; a revoked link must
+    // stay dead, so fall through to a fresh token in that case.
+    try {
+      const existing = await getDoc(doc(db, 'parentReports', args.reuseToken));
+      if (existing.exists() && existing.data().revoked !== true) token = args.reuseToken;
+    } catch { /* keep fresh token */ }
+  }
   await writeSnapshot(token, snapshot);
   const link: ParentReportLink = {
     studentId: args.student.id, schoolId: args.schoolId, token,
