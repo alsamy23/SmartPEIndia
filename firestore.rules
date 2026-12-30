@@ -15,9 +15,7 @@ service cloud.firestore {
         request.auth.token.email != null &&
         request.auth.token.email_verified == true && (
           request.auth.token.email.lower() == 'alsamy36@gmail.com' ||
-          request.auth.token.email.lower() == 'admin@smartpeindia.app' ||
-          request.auth.token.email.lower() == 'contact@smartpeindia.app' ||
-          request.auth.token.email.lower() == 'info@smartpeindia.app'
+          request.auth.token.email.lower() == 'admin@smartpeindia.app'
         );
     }
 

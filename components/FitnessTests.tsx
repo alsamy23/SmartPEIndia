@@ -77,7 +77,7 @@ import { classKey } from '../utils/consentGate.ts';
 import { defaultSessionForDate } from '../utils/teacherFlow.ts';
 import { QuickTestEntry } from './fitness/QuickTestEntry.tsx';
 
-const ADMIN_EMAILS = ['admin@smartpeindia.app', 'contact@smartpeindia.app', 'info@smartpeindia.app'];
+const ADMIN_EMAILS = ['alsamy36@gmail.com', 'admin@smartpeindia.app']; // audit 2026-12-30: public mailboxes never admin
 const isAdminUser = (email?: string | null) => {
   if (!email) return false;
   return ADMIN_EMAILS.includes(email.toLowerCase());

@@ -628,11 +628,11 @@ export const BRAND_EMAILS = {
   feedback: 'info@smartpeindia.app'
 } as const;
 
+// Owner + admin mailbox only (audit 2026-12-30). contact@/info@ are public
+// mailboxes, never admin. Keep in sync with api/index.ts + firestore.rules.
 export const SUPER_ADMIN_EMAILS = [
   'alsamy36@gmail.com',
-  'admin@smartpeindia.app',
-  'contact@smartpeindia.app',
-  'info@smartpeindia.app'
+  'admin@smartpeindia.app'
 ];
 
 export const isBrandSuperAdmin = (email?: string | null): boolean => {
