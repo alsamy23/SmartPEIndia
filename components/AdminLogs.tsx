@@ -18,6 +18,7 @@ import { safeCopyToClipboard, safeOpenExternal } from '../utils/safeBrowser';
 import { redactFreeTextPII, sanitizePageUrl } from '../utils/privacyRedaction';
 import { isBrandSuperAdmin } from '../types';
 import { toast } from '../services/toast';
+import { ErrorReportsAdmin } from './ErrorReportsAdmin.tsx';
 
 interface TelemetryConfigState {
   adminAlertEmail: string;
@@ -320,6 +321,7 @@ const AdminLogs: React.FC = () => {
 
   return (
     <div className="p-6 max-w-7xl mx-auto space-y-6">
+      <ErrorReportsAdmin />
       {/* Top Banner */}
       <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
         <div className="flex items-center space-x-3">
