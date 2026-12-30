@@ -6,13 +6,13 @@ import { auth } from '../../services/firebase.ts';
 import { toast } from '../../services/toast.ts';
 import { getAcademicYearLabel } from '../../utils/academicYear.ts';
 import { TEST_SESSIONS, resultAcademicYear } from '../../utils/baselineComparison.ts';
-import { classKey } from '../../utils/consentGate.ts';
 import { detectKheloTestKind, validateKheloValue } from '../../utils/kheloScoring.ts';
 import {
   applyKeypadKey,
   defaultSessionForDate,
   defaultTestsForGrade,
   groupClasses,
+  normalizedClassKey,
 } from '../../utils/teacherFlow.ts';
 import type { UseConsentGate } from '../privacy/ConsentGateBanner.tsx';
 
@@ -43,9 +43,12 @@ export const QuickTestEntry: React.FC<QuickTestEntryProps> = ({
   onDone,
 }) => {
   const classes = useMemo(() => groupClasses(students), [students]);
+  const normalizedInitial = initialClassKey
+    ? normalizedClassKey(initialClassKey.split('-')[0], initialClassKey.split('-')[1])
+    : '';
   const [selectedClassKey, setSelectedClassKey] = useState(
-    initialClassKey && classes.some((c) => c.key === initialClassKey)
-      ? initialClassKey
+    normalizedInitial && classes.some((c) => c.key === normalizedInitial)
+      ? normalizedInitial
       : classes[0]?.key || '',
   );
   const [session, setSession] = useState(initialSession || defaultSessionForDate().value);
@@ -90,13 +93,17 @@ export const QuickTestEntry: React.FC<QuickTestEntryProps> = ({
   }, [student?.id, activeTest?.id, session]);
 
   if (!activeClass || !activeTest || !student) {
+    const hasRegister = students.length > 0;
     return (
       <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-end sm:items-center justify-center p-3">
         <div className="bg-white rounded-3xl p-6 max-w-md w-full space-y-3">
-          <h3 className="text-xl font-black text-[#0D2B52]">Add students first</h3>
+          <h3 className="text-xl font-black text-[#0D2B52]">
+            {hasRegister ? 'Test list load nahi hui' : 'Add students first'}
+          </h3>
           <p className="text-sm text-slate-600">
-            Quick test entry needs a class register. Add your class and paste student names — it
-            takes one minute.
+            {hasRegister
+              ? `Aapke ${students.length} students register mein hain — dobara naam add karne ki zaroorat nahi. Is class ke liye test list nahi mili; class ka grade check karke phir try karein, ya Fitness Tests page se entry karein.`
+              : 'Quick test entry needs a class register. Add your class and paste student names — it takes one minute.'}
           </p>
           <button
             type="button"
@@ -138,7 +145,7 @@ export const QuickTestEntry: React.FC<QuickTestEntryProps> = ({
       setError('Please log in to save results.');
       return;
     }
-    if (!consentGate.guard('record_fitness', classKey(student.grade, student.section))) return;
+    if (!consentGate.guard('record_fitness', normalizedClassKey(student.grade, student.section))) return;
     setSaving(true);
     try {
       const existing = results.find(

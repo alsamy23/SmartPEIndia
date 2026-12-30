@@ -125,15 +125,50 @@ export interface ClassGroup {
   students: Student[];
 }
 
+const ROMAN_GRADES: Record<string, string> = {
+  I: '1', II: '2', III: '3', IV: '4', V: '5', VI: '6', VII: '7',
+  VIII: '8', IX: '9', X: '10', XI: '11', XII: '12',
+};
+
+/**
+ * Normalize a stored grade to its number string. Registers in the wild use
+ * Roman numerals ("I", "VII"), "Class 6", "6th", or grade+section combined
+ * ("I-A", "6-A") — all must resolve to the same class/battery, otherwise
+ * Quick Entry found no tests and wrongly said "Add students first".
+ */
+export function normalizeGradeNumber(grade?: string | number | null): string {
+  let g = String(grade ?? '').trim().toUpperCase().replace(/^CLASS\s*/, '');
+  g = g.split(/[-/\s]/)[0].replace(/(ST|ND|RD|TH)$/, '');
+  if (ROMAN_GRADES[g]) return ROMAN_GRADES[g];
+  const num = parseInt(g.replace(/[^0-9]/g, ''), 10);
+  return Number.isFinite(num) && num > 0 ? String(num) : '';
+}
+
+/** Section from the section field, or embedded in grade ("I-A" -> "A"). */
+export function normalizeSection(grade?: string | null, section?: string | null): string {
+  const s = String(section ?? '').trim().toUpperCase().replace(/^SECTION\s*/, '');
+  if (s) return s;
+  const embedded = String(grade ?? '').trim().toUpperCase().match(/[-/]([A-Z])$/);
+  return embedded ? embedded[1] : '';
+}
+
+/** Canonical class key "6-A" regardless of Roman/combined stored formats. */
+export function normalizedClassKey(grade?: string | null, section?: string | null): string {
+  const g = normalizeGradeNumber(grade);
+  const s = normalizeSection(grade, section);
+  if (!g) return classKey(grade, section);
+  return s ? `${g}-${s}` : g;
+}
+
 export function groupClasses(students: Student[]): ClassGroup[] {
   const map = new Map<string, ClassGroup>();
   for (const s of students) {
-    const key = classKey(s.grade, s.section);
+    const key = normalizedClassKey(s.grade, s.section);
     if (!key) continue;
     const group = map.get(key) || {
       key,
-      grade: String(s.grade || '').trim(),
-      section: String(s.section || '').trim().toUpperCase(),
+      grade: normalizeGradeNumber(s.grade) || String(s.grade || '').trim(),
+      section: normalizeSection(s.grade, s.section),
       label: `Class ${key}`,
       students: [],
     };
@@ -177,9 +212,9 @@ export function batteryForGrade(
   grade: string | number | undefined,
   batteries: KIFTBattery[],
 ): KIFTBattery | null {
-  const num = parseInt(String(grade ?? '').replace(/[^0-9]/g, ''), 10);
-  if (!Number.isFinite(num)) return null;
-  return batteries.find((b) => b.grades.includes(String(num))) || null;
+  const num = normalizeGradeNumber(grade);
+  if (!num) return null;
+  return batteries.find((b) => b.grades.includes(num)) || null;
 }
 
 export function defaultTestsForGrade(

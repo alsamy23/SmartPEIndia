@@ -20,6 +20,7 @@ import {
   classProgress,
   defaultSessionForDate,
   groupClasses,
+  normalizedClassKey,
   parsePastedNames,
   setupChecklist,
   teacherNextStep,
@@ -134,7 +135,7 @@ const TeacherHome: React.FC<TeacherHomeProps> = ({ user, onNavigate }) => {
     try {
       const schoolId = userProfile?.schoolId || `personal_${auth.currentUser.uid}`;
       const existingInClass = students.filter(
-        (s) => classKey(s.grade, s.section) === classKey(grade, section),
+        (s) => normalizedClassKey(s.grade, s.section) === normalizedClassKey(grade, section),
       );
       const { students: created, skippedDuplicates } = buildStudentsFromNames({
         names: parsedNames,
