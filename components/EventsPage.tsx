@@ -1,6 +1,7 @@
 import React from 'react';
 import { ArrowRight, CalendarDays, MapPin, Trophy, Users } from 'lucide-react';
 import { TOURNAMENT_EVENT } from '../utils/eventsData.ts';
+import { EventPhotoAdmin, EventPhotoGallery } from './EventPhotoAdmin.tsx';
 
 interface EventsPageProps {
   detail?: boolean;
@@ -43,10 +44,7 @@ export const EventsPage: React.FC<EventsPageProps> = ({ detail = false, onNaviga
         </div>
       </header>
 
-      <section className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
-        <img src={ev.heroPhoto.src} alt={ev.heroPhoto.alt} className="w-full max-h-[560px] object-cover" loading="eager" />
-        <p className="text-xs text-slate-500 px-5 py-3">{ev.heroPhoto.caption}</p>
-      </section>
+      <section aria-hidden="true" className="bg-gradient-to-r from-[#0D2B52] to-[#D4A017] rounded-2xl p-6 text-white"><p className="font-black font-display text-lg">Plan Smarter. Teach Better.</p><p className="text-sm opacity-90">U8 · U10 · 5-a-side · Chennai</p></section>
 
       <section className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4" aria-label="Tournament details">
         {[
@@ -83,24 +81,12 @@ export const EventsPage: React.FC<EventsPageProps> = ({ detail = false, onNaviga
             <a className="font-bold text-[#0D2B52] underline" href="/resources" onClick={(e) => go(e, 'resources')}>Resources</a>.
           </p>
         </article>
-        <figure className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
-          <img src={ev.posterPhoto.src} alt={ev.posterPhoto.alt} className="w-full h-full object-cover" loading="lazy" />
-          <figcaption className="text-xs text-slate-500 px-4 py-3">{ev.posterPhoto.caption}</figcaption>
-        </figure>
+        <article className="bg-[#0D2B52] text-white border-2 border-[#D4A017] rounded-2xl p-6"><h2 className="font-black font-display">First Edition</h2><p className="text-sm text-slate-200 mt-2">{ev.dateLabel} · {ev.venue}</p><p className="text-sm text-slate-200 mt-2">{ev.categories} · {ev.format}</p></article>
       </section>
 
-      <section aria-label="Tournament photo gallery">
-        <h2 className="text-xl font-black text-[#0D2B52] font-display mb-4">Tournament Gallery</h2>
-        <div className="grid sm:grid-cols-2 gap-4">
-          {ev.photos.map((photo) => (
-            <figure key={photo.src} className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
-              <img src={photo.src} alt={photo.alt} className="w-full h-72 object-cover" loading="lazy" />
-              <figcaption className="text-xs text-slate-500 px-4 py-3">{photo.caption}</figcaption>
-            </figure>
-          ))}
-        </div>
-      </section>
 
+      <EventPhotoGallery eventSlug={ev.slug} />
+      <EventPhotoAdmin eventSlug={ev.slug} />
       <section aria-label="Tournament centre concept" className="bg-white border border-slate-200 rounded-2xl p-6">
         <h2 className="text-xl font-black text-[#0D2B52] font-display">Tournament Centre — everything linked in one place</h2>
         <p className="text-sm text-slate-600 mt-2">Different from other apps: registration, fixtures, points, results, photos and certificates for one tournament, linked game-wise — for schools, academies, coaches and parents.</p>
@@ -111,7 +97,7 @@ export const EventsPage: React.FC<EventsPageProps> = ({ detail = false, onNaviga
             { t: 'Fixtures & Schedule', d: 'Create knockout / round-robin fixtures free today. Published match schedule and reschedule updates per tournament coming.', s: 'Fixture generator live · Schedule coming' },
             { t: 'Points Table', d: 'Game-wise points table (played, won, drawn, lost, points) will update from match results. No fake table shown before real results.', s: 'Coming' },
             { t: 'Live Results', d: 'Match-wise scores and winners published during the tournament day for parents and schools.', s: 'Coming' },
-            { t: 'Live Pictures & Sharing', d: 'Tournament-day photo gallery with school/parent permission, shareable link for parents. First-edition gallery above.', s: 'Gallery live · Live upload coming' },
+            { t: 'Live Pictures & Sharing', d: 'Tournament-day pictures only with school/parent permission, shareable link for parents.', s: 'Coming with permission' },
             { t: 'Certificates', d: 'Participation and winner certificates from registered team lists, printable after finals.', s: 'Coming' },
             { t: 'Academy & School Link', d: 'Academy batches become tournament teams; school classes link to events, attendance and progress reports.', s: 'Coming' },
           ].map((c) => (

@@ -1,9 +1,3 @@
-export interface EventPhoto {
-  src: string;
-  alt: string;
-  caption: string;
-}
-
 export const TOURNAMENT_EVENT = {
   slug: 'inter-school-football-tournament-2026',
   path: '/events/inter-school-football-tournament-2026',
@@ -26,38 +20,6 @@ export const TOURNAMENT_EVENT = {
     'Winner & runner-up medals and trophies',
     'Certificates of participation',
   ],
-  heroPhoto: {
-    src: '/events/certificates-banner.webp',
-    alt: 'Young footballers with certificates, medals and trophy at the SmartPE India Inter-School Football Tournament in Chennai',
-    caption: 'Certificates, medals and trophy — first edition, Chennai',
-  } as EventPhoto,
-  posterPhoto: {
-    src: '/events/tournament-poster.webp',
-    alt: 'SmartPE India Inter-School Football Tournament poster: U8 and U10, 13 December 2026, Shraddha Children Academy Kottivakkam Chennai',
-    caption: 'First edition tournament poster',
-  } as EventPhoto,
-  photos: [
-    {
-      src: '/events/winners-team-trophy.webp',
-      alt: 'Young football team with trophy, medals and certificates at SmartPE India tournament',
-      caption: 'Winners with trophy, medals and certificates',
-    },
-    {
-      src: '/events/team-trophies.webp',
-      alt: 'Young football team posing with two trophies at SmartPE India Inter-School Football Tournament',
-      caption: 'Team celebration with trophies',
-    },
-    {
-      src: '/events/trophy-presentation.webp',
-      alt: 'Trophy presentation to a young goalkeeper at SmartPE India football tournament',
-      caption: 'Trophy presentation',
-    },
-    {
-      src: '/events/event-team.webp',
-      alt: 'SmartPE India event team group photo',
-      caption: 'The event team',
-    },
-  ] as EventPhoto[],
 };
 
 export const EVENTS_HUB = {
