@@ -3,12 +3,11 @@ import { reportError } from '../services/errorReportService.ts';
 
 export const ReportProblemButton: React.FC<{ variant?: 'footer' | 'error' }> = ({ variant = 'footer' }) => {
   const [open, setOpen] = useState(false);
-  const [note, setNote] = useState('');
-  const [state, setState] = useState<'idle' | 'sending' | 'done'>('idle');
+  const [note, setNote] = useState(''); const [code,setCode]=useState('');
+  const [state, setState] = useState<'idle' | 'sending' | 'done' | 'failed'>('idle');
   const send = async () => {
     setState('sending');
-    await reportError({ type: 'manual', message: 'Teacher reported a problem', userNote: note });
-    setState('done');
+    const r = await reportError({ type: 'manual', message: 'Teacher reported a problem', userNote: note }); setCode(r.code); setState(r.ok ? 'done' : 'failed');
   };
   if (!open) return (
     <button onClick={() => setOpen(true)} className={variant === 'error'
@@ -21,7 +20,7 @@ export const ReportProblemButton: React.FC<{ variant?: 'footer' | 'error' }> = (
     <div className="bg-white text-slate-800 rounded-2xl p-4 text-left shadow-xl max-w-md w-full">
       <p className="font-black text-sm mb-1">Problem report karein</p>
       <p className="text-xs text-slate-500 mb-3">Page aur device auto bhej diya jayega. Student ka naam na likhein.</p>
-      {state === 'done' ? <p className="text-sm font-bold text-emerald-700">Dhanyavaad! Report bhej di gayi hai. Hum check karke fix karenge.</p> : (<>
+      {state === 'done' ? <p className="text-sm font-bold text-emerald-700">Dhanyavaad! Report bhej di gayi hai. Code: {code}. Hum check karke fix karenge.</p> : (<>{state==='failed' && <p className="text-sm font-bold text-rose-700 mb-2">Report nahi gayi (network). Code: {code}. Phir try karein.</p>}
         <textarea value={note} onChange={e => setNote(e.target.value.slice(0, 300))} rows={3}
           placeholder="Kya problem hua? (optional)" className="w-full border rounded-xl p-3 text-sm mb-3" />
         <div className="flex gap-2">

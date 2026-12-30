@@ -53,6 +53,11 @@ export function shouldSendReport(key: string, now: number, store: Map<string, nu
   store.set(key, now); sentAt.push(now);
   return true;
 }
+export function errorCodeFor(message: string): string {
+  let h = 5381; const m = String(message||'');
+  for (let i=0;i<m.length;i++) h = ((h<<5)+h+m.charCodeAt(i))>>>0;
+  return 'SP-' + h.toString(36).toUpperCase().padStart(6,'0').slice(-6);
+}
 export function parseSentryDsn(dsn?: string | null): { envelopeUrl: string; publicKey: string } | null {
   if (!dsn) return null;
   try {

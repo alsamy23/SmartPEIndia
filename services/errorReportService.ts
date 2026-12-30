@@ -1,6 +1,6 @@
 import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
 import { auth, db } from './firebase.ts';
-import { buildErrorReport, parseSentryDsn, shouldSendReport, type ErrorReportType } from '../utils/errorReport.ts';
+import { buildErrorReport, errorCodeFor, parseSentryDsn, shouldSendReport, type ErrorReportType } from '../utils/errorReport.ts';
 
 const seen = new Map<string, number>();
 const sentAt: number[] = [];
@@ -26,7 +26,7 @@ async function sendToSentry(payload: ReturnType<typeof buildErrorReport>) {
 }
 
 /** Privacy-safe error report. Never throws. No names/emails/tokens sent. */
-export async function reportError(input: { type: ErrorReportType; error?: unknown; message?: string; userNote?: string }): Promise<boolean> {
+export async function reportError(input: { type: ErrorReportType; error?: unknown; message?: string; userNote?: string }): Promise<{ok:boolean;code:string;deduped?:boolean}> {
   try {
     const payload = buildErrorReport({
       ...input,
@@ -36,9 +36,10 @@ export async function reportError(input: { type: ErrorReportType; error?: unknow
       appVersion: 'smartpe-web-2026-12-30',
     });
     const key = `${payload.type}|${payload.page}|${payload.message}`;
-    if (!shouldSendReport(key, Date.now(), seen, sentAt)) return false;
+    const code = errorCodeFor(payload.message);
+    if (!shouldSendReport(key, Date.now(), seen, sentAt)) return { ok:true, code, deduped:true };
     void sendToSentry(payload);
     await addDoc(collection(db, 'errorReports'), { ...payload, createdAt: serverTimestamp() });
-    return true;
-  } catch { return false; }
+    return { ok:true, code };
+  } catch { return { ok:false, code: errorCodeFor(String(input.message || (input.error instanceof Error ? input.error.message : input.error || 'error'))) }; }
 }

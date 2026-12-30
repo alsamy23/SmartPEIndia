@@ -6,15 +6,13 @@ import { isBenignError } from '../services/telemetryService';
 import { isChunkLoadError, recoverFromStaleChunk } from '../utils/chunkRecovery.ts';
 import { reportError } from '../services/errorReportService.ts';
 import ReportProblemButton from './ReportProblemButton.tsx';
+import { errorCodeFor } from '../utils/errorReport.ts';
 
 interface Props {
   children: ReactNode;
 }
 
-interface State {
-  hasError: boolean;
-  error: Error | null;
-}
+interface State { hasError: boolean; error: Error | null; reportStatus?: string; }
 
 class ErrorBoundary extends Component<Props, State> {
   public state: State = {
@@ -30,13 +28,13 @@ class ErrorBoundary extends Component<Props, State> {
     // Stale hashed chunk after a deploy: clear caches + reload once,
     // automatically. Teacher should never see a scary error for an update.
     if (isChunkLoadError(error)) {
-      void reportError({ type: 'chunk_load', error });
+      void reportError({ type: 'chunk_load', error }).then(r=>this.setState({reportStatus:r.ok?`Report bhej di gayi · Code ${r.code}`:`Report nahi gayi · Code ${r.code}`}));
       void recoverFromStaleChunk(error);
       return;
     }
     console.error('Uncaught rendering error:', error, errorInfo);
     logError(error, 'react_error', { componentStack: errorInfo.componentStack });
-    void reportError({ type: 'react_error', error });
+    void reportError({ type: 'react_error', error }).then(r=>this.setState({reportStatus:r.ok?`Report bhej di gayi · Code ${r.code}`:`Report nahi gayi · Code ${r.code}`}));
   }
 
   private handleGlobalError = (event: ErrorEvent) => {
@@ -135,7 +133,7 @@ class ErrorBoundary extends Component<Props, State> {
                 <span>Go Home</span>
               </button>
             </div>
-            <div className="mt-4"><ReportProblemButton variant="error" /></div>
+            <p className="text-xs font-bold text-slate-500 mt-4">Error code: {errorCodeFor(this.state.error?.message||'error')}{this.state.reportStatus ? ` · ${this.state.reportStatus}` : ' · Report bhej raha hai…'}</p><div className="mt-4"><ReportProblemButton variant="error" /></div>
           </div>
         </div>
       );
@@ -146,3 +144,10 @@ class ErrorBoundary extends Component<Props, State> {
 }
 
 export default ErrorBoundary;
+
+export class SectionBoundary extends Component<{children:ReactNode;label?:string},{hasError:boolean}> {
+  state={hasError:false};
+  static getDerivedStateFromError(){return{hasError:true};}
+  componentDidCatch(error:Error){ void reportError({type:'react_error',error}); }
+  render(){ if(this.state.hasError) return <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 text-sm font-bold text-amber-800">{this.props.label||'Ye section'} load nahi hua. Baaki report neeche hai. Code: {errorCodeFor(this.props.label||'section')}</div>; return this.props.children; }
+}
