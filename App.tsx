@@ -61,6 +61,7 @@ import AiLessonPlannerPage from './components/seo/AiLessonPlannerPage.tsx';
 import PeAssessmentPage from './components/seo/PeAssessmentPage.tsx';
 import { SeoToolLandingPage } from './components/seo/SeoToolLandingPage.tsx';
 import { ResourcesPage } from './components/seo/ResourcesPage.tsx';
+import { EventsPage } from './components/EventsPage.tsx';
 import type { ResourceSlug } from './components/seo/resourcesData.ts';
 import { GlobalSearch } from './components/GlobalSearch.tsx';
 import { UserSupportModal } from './components/UserSupportModal.tsx';
@@ -137,7 +138,7 @@ import { purgeLegacyAcademyDemoStorage } from './utils/academyDemoPurge.ts';
 const isVerifiedSuperAdminUser = (u?: FirebaseUser | null): boolean =>
   Boolean(u && u.emailVerified === true && isBrandSuperAdmin(u.email));
 
-type Tab = 'dashboard' | 'not-found' | 'super-admin-dashboard' | 'cbse-physical-education' | 'khelo-india-fitness-assessment' | 'ai-pe-lesson-planner' | 'physical-education-assessment' | 'cbse-class-12-pe-practical' | 'khelo-india-fitness-test-calculator' | 'cbse-pe-lesson-planner' | 'cbse-pe-record-file' | 'school-tournament-fixture-generator' | 'planner' | 'yearly' | 'weekly-planner' | 'skillmastery' | 'workload-planner' | 'compliance' | 'tools' | 'theory' | 'khelo' | 'ai-camera-fitness' | 'rules' | 'fitness' | 'cbse-practical' | 'physical-development' | 'coaching-assessment' | 'coaching-academy' | 'testpaper' | 'tournament-fixtures' | 'parentletters' | 'widgets' | 'school-results' | 'school-students' | 'school-teams' | 'school-overview' | 'school-admin' | 'skill-analysis' | 'logs' | 'fitness-reports' | 'about' | 'contact' | 'privacy' | 'terms' | 'principal-dashboard' | 'department-office' | 'brand-welcome' | 'subscription-plans' | 'resources' | 'resources/cbse-class-12-pe-viva-questions' | 'resources/cbse-class-12-pe-practical-file-format' | 'resources/khelo-india-fitness-test-guide' | 'resources/cbse-hpe-strands-explained' | 'resources/cbse-pe-lesson-plan-format';
+type Tab = 'dashboard' | 'not-found' | 'super-admin-dashboard' | 'cbse-physical-education' | 'khelo-india-fitness-assessment' | 'ai-pe-lesson-planner' | 'physical-education-assessment' | 'cbse-class-12-pe-practical' | 'khelo-india-fitness-test-calculator' | 'cbse-pe-lesson-planner' | 'cbse-pe-record-file' | 'school-tournament-fixture-generator' | 'planner' | 'yearly' | 'weekly-planner' | 'skillmastery' | 'workload-planner' | 'compliance' | 'tools' | 'theory' | 'khelo' | 'ai-camera-fitness' | 'rules' | 'fitness' | 'cbse-practical' | 'physical-development' | 'coaching-assessment' | 'coaching-academy' | 'testpaper' | 'tournament-fixtures' | 'parentletters' | 'widgets' | 'school-results' | 'school-students' | 'school-teams' | 'school-overview' | 'school-admin' | 'skill-analysis' | 'logs' | 'fitness-reports' | 'about' | 'contact' | 'privacy' | 'terms' | 'principal-dashboard' | 'department-office' | 'brand-welcome' | 'subscription-plans' | 'resources' | 'resources/cbse-class-12-pe-viva-questions' | 'resources/cbse-class-12-pe-practical-file-format' | 'resources/khelo-india-fitness-test-guide' | 'resources/cbse-hpe-strands-explained' | 'resources/cbse-pe-lesson-plan-format' | 'events' | 'events/inter-school-football-tournament-2026';
 
 const CANONICAL_TAB_MAP: Partial<Record<Tab, Tab>> = {
   'planner': 'cbse-pe-lesson-planner',
@@ -206,6 +207,8 @@ const TAB_ROUTES: Record<Tab, string> = {
   'resources/khelo-india-fitness-test-guide': '/resources/khelo-india-fitness-test-guide',
   'resources/cbse-hpe-strands-explained': '/resources/cbse-hpe-strands-explained',
   'resources/cbse-pe-lesson-plan-format': '/resources/cbse-pe-lesson-plan-format',
+  'events': '/events',
+  'events/inter-school-football-tournament-2026': '/events/inter-school-football-tournament-2026',
 };
 
 const PROTECTED_ROUTE_COPY: Record<string, { title: string; subtitle: string; badge: string }> = {
@@ -306,6 +309,8 @@ const getInitialTab = (): Tab => {
     'resources/khelo-india-fitness-test-guide': 'resources/khelo-india-fitness-test-guide',
     'resources/cbse-hpe-strands-explained': 'resources/cbse-hpe-strands-explained',
     'resources/cbse-pe-lesson-plan-format': 'resources/cbse-pe-lesson-plan-format',
+    'events': 'events',
+    'events/inter-school-football-tournament-2026': 'events/inter-school-football-tournament-2026',
   };
 
   const hashToTab: Record<string, Tab> = {
@@ -1869,6 +1874,8 @@ const App: React.FC = () => {
       case 'resources/cbse-pe-lesson-plan-format':
         return <ResourcesPage slug={activeTab.replace('resources/', '') as ResourceSlug} onNavigate={handleTabChange} />;
       case 'not-found': return <NotFoundPage onNavigate={handleTabChange} />;
+      case 'events': return <EventsPage onNavigate={handleTabChange} />;
+      case 'events/inter-school-football-tournament-2026': return <EventsPage detail onNavigate={handleTabChange} />;
       case 'about': return <About onNavigate={handleTabChange} />;
       case 'contact': return <Contact onNavigate={handleTabChange} />;
       default: return renderDashboard();

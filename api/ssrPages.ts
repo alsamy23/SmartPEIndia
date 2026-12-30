@@ -10,6 +10,7 @@ import {
   type LegalSection
 } from "../utils/legalCopy.js";
 import { ALIAS_REDIRECTS } from "../utils/appRoutes.js";
+import { EVENTS_HUB, TOURNAMENT_EVENT } from "../utils/eventsData.js";
 import { DEPARTMENT_GUIDE_LINKS } from "../components/seo/resourcesData.js";
 import { FREE_DOWNLOADS, freeDownloadsByIds, type FreeDownload } from "../utils/freeDownloads.js";
 import {
@@ -38,6 +39,8 @@ export interface SsrRouteMetadata {
   guideKey?: string;
   isHome?: boolean;
   isResourcesHub?: boolean;
+  isEventsHub?: boolean;
+  isEventDetail?: boolean;
   resourcePage?: ResourcePageData;
   seoToolPage?: SeoToolPageData;
   shareImage?: string;
@@ -52,6 +55,7 @@ const TOP_MENU_LINKS = [
   { href: "/compliance", label: "HPE + SEWA" },
   { href: "/principal-dashboard", label: "Principal Dashboard" },
   { href: "/resources", label: "Resources" },
+  { href: "/events", label: "Events" },
   { href: "/pricing", label: "Pricing / Pilot" },
   { href: "/contact", label: "Contact" }
 ];
@@ -98,6 +102,24 @@ const SSR_ROUTE_MAP: Record<string, SsrRouteMetadata> = {
     title: RESOURCES_HUB.title,
     description: RESOURCES_HUB.description,
     keywords: RESOURCES_HUB.keywords
+  },
+  "/events": {
+    canonicalPath: "/events",
+    isEventsHub: true,
+    title: EVENTS_HUB.title,
+    description: EVENTS_HUB.description,
+    keywords: EVENTS_HUB.keywords,
+    shareImage: `${CANONICAL_ORIGIN}${TOURNAMENT_EVENT.heroPhoto.src}`,
+    shareImageAlt: TOURNAMENT_EVENT.heroPhoto.alt
+  },
+  "/events/inter-school-football-tournament-2026": {
+    canonicalPath: "/events/inter-school-football-tournament-2026",
+    isEventDetail: true,
+    title: TOURNAMENT_EVENT.title,
+    description: TOURNAMENT_EVENT.description,
+    keywords: EVENTS_HUB.keywords,
+    shareImage: `${CANONICAL_ORIGIN}${TOURNAMENT_EVENT.heroPhoto.src}`,
+    shareImageAlt: TOURNAMENT_EVENT.heroPhoto.alt
   },
   ...RESOURCE_PAGES.reduce(
     (acc, page) => {
@@ -346,6 +368,7 @@ function renderFooterHtml(): string {
     { href: "/principal-dashboard", label: "Principal Dashboard" },
     ...DEPARTMENT_GUIDE_LINKS.map((l) => ({ href: l.href, label: l.label })),
     { href: "/resources", label: "Free Resources for PE Teachers" },
+    { href: "/events", label: "Events & Tournaments" },
     { href: "/pricing", label: "Pricing / Pilot" }
   ];
   const quickLinks = footerLinks
@@ -432,6 +455,12 @@ function renderHomeBodyHtml(): string {
           <h2>Free Resources for PE Teachers in India</h2>
           <p>Class 12 viva questions, practical file format, Khelo India test guide, HPE strands explained and lesson plan format — free, no login needed.</p>
           <a href="/resources" class="ssr-btn-navy">Browse Free Resources &rarr;</a>
+        </section>
+
+        <section class="ssr-box" aria-label="SmartPE India Events and Tournaments">
+          <h2>First Inter-School Football Tournament Conducted in Chennai</h2>
+          <p>U8 &amp; U10 school and club teams, trophies, medals and certificates — see photos from the first edition.</p>
+          <a href="/events" class="ssr-btn-navy">See Events &rarr;</a>
         </section>
 
         <section class="ssr-trust" aria-label="Trust and Founder Credentials">
@@ -1097,6 +1126,108 @@ function renderResourceArticleBodyHtml(page: ResourcePageData): string {
     </div>`;
 }
 
+function renderEventsBodyHtml(detail: boolean): string {
+  const ev = TOURNAMENT_EVENT;
+  const gallery = ev.photos.map((p) => `<figure><img src="${escapeHtml(p.src)}" alt="${escapeHtml(p.alt)}" loading="lazy"><figcaption>${escapeHtml(p.caption)}</figcaption></figure>`).join("");
+  const highlights = ev.highlights.map((h) => `<li>${escapeHtml(h)}</li>`).join("");
+  return `
+    <div class="smartpe-ssr-shell">
+      ${renderTopNavHtml("/events")}
+      <main class="ssr-wrap ssr-main">
+        <nav aria-label="Breadcrumb" class="ssr-breadcrumb"><a href="/">Home</a> <span aria-hidden="true">/</span> <a href="/events">Events</a>${detail ? ` <span aria-hidden="true">/</span> <span>${escapeHtml(ev.shortTitle)}</span>` : ""}</nav>
+        <header class="ssr-hero">
+          <p class="ssr-brand-overline">SmartPE India · Events &amp; Tournaments</p>
+          <h1>${detail ? escapeHtml(ev.shortTitle) : "Events &amp; Tournaments by SmartPE India"}</h1>
+          <p class="ssr-hero-tagline">PLAN SMARTER. TEACH BETTER.</p>
+          <p class="ssr-hero-copy">${detail ? escapeHtml(ev.description) : "Real tournaments, real teams, real trophies. SmartPE India conducts school and academy events in Chennai — and gives coaches free tools to run fixtures, attendance and progress reports."}</p>
+          <div class="ssr-cta-row">
+            ${detail ? "" : `<a href="${escapeHtml(ev.path)}" class="ssr-btn-gold">See First Edition</a>`}
+            <a href="/contact" class="ssr-btn-white">Register Interest for Next Tournament</a>
+            <a href="/school-tournament-fixture-generator" class="ssr-btn-white">Free Fixture Generator</a>
+          </div>
+        </header>
+        <section><img class="ssr-event-hero-img" src="${escapeHtml(ev.heroPhoto.src)}" alt="${escapeHtml(ev.heroPhoto.alt)}"><p class="ssr-photo-caption">${escapeHtml(ev.heroPhoto.caption)}</p></section>
+        <section class="ssr-grid-3" aria-label="Tournament details">
+          <article class="ssr-card"><h3>Date</h3><p>${escapeHtml(ev.dateLabel)}</p></article>
+          <article class="ssr-card"><h3>Venue</h3><p>${escapeHtml(ev.venue)}</p></article>
+          <article class="ssr-card"><h3>Categories</h3><p>${escapeHtml(ev.categories)} · ${escapeHtml(ev.format)}</p></article>
+          <article class="ssr-card"><h3>Participants</h3><p>${escapeHtml(ev.participants)}</p></article>
+        </section>
+        <section class="ssr-box">
+          <h2>More than a tournament, it's an experience</h2>
+          <p>The first edition brought school and club teams from Chennai together in two age categories — Under-8 and Under-10 — in a 5-a-side format. Entry fee on the first-edition poster was ${escapeHtml(ev.entryFee)}. Every child went home with recognition: medals, trophies and participation certificates.</p>
+          <ul class="ssr-list">${highlights}</ul>
+          <p>Planning your own school or academy tournament? Use the free <a href="/school-tournament-fixture-generator">tournament fixture generator</a> for knockout and round-robin fixtures, or read free guides in <a href="/resources">Resources</a>.</p>
+        </section>
+        <section class="ssr-box" aria-label="Tournament poster">
+          <h2>First Edition Poster</h2>
+          <div class="ssr-gallery"><figure><img src="${escapeHtml(ev.posterPhoto.src)}" alt="${escapeHtml(ev.posterPhoto.alt)}" loading="lazy" style="height:auto"><figcaption>${escapeHtml(ev.posterPhoto.caption)}</figcaption></figure></div>
+        </section>
+        <section class="ssr-box" aria-label="Tournament photo gallery">
+          <h2>Tournament Gallery</h2>
+          <div class="ssr-gallery">${gallery}</div>
+        </section>
+        <section class="ssr-box" aria-label="Tournament centre concept">
+          <h2>Tournament Centre — everything linked in one place</h2>
+          <p>Different from other apps: registration, fixtures, points, results, photos and certificates for one tournament, linked game-wise — for schools, academies, coaches and parents.</p>
+          <ul class="ssr-list">
+            <li><strong>Upcoming &amp; Past Events:</strong> first edition published here; next edition on this page. Live now.</li>
+            <li><strong>Team Registration:</strong> register interest via Contact today; online team registration coming.</li>
+            <li><strong>Fixtures &amp; Schedule:</strong> free fixture generator live; published schedule and reschedule updates coming.</li>
+            <li><strong>Points Table:</strong> game-wise points from real match results coming — no fake table.</li>
+            <li><strong>Live Results:</strong> match-wise scores during tournament day coming.</li>
+            <li><strong>Live Pictures &amp; Sharing:</strong> gallery live; tournament-day uploads with permission coming.</li>
+            <li><strong>Certificates:</strong> printable participation and winner certificates coming.</li>
+          </ul>
+        </section>
+        <section class="ssr-hero" aria-label="Next tournament registration">
+          <h2>Next tournament — register your school or academy team</h2>
+          <p class="ssr-hero-copy">Limited slots. Tell us your school/academy, age group and city — we will share next edition details.</p>
+          <div class="ssr-cta-row"><a href="/contact" class="ssr-btn-gold">Register Interest</a></div>
+        </section>
+      </main>
+      ${renderFooterHtml()}
+    </div>`;
+}
+
+function buildEventJsonLd(meta: SsrRouteMetadata, canonicalUrl: string): string {
+  const ev = TOURNAMENT_EVENT;
+  const graph: Record<string, unknown>[] = [
+    {
+      "@type": "BreadcrumbList",
+      itemListElement: [
+        { "@type": "ListItem", position: 1, name: "Home", item: `${CANONICAL_ORIGIN}/` },
+        { "@type": "ListItem", position: 2, name: "Events", item: `${CANONICAL_ORIGIN}/events` },
+        ...(meta.isEventDetail ? [{ "@type": "ListItem", position: 3, name: ev.shortTitle, item: canonicalUrl }] : [])
+      ]
+    }
+  ];
+  if (meta.isEventDetail) {
+    graph.unshift({
+      "@type": "SportsEvent",
+      name: ev.title,
+      description: ev.description,
+      startDate: ev.dateIso,
+      endDate: ev.dateIso,
+      eventStatus: "https://schema.org/EventScheduled",
+      eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
+      location: { "@type": "Place", name: ev.venue, address: { "@type": "PostalAddress", addressLocality: "Chennai", addressRegion: "Tamil Nadu", addressCountry: "IN" } },
+      organizer: { "@type": "Organization", name: "SmartPE India", url: `${CANONICAL_ORIGIN}/` },
+      image: [`${CANONICAL_ORIGIN}${ev.heroPhoto.src}`],
+      url: canonicalUrl
+    });
+  } else {
+    graph.unshift({
+      "@type": "CollectionPage",
+      name: EVENTS_HUB.title,
+      description: EVENTS_HUB.description,
+      url: canonicalUrl,
+      hasPart: [{ "@type": "SportsEvent", name: ev.title, startDate: ev.dateIso, url: `${CANONICAL_ORIGIN}${ev.path}` }]
+    });
+  }
+  return JSON.stringify({ "@context": "https://schema.org", "@graph": graph }).replace(/<\/script/gi, "<\\/script");
+}
+
 function buildResourceJsonLd(meta: SsrRouteMetadata, canonicalUrl: string): string {
   const breadcrumb = {
     "@type": "BreadcrumbList",
@@ -1264,6 +1395,11 @@ const SSR_INLINE_STYLES = `<style id="smartpe-ssr-style">
   .ssr-table-3 thead th { background: #0D2B52; color: #FFFFFF; width: auto; }
   .ssr-related-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
   .ssr-back-home { font-size: 13px; font-weight: 800; color: #0D2B52; text-decoration: none; }
+  .ssr-event-hero-img { width: 100%; max-height: 560px; object-fit: cover; border-radius: 16px; border: 2px solid #D4A017; display: block; }
+  .ssr-gallery { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 18px; margin-top: 14px; }
+  .ssr-gallery figure { margin: 0; background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 12px; overflow: hidden; }
+  .ssr-gallery img { width: 100%; height: 288px; object-fit: cover; display: block; }
+  .ssr-gallery figcaption, .ssr-photo-caption { font-size: 12px; color: #475569; padding: 10px 14px; margin: 0; }
 </style>`;
 
 const SSR_START_MARKER = "<!--smartpe-ssr-start-->";
@@ -1289,7 +1425,9 @@ export function renderSsrPageHtml(templateHtml: string, rawPath: string): string
   const safeImage = escapeHtml(shareImageUrl);
   const safeImageAlt = escapeHtml(shareImageAlt);
 
-  const bodyContent = meta.isResourcesHub
+  const bodyContent = meta.isEventsHub || meta.isEventDetail
+    ? renderEventsBodyHtml(Boolean(meta.isEventDetail))
+    : meta.isResourcesHub
     ? renderResourcesHubBodyHtml()
     : meta.resourcePage
       ? renderResourceArticleBodyHtml(meta.resourcePage)
@@ -1388,7 +1526,16 @@ export function renderSsrPageHtml(templateHtml: string, rawPath: string): string
     );
   }
 
-  if (meta.isResourcesHub || meta.resourcePage) {
+  if (meta.isEventsHub || meta.isEventDetail) {
+    const jsonLd = buildEventJsonLd(meta, canonicalUrl);
+    const schemaTag = `<script type="application/ld+json" id="smartpe-ssr-page-schema">${jsonLd}</script>`;
+    const homeFaqPattern = /<!--\s*Schema\.org FAQPage\s*-->\s*<script\s+type="application\/ld\+json">[\s\S]*?<\/script>/i;
+    if (homeFaqPattern.test(html)) {
+      html = replaceTag(html, homeFaqPattern, schemaTag);
+    } else {
+      html = html.replace("</head>", () => `${schemaTag}\n</head>`);
+    }
+  } else if (meta.isResourcesHub || meta.resourcePage) {
     const jsonLd = buildResourceJsonLd(meta, canonicalUrl);
     const schemaTag = `<script type="application/ld+json" id="smartpe-ssr-page-schema">${jsonLd}</script>`;
     const homeFaqPattern = /<!--\s*Schema\.org FAQPage\s*-->\s*<script\s+type="application\/ld\+json">[\s\S]*?<\/script>/i;
