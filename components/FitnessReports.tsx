@@ -67,6 +67,10 @@ import { BaselineComparisonReport } from './fitness/BaselineComparisonReport.tsx
 import { ParentReportLinksPanel } from './fitness/ParentReportLinksPanel.tsx';
 import { filterRegister, pageOf, REGISTER_PAGE_SIZE, registerSummary, resultCountMap } from '../utils/registerView.ts';
 import { normalizedClassKey } from '../utils/teacherFlow.ts';
+import { SectionBoundary } from './ErrorBoundary.tsx';
+const safeStudent=(s:any)=>({...s,id:String(s?.id||''),name:String(s?.name||'Student'),grade:String(s?.grade??''),section:String(s?.section??''),rollNumber:String(s?.rollNumber??'')});
+const safeResult=(r:any)=>({...r,id:String(r?.id||''),studentId:String(r?.studentId||''),testId:String(r?.testId||'test'),testName:String(r?.testName||r?.testId||'Test'),value:String(r?.value??''),term:String(r?.term||'Baseline'),date:String(r?.date||'')});
+const safeTeam=(t:any)=>({...t,id:String(t?.id||''),name:String(t?.name||'Team'),grade:String(t?.grade??'')});
 
 interface FitnessReportsProps {
   initialStudentId?: string;
@@ -183,19 +187,19 @@ const FitnessReports: React.FC<FitnessReportsProps> = ({ initialStudentId }) => 
             auth.currentUser.uid,
             effectiveProfile.schoolId,
             isAdmin,
-            setResults
+            (data:any)=>setResults((data||[]).map(safeResult))
           );
           unsubTeams = fitnessService.subscribeToTeams(
             auth.currentUser.uid,
             effectiveProfile.schoolId,
             isAdmin,
-            setTeams
+            (data:any)=>setTeams((data||[]).map(safeTeam))
           );
           unsubStudents = fitnessService.subscribeToStudents(
             auth.currentUser.uid,
             effectiveProfile.schoolId,
             isAdmin,
-            (data) => {
+            (data:any) => { data=(data||[]).map(safeStudent);
               setStudents(data);
               setLoading(false);
               setSelectedId(prev => {
@@ -228,7 +232,7 @@ const FitnessReports: React.FC<FitnessReportsProps> = ({ initialStudentId }) => 
     if (selectedType === 'individual' && selectedId) {
       const student = students.find(s => s.id === selectedId);
       const schoolId = student?.schoolId || userProfile?.schoolId;
-      unsubStudentResults = fitnessService.subscribeToStudentResults(selectedId, schoolId, setStudentSpecificResults);
+      unsubStudentResults = fitnessService.subscribeToStudentResults(selectedId, schoolId, (data:any)=>setStudentSpecificResults((data||[]).map(safeResult)));
     } else {
       setStudentSpecificResults([]);
     }
@@ -307,7 +311,7 @@ const FitnessReports: React.FC<FitnessReportsProps> = ({ initialStudentId }) => 
     if (selectedType !== 'class' || !searchQuery.trim()) return [];
     const q = searchQuery.toLowerCase().trim();
     return students.filter(s => 
-      s.name.toLowerCase().includes(q) || 
+      String(s.name||'').toLowerCase().includes(q) || 
       (s.rollNumber && s.rollNumber.toLowerCase().includes(q))
     ).slice(0, 15);
   }, [selectedType, searchQuery, students]);
@@ -323,7 +327,7 @@ const FitnessReports: React.FC<FitnessReportsProps> = ({ initialStudentId }) => 
       }
       return c.studentIds.some(sid => {
         const st = students.find(s => s.id === sid);
-        return st && (st.name.toLowerCase().includes(q) || (st.rollNumber && st.rollNumber.toLowerCase().includes(q)));
+        return st && (String(st.name||'').toLowerCase().includes(q) || (st.rollNumber && st.rollNumber.toLowerCase().includes(q)));
       });
     });
   }, [selectedType, searchQuery, dynamicClassOptions, students]);
@@ -334,7 +338,7 @@ const FitnessReports: React.FC<FitnessReportsProps> = ({ initialStudentId }) => 
     if (!searchQuery.trim()) return teams;
     const q = searchQuery.toLowerCase().trim();
     return teams.filter(t => 
-      t.name.toLowerCase().includes(q) || 
+      String(t.name||'').toLowerCase().includes(q) || 
       (t.grade && t.grade.toLowerCase().includes(q))
     );
   }, [selectedType, searchQuery, teams]);
@@ -345,7 +349,7 @@ const FitnessReports: React.FC<FitnessReportsProps> = ({ initialStudentId }) => 
     if (!searchQuery.trim()) return students;
     const q = searchQuery.toLowerCase().trim();
     return students.filter(s => 
-      s.name.toLowerCase().includes(q) ||
+      String(s.name||'').toLowerCase().includes(q) ||
       (s.rollNumber && s.rollNumber.toLowerCase().includes(q)) ||
       (s.grade && `grade ${s.grade}`.toLowerCase().includes(q)) ||
       (s.section && `section ${s.section}`.toLowerCase().includes(q))
@@ -469,7 +473,7 @@ const FitnessReports: React.FC<FitnessReportsProps> = ({ initialStudentId }) => 
         });
 
         const radarData = Object.values(latestByTest).map(r => ({
-          subject: r.testName.split('(')[0].trim(),
+          subject: String(r.testName||'Test').split('(')[0].trim(),
           A: parseValue(r.value),
           fullMark: 100
         }));
@@ -501,7 +505,7 @@ const FitnessReports: React.FC<FitnessReportsProps> = ({ initialStudentId }) => 
           const schoolAvg = agg && agg.count > 0 ? agg.sum / agg.count : 0;
 
           return {
-            name: r.testName.split('(')[0].trim(),
+            name: String(r.testName||'Test').split('(')[0].trim(),
             student: parseValue(r.value),
             average: parseFloat(schoolAvg.toFixed(1))
           };
@@ -523,7 +527,7 @@ const FitnessReports: React.FC<FitnessReportsProps> = ({ initialStudentId }) => 
 
         Object.entries(latestAllByTest).forEach(([testId, result]) => {
           const val = parseValue(result.value);
-          const name = result.testName.split('(')[0].trim();
+          const name = String(result.testName||'Test').split('(')[0].trim();
           
           // Get baseline & subsequent terms if they exist
           const baselineResult = studentResults.find(r => r.testId === testId && r.term === 'Baseline');
@@ -1540,16 +1544,16 @@ const FitnessReports: React.FC<FitnessReportsProps> = ({ initialStudentId }) => 
         </div>
       )}
 
-      <BaselineComparisonReport students={students} results={results} />
+      <SectionBoundary label="Baseline Comparison"><BaselineComparisonReport students={students} results={results} /></SectionBoundary>
 
       {userProfile && auth.currentUser && (
-        <ParentReportLinksPanel
+        <SectionBoundary label="Parent QR"><ParentReportLinksPanel
           students={students}
           results={results}
           schoolName={editableSchoolName}
           schoolId={userProfile.schoolId}
           teacherUid={auth.currentUser.uid}
-        />
+        /></SectionBoundary>
       )}
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
@@ -2420,7 +2424,7 @@ const FitnessReports: React.FC<FitnessReportsProps> = ({ initialStudentId }) => 
                             }
 
                             const grouped = (reportData.studentResults || []).reduce((acc: any, r: FitnessResult) => {
-                              const tName = r.testName.split('(')[0].trim();
+                              const tName = String(r.testName||'Test').split('(')[0].trim();
                               if (!acc[tName] && !r.testId.startsWith('rubric_')) {
                                 acc[tName] = [];
                               }
@@ -2858,7 +2862,7 @@ const FitnessReports: React.FC<FitnessReportsProps> = ({ initialStudentId }) => 
                                   <div key={idx} className="p-2.5 bg-slate-50 rounded-xl border border-slate-200 flex flex-col justify-between h-[90px]">
                                     <div>
                                       <div className="flex items-center justify-between gap-1 mb-0.5">
-                                        <span className="font-black text-[9px] text-slate-800 uppercase tracking-tight truncate">{item.testName.split('(')[0].trim()}</span>
+                                        <span className="font-black text-[9px] text-slate-800 uppercase tracking-tight truncate">{String(item.testName||'Test').split('(')[0].trim()}</span>
                                         <span className={`text-[6px] font-black uppercase tracking-wider px-1 py-0.2 rounded-full ${
                                           item.status === 'Excellent' 
                                             ? 'bg-emerald-100 text-emerald-800'

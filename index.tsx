@@ -30,7 +30,7 @@ if ('serviceWorker' in navigator && process.env.NODE_ENV === 'production') {
         // worker was replaced under an already-open page.
         if (!hadController || reloadingForUpdate) return;
         reloadingForUpdate = true;
-        void recoverFromStaleChunk();
+        window.location.reload();
       });
       if (reg.waiting) reg.waiting.postMessage({ type: 'SKIP_WAITING' });
       reg.addEventListener('updatefound', () => {

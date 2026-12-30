@@ -45,7 +45,7 @@ export function filterRegister(
     if (opts.classKey && opts.classKey !== 'ALL' && normalizedClassKey(s.grade, s.section) !== opts.classKey) return false;
     if (!q) return true;
     return (
-      s.name.toLowerCase().includes(q) ||
+      String(s.name||'').toLowerCase().includes(q) ||
       String(s.rollNumber || '').toLowerCase().includes(q) ||
       normalizedClassKey(s.grade, s.section).toLowerCase().includes(q) ||
       `class ${normalizedClassKey(s.grade, s.section)}`.includes(q)
