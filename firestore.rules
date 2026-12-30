@@ -962,6 +962,27 @@ service cloud.firestore {
       allow update: if false;
     }
 
+    // 18j. Contact / free-pilot leads: anyone may create a small validated
+    // enquiry so it is never lost if email fails; only super-admin reads/deletes.
+    function isValidLead(data) {
+      return data.keys().hasOnly(['version','name','email','schoolName','topic','message','source','status','createdAt']) &&
+        data.version == 1 &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 100 &&
+        data.email is string && data.email.size() >= 5 && data.email.size() <= 160 &&
+        data.email.matches('^[^@ ]+@[^@ ]+[.][^@ ]+$') &&
+        data.schoolName is string && data.schoolName.size() <= 160 &&
+        data.topic in ['pilot','support','bug','feature','school','pricing'] &&
+        data.message is string && data.message.size() >= 5 && data.message.size() <= 1500 &&
+        data.source is string && data.source.size() <= 60 &&
+        data.status == 'new' &&
+        data.createdAt is timestamp;
+    }
+    match /leads/{leadId} {
+      allow create: if isValidLead(request.resource.data);
+      allow get, list, delete: if isSuperAdmin();
+      allow update: if false;
+    }
+
     // 19. Default fallback: Strictly deny all unmatched paths
     match /{document=**} {
       allow read, write: if false;

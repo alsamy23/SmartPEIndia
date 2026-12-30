@@ -9,6 +9,7 @@ import path from 'node:path';
 import { SEO_TOOL_PAGES } from '../components/seo/seoToolPagesData.ts';
 import { RESOURCE_PAGES } from '../components/seo/resourcesData.ts';
 import { renderNotFoundHtml, renderSsrPageHtml } from '../api/ssrPages.ts';
+import { buildRobotsTxt, buildSitemapXml } from '../utils/sitemap.ts';
 
 const distDir = path.resolve(process.cwd(), 'dist');
 const templatePath = path.join(distDir, 'index.html');
@@ -67,6 +68,13 @@ for (const slug of ALL_SLUGS) {
 // matches no static file, redirect, or rewrite (no catch-all rewrite).
 fs.writeFileSync(path.join(distDir, '404.html'), renderNotFoundHtml(rawTemplate), 'utf-8');
 console.log('[prerenderSeo] Wrote dist/404.html');
+
+// Sitemap + robots generated at build: lastmod = build date, all public pages,
+// private/noindex routes excluded (see utils/sitemap.ts).
+const buildDate = new Date().toISOString().slice(0, 10);
+fs.writeFileSync(path.join(distDir, 'sitemap.xml'), buildSitemapXml(['/', ...ALL_SLUGS.map((s) => `/${s}`)], buildDate), 'utf-8');
+fs.writeFileSync(path.join(distDir, 'robots.txt'), buildRobotsTxt(), 'utf-8');
+console.log(`[prerenderSeo] Wrote dist/sitemap.xml (${ALL_SLUGS.length + 1} urls, lastmod ${buildDate}) and dist/robots.txt`);
 
 const homeRendered = renderSsrPageHtml(rawTemplate, '/');
 fs.writeFileSync(templatePath, homeRendered, 'utf-8');
