@@ -6,6 +6,8 @@ import {
   defaultSessionForDate,
   defaultTestsForGrade,
   groupClasses,
+  normalizeGradeNumber,
+  normalizedClassKey,
   nextRollNumber,
   parsePastedNames,
   setupChecklist,
@@ -157,6 +159,39 @@ check('keypad: digits, decimal, colon, slash, back, clear, guards', () => {
   assert.equal(applyKeypadKey('8.9', 'back'), '8.');
   assert.equal(applyKeypadKey('8.9', 'clear'), '');
   assert.equal(applyKeypadKey('', '.'), '');
+});
+
+check('Roman/combined grades normalize (owner I-A VII-A VI-A bug)', () => {
+  assert.equal(normalizeGradeNumber('I'), '1');
+  assert.equal(normalizeGradeNumber('VII'), '7');
+  assert.equal(normalizeGradeNumber('VI'), '6');
+  assert.equal(normalizeGradeNumber('Class XII'), '12');
+  assert.equal(normalizeGradeNumber('6th'), '6');
+  assert.equal(normalizedClassKey('I', 'A'), '1-A');
+  assert.equal(normalizedClassKey('VII-A', ''), '7-A');
+  assert.equal(normalizedClassKey('6', 'a'), '6-A');
+});
+
+check('register with Roman grades groups + finds tests (no Add-students modal)', () => {
+  const students = [
+    student('1', 'A', 'I', 'A', '1'),
+    student('2', 'B', 'VII', 'A', '1'),
+    student('3', 'C', 'VI', 'A', '1'),
+    student('4', 'D', '1', 'A', '2'),
+  ];
+  const groups = groupClasses(students);
+  assert.deepEqual(groups.map((g) => g.key), ['1-A', '6-A', '7-A']);
+  assert.equal(groups[0].students.length, 2); // I-A and 1-A are one class
+  const batteries = [
+    { category: 'Primary', grades: ['1', '2', '3'], objective: '', tests: [{ id: 'flamingo', name: 'Flamingo', unit: 'count', description: '' }] },
+    { category: 'Middle', grades: ['6', '7', '8'], objective: '', tests: [{ id: 'curlups', name: 'Curl Ups', unit: 'reps', description: '' }] },
+  ] as KIFTBattery[];
+  for (const g of groups) assert.ok(defaultTestsForGrade(g.grade, batteries).length > 0, g.key);
+  assert.equal(defaultTestsForGrade('I', batteries)[0].id, 'flamingo');
+  assert.equal(defaultTestsForGrade('VII', batteries)[0].id, 'curlups');
+  const step = teacherNextStep(students, [], new Date(2026, 6, 1));
+  assert.equal(step.id, 'baseline');
+  assert.equal(step.classKey, '1-A');
 });
 
 console.log(`\n${passed} teacher-flow tests passed`);

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { isChunkLoadError } from '../utils/chunkRecovery.ts';
+import { chunkNameFromError, isChunkLoadError, recoveryAlreadyTried } from '../utils/chunkRecovery.ts';
 
 test('detects stale lazy chunk errors from owner phone screenshot', () => {
   assert.equal(
@@ -19,4 +19,25 @@ test('does not treat normal errors as chunk errors', () => {
   assert.equal(isChunkLoadError(new Error('Permission denied')), false);
   assert.equal(isChunkLoadError(null), false);
   assert.equal(isChunkLoadError(undefined), false);
+});
+
+test('chunk name extracted per deploy', () => {
+  assert.equal(
+    chunkNameFromError(new Error('Failed to fetch dynamically imported module: https://smartpeindia.app/assets/FitnessReports-Bfp9qwHD.js')),
+    'FitnessReports-Bfp9qwHD.js',
+  );
+  assert.equal(chunkNameFromError(new Error('boom')), 'unknown-chunk');
+});
+
+test('recovery guard is per-chunk, not time-only (second deploy recovers)', () => {
+  const store = new Map<string, string>();
+  (globalThis as any).sessionStorage = {
+    getItem: (k: string) => store.get(k) ?? null,
+    setItem: (k: string, v: string) => void store.set(k, v),
+  };
+  const now = 1_000_000;
+  store.set('smartpe_chunk_recovery_at', `FitnessReports-old123.js@${now}`);
+  assert.equal(recoveryAlreadyTried('FitnessReports-old123.js', now + 1000), true); // same chunk: loop guard
+  assert.equal(recoveryAlreadyTried('FitnessReports-new456.js', now + 1000), false); // next deploy: recover again
+  assert.equal(recoveryAlreadyTried('FitnessReports-old123.js', now + 61_000), false); // window passed
 });
