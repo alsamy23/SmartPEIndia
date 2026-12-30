@@ -96,7 +96,7 @@ export const ParentReportLinksPanel: React.FC<{
   const generateMany = async (targets: Student[]) => {
     if (targets.length === 0) return;
     const allActive = targets.every((s) => links[s.id] && parentReportState(links[s.id]) === 'active');
-    if (allActive && !window.confirm('Regenerate poori class? Purani QR slips/links band ho jayenge. Term test ke baad hi karein.')) return;
+    if (allActive && !window.confirm('Regenerate for the whole class? Old QR slips/links will stop working. Do this only after the term test.')) return;
     setBusy('class');
     const next = { ...links };
     const failedIds: string[] = [];
@@ -115,7 +115,7 @@ export const ParentReportLinksPanel: React.FC<{
       setProgress({ done: success + failedIds.length, total: targets.length, success, failedIds: [...failedIds] });
     }
     setBusy(null);
-    if (failedIds.length === 0) toast.success(`${success} parent links ready. Ab Print QR slips karke diary mein lagayein.`);
+    if (failedIds.length === 0) toast.success(`${success} parent links ready. Now print QR slips and paste them in the diary.`);
     else { toast.error(`${success} ready, ${failedIds.length} fail. Neeche Retry failed dabayein.`, 8000); if (firstError && isPermissionDenied(firstError)) setRulesPending(true); }
   };
   const generateClass = () => generateMany(classStudents);
@@ -137,8 +137,8 @@ export const ParentReportLinksPanel: React.FC<{
         pdf.setFontSize(10); pdf.text(pdf.splitTextToSize(student.name, 58), x + 31, y + 48, { align: 'center' });
         pdf.setFont('helvetica', 'normal'); pdf.setFontSize(8);
         pdf.text(`${classLabel} | Roll ${student.rollNumber || '-'}`, x + 31, y + 53, { align: 'center' });
-        pdf.text('QR scan karke apne bacche ki', x + 31, y + 57, { align: 'center' });
-        pdf.text('fitness report dekhein', x + 31, y + 61, { align: 'center' });
+        pdf.text('Scan the QR code to view', x + 31, y + 57, { align: 'center' });
+        pdf.text('your child fitness report', x + 31, y + 61, { align: 'center' });
         pdf.setFontSize(6); pdf.text('SmartPE India - Plan Smarter. Teach Better.', x + 31, y + 65, { align: 'center' });
       });
     });
@@ -185,7 +185,7 @@ export const ParentReportLinksPanel: React.FC<{
   if (students.length === 0) return (
     <div className="bg-white border-2 border-slate-900 rounded-[2rem] p-6 print:hidden">
       <h3 className="text-xl font-black uppercase flex items-center gap-2"><QrCode /> Parent QR Fitness Report</h3>
-      <p className="text-sm font-semibold text-slate-600 mt-2">Pehle Student Register mein class ke naam add karein, phir Baseline test lein. Uske baad yahan ek tap mein har parent ke liye alag QR slip banegi.</p>
+      <p className="text-sm font-semibold text-slate-600 mt-2">First add class names in the Student Register, then take the Baseline test. After that, one tap here creates a separate QR slip for every parent.</p>
     </div>
   );
   const classLabel = activeClass ? `Class ${activeClass}` : 'Class';
@@ -197,8 +197,8 @@ export const ParentReportLinksPanel: React.FC<{
         <div>
           <h3 className="text-2xl font-black uppercase tracking-tight flex items-center gap-2"><QrCode /> Parent QR Fitness Report</h3>
           <p className="text-sm text-slate-500 font-medium">
-            Har student ke liye alag secure link/QR. Parent bina login ke sirf apne bacche ki
-            baseline vs latest fitness report dekhega. Link expiry aur revoke aapke control mein hai.
+            A separate secure link/QR for every student. Parents see only their own child's
+            baseline vs latest fitness report, without login. Link expiry and revoke stay in your control.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -232,11 +232,11 @@ export const ParentReportLinksPanel: React.FC<{
       </div>
 
       <div className="grid sm:grid-cols-3 gap-3 print:hidden text-sm font-semibold">
-        <div className="bg-blue-50 border border-blue-200 rounded-2xl p-3"><b>Step 1:</b> Generate links for class (ek tap, sabke alag QR)</div>
-        <div className="bg-amber-50 border border-amber-300 rounded-2xl p-3"><b>Step 2 (best):</b> Print QR slips → kaatkar diary/report card mein lagayein. WhatsApp one-by-one ki zaroorat nahi.</div>
-        <div className="bg-rose-50 border border-rose-200 rounded-2xl p-3 flex gap-2"><AlertTriangle className="shrink-0 text-rose-600" size={18} /><span><b>Privacy:</b> WhatsApp group/bulk mein kabhi na bhejein — doosre parent doosre bacche ki report dekh sakte hain. WhatsApp sirf ek parent ko alag se.</span></div>
+        <div className="bg-blue-50 border border-blue-200 rounded-2xl p-3"><b>Step 1:</b> Generate links for class (one tap, separate QR for each student)</div>
+        <div className="bg-amber-50 border border-amber-300 rounded-2xl p-3"><b>Step 2 (best):</b> Print QR slips, cut and paste in diary/report card. No need for WhatsApp one by one.</div>
+        <div className="bg-rose-50 border border-rose-200 rounded-2xl p-3 flex gap-2"><AlertTriangle className="shrink-0 text-rose-600" size={18} /><span><b>Privacy:</b> Never send in a WhatsApp group/bulk — other parents could see another child's report. WhatsApp only to one parent separately.</span></div>
       </div>
-      {noTestCount > 0 && <div className="bg-amber-50 border border-amber-300 rounded-2xl p-3 text-sm font-semibold print:hidden">⚠️ {noTestCount} student ka abhi koi fitness test record nahi hai. Pehle Baseline test lein, phir QR dein — warna parent ko “Not tested” dikhega.</div>}
+      {noTestCount > 0 && <div className="bg-amber-50 border border-amber-300 rounded-2xl p-3 text-sm font-semibold print:hidden">⚠️ {noTestCount} students have no fitness test record yet. Take the Baseline test first, then give the QR — otherwise parents will see “Not tested”.</div>}
       {progress && (
         <div className="print:hidden border border-slate-200 rounded-2xl p-3">
           <div className="flex justify-between text-sm font-black"><span>Generating {progress.done}/{progress.total}</span><span>{progress.success} ready{progress.failedIds.length ? ` · ${progress.failedIds.length} fail` : ''}</span></div>
@@ -272,7 +272,7 @@ export const ParentReportLinksPanel: React.FC<{
                       {state === 'active'
                         ? <span className="text-emerald-700">Active · expires {new Date(link.expiresAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
                         : state === 'revoked'
-                          ? <span className="text-rose-600">Revoked — link band hai</span>
+                          ? <span className="text-rose-600">Revoked — link is closed</span>
                           : <span className="text-amber-700">Expired — naya link banayein</span>}
                     </div>
                   </>
@@ -304,7 +304,7 @@ export const ParentReportLinksPanel: React.FC<{
 
       {showSlips && activeSlips.length > 0 && (
         <div className="space-y-4">
-          <p className="text-sm font-bold print:hidden">A4 preview — 12 slips per page ({chunkSlips(activeSlips).length} page). Dashed line par kaatein, diary mein lagayein.</p>
+          <p className="text-sm font-bold print:hidden">A4 preview — 12 slips per page ({chunkSlips(activeSlips).length} page). Cut on the dashed line and paste in the diary.</p>
           {chunkSlips(activeSlips).map((page, pi) => (
             <div key={pi} className="grid grid-cols-2 sm:grid-cols-3 gap-0 border border-slate-300 print:border-0" style={{ pageBreakAfter: pi < chunkSlips(activeSlips).length - 1 ? 'always' : 'auto' }}>
               {page.map((student) => (
@@ -314,8 +314,8 @@ export const ParentReportLinksPanel: React.FC<{
                   {qrImages[student.id] && <img src={qrImages[student.id]} alt="" className="w-28 h-28 mx-auto my-1" />}
                   <div className="font-black text-sm">{student.name}</div>
                   <div className="text-[11px] font-semibold text-slate-600">{classLabel} · Roll {student.rollNumber || '-'}</div>
-                  <div className="text-[11px] font-bold">QR scan karke apne bacche ki fitness report dekhein</div>
-                  <div className="text-[10px] font-semibold text-slate-500">Link sirf aapke bacche ke liye hai · Expires {new Date(links[student.id].expiresAt).toLocaleDateString('en-IN')}</div>
+                  <div className="text-[11px] font-bold">Scan the QR code to view your child's fitness report</div>
+                  <div className="text-[10px] font-semibold text-slate-500">This link is only for your child · Expires {new Date(links[student.id].expiresAt).toLocaleDateString('en-IN')}</div>
                   <div className="text-[9px] font-bold text-slate-400">Powered by SmartPE India · Plan Smarter. Teach Better.</div>
                 </div>
               ))}

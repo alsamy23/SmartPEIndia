@@ -68,9 +68,7 @@ import { ParentReportLinksPanel } from './fitness/ParentReportLinksPanel.tsx';
 import { filterRegister, pageOf, REGISTER_PAGE_SIZE, registerSummary, resultCountMap } from '../utils/registerView.ts';
 import { normalizedClassKey } from '../utils/teacherFlow.ts';
 import { SectionBoundary } from './ErrorBoundary.tsx';
-const safeStudent=(s:any)=>({...s,id:String(s?.id||''),name:String(s?.name||'Student'),grade:String(s?.grade??''),section:String(s?.section??''),rollNumber:String(s?.rollNumber??'')});
-const safeResult=(r:any)=>({...r,id:String(r?.id||''),studentId:String(r?.studentId||''),testId:String(r?.testId||'test'),testName:String(r?.testName||r?.testId||'Test'),value:String(r?.value??''),term:String(r?.term||'Baseline'),date:String(r?.date||'')});
-const safeTeam=(t:any)=>({...t,id:String(t?.id||''),name:String(t?.name||'Team'),grade:String(t?.grade??'')});
+import { safeStudent, safeResult, safeTeam, normalizeReportData } from '../utils/fitnessDataSanitize.ts';
 
 interface FitnessReportsProps {
   initialStudentId?: string;
@@ -444,7 +442,7 @@ const FitnessReports: React.FC<FitnessReportsProps> = ({ initialStudentId }) => 
     setIsGenerating(true);
     
     // Simulate generation delay
-    setTimeout(() => {
+    setTimeout(() => { try {
       let data: any = {};
       
       if (selectedType === 'individual') {
@@ -866,7 +864,8 @@ const FitnessReports: React.FC<FitnessReportsProps> = ({ initialStudentId }) => 
         };
       }
       
-      setReportData(data);
+      setReportData(normalizeReportData(data));
+      } catch (err) { console.error('Report generation failed', err); toast.error('Report could not be generated from this data. Your registered students and results are safe above.'); }
       setIsGenerating(false);
     }, 1000);
   }, [selectedId, selectedType, students, results, teams, studentSpecificResults, dynamicClassOptions]);
@@ -1487,7 +1486,7 @@ const FitnessReports: React.FC<FitnessReportsProps> = ({ initialStudentId }) => 
 
 
       {students.length > 0 && (
-        <div className="bg-white border-2 border-[#0D2B52] rounded-[2rem] p-6 sm:p-8 space-y-4 print:hidden">
+        <SectionBoundary label="Registered students list"><div className="bg-white border-2 border-[#0D2B52] rounded-[2rem] p-6 sm:p-8 space-y-4 print:hidden">
           <div>
             <h3 className="text-2xl font-black uppercase tracking-tight text-[#0D2B52]">Students already registered: {summary.totalStudents}</h3>
             <p className="text-sm text-slate-600 font-semibold mt-1">
@@ -1541,7 +1540,7 @@ const FitnessReports: React.FC<FitnessReportsProps> = ({ initialStudentId }) => 
               Show more students ({registerPage.remaining} remaining)
             </button>
           )}
-        </div>
+        </div></SectionBoundary>
       )}
 
       <SectionBoundary label="Baseline Comparison"><BaselineComparisonReport students={students} results={results} /></SectionBoundary>
@@ -1558,7 +1557,7 @@ const FitnessReports: React.FC<FitnessReportsProps> = ({ initialStudentId }) => 
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
         {/* Report Configuration */}
-        <div className="lg:col-span-4 space-y-6 print:hidden">
+        <SectionBoundary label="Report settings"><div className="lg:col-span-4 space-y-6 print:hidden">
           <div className="bg-white p-8 rounded-[2.5rem] border-2 border-slate-900 shadow-[8px_8px_0px_0px_rgba(15,23,42,1)]">
             <h3 className="text-xl font-black uppercase tracking-tight mb-6">Report Config</h3>
             
@@ -1931,8 +1930,9 @@ const FitnessReports: React.FC<FitnessReportsProps> = ({ initialStudentId }) => 
           </div>
         </div>
 
+        </SectionBoundary>
         {/* Report Preview */}
-        <div className="lg:col-span-8">
+        <SectionBoundary label="Report preview"><div className="lg:col-span-8">
           <AnimatePresence mode="wait">
             {!reportData ? (
               <motion.div 
@@ -2120,18 +2120,18 @@ const FitnessReports: React.FC<FitnessReportsProps> = ({ initialStudentId }) => 
                       {/* Student Fitness Growth vs Class Averages (Recharts Line Chart) */}
                       {reportData.student && (
                         <div className="print:hidden space-y-6">
-                          <StudentGrowthComparisonChart 
-                            student={reportData.student} 
+                          <SectionBoundary label="Growth chart"><StudentGrowthComparisonChart
+                            student={reportData.student}
                             results={reportData.studentResults || []}
                             allStudents={students}
                             allResults={results}
-                          />
+                          /></SectionBoundary>
 
                           {/* Secondary D3 Progress Explorer */}
-                          <D3StudentProgressChart 
-                            student={reportData.student} 
-                            results={reportData.studentResults || []} 
-                          />
+                          <SectionBoundary label="Progress chart"><D3StudentProgressChart
+                            student={reportData.student}
+                            results={reportData.studentResults || []}
+                          /></SectionBoundary>
                         </div>
                       )}
 
@@ -3161,7 +3161,7 @@ const FitnessReports: React.FC<FitnessReportsProps> = ({ initialStudentId }) => 
               </motion.div>
             )}
           </AnimatePresence>
-        </div>
+        </div></SectionBoundary>
       </div>
     </div>
   );

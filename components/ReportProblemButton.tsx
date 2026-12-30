@@ -18,14 +18,14 @@ export const ReportProblemButton: React.FC<{ variant?: 'footer' | 'error' }> = (
   );
   return (
     <div className="bg-white text-slate-800 rounded-2xl p-4 text-left shadow-xl max-w-md w-full">
-      <p className="font-black text-sm mb-1">Problem report karein</p>
-      <p className="text-xs text-slate-500 mb-3">Page aur device auto bhej diya jayega. Student ka naam na likhein.</p>
-      {state === 'done' ? <p className="text-sm font-bold text-emerald-700">Dhanyavaad! Report bhej di gayi hai. Code: {code}. Hum check karke fix karenge.</p> : (<>{state==='failed' && <p className="text-sm font-bold text-rose-700 mb-2">Report nahi gayi (network). Code: {code}. Phir try karein.</p>}
+      <p className="font-black text-sm mb-1">Report a problem</p>
+      <p className="text-xs text-slate-500 mb-3">Page and device details are sent automatically. Please do not write any student name.</p>
+      {state === 'done' ? <p className="text-sm font-bold text-emerald-700">Thank you! Your report has been sent. Code: {code}. We will check and fix it.</p> : (<>{state==='failed' && <p className="text-sm font-bold text-rose-700 mb-2">Report could not be sent (network). Code: {code}. Please try again.</p>}
         <textarea value={note} onChange={e => setNote(e.target.value.slice(0, 300))} rows={3}
-          placeholder="Kya problem hua? (optional)" className="w-full border rounded-xl p-3 text-sm mb-3" />
+          placeholder="What went wrong? (optional)" className="w-full border rounded-xl p-3 text-sm mb-3" />
         <div className="flex gap-2">
           <button onClick={send} disabled={state === 'sending'} className="flex-1 py-3 bg-[#0D2B52] text-white rounded-xl font-black text-xs uppercase disabled:opacity-50">
-            {state === 'sending' ? 'Bhej raha hai…' : 'Send report'}</button>
+            {state === 'sending' ? 'Sending…' : 'Send report'}</button>
           <button onClick={() => setOpen(false)} className="px-4 py-3 border rounded-xl font-bold text-xs">Cancel</button>
         </div></>)}
     </div>
