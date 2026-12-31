@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {
   applyNameList, createExaminerSlots, examinerBatches, examinerCsv,
   examinerProgress, examinerTotal, examinerUploadMarks,
-  generateVivaQuestions, parseExaminerNameList, usedVivaInBatch,
+  generateVivaQA, generateVivaQuestions, parseExaminerNameList, usedVivaInBatch,
 } from '../utils/examinerMode.ts';
 
 let passed = 0;
@@ -90,6 +90,14 @@ check('csv export has components, total, upload marks, viva asked', () => {
   assert.ok(csv.includes('Test One'));
   assert.ok(csv.includes(',25,25,Complete,'));
   assert.ok(csv.includes('Q one?'));
+});
+
+check('viva QA: every question has a model answer, game facts included', () => {
+  const qa = generateVivaQA('Football', 1, new Set(), 'batch-1');
+  assert.equal(qa.length, 5);
+  assert.ok(qa.every(x => x.question.length > 10 && x.answer.length > 20));
+  const all = Array.from({length: 30}, (_, i) => generateVivaQA('Basketball', i + 1, new Set(), 'batch-1')).flat();
+  assert.ok(all.some(x => x.answer.includes('28m')));
 });
 
 console.log(`\nexaminer-mode: ${passed} checks passed`);
