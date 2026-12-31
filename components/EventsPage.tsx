@@ -39,7 +39,7 @@ export const EventsPage: React.FC<EventsPageProps> = ({ detail = false, onNaviga
             Register Interest for Next Tournament
           </a>
           <a href="/school-tournament-fixture-generator" onClick={(e) => go(e, 'school-tournament-fixture-generator')} className="min-h-[44px] px-5 py-3 border border-white/60 text-white font-extrabold text-sm rounded-xl inline-flex items-center">
-            Free Fixture Generator
+            Fixtures + Live Score — Free
           </a>
         </div>
       </header>
@@ -94,9 +94,9 @@ export const EventsPage: React.FC<EventsPageProps> = ({ detail = false, onNaviga
           {[
             { t: 'Upcoming & Past Events', d: 'First edition published here. Next edition date and registration will appear on this page.', s: 'Live now' },
             { t: 'Team Registration', d: 'Register interest today via Contact. Online team registration with age-group and squad list is coming.', s: 'Register interest live · Online form coming' },
-            { t: 'Fixtures & Schedule', d: 'Create knockout / round-robin fixtures free today. Published match schedule and reschedule updates per tournament coming.', s: 'Fixture generator live · Schedule coming' },
-            { t: 'Points Table', d: 'Game-wise points table (played, won, drawn, lost, points) will update from match results. No fake table shown before real results.', s: 'Coming' },
-            { t: 'Live Results', d: 'Match-wise scores and winners published during the tournament day for parents and schools.', s: 'Coming' },
+            { t: 'Fixtures & Schedule', d: 'Any game — football, basketball, cricket, kabaddi and more. Create knockout / round-robin fixtures free in seconds, then publish one live link.', s: 'Live now · Tap Fixtures + Live Score above' },
+            { t: 'Points Table', d: 'League points table (played, won, drawn, lost, points) updates automatically from the scores you enter. No fake table — only your real results.', s: 'Live now in Fixture Generator' },
+            { t: 'Live Score & Results', d: 'Enter match scores on the ground; parents and schools open your WhatsApp link and see fixtures, live scores and standings instantly — no login for spectators.', s: 'Live now · One shareable link' },
             { t: 'Live Pictures & Sharing', d: 'Tournament-day pictures only with school/parent permission, shareable link for parents.', s: 'Coming with permission' },
             { t: 'Certificates', d: 'Participation and winner certificates from registered team lists, printable after finals.', s: 'Coming' },
             { t: 'Academy & School Link', d: 'Academy batches become tournament teams; school classes link to events, attendance and progress reports.', s: 'Coming' },

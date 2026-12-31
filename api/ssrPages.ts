@@ -1138,7 +1138,7 @@ function renderEventsBodyHtml(detail: boolean): string {
           <div class="ssr-cta-row">
             ${detail ? "" : `<a href="${escapeHtml(ev.path)}" class="ssr-btn-gold">See First Edition</a>`}
             <a href="/contact" class="ssr-btn-white">Register Interest for Next Tournament</a>
-            <a href="/school-tournament-fixture-generator" class="ssr-btn-white">Free Fixture Generator</a>
+            <a href="/school-tournament-fixture-generator" class="ssr-btn-white">Fixtures + Live Score — Free</a>
           </div>
         </header>
         <section class="ssr-box" aria-hidden="true"><h2>Plan Smarter. Teach Better.</h2><p>U8 · U10 · 5-a-side · Chennai</p></section>
@@ -1160,9 +1160,9 @@ function renderEventsBodyHtml(detail: boolean): string {
           <ul class="ssr-list">
             <li><strong>Upcoming &amp; Past Events:</strong> first edition published here; next edition on this page. Live now.</li>
             <li><strong>Team Registration:</strong> register interest via Contact today; online team registration coming.</li>
-            <li><strong>Fixtures &amp; Schedule:</strong> free fixture generator live; published schedule and reschedule updates coming.</li>
-            <li><strong>Points Table:</strong> game-wise points from real match results coming — no fake table.</li>
-            <li><strong>Live Results:</strong> match-wise scores during tournament day coming.</li>
+            <li><strong>Fixtures &amp; Schedule:</strong> any game, knockout / round-robin fixtures free in seconds — live now.</li>
+            <li><strong>Points Table:</strong> league standings update automatically from scores you enter — live now, no fake table.</li>
+            <li><strong>Live Score &amp; Results:</strong> publish one WhatsApp link; spectators see fixtures, live scores and standings instantly, no login — live now.</li>
             <li><strong>Live Pictures &amp; Sharing:</strong> tournament-day pictures only with permission coming.</li>
             <li><strong>Certificates:</strong> printable participation and winner certificates coming.</li>
           </ul>
