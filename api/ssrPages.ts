@@ -320,7 +320,7 @@ function renderTopNavHtml(currentPath: string): string {
     const active = item.href === currentPath ? ' class="ssr-nav-link is-active"' : ' class="ssr-nav-link"';
     return `<a href="${escapeHtml(item.href)}"${active}>${escapeHtml(item.label)}</a>`;
   }).join("");
-  return `<nav aria-label="Primary Site Navigation" class="ssr-nav"><div class="ssr-wrap ssr-nav-row"><a href="/" class="ssr-brand" aria-label="SmartPE India Home"><img src="/icon-192.png" alt="SmartPE India Logo - Plan Smarter. Teach Better." width="40" height="40" class="ssr-brand-img"><span class="ssr-brand-text"><span class="ssr-brand-name">SmartPE India</span><span class="ssr-brand-tagline">PLAN SMARTER. TEACH BETTER.</span></span></a>${linksHtml}</div></nav>`;
+  return `<nav aria-label="Primary Site Navigation" class="ssr-nav"><div class="ssr-wrap ssr-nav-row"><a href="/" class="ssr-brand" aria-label="SmartPE India Home"><img src="/icon-192.png" alt="SmartPE India Logo - Plan Smarter. Teach Better." width="40" height="40" class="ssr-brand-img"><span class="ssr-brand-text"><span class="ssr-brand-name">SMART PE INDIA</span><span class="ssr-brand-tagline">Plan Smarter. Teach Better.</span></span></a>${linksHtml}</div></nav>`;
 }
 
 
@@ -393,7 +393,7 @@ function renderFooterHtml(): string {
     <footer class="ssr-footer">
       <div class="ssr-wrap ssr-footer-inner">
         <div class="ssr-footer-brand">
-          <a href="/" class="ssr-brand" aria-label="SmartPE India Home"><img src="/icon-192.png" alt="SmartPE India Logo - Plan Smarter. Teach Better." width="40" height="40" class="ssr-brand-img"><span class="ssr-brand-text"><span class="ssr-brand-name">SmartPE India</span><span class="ssr-brand-tagline">PLAN SMARTER. TEACH BETTER.</span></span></a>
+          <a href="/" class="ssr-brand" aria-label="SmartPE India Home"><img src="/icon-192.png" alt="SmartPE India Logo - Plan Smarter. Teach Better." width="40" height="40" class="ssr-brand-img"><span class="ssr-brand-text"><span class="ssr-brand-name">SMART PE INDIA</span><span class="ssr-brand-tagline">Plan Smarter. Teach Better.</span></span></a>
           <p class="ssr-footer-sub">Your Digital PE Department</p>
         </div>
         <div class="ssr-footer-links"><strong>Quick Links:</strong> ${quickLinks}</div>
@@ -426,9 +426,9 @@ function renderHomeBodyHtml(): string {
       <main class="ssr-wrap ssr-main">
         <section class="ssr-hero">
           <p class="ssr-brand-overline">FOR CBSE SCHOOLS IN INDIA &middot; PE Teachers &middot; HODs &middot; Principals</p>
-          <p class="ssr-hero-brand">SmartPE India</p>
+          <p class="ssr-hero-brand">SMART PE INDIA</p>
           <h1>Plan CBSE PE lessons in 60 seconds</h1>
-          <p class="ssr-hero-tagline">PLAN SMARTER. TEACH BETTER.</p>
+          <p class="ssr-hero-tagline">Plan Smarter. Teach Better.</p>
           <p class="ssr-hero-descriptor">Your Digital PE Department</p>
           <p class="ssr-hero-copy">
             Plan PE lessons in about 60 seconds, record fitness tests, and prepare reports for CBSE schools. 5 free AI lesson plans, no login needed.
@@ -524,8 +524,8 @@ function renderGuideBodyHtml(meta: SsrRouteMetadata, guide: PageEditorialGuideDa
       ${renderTopNavHtml(meta.canonicalPath)}
       <main class="ssr-wrap ssr-main">
         <header class="ssr-hero">
-          <p class="ssr-hero-brand">SmartPE India</p>
-          <p class="ssr-hero-tagline">PLAN SMARTER. TEACH BETTER.</p>
+          <p class="ssr-hero-brand">SMART PE INDIA</p>
+          <p class="ssr-hero-tagline">Plan Smarter. Teach Better.</p>
           <p class="ssr-hero-descriptor">Your Digital PE Department</p>
           <h1>${escapeHtml(guide.h1)}</h1>
           <p class="ssr-hero-copy">${escapeHtml(guide.subtitle)}</p>
@@ -610,8 +610,8 @@ function renderAboutBodyHtml(): string {
       ${renderTopNavHtml("/about")}
       <main class="ssr-wrap ssr-main">
         <header class="ssr-hero">
-          <p class="ssr-hero-brand">SmartPE India</p>
-          <p class="ssr-hero-tagline">PLAN SMARTER. TEACH BETTER.</p>
+          <p class="ssr-hero-brand">SMART PE INDIA</p>
+          <p class="ssr-hero-tagline">Plan Smarter. Teach Better.</p>
           <p class="ssr-hero-descriptor">Your Digital PE Department</p>
           <h1>Built by an educator. For CBSE PE teachers.</h1>
           <p class="ssr-hero-copy">
@@ -686,8 +686,8 @@ function renderLegalBodyHtml(kind: "privacy" | "terms"): string {
       ${renderTopNavHtml(isPrivacy ? "/privacy" : "/terms")}
       <main class="ssr-wrap ssr-main">
         <header class="ssr-hero">
-          <p class="ssr-hero-brand">SmartPE India</p>
-          <p class="ssr-hero-tagline">PLAN SMARTER. TEACH BETTER.</p>
+          <p class="ssr-hero-brand">SMART PE INDIA</p>
+          <p class="ssr-hero-tagline">Plan Smarter. Teach Better.</p>
           <p class="ssr-hero-descriptor">Your Digital PE Department</p>
           <h1>${isPrivacy ? "Privacy Policy" : "Terms of Service"}</h1>
           <p class="ssr-hero-copy">
@@ -786,8 +786,8 @@ function renderSeoToolPageBodyHtml(page: SeoToolPageData): string {
         </nav>
 
         <header class="ssr-hero">
-          <p class="ssr-hero-brand">SmartPE India</p>
-          <p class="ssr-hero-tagline">PLAN SMARTER. TEACH BETTER.</p>
+          <p class="ssr-hero-brand">SMART PE INDIA</p>
+          <p class="ssr-hero-tagline">Plan Smarter. Teach Better.</p>
           <p class="ssr-hero-descriptor">Your Digital PE Department</p>
           <h1>${escapeHtml(page.h1)}</h1>
           <p class="ssr-hero-copy">${escapeHtml(page.subtitle)}</p>
@@ -930,8 +930,8 @@ function renderNotFoundBodyHtml(): string {
       ${renderTopNavHtml("")}
       <main class="ssr-wrap ssr-main">
         <header class="ssr-hero">
-          <p class="ssr-hero-brand">SmartPE India</p>
-          <p class="ssr-hero-tagline">PLAN SMARTER. TEACH BETTER.</p>
+          <p class="ssr-hero-brand">SMART PE INDIA</p>
+          <p class="ssr-hero-tagline">Plan Smarter. Teach Better.</p>
           <p class="ssr-hero-descriptor">Your Digital PE Department</p>
           <h1>Page not found</h1>
           <p class="ssr-hero-copy">Sorry, this link may have been typed incorrectly, or the page has moved. Popular free tools are below — start from there. Need something else? Contact us and we will send you the right link.</p>
@@ -1019,8 +1019,8 @@ function renderResourcesHubBodyHtml(): string {
           <a href="/">Home</a> <span aria-hidden="true">/</span> <span>Resources</span>
         </nav>
         <header class="ssr-hero">
-          <p class="ssr-hero-brand">SmartPE India</p>
-          <p class="ssr-hero-tagline">PLAN SMARTER. TEACH BETTER.</p>
+          <p class="ssr-hero-brand">SMART PE INDIA</p>
+          <p class="ssr-hero-tagline">Plan Smarter. Teach Better.</p>
           <p class="ssr-hero-descriptor">Your Digital PE Department</p>
           <h1>${escapeHtml(RESOURCES_HUB.h1)}</h1>
           <p class="ssr-hero-copy">${escapeHtml(RESOURCES_HUB.subtitle)}</p>
@@ -1082,8 +1082,8 @@ function renderResourceArticleBodyHtml(page: ResourcePageData): string {
           <a href="/">Home</a> <span aria-hidden="true">/</span> <a href="/resources">Resources</a> <span aria-hidden="true">/</span> <span>${escapeHtml(page.cardTitle)}</span>
         </nav>
         <header class="ssr-hero">
-          <p class="ssr-hero-brand">SmartPE India</p>
-          <p class="ssr-hero-tagline">PLAN SMARTER. TEACH BETTER.</p>
+          <p class="ssr-hero-brand">SMART PE INDIA</p>
+          <p class="ssr-hero-tagline">Plan Smarter. Teach Better.</p>
           <p class="ssr-hero-descriptor">Your Digital PE Department</p>
           <h1>${escapeHtml(page.h1)}</h1>
           <p class="ssr-hero-copy">${escapeHtml(page.subtitle)}</p>
@@ -1133,7 +1133,7 @@ function renderEventsBodyHtml(detail: boolean): string {
         <header class="ssr-hero">
           <p class="ssr-brand-overline">SmartPE India · Events &amp; Tournaments</p>
           <h1>${detail ? escapeHtml(ev.shortTitle) : "Events &amp; Tournaments by SmartPE India"}</h1>
-          <p class="ssr-hero-tagline">PLAN SMARTER. TEACH BETTER.</p>
+          <p class="ssr-hero-tagline">Plan Smarter. Teach Better.</p>
           <p class="ssr-hero-copy">${detail ? escapeHtml(ev.description) : "Real tournaments, real teams, real trophies. SmartPE India conducts school and academy events in Chennai — and gives coaches free tools to run fixtures, attendance and progress reports."}</p>
           <div class="ssr-cta-row">
             ${detail ? "" : `<a href="${escapeHtml(ev.path)}" class="ssr-btn-gold">See First Edition</a>`}

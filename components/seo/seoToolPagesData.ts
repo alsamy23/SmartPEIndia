@@ -5,9 +5,9 @@
  */
 
 export const SEO_CANONICAL_ORIGIN = 'https://smartpeindia.app';
-export const SEO_SHARE_IMAGE_URL = `${SEO_CANONICAL_ORIGIN}/logo.png`;
-export const SEO_SHARE_IMAGE_WIDTH = 512;
-export const SEO_SHARE_IMAGE_HEIGHT = 512;
+export const SEO_SHARE_IMAGE_URL = `${SEO_CANONICAL_ORIGIN}/og-image.png`;
+export const SEO_SHARE_IMAGE_WIDTH = 1200;
+export const SEO_SHARE_IMAGE_HEIGHT = 630;
 
 export const STRICT_PORTAL_DISCLAIMER =
   'Independent platform. Not endorsed by CBSE, SAI, or Khelo India. Metrics and reports only. School must register and upload on government portal itself.';

@@ -52,9 +52,9 @@ export const SeoToolLandingPage: React.FC<SeoToolLandingPageProps> = ({
   };
 
   return (
-    <div className="space-y-6 sm:space-y-8">
+    <div className="flex flex-col gap-4 sm:gap-8">
       {/* Breadcrumb */}
-      <nav aria-label="Breadcrumb" className="text-xs font-semibold text-slate-600 flex items-center gap-1.5 flex-wrap print:hidden">
+      <nav aria-label="Breadcrumb" className="order-1 text-xs font-semibold text-slate-600 flex items-center gap-1.5 flex-wrap print:hidden">
         <a
           href="/"
           onClick={(e) => handleInternalLinkClick(e, 'dashboard')}
@@ -68,32 +68,33 @@ export const SeoToolLandingPage: React.FC<SeoToolLandingPageProps> = ({
       </nav>
 
       {/* Brand-Aligned SEO Header */}
-      <header className="bg-[#0D2B52] text-white rounded-2xl p-5 sm:p-8 lg:p-10 border-2 border-[#D4A017] space-y-4 shadow-sm print:hidden">
-        <div className="space-y-1">
-          <p className="text-sm sm:text-base font-black tracking-tight text-white">
-            SmartPE India
+      <header className="order-2 bg-[#0D2B52] text-white rounded-2xl p-4 sm:p-8 lg:p-10 border border-[#D4A017]/80 space-y-2.5 sm:space-y-4 shadow-[0_10px_28px_rgba(13,43,82,0.18)] print:hidden">
+        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+          <p className="text-sm sm:text-base font-black font-display tracking-[0.01em] text-white">
+            SMART PE INDIA
           </p>
-          <p className="text-xs sm:text-sm font-extrabold uppercase tracking-widest text-[#D4A017]">
-            PLAN SMARTER. TEACH BETTER.
+          <p className="flex items-center gap-2 text-[11px] sm:text-sm font-bold text-white/95">
+            <span aria-hidden="true" className="h-px w-4 bg-[#D4A017]" />
+            Plan Smarter. Teach Better.
           </p>
-          <p className="text-xs sm:text-sm font-bold text-slate-200">
+          <p className="hidden sm:block text-xs sm:text-sm font-bold text-slate-200">
             Your Digital PE Department
           </p>
         </div>
 
-        <h1 className="text-2xl sm:text-3xl lg:text-4xl font-black font-display tracking-tight leading-tight text-white">
+        <h1 className="text-[22px] leading-[1.12] sm:text-3xl lg:text-4xl font-black font-display tracking-tight text-white">
           {page.h1}
         </h1>
 
-        <p className="text-sm sm:text-base text-slate-200 max-w-3xl leading-relaxed">
+        <p className="text-[13px] sm:text-base text-slate-200 max-w-3xl leading-snug sm:leading-relaxed line-clamp-2 sm:line-clamp-none">
           {page.subtitle}
         </p>
 
-        <div className="flex flex-wrap items-center gap-3 pt-1">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3 pt-0.5 sm:pt-1">
           <a
             href="#interactive-tool"
             onClick={handleJumpToTool}
-            className="min-h-[46px] px-5 py-3 bg-[#D4A017] hover:bg-[#BE8E14] text-[#0D2B52] font-extrabold text-xs sm:text-sm rounded-xl inline-flex items-center justify-center gap-2 transition-colors shadow-sm whitespace-nowrap"
+            className="min-h-[42px] sm:min-h-[46px] px-4 sm:px-5 py-2.5 sm:py-3 bg-[#D4A017] hover:bg-[#BE8E14] text-[#0D2B52] font-extrabold text-xs sm:text-sm rounded-xl inline-flex items-center justify-center gap-2 transition-colors shadow-sm whitespace-nowrap"
           >
             <span>{page.freeToolButtonLabel}</span>
             <ArrowDown size={15} className="shrink-0" />
@@ -102,7 +103,7 @@ export const SeoToolLandingPage: React.FC<SeoToolLandingPageProps> = ({
           <button
             type="button"
             onClick={() => openOfficialWhatsApp(page.whatsappPrefill)}
-            className="min-h-[46px] px-5 py-3 bg-white hover:bg-slate-50 text-[#0D2B52] font-extrabold text-xs sm:text-sm rounded-xl border border-slate-200 hover:border-slate-300 inline-flex items-center justify-center gap-2 transition-colors shadow-sm cursor-pointer whitespace-nowrap"
+            className="min-h-[42px] sm:min-h-[46px] px-4 sm:px-5 py-2.5 sm:py-3 bg-white hover:bg-slate-50 text-[#0D2B52] font-extrabold text-xs sm:text-sm rounded-xl border border-slate-200 hover:border-slate-300 inline-flex items-center justify-center gap-2 transition-colors shadow-sm cursor-pointer whitespace-nowrap"
           >
             <MessageCircle size={15} className="shrink-0" />
             <span>Contact Us</span>
@@ -111,7 +112,7 @@ export const SeoToolLandingPage: React.FC<SeoToolLandingPageProps> = ({
       </header>
 
       {/* Readable Intro Text BEFORE the Tool (150–300 words, always visible without login or click) */}
-      <article className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-7 space-y-3.5 shadow-sm print:hidden">
+      <article className="order-4 sm:order-3 bg-white border border-slate-200 rounded-2xl p-5 sm:p-7 space-y-3.5 shadow-sm print:hidden">
         <div className="space-y-3 text-sm sm:text-[15px] text-slate-700 leading-relaxed max-w-4xl">
           {page.introParagraphs.map((paragraph, idx) => (
             <p key={idx}>{paragraph}</p>
@@ -130,7 +131,7 @@ export const SeoToolLandingPage: React.FC<SeoToolLandingPageProps> = ({
       </article>
 
       {/* Table or Checklist BEFORE the Tool */}
-      <section className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-7 space-y-4 shadow-sm print:hidden">
+      <section className="order-5 sm:order-4 bg-white border border-slate-200 rounded-2xl p-5 sm:p-7 space-y-4 shadow-sm print:hidden">
         <div className="space-y-1">
           <h2 className="text-lg sm:text-xl font-black text-[#0D2B52] font-display">
             {page.structuredHeading}
@@ -190,7 +191,7 @@ export const SeoToolLandingPage: React.FC<SeoToolLandingPageProps> = ({
       {page.extraSection && (
         <section
           aria-label={page.extraSection.heading}
-          className="bg-white border-2 border-[#D4A017] rounded-2xl p-5 sm:p-7 space-y-4 shadow-sm"
+          className="order-6 sm:order-5 bg-white border-2 border-[#D4A017] rounded-2xl p-5 sm:p-7 space-y-4 shadow-sm"
         >
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-amber-200 pb-3.5">
             <div className="space-y-1">
@@ -227,7 +228,7 @@ export const SeoToolLandingPage: React.FC<SeoToolLandingPageProps> = ({
       <section
         id="interactive-tool"
         aria-label={page.toolSectionHeading}
-        className="scroll-mt-24 space-y-3"
+        className="order-3 sm:order-6 scroll-mt-24 space-y-3"
       >
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-1 px-0.5 print:hidden">
           <div>
@@ -240,12 +241,12 @@ export const SeoToolLandingPage: React.FC<SeoToolLandingPageProps> = ({
         {children}
       </section>
 
-      {slug === 'cbse-pe-record-file' && <FreeDownloads ids={['record-file-sample']} />}
+      {slug === 'cbse-pe-record-file' && <div className="order-7"><FreeDownloads ids={['record-file-sample']} /></div>}
 
-      <RelatedResources slugs={RELATED_RESOURCES_BY_PAGE[slug] || []} onNavigate={onNavigate} />
+      <div className="order-8"><RelatedResources slugs={RELATED_RESOURCES_BY_PAGE[slug] || []} onNavigate={onNavigate} /></div>
 
       {/* 5 FAQs — ALL visible by default without login or button click */}
-      <section className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-7 space-y-4 shadow-sm print:hidden">
+      <section className="order-9 bg-white border border-slate-200 rounded-2xl p-5 sm:p-7 space-y-4 shadow-sm print:hidden">
         <div className="flex items-center gap-2">
           <HelpCircle size={20} className="text-[#0D2B52]" />
           <h2 className="text-lg sm:text-xl font-black text-[#0D2B52] font-display">
@@ -268,7 +269,7 @@ export const SeoToolLandingPage: React.FC<SeoToolLandingPageProps> = ({
       </section>
 
       {/* Internal Links to All Other SEO Pages + Home */}
-      <section className="bg-slate-50 border border-slate-200 rounded-2xl p-5 sm:p-7 space-y-4 print:hidden">
+      <section className="order-10 bg-slate-50 border border-slate-200 rounded-2xl p-5 sm:p-7 space-y-4 print:hidden">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <h2 className="text-base sm:text-lg font-black text-[#0D2B52] font-display">
             More SmartPE India Tools for Schools &amp; Coaches

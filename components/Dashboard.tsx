@@ -29,58 +29,83 @@ interface DashboardProps {
 
 const QUICK_TOOLS_CARDS = [
   {
+    id: 'cbse-pe-lesson-planner',
+    href: '/cbse-pe-lesson-planner',
+    title: 'CBSE PE Lesson Planner',
+    shortTitle: 'Lesson Plan',
+    line: 'Make a PE plan in 60 seconds',
+    buttonText: 'Open Planner',
+    icon: Sparkles
+  },
+  {
+    id: 'khelo-india-fitness-test-calculator',
+    href: '/khelo-india-fitness-test-calculator',
+    title: 'Khelo India Fitness Calculator',
+    shortTitle: 'Khelo Calculator',
+    line: 'BMI, 50m & 600m test norms',
+    buttonText: 'Open Calculator',
+    icon: Activity
+  },
+  {
     id: 'cbse-class-12-pe-practical',
     href: '/cbse-class-12-pe-practical?examiner=1',
     title: 'Class 12 Board Practical Examiner',
+    shortTitle: 'Board Examiner',
     line: 'External examiner: scan 30 names, marks + viva',
     buttonText: 'Start Examiner Mode',
     icon: Award,
     examiner: true
   },
   {
-    id: 'cbse-class-12-pe-practical',
-    href: '/cbse-class-12-pe-practical',
-    title: 'CBSE Class 12 PE Practical',
-    line: '30-mark format & award sheet',
-    buttonText: 'Open Practical',
+    id: 'fitness-reports',
+    href: '/fitness-reports',
+    title: 'Fitness Reports & Parent QR',
+    shortTitle: 'Fitness Report',
+    line: 'Baseline to progress, parent QR report',
+    buttonText: 'Open Reports',
     icon: ClipboardCheck
-  },
-  {
-    id: 'khelo-india-fitness-test-calculator',
-    href: '/khelo-india-fitness-test-calculator',
-    title: 'Khelo India Fitness Calculator',
-    line: 'BMI, 50m & 600m test norms',
-    buttonText: 'Open Calculator',
-    icon: Activity
-  },
-  {
-    id: 'cbse-pe-lesson-planner',
-    href: '/cbse-pe-lesson-planner',
-    title: 'CBSE PE Lesson Planner',
-    line: 'Make a PE plan in 60 seconds',
-    buttonText: 'Open Planner',
-    icon: Sparkles
-  },
-  {
-    id: 'cbse-pe-record-file',
-    href: '/cbse-pe-record-file',
-    title: 'CBSE PE Record File',
-    line: 'Practical file & viva checklist',
-    buttonText: 'Open Checklist',
-    icon: FileCheck2
   },
   {
     id: 'school-tournament-fixture-generator',
     href: '/school-tournament-fixture-generator',
     title: 'Tournament Fixture Maker',
+    shortTitle: 'Tournament',
     line: 'Knockout & league brackets',
     buttonText: 'Open Generator',
     icon: Trophy
   },
   {
+    id: 'theory',
+    href: '/theory',
+    title: 'CBSE PE Theory 2026-27',
+    shortTitle: 'PE Theory',
+    line: 'Class 11-12 theory chapters & notes',
+    buttonText: 'Open Theory',
+    icon: FileCheck2
+  },
+  {
+    id: 'cbse-class-12-pe-practical',
+    href: '/cbse-class-12-pe-practical',
+    title: 'CBSE Class 12 PE Practical',
+    shortTitle: 'Class 12 Practical',
+    line: '30-mark format & award sheet',
+    buttonText: 'Open Practical',
+    icon: ClipboardCheck
+  },
+  {
+    id: 'cbse-pe-record-file',
+    href: '/cbse-pe-record-file',
+    title: 'CBSE PE Record File',
+    shortTitle: 'Record File',
+    line: 'Practical file & viva checklist',
+    buttonText: 'Open Checklist',
+    icon: FileCheck2
+  },
+  {
     id: 'coaching-academy',
     href: '/coaching-academy',
     title: 'Coaching & Academy',
+    shortTitle: 'Academy',
     line: 'Player profiles & skill tracking',
     buttonText: 'Open Academy',
     icon: Users
@@ -89,17 +114,10 @@ const QUICK_TOOLS_CARDS = [
     id: 'coaching-assessment',
     href: '/coaching-assessment',
     title: 'Coaching Assessment',
+    shortTitle: 'Assessment',
     line: '6-skill rating & parent reports',
     buttonText: 'Open Assessment',
     icon: Activity
-  },
-  {
-    id: 'theory',
-    href: '/theory',
-    title: 'CBSE PE Theory 2026-27',
-    line: 'Class 11-12 theory chapters & notes',
-    buttonText: 'Open Theory',
-    icon: FileCheck2
   }
 ];
 
@@ -153,46 +171,48 @@ const Dashboard: React.FC<DashboardProps> = ({ onNavigate, mobileBelowHeroSearch
   };
 
   return (
-    <div className="space-y-4 sm:space-y-10 pb-8 sm:pb-4">
+    <div className="space-y-3 sm:space-y-10 pb-8 sm:pb-4">
       {/* Logged-in teacher: simple routine first, all tools below as More tools */}
       {user && <TeacherHome user={user} onNavigate={onNavigate} />}
       {/* Top Brand Strip + Short Clear Hero */}
-      <div className="space-y-2.5 sm:space-y-3">
-      <section className="bg-[#0D2B52] text-white rounded-2xl p-4 sm:p-10 lg:p-12 border-2 border-[#D4A017] space-y-3 sm:space-y-6 shadow-sm">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 border-b border-white/15 pb-3.5 sm:pb-4">
-          <p className="text-xs font-extrabold uppercase tracking-wider text-[#D4A017]">
-            FOR CBSE SCHOOLS IN INDIA
+      <div className="space-y-2 sm:space-y-3">
+      <section className="bg-[#0D2B52] text-white rounded-2xl p-3.5 sm:p-10 lg:p-12 border border-[#D4A017]/80 space-y-2.5 sm:space-y-6 shadow-[0_10px_28px_rgba(13,43,82,0.18)]">
+        <div className="flex items-center justify-between gap-2 border-b border-white/15 pb-2 sm:pb-4">
+          <p className="text-[10px] sm:text-xs font-extrabold uppercase tracking-wider text-[#D4A017] whitespace-nowrap">
+            For CBSE Schools in India
           </p>
-          <p className="text-xs text-slate-200">
+          <p className="hidden min-[390px]:block text-[10px] sm:text-xs text-slate-200 whitespace-nowrap">
             PE Teachers &middot; HODs &middot; Principals
           </p>
         </div>
 
-        <div className="max-w-3xl space-y-2.5 sm:space-y-3">
+        <div className="max-w-3xl space-y-1.5 sm:space-y-3">
           <p className="hidden sm:block text-sm sm:text-base font-extrabold text-white">
-            SmartPE India
+            SMART PE INDIA
           </p>
-          <h1 className="text-[26px] leading-[1.12] sm:text-4xl lg:text-5xl font-black font-display tracking-tight leading-tight text-white">
+          <h1 className="text-[23px] leading-[1.08] sm:text-4xl lg:text-5xl font-black font-display tracking-tight text-white">
             Plan CBSE PE lessons in 60 seconds
           </h1>
 
-          <p className="text-[11px] min-[400px]:text-xs sm:text-base font-extrabold uppercase tracking-[0.06em] sm:tracking-widest text-[#D4A017]">
-            PLAN SMARTER. TEACH BETTER.
+          <p className="flex items-center gap-2 text-[11px] sm:text-base font-bold text-white/95">
+            <span aria-hidden="true" className="h-px w-5 bg-[#D4A017]" />
+            Plan Smarter. Teach Better.
           </p>
 
           <p className="hidden sm:block text-base sm:text-xl font-bold text-white leading-snug">
             Your Digital PE Department
           </p>
 
-          <p className="text-[13px] sm:text-lg text-slate-100 leading-snug sm:leading-relaxed max-w-2xl pt-0.5">
-            Plan PE lessons in about 60 seconds, record fitness tests, and prepare reports for CBSE schools. 5 free AI lesson plans, no login needed.
+          <p className="text-[12px] sm:text-lg text-slate-100 leading-snug sm:leading-relaxed max-w-2xl">
+            <span className="sm:hidden">5 free AI lesson plans &middot; fitness tests &middot; reports. No login.</span>
+            <span className="hidden sm:inline">Plan PE lessons in about 60 seconds, record fitness tests, and prepare reports for CBSE schools. 5 free AI lesson plans, no login needed.</span>
           </p>
 
-          <div className="grid grid-cols-2 gap-2.5 sm:gap-3.5 max-w-lg pt-2">
+          <div className="grid grid-cols-2 gap-2 sm:gap-3.5 max-w-lg pt-1 sm:pt-2">
             <a
               href="/cbse-pe-lesson-planner"
               onClick={(e) => handleLinkClick(e, 'cbse-pe-lesson-planner')}
-              className="min-h-[46px] sm:min-h-[48px] px-2 min-[360px]:px-3 sm:px-5 py-3 bg-[#D4A017] hover:bg-[#BE8E14] text-[#0D2B52] font-extrabold text-[11.5px] min-[360px]:text-xs sm:text-sm rounded-xl inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-colors shadow-sm min-w-0"
+              className="min-h-[42px] sm:min-h-[48px] px-2 min-[360px]:px-3 sm:px-5 py-2.5 sm:py-3 bg-[#D4A017] hover:bg-[#BE8E14] text-[#0D2B52] font-extrabold text-[11.5px] min-[360px]:text-xs sm:text-sm rounded-xl inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-colors shadow-sm min-w-0"
             >
               <Sparkles size={15} className="shrink-0" />
               <span className="whitespace-nowrap">Try Free Lesson Plan</span>
@@ -201,7 +221,7 @@ const Dashboard: React.FC<DashboardProps> = ({ onNavigate, mobileBelowHeroSearch
             <a
               href={PILOT_CONTACT_HREF}
               onClick={(e) => { if (!(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)) { e.preventDefault(); rememberPilotIntent(); handleNavigate('contact'); } }}
-              className="min-h-[46px] sm:min-h-[48px] px-2 min-[360px]:px-3 sm:px-5 py-3 bg-white hover:bg-slate-50 text-[#0D2B52] font-extrabold text-[11.5px] min-[360px]:text-xs sm:text-sm rounded-xl border border-slate-200 hover:border-slate-300 inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-colors shadow-sm cursor-pointer min-w-0"
+              className="min-h-[42px] sm:min-h-[48px] px-2 min-[360px]:px-3 sm:px-5 py-2.5 sm:py-3 bg-white hover:bg-slate-50 text-[#0D2B52] font-extrabold text-[11.5px] min-[360px]:text-xs sm:text-sm rounded-xl border border-slate-200 hover:border-slate-300 inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-colors shadow-sm cursor-pointer min-w-0"
             >
               <MessageCircle size={15} className="shrink-0 text-[#0D2B52]" />
               <span className="whitespace-nowrap">Start Free School Pilot</span>
@@ -220,48 +240,49 @@ const Dashboard: React.FC<DashboardProps> = ({ onNavigate, mobileBelowHeroSearch
       </p>
 
       {mobileBelowHeroSearch && (
-        <div className="lg:hidden pt-1 relative z-20 isolate">
-          <p className="text-[10px] font-black uppercase tracking-wider text-[#0D2B52] mb-1 px-1">Search any PE tool</p>
+        <div className="lg:hidden relative z-20 isolate">
           {mobileBelowHeroSearch}
         </div>
       )}
       </div>
 
       {/* Quick Tools Grid (Uniform Height) */}
-      <section id="quick-tools" aria-label="Quick Tools" className="space-y-3.5 sm:space-y-4">
+      <section id="quick-tools" aria-label="Quick Tools" className="space-y-2 sm:space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-1.5">
           <div>
-            <h2 className="text-lg sm:text-2xl font-black text-[#0D2B52] font-display">
-              Quick Tools
+            <h2 className="text-base sm:text-2xl font-black text-[#0D2B52] font-display">
+              Quick Tools <span className="sm:hidden text-[11px] font-bold text-slate-500">— tap a tool</span>
             </h2>
-            <p className="text-xs sm:text-sm text-slate-600">
+            <p className="hidden sm:block text-xs sm:text-sm text-slate-600">
               Open core CBSE PE tools directly — built for fast mobile and field use.
             </p>
           </div>
         </div>
 
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5 items-stretch">
+        <div className="grid grid-cols-3 lg:grid-cols-4 gap-2 sm:gap-5 items-stretch">
           {QUICK_TOOLS_CARDS.map((card) => {
             const Icon = card.icon;
             return (
               <article
-                key={card.id}
-                className={`min-w-0 h-full rounded-2xl p-3 sm:p-5 flex flex-col justify-between gap-3.5 sm:gap-5 shadow-sm hover:shadow-md transition-all border-2 ${'examiner' in card && card.examiner ? 'col-span-2 lg:col-span-2 bg-[#0D2B52] border-[#D4A017] text-white' : 'bg-white border-slate-200 hover:border-[#D4A017]'}`}
+                key={`${card.id}-${card.href}`}
+                className={`relative min-w-0 h-full min-h-[78px] sm:min-h-0 rounded-xl sm:rounded-2xl p-2.5 sm:p-5 flex flex-col justify-between gap-2 sm:gap-5 shadow-sm hover:shadow-md transition-all border ${'examiner' in card && card.examiner ? 'lg:col-span-2 bg-[#0D2B52] border-[#D4A017] text-white' : 'bg-white border-slate-200 hover:border-[#D4A017]'}`}
               >
-                <div className="space-y-2 min-w-0">
-                  <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl bg-[#0D2B52] text-[#D4A017] flex items-center justify-center shrink-0">
+                <div className="space-y-1.5 sm:space-y-2 min-w-0">
+                  <div className="w-8 h-8 sm:w-11 sm:h-11 rounded-lg sm:rounded-xl bg-[#0D2B52] text-[#D4A017] flex items-center justify-center shrink-0">
                     <Icon size={19} className="sm:w-[22px] sm:h-[22px]" />
                   </div>
-                  <h3 className={`text-[13px] sm:text-base lg:text-lg font-black font-display leading-snug tracking-[-0.015em] sm:tracking-tight line-clamp-2 ${'examiner' in card && card.examiner ? 'text-white' : 'text-[#0D2B52]'}`}>
+                  <h3 className={`text-[11px] min-[390px]:text-xs sm:text-base lg:text-lg font-black font-display leading-tight sm:leading-snug tracking-[-0.015em] sm:tracking-tight line-clamp-2 ${'examiner' in card && card.examiner ? 'text-white' : 'text-[#0D2B52]'}`}>
                     <a
                       href={card.href}
                       onClick={(e) => handleLinkClick(e, card.id)}
-                      className="hover:underline focus:outline-none"
+                      className="after:absolute after:inset-0 after:rounded-xl hover:underline focus:outline-none focus-visible:after:ring-2 focus-visible:after:ring-[#D4A017] focus-visible:after:ring-offset-2"
+                      aria-label={card.title}
                     >
-                      {card.title}
+                      <span className="sm:hidden">{card.shortTitle}</span>
+                      <span className="hidden sm:inline">{card.title}</span>
                     </a>
                   </h3>
-                  <p className={`text-[11px] sm:text-sm font-medium leading-snug ${'examiner' in card && card.examiner ? 'text-slate-200' : 'text-slate-600'}`}>
+                  <p className={`hidden sm:block text-[11px] sm:text-sm font-medium leading-snug ${'examiner' in card && card.examiner ? 'text-slate-200' : 'text-slate-600'}`}>
                     {card.line}
                   </p>
                 </div>
@@ -269,7 +290,7 @@ const Dashboard: React.FC<DashboardProps> = ({ onNavigate, mobileBelowHeroSearch
                 <a
                   href={card.href}
                   onClick={(e) => handleLinkClick(e, card.id)}
-                  className="min-h-[44px] sm:min-h-[46px] px-2.5 sm:px-4 py-2.5 bg-[#0D2B52] hover:bg-[#164077] text-white font-extrabold text-xs sm:text-sm rounded-xl inline-flex items-center justify-between gap-1.5 transition-colors"
+                  className="relative z-10 hidden sm:inline-flex min-h-[46px] px-4 py-2.5 bg-[#0D2B52] hover:bg-[#164077] text-white font-extrabold text-sm rounded-xl items-center justify-between gap-1.5 transition-colors"
                 >
                   <span className="truncate">{card.buttonText}</span>
                   <ArrowRight size={15} className="text-[#D4A017] shrink-0" />

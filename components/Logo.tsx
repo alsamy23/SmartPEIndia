@@ -70,7 +70,7 @@ const Logo: React.FC<LogoProps> = ({
   };
 
   const hasCustomLogo = Boolean(customLogoUrl);
-  const displayName = customSchoolName || 'SmartPE India';
+  const displayName = customSchoolName || 'SMART PE INDIA';
 
   if (layout === 'stacked' && !hasCustomLogo) {
     return (
@@ -96,7 +96,7 @@ const Logo: React.FC<LogoProps> = ({
   return (
     <div className={`inline-flex items-center gap-2.5 select-none min-w-0 max-w-full ${className}`}>
       <div
-        className={`relative flex items-center justify-center flex-shrink-0 rounded-xl bg-white p-0.5 border-2 border-[#D4A017] shadow-[0_0_12px_rgba(212,160,23,0.28)] overflow-hidden ${emblemSizes[size]}`}
+        className={`relative flex items-center justify-center flex-shrink-0 rounded-lg bg-white overflow-hidden ${emblemSizes[size]}`}
       >
         <img
           src={hasCustomLogo ? customLogoUrl! : emblemImg}
@@ -112,12 +112,13 @@ const Logo: React.FC<LogoProps> = ({
 
       {showText && (
         <div className="flex flex-col justify-center leading-tight min-w-0 flex-1 overflow-hidden">
-          <div className={`font-display font-black tracking-tight truncate ${textSizes[size]} ${isLight ? 'text-white' : 'text-[#0D2B52]'}`}>
+          <div className={`font-display font-black tracking-[0.01em] truncate ${textSizes[size]} ${isLight ? 'text-white' : 'text-[#0D2B52]'}`}>
             {displayName}
           </div>
           {showTagline && (
-            <p className={`font-extrabold uppercase tracking-[0.02em] min-[400px]:tracking-[0.04em] sm:tracking-wider mt-0.5 leading-snug whitespace-nowrap ${taglineSizes[size]} ${isLight ? 'text-[#D4A017]' : 'text-[#0D2B52]'}`}>
-              {customSchoolName ? 'Your Digital PE Department' : 'PLAN SMARTER. TEACH BETTER.'}
+            <p className={`flex items-center gap-1.5 font-bold tracking-normal mt-0.5 leading-snug whitespace-nowrap ${taglineSizes[size]} ${isLight ? 'text-white/90' : 'text-[#0D2B52]'}`}>
+              {!customSchoolName && <span aria-hidden="true" className="h-px w-3 shrink-0 bg-[#D4A017]" />}
+              <span>{customSchoolName ? 'Your Digital PE Department' : 'Plan Smarter. Teach Better.'}</span>
             </p>
           )}
           {showDescriptor && !customSchoolName && (

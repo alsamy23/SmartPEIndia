@@ -56,3 +56,6 @@ server.log
 # OS
 .DS_Store
 Thumbs.db
+
+# Generated at build from public/logo.png
+public/og-image.png

@@ -98,7 +98,7 @@ export const SEOHead: React.FC<SEOHeadProps> = ({
       : config.keywords;
   const ogTitle = seoToolPage?.title || routeOverride.ogTitle || fullTitle;
   const ogDescription = seoToolPage?.description || routeOverride.ogDescription || metaDescription;
-  const ogImage = seoToolPage?.shareImage || routeOverride.ogImage || `${CANONICAL_ORIGIN}/logo.png`;
+  const ogImage = seoToolPage?.shareImage || routeOverride.ogImage || `${CANONICAL_ORIGIN}/og-image.png`;
   const ogImageAlt = seoToolPage?.shareImageAlt || 'SmartPE India Logo - Plan Smarter. Teach Better.';
 
   const isPrivateTab = [
@@ -188,7 +188,7 @@ export const SEOHead: React.FC<SEOHeadProps> = ({
         '@type': 'Organization',
         '@id': `${CANONICAL_ORIGIN}/#organization`,
         name: 'SmartPE India',
-        slogan: 'PLAN SMARTER. TEACH BETTER.',
+        slogan: 'Plan Smarter. Teach Better.',
         url: CANONICAL_ORIGIN,
         logo: `${CANONICAL_ORIGIN}/logo.png`,
         image: `${CANONICAL_ORIGIN}/logo.png`,
