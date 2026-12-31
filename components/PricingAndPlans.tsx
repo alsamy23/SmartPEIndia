@@ -152,7 +152,7 @@ export const PricingAndPlans: React.FC<PricingAndPlansProps> = ({
       {/* Header */}
       <header className="bg-[#0D2B52] text-white rounded-2xl p-6 sm:p-8 lg:p-10 border-2 border-[#D4A017] text-center space-y-4">
         <p className="text-xs font-extrabold uppercase tracking-wider text-[#D4A017]">
-          SmartPE India · PLAN SMARTER. TEACH BETTER. · Affordable PE School Plans
+          SMART PE INDIA · Plan Smarter. Teach Better. · Affordable PE School Plans
         </p>
         <h1 className="text-2xl sm:text-3xl lg:text-4xl font-black text-white tracking-tight font-display">
           Pricing + Free Pilot for Schools - SmartPE India

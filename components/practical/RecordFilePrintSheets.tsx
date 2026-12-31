@@ -148,7 +148,7 @@ export const RecordFilePrintSheets: React.FC<RecordFilePrintSheetsProps> = ({
             <div>
               {/* Small print header */}
               <div className="rf-print-header">
-                <span>SmartPE India · PLAN SMARTER. TEACH BETTER. · Your Digital PE Department</span>
+                <span>SMART PE INDIA · Plan Smarter. Teach Better. · Your Digital PE Department</span>
                 {isExample && <span>Preview only sample — not saved</span>}
               </div>
 

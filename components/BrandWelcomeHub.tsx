@@ -242,7 +242,7 @@ export const BrandWelcomeHub: React.FC<BrandWelcomeHubProps> = ({
                     Official Brand Guidelines & Colors
                   </div>
                   <h2 className="text-3xl font-black font-display tracking-tight uppercase">SMARTPE INDIA</h2>
-                  <p className="text-[#D4A017] font-bold text-sm tracking-wide mt-0.5">PLAN SMARTER. TEACH BETTER.</p>
+                  <p className="text-[#D4A017] font-bold text-sm tracking-wide mt-0.5">Plan Smarter. Teach Better.</p>
                 </div>
                 <div className="flex items-center space-x-2">
                   <Logo size="lg" variant="light" />

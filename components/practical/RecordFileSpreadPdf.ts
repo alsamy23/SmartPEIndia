@@ -115,7 +115,7 @@ export async function generateRecordFileSpreadsPdf(options: ExportRecordFilePdfO
     doc.setFontSize(7.8);
     doc.setTextColor(...NAVY);
     doc.text(
-      'SmartPE India  |  PLAN SMARTER. TEACH BETTER.  |  Your Digital PE Department',
+      'SMART PE INDIA  |  Plan Smarter. Teach Better.  |  Your Digital PE Department',
       marginX,
       8.2
     );

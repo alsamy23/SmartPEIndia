@@ -49,7 +49,7 @@ const PageHeader: React.FC<{ h1: string; subtitle: string }> = ({ h1, subtitle }
     <div className="space-y-1">
       <p className="text-sm sm:text-base font-black tracking-tight text-white">SmartPE India</p>
       <p className="text-xs sm:text-sm font-extrabold uppercase tracking-widest text-[#D4A017]">
-        PLAN SMARTER. TEACH BETTER.
+        Plan Smarter. Teach Better.
       </p>
       <p className="text-xs sm:text-sm font-bold text-slate-200">Your Digital PE Department</p>
     </div>

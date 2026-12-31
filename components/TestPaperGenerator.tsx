@@ -412,7 +412,7 @@ https://smartpeindia.app/testpaper`, resultSource, 'question paper');
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
           <div className="space-y-2.5 max-w-2xl">
             <p className="text-xs font-extrabold uppercase tracking-wider text-[#D4A017]">
-              SmartPE India · PLAN SMARTER. TEACH BETTER. · CBSE Code 048 (2026–27 Pattern)
+              SMART PE INDIA · Plan Smarter. Teach Better. · CBSE Code 048 (2026–27 Pattern)
             </p>
             <h1 className="text-2xl sm:text-3xl lg:text-4xl font-black tracking-tight font-display text-white">
               CBSE Question Paper Generator

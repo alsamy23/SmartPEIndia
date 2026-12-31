@@ -106,7 +106,7 @@ const Contact: React.FC<ContactProps> = ({ onNavigate }) => {
       <header className="bg-[#0D2B52] text-white rounded-2xl border-2 border-[#D4A017] p-6 sm:p-10 lg:p-12 overflow-hidden">
         <div className="max-w-4xl space-y-5">
           <p className="text-xs font-extrabold uppercase tracking-wider text-[#D4A017]">
-            SmartPE India · PLAN SMARTER. TEACH BETTER. · Direct Educator Support
+            SMART PE INDIA · Plan Smarter. Teach Better. · Direct Educator Support
           </p>
           <h1 className="text-2xl sm:text-4xl lg:text-5xl font-black text-white tracking-tight font-display">
             Contact SmartPE India - Start Free School Pilot &amp; Support

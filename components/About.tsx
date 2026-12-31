@@ -27,7 +27,7 @@ const About: React.FC<AboutProps> = ({ onNavigate }) => {
           </h1>
 
           <p className="text-base sm:text-lg text-slate-700 max-w-3xl leading-relaxed font-semibold">
-            SmartPE India is Your Digital PE Department — lesson plans, Khelo India fitness data, 30-mark practical registers, HPE + SEWA Compliance records, and inspection reports in one platform. PLAN SMARTER. TEACH BETTER.
+            SmartPE India is Your Digital PE Department — lesson plans, Khelo India fitness data, 30-mark practical registers, HPE + SEWA Compliance records, and inspection reports in one platform. Plan Smarter. Teach Better.
           </p>
 
           <DualActionButtons

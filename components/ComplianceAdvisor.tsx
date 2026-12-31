@@ -99,7 +99,7 @@ const ComplianceAdvisor: React.FC<ComplianceAdvisorProps> = ({ onNavigate }) => 
     <div className="space-y-8 pb-12">
       <header className="bg-[#0D2B52] text-white rounded-2xl p-6 sm:p-8 lg:p-10 border-2 border-[#D4A017] space-y-4">
         <p className="text-xs font-extrabold uppercase tracking-wider text-[#D4A017]">
-          SmartPE India · PLAN SMARTER. TEACH BETTER. · CBSE HPE &amp; NEP 2020 Compliance
+          SMART PE INDIA · Plan Smarter. Teach Better. · CBSE HPE &amp; NEP 2020 Compliance
         </p>
         <h1 className="text-2xl sm:text-3xl lg:text-4xl font-black font-display tracking-tight text-white">
           CBSE HPE Strands 1-4 + SEWA Guide for Schools

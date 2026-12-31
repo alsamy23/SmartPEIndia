@@ -442,7 +442,7 @@ const KheloIndia: React.FC<KheloIndiaProps> = ({ onNavigate, hideEditorialGuide 
         <div className="relative z-10 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
           <div className="space-y-3 max-w-3xl">
             <p className="text-xs font-extrabold uppercase tracking-wider text-[#D4A017]">
-              SmartPE India · PLAN SMARTER. TEACH BETTER. · Your Digital PE Department
+              SMART PE INDIA · Plan Smarter. Teach Better. · Your Digital PE Department
             </p>
             {hideEditorialGuide ? (
               <h2 className="text-2xl sm:text-3xl lg:text-4xl font-black font-display tracking-tight text-white">

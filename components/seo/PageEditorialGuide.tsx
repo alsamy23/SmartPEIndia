@@ -83,7 +83,7 @@ export const PageEditorialGuide: React.FC<PageEditorialGuideProps> = ({
               SmartPE India
             </p>
             <p className="text-xs sm:text-sm font-extrabold uppercase tracking-widest text-[#D4A017]">
-              PLAN SMARTER. TEACH BETTER.
+              Plan Smarter. Teach Better.
             </p>
             <p className="text-sm font-bold text-slate-100">
               Your Digital PE Department

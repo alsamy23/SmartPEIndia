@@ -442,7 +442,7 @@ export const RecordFileWhatToWrite: React.FC<RecordFileWhatToWriteProps> = ({
     });
     // Share summary only on WhatsApp — NEVER include student names, roll numbers, or scores
     const summaryLines = [
-      'SmartPE India | PLAN SMARTER. TEACH BETTER.',
+      'SMART PE INDIA | Plan Smarter. Teach Better.',
       'CBSE PE Record File — What to Write Plan',
       `• Practical 1 (SAI Khelo India): ${built.practical1.length} spreads`,
       `• Practical 2 (Yoga Asanas): ${built.practical2Printable.length} printable spreads`,
@@ -1463,7 +1463,7 @@ export const RecordFileWhatToWrite: React.FC<RecordFileWhatToWriteProps> = ({
                 Ready to Print or Share ({built.printableSpreads.length} selected spreads)
               </h3>
               <p className="text-xs text-slate-600 font-semibold">
-                Prints ONLY selected items in A4 landscape (left: writing, right: diagram). Header: SmartPE India · PLAN SMARTER. TEACH BETTER. · Your Digital PE Department.
+                Prints ONLY selected items in A4 landscape (left: writing, right: diagram). Header: SMART PE INDIA · Plan Smarter. Teach Better. · Your Digital PE Department.
               </p>
             </div>
             {missingItems.length > 0 && !pendingAction && (

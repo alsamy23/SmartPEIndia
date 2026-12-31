@@ -43,7 +43,7 @@ export interface PageEditorialGuideData {
 const SAMPLE_DOC_FOOTER = `
   <hr style="margin-top:28px;border:none;border-top:2px solid #0D2B52;" />
   <p style="font-size:12px;color:#0D2B52;font-weight:700;margin-top:12px;">
-    SmartPE India - PLAN SMARTER. TEACH BETTER. | Your Digital PE Department
+    SMART PE INDIA - Plan Smarter. Teach Better. | Your Digital PE Department
   </p>
   <p style="font-size:11px;color:#475569;">
     SmartPE India is a Physical Education platform for schools. Not a payment, recharge or wallet app. | https://smartpeindia.app/

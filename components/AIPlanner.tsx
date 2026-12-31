@@ -635,7 +635,7 @@ https://smartpeindia.app/cbse-pe-lesson-planner`;
       {/* Top Navy & Gold SEO Hero Header */}
       <header className="bg-[#0D2B52] text-white rounded-2xl p-6 sm:p-8 lg:p-10 border-2 border-[#D4A017] space-y-4 print:hidden">
         <p className="text-xs font-extrabold uppercase tracking-wider text-[#D4A017]">
-          SmartPE India · PLAN SMARTER. TEACH BETTER. · Your Digital PE Department
+          SMART PE INDIA · Plan Smarter. Teach Better. · Your Digital PE Department
         </p>
         {hideEditorialGuide ? (
           <h2 className="text-2xl sm:text-3xl lg:text-4xl font-black font-display tracking-tight text-white">

@@ -74,7 +74,7 @@ export const CbsePhysicalEducationPage: React.FC<CbsePhysicalEducationPageProps>
         <div className="inline-flex items-center gap-2 px-3 py-1 bg-white/10 border border-[#D4A017]/50 rounded-full">
           <GraduationCap size={14} className="text-[#D4A017]" />
           <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#D4A017]">
-            SmartPE India · PLAN SMARTER. TEACH BETTER.
+            SMART PE INDIA · Plan Smarter. Teach Better.
           </span>
         </div>
 
