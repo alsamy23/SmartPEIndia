@@ -271,7 +271,7 @@ test('Required exact UI strings and simple teacher words exist in Record File mo
     'School Extra Practicals',
     'Go Back and Fill',
     'Print Anyway',
-    'PLAN SMARTER. TEACH BETTER.',
+    'Plan Smarter. Teach Better.',
     'Your Digital PE Department',
     'SmartPE India',
     'Fixed match order',

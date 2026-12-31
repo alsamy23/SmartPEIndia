@@ -330,7 +330,7 @@ export const DEFAULT_SEO_CONFIG: SEOConfig = {
       canonicalPath: '/welcome'
     },
     about: {
-      title: 'About SmartPE India & Founder L Samy | PLAN SMARTER. TEACH BETTER.',
+      title: 'About SmartPE India & Founder L Samy | Plan Smarter. Teach Better.',
       description:
         'Meet L Samy, PE Teacher with 15+ years experience and Founder of SmartPE India — building free digital PE department tools for CBSE schools across India.',
       keywords: 'About SmartPE India, L Samy PE teacher, founder SmartPE India',

@@ -233,7 +233,7 @@ export function generateWelcomeEmailHtml(recipientName?: string, schoolName?: st
             <div class="header">
               <div class="badge">1-Year Free Founding Pass Active</div>
               <h1 class="brand-title">SmartPE India</h1>
-              <p class="brand-slogan">PLAN SMARTER. TEACH BETTER.</p>
+              <p class="brand-slogan">Plan Smarter. Teach Better.</p>
               <p class="brand-subtitle">Your Digital PE Department for Physical Education Teachers &amp; Sports Departments</p>
             </div>
 

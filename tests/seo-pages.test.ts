@@ -166,7 +166,7 @@ describe('SSR rendering and idempotency', () => {
           `[${label}] ${page.path} missing twitter:image`
         );
         assert.ok(rendered.includes('SmartPE India'), `[${label}] ${page.path} missing brand`);
-        assert.ok(rendered.includes('PLAN SMARTER. TEACH BETTER.'), `[${label}] ${page.path} missing tagline`);
+        assert.ok(rendered.includes('Plan Smarter. Teach Better.'), `[${label}] ${page.path} missing tagline`);
         assert.ok(rendered.includes('Your Digital PE Department'), `[${label}] ${page.path} missing descriptor`);
         assert.ok(rendered.includes(`<h1>${page.h1.replace(/&/g, '&amp;')}</h1>`), `[${label}] ${page.path} missing H1`);
         assert.ok(rendered.includes('Start Free School Pilot'), `[${label}] ${page.path} missing Start Free School Pilot CTA`);
@@ -236,7 +236,7 @@ describe('Homepage Quick Tools, footer, sitemap, robots, and prerendered dist', 
   it('preserves homepage hero text and links Quick Tools to all 8 SEO URLs', () => {
     const dashboard = fs.readFileSync(path.join(ROOT, 'components/Dashboard.tsx'), 'utf-8');
     assert.ok(dashboard.includes('FOR CBSE SCHOOLS IN INDIA'));
-    assert.ok(dashboard.includes('PLAN SMARTER. TEACH BETTER.'));
+    assert.ok(dashboard.includes('Plan Smarter. Teach Better.'));
     assert.ok(dashboard.includes('Your Digital PE Department'));
     assert.ok(dashboard.includes('Start Free School Pilot'));
     assert.ok(dashboard.includes('Quick Tools'));

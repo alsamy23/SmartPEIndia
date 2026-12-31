@@ -35,7 +35,7 @@ function header(doc, title, subtitle, badge, compact = false) {
   doc.setFontSize(8);
   doc.setTextColor(...GOLD);
   doc.setFont('helvetica', 'bold');
-  doc.text('SMARTPE INDIA  |  PLAN SMARTER. TEACH BETTER.' + (badge ? '   |   ' + badge : ''), 37, compact ? 20.5 : 26);
+  doc.text('SMART PE INDIA  |  Plan Smarter. Teach Better.' + (badge ? '   |   ' + badge : ''), 37, compact ? 20.5 : 26);
   doc.setTextColor(...GREY);
   return compact ? 29 : 40;
 }
