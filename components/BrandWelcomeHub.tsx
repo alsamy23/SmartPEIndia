@@ -537,7 +537,7 @@ export const BrandWelcomeHub: React.FC<BrandWelcomeHubProps> = ({
                   <span className="w-3 h-3 rounded-full bg-emerald-500 inline-block animate-pulse"></span>
                   <span>Email Client Preview (Desktop & Mobile Friendly • 620px Max Width)</span>
                 </span>
-                <span className="text-[11px] text-slate-400 font-mono">From: SmartPE India &lt;welcome@smartpeindia.app&gt;</span>
+                <span className="text-[11px] text-slate-400 font-mono">From: SmartPE India &lt;admin@smartpeindia.app&gt;</span>
               </div>
               <div className="border-2 border-slate-300 rounded-2xl overflow-hidden shadow-inner bg-slate-200 p-2 sm:p-6 flex justify-center">
                 <iframe

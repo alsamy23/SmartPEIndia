@@ -231,10 +231,12 @@ export function generateWelcomeEmailHtml(recipientName?: string, schoolName?: st
           <div class="main">
             <!-- Header Banner -->
             <div class="header">
+              <div style="background-color:#ffffff;border-radius:14px;padding:18px 16px 10px 16px;margin:0 auto 16px auto;max-width:300px;">
+                <img src="https://smartpeindia.app/logo.png" alt="SMART PE INDIA — Plan Smarter. Teach Better." width="240" style="display:block;margin:0 auto;width:240px;max-width:100%;height:auto;border:0;">
+              </div>
               <div class="badge">1-Year Free Founding Pass Active</div>
-              <h1 class="brand-title">SmartPE India</h1>
-              <p class="brand-slogan">Plan Smarter. Teach Better.</p>
-              <p class="brand-subtitle">Your Digital PE Department for Physical Education Teachers &amp; Sports Departments</p>
+              <h1 class="brand-title" style="font-size:22px;">Welcome to SmartPE India</h1>
+              <p class="brand-subtitle">Your Digital PE Department for Physical Education Teachers, Coaches &amp; Sports Departments</p>
             </div>
 
             <!-- Main Content Area -->
@@ -250,7 +252,7 @@ export function generateWelcomeEmailHtml(recipientName?: string, schoolName?: st
               <div class="hero-banner">
                 <div class="hero-banner-title">🌟 Your 1-Year Free Founding Educator Pass is Activated!</div>
                 <p class="hero-banner-desc">
-                  You have unlocked full educator access to our AI curriculum generator, assessment engine, and sports management workspace.
+                  You have unlocked full educator access for 1 full year — free, no card, no payment and no auto-charge. All tools below are included.
                 </p>
               </div>
 
@@ -347,6 +349,66 @@ export function generateWelcomeEmailHtml(recipientName?: string, schoolName?: st
                 </table>
               </div>
 
+              <!-- Benefit 5: Class 12 Board Practical Examiner -->
+              <div class="benefit-card">
+                <table width="100%" border="0" cellspacing="0" cellpadding="0">
+                  <tr>
+                    <td class="benefit-icon-td">
+                      <div style="background-color: #fff7ed; color: #9a3412; width: 32px; height: 32px; border-radius: 8px; text-align: center; line-height: 32px; font-size: 16px;">🎓</div>
+                    </td>
+                    <td class="benefit-content-td">
+                      <div class="benefit-name">Class 12 Board Practical Examiner</div>
+                      <p class="benefit-desc">External examiner mode: scan the printed 30-student name list, enter Fitness 6 / Yoga 7 / Game 7 / Record 5 marks, and ask 5 rotating viva questions per student — no repeat in the batch. Save, print and share the award list.</p>
+                    </td>
+                  </tr>
+                </table>
+              </div>
+
+              <!-- Benefit 6: Fitness Reports & Parent QR -->
+              <div class="benefit-card">
+                <table width="100%" border="0" cellspacing="0" cellpadding="0">
+                  <tr>
+                    <td class="benefit-icon-td">
+                      <div style="background-color: #ecfeff; color: #155e75; width: 32px; height: 32px; border-radius: 8px; text-align: center; line-height: 32px; font-size: 16px;">📈</div>
+                    </td>
+                    <td class="benefit-content-td">
+                      <div class="benefit-name">Fitness Reports &amp; Parent QR Report</div>
+                      <p class="benefit-desc">Baseline-to-progress reports for every class, plus a secure QR slip for the diary or report card so each parent sees only their own child's real progress.</p>
+                    </td>
+                  </tr>
+                </table>
+              </div>
+
+              <!-- Benefit 7: Tournament Fixtures & Live Score -->
+              <div class="benefit-card">
+                <table width="100%" border="0" cellspacing="0" cellpadding="0">
+                  <tr>
+                    <td class="benefit-icon-td">
+                      <div style="background-color: #fdf2f8; color: #9d174d; width: 32px; height: 32px; border-radius: 8px; text-align: center; line-height: 32px; font-size: 16px;">🏅</div>
+                    </td>
+                    <td class="benefit-content-td">
+                      <div class="benefit-name">Tournament Fixtures &amp; Live Score</div>
+                      <p class="benefit-desc">Make fixtures for any game in seconds, enter live scores, and share one link — the points table updates automatically for parents and spectators, no login needed.</p>
+                    </td>
+                  </tr>
+                </table>
+              </div>
+
+              <!-- Benefit 8: Coaching Academy & ASA -->
+              <div class="benefit-card">
+                <table width="100%" border="0" cellspacing="0" cellpadding="0">
+                  <tr>
+                    <td class="benefit-icon-td">
+                      <div style="background-color: #f7fee7; color: #3f6212; width: 32px; height: 32px; border-radius: 8px; text-align: center; line-height: 32px; font-size: 16px;">🤸</div>
+                    </td>
+                    <td class="benefit-content-td">
+                      <div class="benefit-name">Coaching Academy &amp; After-School Activities</div>
+                      <p class="benefit-desc">For small coaches and school ASA: paste names, tap attendance, monthly 6-skill rating, stage report for parents, and a public academy profile with QR.</p>
+                    </td>
+                  </tr>
+                </table>
+              </div>
+
               <!-- Quick Start Steps -->
               <div class="checklist-box">
                 <div class="checklist-title">🚀 3 Quick Steps to Get Started:</div>
@@ -369,7 +431,7 @@ export function generateWelcomeEmailHtml(recipientName?: string, schoolName?: st
                   Feel free to reply directly to this email or reach out to us at <a href="mailto:contact@smartpeindia.app" style="color: #0D2B52; font-weight: bold;">contact@smartpeindia.app</a>. We are dedicated to supporting every Physical Education teacher across India.
                 </p>
                 <p class="founder-name">L Samy</p>
-                <p class="founder-title">PE Teacher, 15+ years, Founder and Physical Education Lead • SmartPE India</p>
+                <p class="founder-title">Founder and CEO, SmartPE India • PE Teacher, 15+ years</p>
               </div>
             </div>
 
@@ -411,14 +473,20 @@ Welcome to SmartPE India! Your 1-Year Free Founding Educator Pass has been activ
 5. 🏅 Tournament & Sports Day Manager — Knockout brackets with structured bye calculations and round-robin league schedules.
 6. 🏃 AI Sports Biomechanics Lab — Movement analysis and coaching cues for athletics, football, and cricket.
 
+5. 🎓 Class 12 Board Practical Examiner — Scan 30 names, enter 30-mark components, 5 rotating viva questions per student, print/share award list.
+6. 📈 Fitness Reports & Parent QR — Baseline-to-progress reports and secure parent QR slips.
+7. 🏅 Tournament Fixtures & Live Score — Fixtures in seconds, live scores and automatic points table on one shareable link.
+8. 🤸 Coaching Academy & ASA — Attendance, monthly 6-skill rating, parent stage report and academy profile QR.
+
+Your Founding Educator Pass is FREE for 1 full year — no card, no payment, no auto-charge.
+
 Launch your PE portal anytime at: https://smartpeindia.app/
 
-Need help or custom school onboarding? Contact Founder L Samy directly at contact@smartpeindia.app.
+Need help or custom school onboarding? Contact L Samy, Founder and CEO, directly at contact@smartpeindia.app.
 
 Best regards,
 L Samy
-PE Teacher, 15+ years, Founder and Physical Education Lead
-SmartPE India (https://smartpeindia.app/)
+Founder and CEO, SmartPE India • PE Teacher, 15+ years (https://smartpeindia.app/)
 SmartPE India is a Physical Education platform for schools. Not a payment, recharge or wallet app.
   `;
 
