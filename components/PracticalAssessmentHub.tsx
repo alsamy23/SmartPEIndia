@@ -244,7 +244,7 @@ export const PracticalAssessmentHub: React.FC<PracticalAssessmentHubProps> = ({
   );
 
   // Filters & State
-  const [selectedGrade, setSelectedGrade] = useState<string>(initialDraft?.selectedGrade || '12');
+  const [selectedGrade, setSelectedGrade] = useState<string>('12'); // Class 12 board practical only
   const [selectedSection, setSelectedSection] = useState<string>(initialDraft?.selectedSection || 'ALL');
   const [selectedExamType, setSelectedExamType] = useState<'CBSE Board Practical Final' | 'Pre-Board Practical' | 'Term 1 Internal Practical' | 'Term 2 Internal Practical' | 'Mid-Term Evaluation'>('CBSE Board Practical Final');
   const [academicYear, setAcademicYear] = useState<string>(initialDraft?.academicYear || '2025-2026');
@@ -320,7 +320,11 @@ export const PracticalAssessmentHub: React.FC<PracticalAssessmentHubProps> = ({
             setInternalExaminer(schoolMember.displayName);
           }
         } else {
-          setUserProfile(null);
+          // Logged out: empty start. Never load cached/draft student data
+          // from a previous login on this device (privacy).
+          setUserProfile(null); setSchool(null); setStudents([]);
+          setAssessments({}); setUnsavedMarks({}); setLoading(false);
+          return;
         }
 
         // Subscriptions safely fall back to local cache when unauthenticated
@@ -351,7 +355,7 @@ export const PracticalAssessmentHub: React.FC<PracticalAssessmentHubProps> = ({
       unsubStudents?.();
       unsubPractical?.();
     };
-  }, [auth.currentUser?.uid]);
+  }, [currentUserUid]);
 
   // Auto-save unsaved edits to session draft (never saves example preview)
   useEffect(() => {
@@ -622,9 +626,13 @@ export const PracticalAssessmentHub: React.FC<PracticalAssessmentHubProps> = ({
 
   // Export PDF Award List — full class roster (search ignored)
   const handleExportPdf = () => {
+    if (!currentUserUid && !isExample) {
+      toast.info('Login to download your school award list. External examiner? Use Examiner Mode above — it starts empty and saves on this device.');
+      return;
+    }
     const listToExport = rosterStudents.map(s => activeAssessments[s.id] || blankAssessmentFor(s));
     generateCbsePracticalAwardSheetPdf(listToExport, {
-      school,
+      school: isExample ? ({ name: 'EXAMPLE ONLY — Sample Students' } as School) : school,
       academicYear,
       grade: selectedGrade,
       section: selectedSection,
@@ -641,6 +649,10 @@ export const PracticalAssessmentHub: React.FC<PracticalAssessmentHubProps> = ({
 
   // Export CSV — full class roster (search ignored); blanks stay blank
   const handleExportCsv = () => {
+    if (!currentUserUid && !isExample) {
+      toast.info('Login to export your school marks. External examiner? Use Examiner Mode above.');
+      return;
+    }
     const headers = [
       'S.No', 'Roll Number', 'Student Name', 'Gender', 'Class', 'Section',
       'Physical Fitness (Max 6)', 'Yogic Practices (Max 7)', 'Game Proficiency (Max 7)',
@@ -731,7 +743,7 @@ export const PracticalAssessmentHub: React.FC<PracticalAssessmentHubProps> = ({
       ? 'https://smartpeindia.app/cbse-pe-record-file'
       : 'https://smartpeindia.app/cbse-class-12-pe-practical';
     const label = isRecordFileMode ? 'CBSE PE Record File & Practical' : 'CBSE PE Practical (30 Marks)';
-    const text = `${label}${isExample ? ' (Example)' : ''}\nClass: ${selectedGrade === 'ALL' ? '11 & 12' : selectedGrade}${selectedSection !== 'ALL' ? `-${selectedSection}` : ''} (${academicYear})\nStudents checked: ${metrics.evaluated} of ${metrics.total}\nClass average: ${metrics.avgScore} / 30\n(No student names shared)\n\nOpen free on SmartPE India:\n${url}`;
+    const text = `${label}${isExample ? ' (Example)' : ''}\nClass: 12${selectedSection !== 'ALL' ? `-${selectedSection}` : ''} (${academicYear})\nStudents checked: ${metrics.evaluated} of ${metrics.total}\nClass average: ${metrics.avgScore} / 30\n(No student names shared)\n\nOpen free on SmartPE India:\n${url}`;
     safeOpenExternal(`https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`, 'Opening WhatsApp to share summary!');
   };
 
@@ -750,19 +762,19 @@ export const PracticalAssessmentHub: React.FC<PracticalAssessmentHubProps> = ({
               <h2 className="text-2xl sm:text-3xl lg:text-4xl font-black tracking-tight text-white font-display">
                 {isRecordFileMode
                   ? 'CBSE PE Record File & Practical Marks Sheet'
-                  : 'Class 11-12 PE Practical 30 Marks - Full Format + Award Sheet'}
+                  : 'Class 12 Board PE Practical 30 Marks - Full Format + Award Sheet'}
               </h2>
             ) : (
               <h1 className="text-2xl sm:text-3xl lg:text-4xl font-black tracking-tight text-white font-display">
                 {isRecordFileMode
                   ? 'CBSE PE Record File & Practical Marks Sheet'
-                  : 'Class 11-12 PE Practical 30 Marks - Full Format + Award Sheet'}
+                  : 'Class 12 Board PE Practical 30 Marks - Full Format + Award Sheet'}
               </h1>
             )}
             <p className="text-sm text-slate-200 max-w-2xl font-medium">
               {isRecordFileMode
                 ? 'Check each student’s 5-mark PE Record File alongside Fitness (6), Yoga (7), Game (7), and Viva (5) with a print-ready award sheet.'
-                : 'Simple Class 11 & 12 marking guide: Fitness (6) + Yoga (7) + Game (7) + Record File (5) + Viva (5) = 30 marks, with a print-ready award sheet.'}
+                : 'Class 12 board practical only. Simple marking guide: Fitness (6) + Yoga (7) + Game (7) + Record File (5) + Viva (5) = 30 marks, with a print-ready award sheet.'}
             </p>
             <DualActionButtons
               onNavigate={navigateSafe}
@@ -974,9 +986,7 @@ export const PracticalAssessmentHub: React.FC<PracticalAssessmentHubProps> = ({
                 onChange={e => setSelectedGrade(e.target.value)}
                 className="min-h-[48px] px-3 py-2 bg-[#F5F7FA] border-2 border-slate-300 rounded-xl text-base font-bold text-[#0D2B52] outline-none focus:border-[#0D2B52]"
               >
-                <option value="12">Class 12</option>
-                <option value="11">Class 11</option>
-                <option value="ALL">All Senior Classes</option>
+                <option value="12">Class 12 (Board Practical)</option>
               </select>
             </div>
 
@@ -1116,7 +1126,7 @@ export const PracticalAssessmentHub: React.FC<PracticalAssessmentHubProps> = ({
                 ]
               : [
                   'Tap See Example below to test the 30-mark sheet (nothing is saved).',
-                  'Login and add your Class 11 or 12 students in My school records.',
+                  'Login and add your Class 12 students in My school records.',
                   'Enter marks using the marking guide, then Print or Download PDF.'
                 ]
           }

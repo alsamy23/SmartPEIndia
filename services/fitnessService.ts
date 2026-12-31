@@ -1408,6 +1408,9 @@ export const fitnessService = {
   },
 
   subscribeToStudents: (teacherId: string, schoolId: string | undefined, isAdmin: boolean, callback: (students: Student[]) => void) => {
+    // Privacy: logged out must never see a previous login's cached students
+    // on a shared device. Empty list only; no cache read.
+    if (!auth.currentUser) { callback([]); return () => {}; }
     const effectiveSchoolId = schoolId || `personal_${teacherId}`;
     const channelKey = effectiveSchoolId;
 
@@ -1434,12 +1437,6 @@ export const fitnessService = {
       }
     }
 
-    if (!auth.currentUser) {
-      callback(channel.lastData ?? offlineCacheService.getStudentsFromOfflineCache(effectiveSchoolId));
-      return () => {
-        channel.callbacks.delete(callback);
-      };
-    }
 
     if (!channel.unsubFirestore) {
       const q = query(collection(db, 'students'), where('schoolId', '==', effectiveSchoolId));
@@ -1611,16 +1608,14 @@ export const fitnessService = {
       }
     }
 
-    // Fallback to school-scoped local storage
+    if (!auth.currentUser) return [];
     try {
       const stored = localStorage.getItem('smartpe_practical_assessments');
       if (stored) {
         const parsed: PracticalAssessment[] = JSON.parse(stored);
         return parsed.filter(p => p.schoolId === effectiveSchoolId);
       }
-    } catch (e) {
-      console.warn("Error reading local practical storage:", e);
-    }
+    } catch (e) { console.warn("Error reading local practical storage:", e); }
     return [];
   },
 
@@ -1644,6 +1639,7 @@ export const fitnessService = {
   },
 
   subscribeToPracticalAssessments: (teacherId: string, schoolId: string | undefined, callback: (assessments: PracticalAssessment[]) => void) => {
+    if (!auth.currentUser) { callback([]); return () => {}; }
     const effectiveSchoolId = schoolId || `personal_${teacherId}`;
     // Initial school-scoped local read
     try {
@@ -1656,10 +1652,6 @@ export const fitnessService = {
       }
     } catch (e) {
       callback([]);
-    }
-
-    if (!auth.currentUser) {
-      return () => {};
     }
 
     const q = query(collection(db, 'practical_assessments'), where('schoolId', '==', effectiveSchoolId), limit(2000));

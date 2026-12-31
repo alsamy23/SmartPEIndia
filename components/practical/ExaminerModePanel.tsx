@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Camera, Check, ScanLine, ChevronLeft, ChevronRight, ClipboardPaste, Download, Eye, EyeOff, Printer, RefreshCw, Trash2, Users } from 'lucide-react';
+import { Camera, Check, ScanLine, ChevronLeft, ChevronRight, ClipboardPaste, Download, Eye, EyeOff, Printer, RefreshCw, Save, Share2, Trash2, Users } from 'lucide-react';
 import {
   EXAMINER_COMPONENTS, EXAMINER_GAMES, EXAMINER_TOTAL_OPTIONS,
   applyNameList, createExaminerSlots, examinerBatches, examinerCsv,
@@ -9,6 +9,8 @@ import {
 } from '../../utils/examinerMode.ts';
 import { downloadBlobFile } from '../../utils/safeBrowser.ts';
 import { recognizeNameListPhoto } from '../../utils/examinerOcr.ts';
+import { generateCbsePracticalAwardSheetPdf } from './CbseAwardSheetPdf.ts';
+import type { PracticalAssessment, School } from '../../types.ts';
 
 const STORAGE_KEY = 'smartpe_examiner_mode_v1';
 
@@ -143,6 +145,50 @@ export const ExaminerModePanel: React.FC = () => {
       `CBSE_PE_Practical_Examiner_${(school || 'school').replace(/\W+/g, '_')}_${date || 'date'}.csv`);
   };
 
+  const [savedAt, setSavedAt] = useState('');
+  const saveNow = () => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ total, students, school, date }));
+      const t = new Date().toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
+      setSavedAt(t);
+      setMessage(`Saved on this device at ${t}. Names and marks stay here — print, PDF or share when finished.`);
+    } catch { setMessage('Could not save on this device. Export CSV now so marks are not lost.'); }
+  };
+
+  const downloadPdf = () => {
+    const list: PracticalAssessment[] = students.map(st => ({
+      id: `examiner_${st.slot}`, studentId: `slot_${st.slot}`,
+      studentName: st.name || `Student ${st.slot}`, rollNumber: st.roll || '',
+      grade: '12', section: `Batch ${Math.ceil(st.slot / 30)}`, gender: 'Male',
+      academicYear: date ? `${date.slice(0,4)}` : '', examType: 'CBSE Board Practical Final',
+      schoolId: '', teacherId: '', date: date || new Date().toISOString().split('T')[0],
+      fitnessTestScore: st.fitness, yogicPracticesScore: st.yoga,
+      gameProficiencyScore: st.game, gameSelected: st.specialization,
+      recordFileScore: st.record, vivaVoceScore: st.viva,
+      totalMarks: examinerTotal(st) ?? 0,
+      status: st.absent ? 'absent' : examinerTotal(st) !== null ? 'completed' : 'draft',
+    } as PracticalAssessment));
+    generateCbsePracticalAwardSheetPdf(list, {
+      school: school ? ({ name: school } as School) : null,
+      academicYear: date || 'Class 12 Board Practical', grade: '12',
+      section: batches.length > 1 ? `Batches 1-${batches.length}` : 'Batch 1',
+      examType: 'CBSE Board Practical Final',
+    });
+    setMessage('Award list PDF downloaded. Check names/marks before giving to the school.');
+  };
+
+  const shareMarks = async () => {
+    const csv = '\uFEFF' + examinerCsv(students, `Batch ${batch.batch} (${batch.from}-${batch.to})`);
+    const file = new File([csv], `CBSE_PE_Practical_Examiner_${(school || 'school').replace(/\W+/g, '_')}.csv`, { type: 'text/csv' });
+    try {
+      if (navigator.canShare?.({ files: [file] })) {
+        await navigator.share({ files: [file], title: 'Class 12 PE Practical marks (048)' });
+        return;
+      }
+      await navigator.share({ title: 'Class 12 PE Practical Examiner', text: `Class 12 board practical marks saved on this device (${progress.done}/${progress.total} done). Open SmartPE Examiner Mode to print/PDF.` });
+    } catch { exportCsv(); setMessage('Sharing not available here — CSV downloaded instead.'); }
+  };
+
   const clearAll = () => {
     if (!window.confirm('Clear all examiner batches on this device? Export CSV first if you need the marks.')) return;
     localStorage.removeItem(STORAGE_KEY);
@@ -173,6 +219,25 @@ export const ExaminerModePanel: React.FC = () => {
       <p className="text-xs font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 print:hidden">
         You are the external examiner for the visited school — no school registration needed. Private on this device only. Do not disclose marks to students. Fitness 6 + Yoga 7 + Game 7 + Record 5 + Viva 5 = 30.
       </p>
+
+      {/* Always-visible finish actions: save, print, PDF, share, CSV */}
+      <div className="flex flex-wrap gap-2 print:hidden" aria-label="Save and share marks">
+        <button type="button" onClick={saveNow} className="min-h-[48px] px-4 rounded-xl bg-emerald-600 text-white font-black text-sm inline-flex items-center gap-2">
+          <Save size={16} /> Save{savedAt ? ` · ${savedAt}` : ''}
+        </button>
+        <button type="button" onClick={() => { setSheetOpen(true); setTimeout(() => window.print(), 150); }} className="min-h-[48px] px-4 rounded-xl bg-white border-2 border-[#0D2B52] text-[#0D2B52] font-black text-sm inline-flex items-center gap-2">
+          <Printer size={16} /> Print award list
+        </button>
+        <button type="button" onClick={downloadPdf} className="min-h-[48px] px-4 rounded-xl bg-[#D4A017] text-[#0D2B52] font-black text-sm inline-flex items-center gap-2">
+          <Download size={16} /> Download PDF
+        </button>
+        <button type="button" onClick={shareMarks} className="min-h-[48px] px-4 rounded-xl bg-[#0D2B52] text-white font-black text-sm inline-flex items-center gap-2">
+          <Share2 size={16} /> Share
+        </button>
+        <button type="button" onClick={exportCsv} className="min-h-[48px] px-4 rounded-xl bg-white border border-slate-300 text-[#0D2B52] font-black text-sm inline-flex items-center gap-2">
+          <Download size={16} /> CSV
+        </button>
+      </div>
 
       {/* Setup stays collapsed — examiner works on the student card only */}
       <details open={setupOpen} onToggle={e => setSetupOpen((e.target as HTMLDetailsElement).open)}

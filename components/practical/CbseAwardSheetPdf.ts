@@ -56,7 +56,7 @@ export const generateCbsePracticalAwardSheetPdf = (
   doc.rect(margin, metaTop, pageWidth - margin * 2, 14, 'F');
   doc.rect(margin, metaTop, pageWidth - margin * 2, 14, 'S');
 
-  const schoolName = options.school?.name || 'SMART PE INSTITUTION';
+  const schoolName = options.school?.name || '— (enter school name)';
   const centerCode = options.centerCode || options.school?.code || 'N/A';
   const schoolCode = options.schoolCode || '048-PE';
 

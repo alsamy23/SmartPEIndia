@@ -221,7 +221,7 @@ const Dashboard: React.FC<DashboardProps> = ({ onNavigate, mobileBelowHeroSearch
 
       {mobileBelowHeroSearch && (
         <div className="lg:hidden pt-1 relative z-20 isolate">
-          <p className="text-xs font-black uppercase tracking-wider text-[#0D2B52] mb-1.5 px-1">Search any PE tool</p>
+          <p className="text-[10px] font-black uppercase tracking-wider text-[#0D2B52] mb-1 px-1">Search any PE tool</p>
           {mobileBelowHeroSearch}
         </div>
       )}
