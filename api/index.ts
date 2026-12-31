@@ -860,7 +860,7 @@ apiRouter.get("/email/brevo/status", requireAdmin, async (req: AuthenticatedRequ
       configured: false, 
       connected: false, 
       apiKeyFound: false, 
-      fromEmail: "noreply@smartpeindia.app",
+      fromEmail: "admin@smartpeindia.app",
       senderVerified: false, 
       error: "Failed to inspect Brevo status" 
     });

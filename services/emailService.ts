@@ -566,7 +566,7 @@ export async function getEmailConfigStatus(): Promise<EmailServiceStatus> {
     return {
       configured: false,
       provider: 'unconfigured',
-      fromEmail: 'noreply@smartpeindia.app'
+      fromEmail: 'admin@smartpeindia.app'
     };
   }
 }
@@ -599,7 +599,7 @@ export async function getBrevoLiveStatus(): Promise<BrevoLiveStatus> {
         configured: false,
         connected: false,
         apiKeyFound: false,
-        fromEmail: 'noreply@smartpeindia.app',
+        fromEmail: 'admin@smartpeindia.app',
         senderVerified: false,
         error: data?.error || `Failed to inspect email status (${res.status})`
       };
@@ -610,7 +610,7 @@ export async function getBrevoLiveStatus(): Promise<BrevoLiveStatus> {
       configured: false,
       connected: false,
       apiKeyFound: false,
-      fromEmail: 'noreply@smartpeindia.app',
+      fromEmail: 'admin@smartpeindia.app',
       senderVerified: false,
       error: err.message || 'Failed to connect to email status service'
     };

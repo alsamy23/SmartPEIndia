@@ -86,7 +86,7 @@ export const BrevoSetupHub: React.FC<BrevoSetupHubProps> = ({
   const envSnippet = `# Brevo (Sendinblue) Transactional Email Configuration
 # 300 Free Emails / Day • No Credit Card Required
 BREVO_API_KEY=your_brevo_v3_api_key_here
-FROM_EMAIL="SmartPE India <noreply@smartpeindia.app>"
+FROM_EMAIL="SmartPE India <admin@smartpeindia.app>"
 ADMIN_ALERT_EMAIL=contact@smartpeindia.app
 EMAIL_PROVIDER=brevo`;
 
@@ -209,7 +209,7 @@ EMAIL_PROVIDER=brevo`;
                 <span>Sender Email (FROM_EMAIL)</span>
               </span>
               <span className="font-mono text-xs font-bold text-slate-900 truncate max-w-[200px]" title={status?.fromEmail}>
-                {status?.fromEmail || 'noreply@smartpeindia.app'}
+                {status?.fromEmail || 'admin@smartpeindia.app'}
               </span>
             </div>
 
@@ -367,7 +367,7 @@ EMAIL_PROVIDER=brevo`;
                 <span>Tip: Check Your Inbox / Spam</span>
               </div>
               <p className="font-medium text-amber-900/80 leading-relaxed">
-                When sending via Brevo for the first time, check both your primary inbox and spam folder. Add <span className="font-mono font-bold">{status?.fromEmail || 'noreply@smartpeindia.app'}</span> to your contacts to ensure 100% primary inbox placement.
+                When sending via Brevo for the first time, check both your primary inbox and spam folder. Add <span className="font-mono font-bold">{status?.fromEmail || 'admin@smartpeindia.app'}</span> to your contacts to ensure 100% primary inbox placement.
               </p>
             </div>
           </div>
@@ -421,7 +421,7 @@ EMAIL_PROVIDER=brevo`;
             </div>
             <h4 className="font-black text-slate-900 uppercase text-sm">Verify Sender Email</h4>
             <p className="text-xs text-slate-600 leading-relaxed font-medium">
-              In Brevo, go to <strong>Senders & IPs → Senders</strong> (<a href="https://app.brevo.com/senders" target="_blank" rel="noopener noreferrer" className="text-primary font-bold underline">direct link</a>). Verify your domain or <span className="font-bold">noreply@smartpeindia.app</span> as Active.
+              In Brevo, go to <strong>Senders & IPs → Senders</strong> (<a href="https://app.brevo.com/senders" target="_blank" rel="noopener noreferrer" className="text-primary font-bold underline">direct link</a>). Verify your domain or <span className="font-bold">admin@smartpeindia.app</span> as Active.
             </p>
           </div>
 

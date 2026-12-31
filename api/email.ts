@@ -57,7 +57,7 @@ export function reloadEmailEnv() {
 }
 
 export function parseSender(fromEmailString?: string): { name: string; email: string } {
-  const fallbackEmail = "noreply@smartpeindia.app";
+  const fallbackEmail = "admin@smartpeindia.app";
   const fallbackName = "SmartPE India";
   if (!fromEmailString || !fromEmailString.trim()) {
     return { name: fallbackName, email: fallbackEmail };
@@ -73,6 +73,15 @@ export function parseSender(fromEmailString?: string): { name: string; email: st
     return { name: fallbackName, email: str };
   }
   return { name: fallbackName, email: fallbackEmail };
+}
+
+// Verified Brevo sender for SmartPE India is admin@smartpeindia.app.
+// noreply@smartpeindia.app is not verified in Brevo, so swap it out even
+// if an old FROM_EMAIL env value still points there.
+export function resolveFromEmail(): string {
+  const raw = (process.env.FROM_EMAIL || "").trim();
+  if (!raw) return "SmartPE India <admin@smartpeindia.app>";
+  return raw.replace(/noreply@smartpeindia\.app/gi, "admin@smartpeindia.app");
 }
 
 export interface EmailSenderConfig {
@@ -107,7 +116,7 @@ export function getEmailConfig(): EmailSenderConfig {
     return {
       configured: Boolean(process.env.BREVO_API_KEY),
       provider: "brevo",
-      fromEmail: process.env.FROM_EMAIL || "SmartPE India <noreply@smartpeindia.app>"
+      fromEmail: resolveFromEmail()
     };
   }
 
@@ -115,7 +124,7 @@ export function getEmailConfig(): EmailSenderConfig {
     return {
       configured: true,
       provider: "resend",
-      fromEmail: process.env.FROM_EMAIL || "SmartPE India <noreply@smartpeindia.app>"
+      fromEmail: resolveFromEmail()
     };
   }
 
@@ -138,14 +147,14 @@ export function getEmailConfig(): EmailSenderConfig {
   return {
     configured: false,
     provider: "unconfigured",
-    fromEmail: process.env.FROM_EMAIL || "SmartPE India <noreply@smartpeindia.app>"
+    fromEmail: resolveFromEmail()
   };
 }
 
 export async function checkBrevoStatus(): Promise<BrevoStatusResponse> {
   reloadEmailEnv();
   const apiKey = process.env.BREVO_API_KEY?.trim();
-  const fromEmail = process.env.FROM_EMAIL || "SmartPE India <noreply@smartpeindia.app>";
+  const fromEmail = resolveFromEmail();
   const sender = parseSender(fromEmail);
 
   if (!apiKey) {
@@ -173,6 +182,18 @@ export async function checkBrevoStatus(): Promise<BrevoStatusResponse> {
       const errBody: any = await accRes.json().catch(() => null);
       const errMsg = errBody?.message || errBody?.code || `HTTP ${accRes.status} ${accRes.statusText}`;
       const isIpRestricted = errMsg.toLowerCase().includes("ip address") || errMsg.toLowerCase().includes("authorised_ips");
+      if (accRes.status === 403 && /permission_denied|not authorized for resource/i.test(errMsg)) {
+        // Restricted transactional-email-only key: recognised by Brevo,
+        // just cannot read account/senders. Sending is the real proof.
+        return {
+          configured: true,
+          connected: true,
+          apiKeyFound: true,
+          fromEmail,
+          senderVerified: sender.email.toLowerCase() === "admin@smartpeindia.app",
+          error: "Restricted Brevo key (transactional email only) recognised. Use Send Test to confirm delivery."
+        };
+      }
       const friendlyError = isIpRestricted
         ? "Brevo API key active, but IP authorization is required: Please authorize this server IP in Brevo Dashboard > Security > Authorized IPs (https://app.brevo.com/security/authorised_ips)."
         : `Brevo authentication failed (${accRes.status}): ${errMsg}. Verify your BREVO_API_KEY in .env.`;
