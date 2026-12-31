@@ -5,7 +5,7 @@ import "dotenv/config";
 import path from "path";
 import { fileURLToPath } from "url";
 import { createRequire } from "module";
-import { initializeApp, getApps, getApp } from "firebase-admin/app";
+import { initializeApp, getApps, getApp, cert } from "firebase-admin/app";
 import { getAuth, type DecodedIdToken } from "firebase-admin/auth";
 import { getFirestore } from "firebase-admin/firestore";
 
@@ -18,7 +18,8 @@ import {
   getEmailConfig, 
   checkBrevoStatus,
   buildCorporateWelcomeEmail, 
-  buildCorporateFeatureEmail, 
+  buildCorporateFeatureEmail,
+  buildNewYear2027Email, 
   getNurtureEmailTemplate,
   dispatchEmail,
   buildAdminIncidentAlertEmail,
@@ -29,6 +30,7 @@ import {
   isSafeHttpsUrl,
   type IncidentEmailData
 } from "./email.js";
+import { selectRecipients, optOutDocId, unsubscribeToken, verifyUnsubscribeToken, isNewYearSendWindow } from "../utils/newYearCampaign.js";
 import { redactFreeTextPII, redactPromptContents, sanitizePageUrl, sanitizeTelemetryDetails } from "../utils/privacyRedaction.js";
 import {
   LESSON_PLAN_RESPONSE_SCHEMA,
@@ -2000,6 +2002,85 @@ apiRouter.post("/webhooks/auth-user-created", async (req, res) => {
     console.error("Auth webhook error:", error?.message || error);
     res.status(500).json({ success: false, error: "Webhook processing failed" });
   }
+});
+
+
+// New Year 2027 registered-user campaign. Fail-closed: needs a Firebase
+// service account in Vercel env (never in code/chat) to list Auth users and
+// read/write opt-outs + idempotent send records in Firestore.
+function getCampaignAdminApp() {
+  const raw = (process.env.FIREBASE_SERVICE_ACCOUNT_JSON || "").trim();
+  const b64 = (process.env.FIREBASE_SERVICE_ACCOUNT_BASE64 || "").trim();
+  if (!raw && !b64) return null;
+  try {
+    const parsed = JSON.parse(raw || Buffer.from(b64, "base64").toString("utf8"));
+    if (parsed.private_key) parsed.private_key = String(parsed.private_key).replace(/\\n/g, "\n");
+    const existing = getApps().find((a:any)=>a.name==="campaign-admin");
+    return existing || initializeApp({ credential: cert(parsed), projectId: firebaseConfig.projectId }, "campaign-admin");
+  } catch { return null; }
+}
+function campaignSecret() { return (process.env.EMAIL_UNSUBSCRIBE_SECRET || process.env.CRON_SECRET || "").trim(); }
+async function loadNewYearRecipients() {
+  const appAdmin:any = getCampaignAdminApp();
+  if (!appAdmin) return null;
+  const authAdmin = getAuth(appAdmin);
+  const dbId = firebaseConfig.firestoreDatabaseId;
+  const db = dbId && dbId !== "(default)" ? getFirestore(appAdmin, dbId) : getFirestore(appAdmin);
+  const users:any[] = []; let pageToken:string|undefined;
+  do { const page:any = await authAdmin.listUsers(1000, pageToken); users.push(...page.users); pageToken = page.pageToken; } while (pageToken);
+  const optSnap = await db.collection("emailOptOuts").get();
+  const optEmails = new Set<string>(); const optUids = new Set<string>();
+  optSnap.forEach((d:any)=>{ const x=d.data()||{}; if(typeof x.email==="string") optEmails.add(x.email.toLowerCase()); if(typeof x.uid==="string") optUids.add(x.uid); });
+  const selected = selectRecipients(users, optEmails, optUids);
+  return { db, totalAuthUsers: users.length, ...selected };
+}
+async function sendNewYearCampaign(dryRun:boolean) {
+  const secret = campaignSecret();
+  if (!secret) return { status:503, body:{success:false,error:"EMAIL_UNSUBSCRIBE_SECRET or CRON_SECRET is not configured."} };
+  const loaded:any = await loadNewYearRecipients();
+  if (!loaded) return { status:503, body:{success:false,error:"Firebase service account env is not configured; recipient list unavailable."} };
+  const { db, recipients, excluded, totalAuthUsers } = loaded;
+  if (dryRun) return { status:200, body:{success:true,dryRun:true,totalAuthUsers,recipientCount:recipients.length,excluded} };
+  let sent=0, skippedAlreadySent=0, failed=0;
+  for (const r of recipients.slice(0,250)) {
+    const sendRef = db.collection("emailCampaignSends").doc(`new-year-2027_${r.uid}`);
+    const prior = await sendRef.get();
+    if (prior.exists) { skippedAlreadySent++; continue; }
+    const token = unsubscribeToken(r.uid, r.email, secret);
+    const unsub = `https://smartpeindia.app/api/email/unsubscribe?uid=${encodeURIComponent(r.uid)}&email=${encodeURIComponent(r.email)}&token=${encodeURIComponent(token)}`;
+    const mail = buildNewYear2027Email(r.name, unsub);
+    const result = await dispatchEmail(r.email, mail.subject, mail.html, mail.text);
+    if (result.success) { sent++; await sendRef.set({campaign:"new-year-2027",uid:r.uid,emailHash:optOutDocId(r.email),sentAt:new Date().toISOString(),provider:result.provider}); }
+    else failed++;
+  }
+  return { status:200, body:{success:failed===0,totalAuthUsers,recipientCount:recipients.length,excluded,sent,skippedAlreadySent,failed,remainingOverDailyCap:Math.max(0,recipients.length-250)} };
+}
+apiRouter.get("/email/new-year-2027/recipients", requireAdmin, async (_req,res)=>{
+  try { const out:any = await sendNewYearCampaign(true); res.status(out.status).json(out.body); }
+  catch(e:any){ console.error("New Year recipient count error:",e?.message||"unknown"); res.status(503).json({success:false,error:"Recipient count unavailable."}); }
+});
+apiRouter.post("/email/new-year-2027/send", requireAdmin, async (req,res)=>{
+  const dryRun = req.body?.dryRun !== false;
+  if (!dryRun && req.body?.confirm !== "SEND_NEW_YEAR_2027") return res.status(400).json({success:false,error:"confirm must be SEND_NEW_YEAR_2027"});
+  try { const out:any = await sendNewYearCampaign(dryRun); res.status(out.status).json(out.body); }
+  catch(e:any){ console.error("New Year send error:",e?.message||"unknown"); res.status(503).json({success:false,error:"Campaign send unavailable."}); }
+});
+apiRouter.all("/email/new-year-2027/cron", async (req,res)=>{
+  const expected=(process.env.CRON_SECRET||"").trim();
+  const provided=String(req.headers["x-cron-secret"]||String(req.headers.authorization||"").replace(/^Bearer\s+/i,"")).trim();
+  if(!expected||!timingSafeSecretMatch(provided,expected)) return res.status(403).json({success:false,error:"Unauthorized scheduled request."});
+  if(!isNewYearSendWindow()) return res.json({success:true,skipped:true,reason:"Outside 2027-01-01 08:00-20:00 IST send window."});
+  try { const out:any=await sendNewYearCampaign(false); res.status(out.status).json(out.body); }
+  catch(e:any){ console.error("New Year cron error:",e?.message||"unknown"); res.status(503).json({success:false,error:"Campaign send unavailable."}); }
+});
+apiRouter.all("/email/unsubscribe", async (req,res)=>{
+  const uid=String(req.query.uid||req.body?.uid||""); const email=String(req.query.email||req.body?.email||"").trim().toLowerCase(); const token=String(req.query.token||req.body?.token||"");
+  if(!verifyUnsubscribeToken(uid,email,token,campaignSecret())) return res.status(403).send("Invalid unsubscribe link.");
+  const appAdmin:any=getCampaignAdminApp(); if(!appAdmin) return res.status(503).send("Unsubscribe temporarily unavailable. Email contact@smartpeindia.app.");
+  const dbId=firebaseConfig.firestoreDatabaseId; const db=dbId&&dbId!=="(default)"?getFirestore(appAdmin,dbId):getFirestore(appAdmin);
+  await db.collection("emailOptOuts").doc(optOutDocId(email)).set({uid,email,optedOutAt:new Date().toISOString(),source:"new-year-2027"},{merge:true});
+  res.setHeader("Content-Type","text/html; charset=utf-8");
+  res.send("<h1>Unsubscribed</h1><p>You will not receive SmartPE India update emails. Account and welcome emails may still be sent when needed.</p>");
 });
 
 export const MAX_ANNOUNCEMENT_RECIPIENTS = 100;
