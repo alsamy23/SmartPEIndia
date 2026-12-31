@@ -46,6 +46,7 @@ export const ExaminerModePanel: React.FC = () => {
   const [message, setMessage] = useState('');
   const [shownAnswers, setShownAnswers] = useState<Set<number>>(new Set());
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [vivaOpen, setVivaOpen] = useState(false);
   // Registration/names open first time, then collapse so student card is the screen.
   const [setupOpen, setSetupOpen] = useState(!initial?.school && !initial?.students?.some(x => x.name));
   const [ocrBusy, setOcrBusy] = useState(false);
@@ -113,6 +114,7 @@ export const ExaminerModePanel: React.FC = () => {
       vivaCorrect: [], viva: null,
     });
     setShownAnswers(new Set());
+    setVivaOpen(true);
   };
 
   const newSet = (s: ExaminerStudent) => { if (s.specialization) selectGame(s, s.specialization); };
@@ -161,7 +163,7 @@ export const ExaminerModePanel: React.FC = () => {
     <section className="bg-white border-2 border-[#0D2B52] rounded-2xl p-3 sm:p-5 space-y-3 print:border-0">
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="text-base sm:text-xl font-black text-[#0D2B52] flex-1">
-          External Examiner Mode — Batch of 30 / 100 / 200 Students
+          Class 12 Board Practical Examiner — Batch of 30 / 100 / 200
         </h3>
         <span className="text-sm font-black text-slate-700">
           <Users size={16} className="inline mr-1" />{batchProgress.done}/{batchProgress.total} done
@@ -169,17 +171,17 @@ export const ExaminerModePanel: React.FC = () => {
         </span>
       </div>
       <p className="text-xs font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 print:hidden">
-        Private on this device only. Do not disclose marks to students. Fitness 6 + Yoga 7 + Game 7 + Record 5 + Viva 5 = 30.
+        You are the external examiner for the visited school — no school registration needed. Private on this device only. Do not disclose marks to students. Fitness 6 + Yoga 7 + Game 7 + Record 5 + Viva 5 = 30.
       </p>
 
       {/* Setup stays collapsed — examiner works on the student card only */}
       <details open={setupOpen} onToggle={e => setSetupOpen((e.target as HTMLDetailsElement).open)}
         className="bg-[#F5F7FA] rounded-xl px-3 print:hidden">
         <summary className="font-black text-[#0D2B52] cursor-pointer min-h-[48px] flex items-center text-sm">
-          Step 1–2 · Practical registration &amp; names {school ? `· ${school}` : ''} {date ? `· ${date}` : ''}
+          Step 1–2 · Examiner registration (visited school) &amp; names {school ? `· ${school}` : ''} {date ? `· ${date}` : ''}
         </summary>
         <div className="pb-3 space-y-3">
-          <p className="text-xs font-bold text-slate-600">Separate practical registration — not your school register. Enter the visited school, date and batches (2–3 batches of 30 is common).</p>
+          <p className="text-xs font-bold text-slate-600">External examiner registration — not your own school register. Enter the visited school, date and batches (2–3 batches of 30 is common). Scan the school printout below.</p>
           <div className="grid sm:grid-cols-3 gap-3">
             <label className="text-xs font-black text-slate-600">Batches (30 students each)
               <select value={total} onChange={e => resize(Number(e.target.value))}
@@ -309,44 +311,65 @@ export const ExaminerModePanel: React.FC = () => {
             {EXAMINER_GAMES.map(g => <option key={g} value={g}>{g}</option>)}
           </select>
 
-          {/* Viva: 5 questions, answer hidden, tick = 1 mark auto */}
+          {/* Viva popup: specialization -> 5 questions, OK -> next student */}
           {active.vivaQuestions.length > 0 && (
-            <div className="space-y-2">
-              <div className="flex items-center gap-2">
-                <p className="font-black text-[#0D2B52] flex-1">Viva — tick correct answer <span className="text-emerald-700">({tickCount}/5 marks)</span></p>
-                <button type="button" onClick={() => newSet(active)}
-                  className="print:hidden min-h-[44px] px-3 rounded-lg border border-slate-300 font-black text-xs inline-flex items-center gap-1">
-                  <RefreshCw size={14} /> New set
-                </button>
-              </div>
-              {active.vivaQuestions.map((q, i) => {
-                const correct = Boolean(active.vivaCorrect?.[i]);
-                const shown = shownAnswers.has(i);
-                return (
-                  <div key={i} className={`rounded-xl border-2 p-3 ${correct ? 'border-emerald-400 bg-emerald-50' : 'border-slate-200 bg-white'}`}>
-                    <button type="button" onClick={() => toggleAnswer(i)} aria-expanded={shown}
-                      className="w-full text-left font-bold text-slate-900 text-[15px] leading-snug min-h-[44px]">
-                      <span className="text-[#0D2B52] font-black">Q{i + 1}.</span> {q}
-                    </button>
-                    {shown && (
-                      <p className="mt-2 text-sm font-medium text-emerald-900 bg-emerald-100/70 rounded-lg px-3 py-2">
-                        <strong>Answer:</strong> {active.vivaAnswers?.[i] || 'Old set — tap New set to get answer keys.'}
-                      </p>
-                    )}
-                    <div className="mt-2 flex gap-2 print:hidden">
-                      <button type="button" onClick={() => toggleAnswer(i)} aria-expanded={shown}
-                        className="min-h-[48px] px-4 rounded-xl border-2 border-[#0D2B52] text-[#0D2B52] font-black text-sm inline-flex items-center gap-1.5">
-                        {shown ? <EyeOff size={16} /> : <Eye size={16} />} {shown ? 'Hide answer' : 'Answer'}
-                      </button>
-                      <button type="button" onClick={() => tick(i)} aria-pressed={correct}
-                        className={`flex-1 min-h-[48px] px-4 rounded-xl font-black text-sm inline-flex items-center justify-center gap-1.5 border-2 ${correct ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-slate-700 border-slate-300'}`}>
-                        <Check size={18} /> {correct ? 'Correct · 1 mark ✓' : 'Correct? Tick'}
-                      </button>
-                    </div>
+            <button type="button" onClick={() => setVivaOpen(true)}
+              className="w-full min-h-[56px] rounded-xl bg-[#D4A017] text-[#0D2B52] font-black text-base border-2 border-[#0D2B52] print:hidden">
+              Viva Questions for {active.name || `Student ${active.slot}`} ({tickCount}/5 ticked) — Tap to open
+            </button>
+          )}
+          {vivaOpen && active.vivaQuestions.length > 0 && (
+            <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-2 sm:p-4 bg-slate-950/70 print:hidden" role="dialog" aria-modal="true" aria-label="Viva questions">
+              <div className="bg-white w-full max-w-2xl max-h-[92vh] overflow-y-auto rounded-3xl border-2 border-[#D4A017] shadow-2xl">
+                <div className="sticky top-0 bg-[#0D2B52] text-white p-4 flex items-start gap-3">
+                  <div className="min-w-0 flex-1">
+                    <p className="font-black text-base sm:text-lg leading-tight break-words">Viva — {active.name || `Student ${active.slot}`}</p>
+                    <p className="text-xs font-bold text-slate-200 break-words">{active.specialization} · 2 game + 1 yoga + 1 record/chapter + 1 general · {tickCount}/5 marks</p>
                   </div>
-                );
-              })}
-              <p className="text-xs font-bold text-slate-500">Tap a question to see its answer. Q1–2 game · Q3 yoga · Q4 record/chapter · Q5 general. No repeat in batch. Viva marks auto from ticks.</p>
+                  <button type="button" onClick={() => setVivaOpen(false)} aria-label="Close viva"
+                    className="shrink-0 min-w-[44px] min-h-[44px] rounded-xl bg-white/10 font-black">✕</button>
+                </div>
+                <div className="p-3 sm:p-4 space-y-2">
+                  {active.vivaQuestions.map((q, i) => {
+                    const correct = Boolean(active.vivaCorrect?.[i]);
+                    const shown = shownAnswers.has(i);
+                    const label = ['Game', 'Game', 'Yoga', 'Record / Chapter', 'General / Fitness'][i] || 'Viva';
+                    return (
+                      <div key={i} className={`rounded-xl border-2 p-3 ${correct ? 'border-emerald-400 bg-emerald-50' : 'border-slate-200 bg-white'}`}>
+                        <p className="text-[10px] font-black uppercase tracking-wider text-[#D4A017]">{label} · 1 mark</p>
+                        <button type="button" onClick={() => toggleAnswer(i)} aria-expanded={shown}
+                          className="w-full text-left font-bold text-slate-900 text-[15px] leading-snug min-h-[44px] break-words">
+                          <span className="text-[#0D2B52] font-black">Q{i + 1}.</span> {q}
+                        </button>
+                        {shown && <p className="mt-2 text-sm font-medium text-emerald-900 bg-emerald-100/70 rounded-lg px-3 py-2 break-words"><strong>Answer:</strong> {active.vivaAnswers?.[i] || 'Tap New set for answer keys.'}</p>}
+                        <div className="mt-2 flex gap-2">
+                          <button type="button" onClick={() => toggleAnswer(i)}
+                            className="min-h-[48px] px-3 rounded-xl border-2 border-[#0D2B52] text-[#0D2B52] font-black text-sm inline-flex items-center gap-1.5">
+                            {shown ? <EyeOff size={16} /> : <Eye size={16} />} {shown ? 'Hide' : 'Answer'}
+                          </button>
+                          <button type="button" onClick={() => tick(i)} aria-pressed={correct}
+                            className={`flex-1 min-h-[48px] px-3 rounded-xl font-black text-sm inline-flex items-center justify-center gap-1.5 border-2 ${correct ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-slate-700 border-slate-300'}`}>
+                            <Check size={18} /> {correct ? 'Correct · 1 mark ✓' : 'Correct? Tick'}
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                  <button type="button" onClick={() => newSet(active)}
+                    className="min-h-[44px] px-3 rounded-lg border border-slate-300 font-black text-xs inline-flex items-center gap-1">
+                    <RefreshCw size={14} /> New set (no repeat in batch)
+                  </button>
+                </div>
+                <div className="sticky bottom-0 bg-white border-t border-slate-200 p-3 flex gap-2">
+                  <button type="button" onClick={() => setVivaOpen(false)}
+                    className="min-h-[56px] px-4 rounded-xl border-2 border-slate-300 font-black">Close</button>
+                  <button type="button" disabled={active.slot >= total}
+                    onClick={() => { setVivaOpen(false); goSlot(active.slot + 1); }}
+                    className="flex-1 min-h-[56px] px-4 rounded-xl bg-[#0D2B52] text-white font-black text-base border-2 border-[#D4A017] disabled:opacity-40">
+                    OK · Next Student {active.slot < total ? active.slot + 1 : ''}
+                  </button>
+                </div>
+              </div>
             </div>
           )}
 

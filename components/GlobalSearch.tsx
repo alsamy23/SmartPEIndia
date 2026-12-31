@@ -25,6 +25,9 @@ interface SearchItem {
 }
 
 const MODULES: Omit<SearchItem, 'category'>[] = [
+  { title: 'Class 12 Board Practical Examiner', tabId: 'cbse-class-12-pe-practical', subtitle: 'External examiner batch of 30, scan names, viva questions' },
+  { title: 'CBSE Class 12 PE Practical 30 Marks', tabId: 'cbse-class-12-pe-practical', subtitle: 'Fitness 6 Yoga 7 Game 7 Record 5 Viva 5' },
+  { title: 'Khelo India Fitness Calculator', tabId: 'khelo-india-fitness-test-calculator', subtitle: 'BMI 50m 600m norms calculator' },
   { title: 'Dashboard', tabId: 'dashboard', subtitle: 'Main school overview & quick stats' },
   { title: 'Academy & Player Dev', tabId: 'coaching-academy', subtitle: 'Sports academy rosters, technical ratings, drills & reports' },
   { title: 'PE Lesson Plan Generator', tabId: 'planner', subtitle: 'Create CBSE/ICSE lesson plans in under 60s' },
@@ -212,6 +215,7 @@ export const GlobalSearch: React.FC<GlobalSearchProps> = ({ onNavigate }) => {
     setIsOpen(false);
     
     const destination = targetTab || item.tabId;
+    if (item.title.includes('Board Practical Examiner')) { try { sessionStorage.setItem('smartpe_open_examiner', '1'); } catch { /* ignore */ } }
     if (item.category === 'student') {
       onNavigate(destination, { studentId: item.id });
     } else {

@@ -30,6 +30,15 @@ interface DashboardProps {
 const QUICK_TOOLS_CARDS = [
   {
     id: 'cbse-class-12-pe-practical',
+    href: '/cbse-class-12-pe-practical?examiner=1',
+    title: 'Class 12 Board Practical Examiner',
+    line: 'External examiner: scan 30 names, marks + viva',
+    buttonText: 'Start Examiner Mode',
+    icon: Award,
+    examiner: true
+  },
+  {
+    id: 'cbse-class-12-pe-practical',
     href: '/cbse-class-12-pe-practical',
     title: 'CBSE Class 12 PE Practical',
     line: '30-mark format & award sheet',
@@ -137,16 +146,19 @@ const Dashboard: React.FC<DashboardProps> = ({ onNavigate, mobileBelowHeroSearch
   const handleLinkClick = (e: React.MouseEvent<HTMLAnchorElement>, tabId: string) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     e.preventDefault();
+    if (tabId === 'cbse-class-12-pe-practical' && (e.currentTarget as HTMLAnchorElement).href.includes('examiner=1')) {
+      try { sessionStorage.setItem('smartpe_open_examiner', '1'); } catch { /* ignore */ }
+    }
     handleNavigate(tabId);
   };
 
   return (
-    <div className="space-y-6 sm:space-y-10 pb-8 sm:pb-4">
+    <div className="space-y-4 sm:space-y-10 pb-8 sm:pb-4">
       {/* Logged-in teacher: simple routine first, all tools below as More tools */}
       {user && <TeacherHome user={user} onNavigate={onNavigate} />}
       {/* Top Brand Strip + Short Clear Hero */}
       <div className="space-y-2.5 sm:space-y-3">
-      <section className="bg-[#0D2B52] text-white rounded-2xl p-4 sm:p-10 lg:p-12 border-2 border-[#D4A017] space-y-5 sm:space-y-6 shadow-sm">
+      <section className="bg-[#0D2B52] text-white rounded-2xl p-4 sm:p-10 lg:p-12 border-2 border-[#D4A017] space-y-3 sm:space-y-6 shadow-sm">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 border-b border-white/15 pb-3.5 sm:pb-4">
           <p className="text-xs font-extrabold uppercase tracking-wider text-[#D4A017]">
             FOR CBSE SCHOOLS IN INDIA
@@ -157,10 +169,10 @@ const Dashboard: React.FC<DashboardProps> = ({ onNavigate, mobileBelowHeroSearch
         </div>
 
         <div className="max-w-3xl space-y-2.5 sm:space-y-3">
-          <p className="text-sm sm:text-base font-extrabold text-white">
+          <p className="hidden sm:block text-sm sm:text-base font-extrabold text-white">
             SmartPE India
           </p>
-          <h1 className="text-2xl sm:text-4xl lg:text-5xl font-black font-display tracking-tight leading-tight text-white">
+          <h1 className="text-[26px] leading-[1.12] sm:text-4xl lg:text-5xl font-black font-display tracking-tight leading-tight text-white">
             Plan CBSE PE lessons in 60 seconds
           </h1>
 
@@ -168,11 +180,11 @@ const Dashboard: React.FC<DashboardProps> = ({ onNavigate, mobileBelowHeroSearch
             PLAN SMARTER. TEACH BETTER.
           </p>
 
-          <p className="text-base sm:text-xl font-bold text-white leading-snug">
+          <p className="hidden sm:block text-base sm:text-xl font-bold text-white leading-snug">
             Your Digital PE Department
           </p>
 
-          <p className="text-sm sm:text-lg text-slate-100 leading-relaxed max-w-2xl pt-0.5">
+          <p className="text-[13px] sm:text-lg text-slate-100 leading-snug sm:leading-relaxed max-w-2xl pt-0.5">
             Plan PE lessons in about 60 seconds, record fitness tests, and prepare reports for CBSE schools. 5 free AI lesson plans, no login needed.
           </p>
 
@@ -196,19 +208,20 @@ const Dashboard: React.FC<DashboardProps> = ({ onNavigate, mobileBelowHeroSearch
             </a>
           </div>
 
-          <p className="text-xs sm:text-sm text-slate-200 pt-1">
+          <p className="hidden sm:block text-xs sm:text-sm text-slate-200 pt-1">
             Built by <strong className="text-white">L Samy, PE teacher with 15+ years</strong> experience
             &middot; Free 1-term school pilot &middot; No card, no payment &middot; Contact: <a href={`mailto:${CONTACT_EMAIL}`} className="font-bold text-[#D4A017] underline underline-offset-4">{CONTACT_EMAIL}</a>
           </p>
         </div>
       </section>
 
-      <p className="lg:hidden text-xs font-medium text-slate-600 px-1 leading-snug">
+      <p className="hidden text-xs font-medium text-slate-600 px-1 leading-snug">
         Built by a PE teacher. Independent platform for CBSE PE and fitness tests.
       </p>
 
       {mobileBelowHeroSearch && (
         <div className="lg:hidden pt-1 relative z-20 isolate">
+          <p className="text-xs font-black uppercase tracking-wider text-[#0D2B52] mb-1.5 px-1">Search any PE tool</p>
           {mobileBelowHeroSearch}
         </div>
       )}
@@ -233,13 +246,13 @@ const Dashboard: React.FC<DashboardProps> = ({ onNavigate, mobileBelowHeroSearch
             return (
               <article
                 key={card.id}
-                className="min-w-0 h-full bg-white border border-slate-200 hover:border-[#D4A017] rounded-2xl p-3 sm:p-5 flex flex-col justify-between gap-3.5 sm:gap-5 shadow-sm hover:shadow-md transition-all"
+                className={`min-w-0 h-full rounded-2xl p-3 sm:p-5 flex flex-col justify-between gap-3.5 sm:gap-5 shadow-sm hover:shadow-md transition-all border-2 ${'examiner' in card && card.examiner ? 'col-span-2 lg:col-span-2 bg-[#0D2B52] border-[#D4A017] text-white' : 'bg-white border-slate-200 hover:border-[#D4A017]'}`}
               >
                 <div className="space-y-2 min-w-0">
                   <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl bg-[#0D2B52] text-[#D4A017] flex items-center justify-center shrink-0">
                     <Icon size={19} className="sm:w-[22px] sm:h-[22px]" />
                   </div>
-                  <h3 className="text-[12px] sm:text-base lg:text-lg font-black text-[#0D2B52] font-display leading-snug tracking-[-0.015em] sm:tracking-tight line-clamp-2">
+                  <h3 className={`text-[13px] sm:text-base lg:text-lg font-black font-display leading-snug tracking-[-0.015em] sm:tracking-tight line-clamp-2 ${'examiner' in card && card.examiner ? 'text-white' : 'text-[#0D2B52]'}`}>
                     <a
                       href={card.href}
                       onClick={(e) => handleLinkClick(e, card.id)}
@@ -248,7 +261,7 @@ const Dashboard: React.FC<DashboardProps> = ({ onNavigate, mobileBelowHeroSearch
                       {card.title}
                     </a>
                   </h3>
-                  <p className="text-[11px] sm:text-sm font-medium text-slate-600 leading-snug">
+                  <p className={`text-[11px] sm:text-sm font-medium leading-snug ${'examiner' in card && card.examiner ? 'text-slate-200' : 'text-slate-600'}`}>
                     {card.line}
                   </p>
                 </div>

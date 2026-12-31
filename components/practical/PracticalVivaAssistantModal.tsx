@@ -81,25 +81,25 @@ export const PracticalVivaAssistantModal: React.FC<PracticalVivaAssistantModalPr
   const recommendedQuestions = getRecommendedQuestions();
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm animate-fade-in">
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-2 sm:p-4 bg-slate-950/70 backdrop-blur-sm animate-fade-in">
       <motion.div
         initial={{ opacity: 0, scale: 0.95, y: 10 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         exit={{ opacity: 0, scale: 0.95, y: 10 }}
-        className="bg-white w-full max-w-4xl rounded-[2.5rem] shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[90vh]"
+        className="bg-white w-full max-w-4xl min-w-0 rounded-3xl sm:rounded-[2.5rem] shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[94vh] sm:max-h-[90vh]"
       >
         {/* Header */}
-        <div className="bg-[#0D2B52] text-white p-5 sm:p-6 flex items-center justify-between border-b border-indigo-900/50 shrink-0">
-          <div className="flex items-center gap-3">
-            <div className="p-3 bg-[#D4A017] text-slate-950 rounded-2xl shadow-sm">
+        <div className="bg-[#0D2B52] text-white p-4 sm:p-6 flex items-start justify-between gap-3 border-b border-indigo-900/50 shrink-0">
+          <div className="flex items-start gap-3 min-w-0 flex-1">
+            <div className="hidden sm:block p-3 bg-[#D4A017] text-slate-950 rounded-2xl shadow-sm shrink-0">
               <MessageSquare size={22} className="stroke-[2.5]" />
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h3 className="text-lg font-black tracking-tight text-white uppercase">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="text-base sm:text-lg font-black tracking-tight text-white uppercase leading-tight break-words">
                   CBSE Viva Voce Examiner Question Bank (Max 5 Marks)
                 </h3>
-                <span className="bg-amber-400 text-slate-950 text-[10px] font-black px-2 py-0.5 rounded-full uppercase">
+                <span className="bg-amber-400 text-slate-950 text-[10px] font-black px-2 py-0.5 rounded-full uppercase whitespace-nowrap shrink-0">
                   PE Subject Code 048
                 </span>
               </div>
@@ -114,7 +114,7 @@ export const PracticalVivaAssistantModal: React.FC<PracticalVivaAssistantModalPr
           </div>
           <button
             onClick={onClose}
-            className="p-2 bg-white/10 hover:bg-white/20 text-white rounded-xl transition-all cursor-pointer"
+            className="shrink-0 min-w-[44px] min-h-[44px] p-2 bg-white/10 hover:bg-white/20 text-white rounded-xl transition-all cursor-pointer flex items-center justify-center"
           >
             <X size={20} />
           </button>
@@ -128,7 +128,7 @@ export const PracticalVivaAssistantModal: React.FC<PracticalVivaAssistantModalPr
               <button
                 key={cat}
                 onClick={() => setSelectedCategory(cat)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer ${
+                className={`flex-1 sm:flex-none min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer ${
                   selectedCategory === cat
                     ? 'bg-[#0D2B52] text-white shadow-sm'
                     : 'bg-white text-slate-600 hover:bg-slate-200 border border-slate-200'
@@ -152,7 +152,7 @@ export const PracticalVivaAssistantModal: React.FC<PracticalVivaAssistantModalPr
         </div>
 
         {/* Content Body */}
-        <div className="p-5 sm:p-6 overflow-y-auto space-y-4 flex-1 custom-scrollbar">
+        <div className="p-3 sm:p-6 overflow-y-auto overflow-x-hidden space-y-4 flex-1 custom-scrollbar min-w-0">
           {/* Recommendations Banner if Student Specific */}
           {recommendedQuestions.length > 0 && selectedCategory === 'All' && !searchQuery && (
             <div className="p-4 bg-amber-50/80 border-2 border-amber-200 rounded-2xl space-y-2">
@@ -203,13 +203,13 @@ export const PracticalVivaAssistantModal: React.FC<PracticalVivaAssistantModalPr
                       : 'bg-white border-slate-200 hover:border-slate-300'
                   }`}
                 >
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex items-start gap-2.5">
+                  <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 min-w-0">
+                    <div className="flex items-start gap-2.5 min-w-0 flex-1">
                       <span className="w-6 h-6 rounded-full bg-slate-900 text-white font-black text-xs flex items-center justify-center shrink-0 mt-0.5">
                         {idx + 1}
                       </span>
-                      <div className="space-y-1">
-                        <div className="flex items-center gap-2">
+                      <div className="space-y-1 min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
                           <span className="px-2 py-0.5 bg-slate-100 text-slate-700 rounded-md text-[10px] font-black uppercase">
                             {q.category}: {q.subCategory}
                           </span>
@@ -217,13 +217,13 @@ export const PracticalVivaAssistantModal: React.FC<PracticalVivaAssistantModalPr
                             {q.marksWeight} Marks Weightage
                           </span>
                         </div>
-                        <p className="text-xs font-black text-slate-900 leading-relaxed">
+                        <p className="text-sm font-black text-slate-900 leading-relaxed break-words">
                           {q.question}
                         </p>
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-1.5 shrink-0">
+                    <div className="flex items-center gap-1.5 shrink-0 w-full sm:w-auto">
                       <button
                         onClick={() => handleCopyQuestion(q)}
                         className="p-2 text-slate-400 hover:text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition-all cursor-pointer"
@@ -266,7 +266,7 @@ export const PracticalVivaAssistantModal: React.FC<PracticalVivaAssistantModalPr
 
         {/* Examiner Quick Score Application Footer */}
         {onApplyScore && (
-          <div className="bg-slate-900 text-white p-4 sm:p-5 border-t border-slate-800 flex flex-wrap items-center justify-between gap-4 shrink-0">
+          <div className="bg-slate-900 text-white p-3 sm:p-5 border-t border-slate-800 flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-3 shrink-0">
             <div className="flex items-center gap-3">
               <div>
                 <p className="text-[10px] font-black text-amber-400 uppercase tracking-widest">
@@ -301,11 +301,11 @@ export const PracticalVivaAssistantModal: React.FC<PracticalVivaAssistantModalPr
               </div>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 w-full sm:w-auto">
               <button
                 type="button"
                 onClick={onClose}
-                className="px-4 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer"
+                className="min-h-[48px] px-4 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer"
               >
                 Cancel
               </button>
@@ -315,7 +315,7 @@ export const PracticalVivaAssistantModal: React.FC<PracticalVivaAssistantModalPr
                   onApplyScore(quickScore, notes);
                   onClose();
                 }}
-                className="px-5 py-2.5 bg-[#D4A017] hover:bg-amber-400 text-slate-950 rounded-xl text-xs font-black uppercase tracking-wider transition-all shadow-md flex items-center gap-1.5 cursor-pointer"
+                className="flex-1 sm:flex-none min-h-[48px] px-5 py-2.5 bg-[#D4A017] hover:bg-amber-400 text-slate-950 rounded-xl text-xs font-black uppercase tracking-wider transition-all shadow-md flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <CheckCircle2 size={16} />
                 <span>Apply Score ({quickScore}/5)</span>

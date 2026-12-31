@@ -1710,8 +1710,8 @@ const App: React.FC = () => {
         isTesting={isTesting}
         onNavigate={handleTabChange}
         user={user}
-        mobileBelowHeroSearch={
-          user ? (
+        mobileBelowHeroSearch={(
+            <>
             <GlobalSearch
               onNavigate={(tabId, data) => {
                 handleTabChange(tabId as Tab);
@@ -1722,8 +1722,8 @@ const App: React.FC = () => {
                 }
               }}
             />
-          ) : null
-        }
+            </>
+          )}
       />
     );
     switch (activeTab) {

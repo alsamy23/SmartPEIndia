@@ -260,8 +260,23 @@ export const PracticalAssessmentHub: React.FC<PracticalAssessmentHubProps> = ({
   const [centerCode, setCenterCode] = useState<string>(initialDraft?.centerCode || '');
   const [showExtraPracticals, setShowExtraPracticals] = useState<boolean>(false);
   const [recordFileTab, setRecordFileTab] = useState<'write' | 'marks'>('write');
-  const [showExaminerMode, setShowExaminerMode] = useState<boolean>(false);
+  const [showExaminerMode, setShowExaminerMode] = useState<boolean>(() => {
+    try {
+      const open = new URLSearchParams(window.location.search).get('examiner') === '1'
+        || sessionStorage.getItem('smartpe_open_examiner') === '1';
+      if (open) sessionStorage.removeItem('smartpe_open_examiner');
+      return open;
+    } catch { return false; }
+  });
   const [currentUserUid, setCurrentUserUid] = useState<string | null>(() => auth.currentUser?.uid || null);
+
+  useEffect(() => {
+    if (showExaminerMode) {
+      const t = setTimeout(() => document.getElementById('examiner-mode')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 350);
+      return () => clearTimeout(t);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     trackEvent('tool_start', {
@@ -826,14 +841,14 @@ export const PracticalAssessmentHub: React.FC<PracticalAssessmentHubProps> = ({
 
       {/* External Examiner Mode: visiting examiner, batches of 30, local only */}
       {!isRecordFileMode && (
-        <div className="space-y-3 print:hidden">
+        <div id="examiner-mode" className="space-y-3 print:hidden scroll-mt-4">
           <button
             type="button"
             onClick={() => setShowExaminerMode(v => !v)}
             aria-expanded={showExaminerMode}
             className="w-full min-h-[56px] px-4 rounded-2xl bg-[#0D2B52] text-white border-2 border-[#D4A017] font-black text-sm sm:text-base cursor-pointer"
           >
-            {showExaminerMode ? 'Close Examiner Mode' : 'External Examiner Mode — Batch of 30 / 100 / 200 Students'}
+            {showExaminerMode ? 'Close Examiner Mode' : 'Class 12 Board Practical Examiner — Batch of 30 / 100 / 200'}
           </button>
           {showExaminerMode && <ExaminerModePanel />}
         </div>
