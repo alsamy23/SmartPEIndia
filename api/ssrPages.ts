@@ -10,7 +10,7 @@ import {
   type LegalSection
 } from "../utils/legalCopy.js";
 import { ALIAS_REDIRECTS } from "../utils/appRoutes.js";
-import { EVENTS_HUB, TOURNAMENT_EVENT } from "../utils/eventsData.js";
+import { buildTournamentEventJsonLd, EVENTS_HUB, TOURNAMENT_EVENT } from "../utils/eventsData.js";
 import { DEPARTMENT_GUIDE_LINKS } from "../components/seo/resourcesData.js";
 import { FREE_DOWNLOADS, freeDownloadsByIds, type FreeDownload } from "../utils/freeDownloads.js";
 import {
@@ -934,7 +934,7 @@ function renderNotFoundBodyHtml(): string {
           <p class="ssr-hero-tagline">PLAN SMARTER. TEACH BETTER.</p>
           <p class="ssr-hero-descriptor">Your Digital PE Department</p>
           <h1>Page not found</h1>
-          <p class="ssr-hero-copy">Sorry, this link may have been typed incorrectly, or the page has moved. Popular free tools are below — start from there. Need something else? Ask us on WhatsApp and we will send you the right link.</p>
+          <p class="ssr-hero-copy">Sorry, this link may have been typed incorrectly, or the page has moved. Popular free tools are below — start from there. Need something else? Contact us and we will send you the right link.</p>
           <div class="ssr-cta-row">
             <a href="/" class="ssr-btn-gold">Go to Home</a>
             <a href="mailto:contact@smartpeindia.app" class="ssr-btn-white">contact@smartpeindia.app</a>
@@ -1190,25 +1190,16 @@ function buildEventJsonLd(meta: SsrRouteMetadata, canonicalUrl: string): string 
     }
   ];
   if (meta.isEventDetail) {
-    graph.unshift({
-      "@type": "SportsEvent",
-      name: ev.title,
-      description: ev.description,
-      startDate: ev.dateIso,
-      endDate: ev.dateIso,
-      eventStatus: "https://schema.org/EventScheduled",
-      eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
-      location: { "@type": "Place", name: ev.venue, address: { "@type": "PostalAddress", addressLocality: "Chennai", addressRegion: "Tamil Nadu", addressCountry: "IN" } },
-      organizer: { "@type": "Organization", name: "SmartPE India", url: `${CANONICAL_ORIGIN}/` },
-      url: canonicalUrl
-    });
+    graph.unshift(buildTournamentEventJsonLd(CANONICAL_ORIGIN));
   } else {
     graph.unshift({
       "@type": "CollectionPage",
       name: EVENTS_HUB.title,
       description: EVENTS_HUB.description,
       url: canonicalUrl,
-      hasPart: [{ "@type": "SportsEvent", name: ev.title, startDate: ev.dateIso, url: `${CANONICAL_ORIGIN}${ev.path}` }]
+      // Full event object, not a stub: a name/date/url-only SportsEvent is
+      // what Search Console flagged invalid (missing location etc.).
+      hasPart: [buildTournamentEventJsonLd(CANONICAL_ORIGIN)]
     });
   }
   return JSON.stringify({ "@context": "https://schema.org", "@graph": graph }).replace(/<\/script/gi, "<\\/script");

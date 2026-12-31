@@ -71,18 +71,18 @@ const NAV_TAB_CANONICAL_MAP: Record<string, string> = {
 const normalizeNavTab = (tabId: string): string => NAV_TAB_CANONICAL_MAP[tabId] || tabId;
 
 /**
- * Opens a real WhatsApp chat (wa.me click-to-chat) with a pre-filled
- * message. The visitor presses send in their own WhatsApp, so the message
- * genuinely reaches the SmartPE India number. Number lives in
- * utils/socialLinks.ts (WHATSAPP_NUMBER).
+ * Official contact CTA. WhatsApp click-to-chat stays disabled until the
+ * owner confirms the correct public number (see utils/socialLinks.ts),
+ * so this goes to the contact page, where the enquiry is saved as a
+ * lead. Kept under its old name so existing callers do not break.
  */
-export const openOfficialWhatsApp = (customMessage?: string) => {
+export const openOfficialWhatsApp = (_customMessage?: string) => {
   if (typeof window === 'undefined') return;
-  trackEvent('whatsapp_click', {
-    source: 'whatsapp_click_to_chat',
+  trackEvent('contact_click', {
+    source: 'official_contact_cta',
     route_path: window.location.pathname
   });
-  window.open(whatsappUrl(customMessage), '_blank', 'noopener,noreferrer');
+  window.location.assign(whatsappUrl());
 };
 
 interface SiteTopNavProps {

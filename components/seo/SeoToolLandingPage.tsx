@@ -105,7 +105,7 @@ export const SeoToolLandingPage: React.FC<SeoToolLandingPageProps> = ({
             className="min-h-[46px] px-5 py-3 bg-white hover:bg-slate-50 text-[#0D2B52] font-extrabold text-xs sm:text-sm rounded-xl border border-slate-200 hover:border-slate-300 inline-flex items-center justify-center gap-2 transition-colors shadow-sm cursor-pointer whitespace-nowrap"
           >
             <MessageCircle size={15} className="shrink-0" />
-            <span>WhatsApp Us</span>
+            <span>Contact Us</span>
           </button>
         </div>
       </header>
@@ -309,7 +309,7 @@ export const SeoToolLandingPage: React.FC<SeoToolLandingPageProps> = ({
             className="min-h-[44px] px-4 py-2.5 bg-[#0D2B52] hover:bg-[#164077] text-white font-extrabold text-xs rounded-xl inline-flex items-center justify-center gap-2 transition-colors shrink-0 cursor-pointer whitespace-nowrap"
           >
             <MessageCircle size={14} className="text-[#D4A017]" />
-            <span>WhatsApp Us</span>
+            <span>Contact Us</span>
           </button>
         </div>
       </section>

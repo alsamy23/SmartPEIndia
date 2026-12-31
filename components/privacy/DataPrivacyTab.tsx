@@ -242,7 +242,7 @@ export const DataPrivacyTab: React.FC<DataPrivacyTabProps> = ({
               <div className="font-black text-emerald-400 uppercase tracking-wider flex items-center gap-1.5">
                 <CheckCircle2 size={16} /> No Targeted Ads
               </div>
-              <p className="text-[11px] text-slate-300 mt-1 font-medium">No behavioral tracking or advertising profiles built from student scores.</p>
+              <p className="text-[11px] text-slate-300 mt-1 font-medium">No advertising tracking or advertising profiles built from student data. GA4 and usage logs measure adult educator use, as described in the Privacy Policy, and must not be used to track a child.</p>
             </div>
 
             <div className="p-3 bg-white/5 border border-white/10 rounded-2xl">
@@ -360,7 +360,7 @@ export const DataPrivacyTab: React.FC<DataPrivacyTabProps> = ({
                   ? 'bg-emerald-50 border-emerald-300 text-emerald-800' 
                   : 'bg-amber-50 border-amber-300 text-amber-800'
               }`}>
-                {dpaStatus.accepted ? 'DPA Executed' : 'Action Required'}
+                {dpaStatus.accepted ? 'DPA Accepted' : 'Action Required'}
               </span>
             </div>
 

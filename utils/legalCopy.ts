@@ -12,7 +12,7 @@
  * in writing first.
  */
 
-export const LEGAL_LAST_UPDATED = "29 December 2026";
+export const LEGAL_LAST_UPDATED = "31 December 2026";
 export const LEGAL_CONTACT_EMAIL = "contact@smartpeindia.app";
 
 export interface LegalSection {
@@ -91,7 +91,7 @@ export const SUB_PROCESSORS: SubProcessor[] = [
 ];
 
 export const PRIVACY_HIGHLIGHTS: string[] = [
-  "We never sell student data, run advertising, or serve targeted ads to children.",
+  "We never sell student data, show advertisements in the platform, or use a child's data for targeted advertising or advertising tracking. This does not remove our duties under the DPDP Act.",
   "Names are kept out of AI prompts by design and redacted again on our server, but some AI coaching insights do receive age, gender, scores, rubrics, and camera metrics — see the AI section of the full policy. Do not type or speak student names into AI or voice features.",
   "Analytics is not aggregated-only: GA4 receives page/feature events and, for signed-in educators, an opaque account ID plus signed-in/workspace properties. Student names and scores are stripped from analytics events.",
   "Some records are stored persistently on the device (localStorage / IndexedDB), not only for the session. On a shared school computer, sign out and clear local data after use.",
@@ -112,7 +112,7 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
     heading: "1. Who this policy covers and our roles",
     paragraphs: [
       "SmartPE India (smartpeindia.app) is a Physical Education platform for adult educators, coaches, and school administrators. It is not directed at children, and children should not create accounts.",
-      "This policy is written in plain language aligned with India's Digital Personal Data Protection (DPDP) Act, 2023. It describes what the platform actually does; it is not legal advice, and schools should take their own advice for their obligations.",
+      "This policy is written in plain language aligned with India's Digital Personal Data Protection (DPDP) Act, 2023 and the DPDP Rules. SmartPE India processes personal data, including children's educational records entered by schools, so the DPDP Act applies even though we show no advertisements in the platform and do not target ads at children. No-advertising and no-advertising-tracking are safeguards to follow, not an exemption from the Act. This policy describes what the platform actually does; it is not legal advice or a claim of legal certification. SmartPE India and each school should have their final notices, consent process, and agreement reviewed by qualified Indian counsel.",
       "For educator account data, SmartPE India decides why and how the data is processed (Data Fiduciary). For student records, the school or academy that enrols the student is the Data Fiduciary and SmartPE India processes those records on its instructions (Data Processor). Where an individual teacher or coach uses SmartPE India without an institution behind them, that teacher or coach carries the same responsibility for the records they enter, including consent.",
     ],
   },
@@ -135,11 +135,13 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
   {
     heading: "3. Children's data, consent, and data minimisation",
     bullets: [
-      "Before entering any record for a student under 18, the school, academy, teacher, or coach entering it must have given parents/guardians clear notice and obtained verifiable parent or lawful guardian consent, as required by Section 9 of the DPDP Act, 2023. SmartPE India relies on that confirmation; the platform does not itself collect consent from parents. The school/teacher records one school-level declaration in the app (who confirmed, when, which scopes, and the declaration version) before first adding students or recording fitness/camera data; it is visible in the app and can be withdrawn, which pauses new recording without deleting existing records. This declaration is not a substitute for the school\u2019s own consent process.",
-      "If consent is refused or withdrawn, the school/teacher must stop entering that child's data and delete or correct the record as the parent/guardian requests.",
+      "Before entering any record for a student under 18, the school, academy, teacher, or coach entering it must first give the parent/lawful guardian a clear, specific notice and obtain verifiable parent or lawful guardian consent for each purpose, as required by Section 9 of the DPDP Act, 2023. The notice should say, in simple language the parent understands, what data is recorded, why, who processes it (including SmartPE India and the service providers below), how long it is kept, and how to refuse, withdraw, or ask for access, correction, or deletion. A general admission form or school policy should not be treated as consent for every SmartPE purpose unless it clearly covers that purpose. Keep a record of the notice and consent. SmartPE India relies on the school's confirmation; the platform does not itself collect or verify consent from parents.",
+      "The one school-level declaration recorded in the app by a teacher or administrator is only the school's confirmation that its own notice-and-consent process is complete for the scopes ticked. It is not parent consent, does not create consent, and must not be ticked for a class or purpose where some children are not covered. Do not enter a child whose parent/guardian has not consented to that purpose. The declaration can be withdrawn in the app, which pauses new recording without deleting existing records.",
+      "If consent is refused or withdrawn, the school/teacher must stop new processing for that purpose for that child and handle access, correction, or deletion requests as the parent/guardian requests and the law and school record duties require. Withdrawing consent should be as easy as giving it, through the school in the first instance.",
       "Record only what is needed for PE instruction, fitness assessment, and required reporting — normally just the student\u2019s name, class, and test results. Exact date of birth is not collected and medical details are not required; prefer an identifier or roll number over extra personal details where that is enough, and keep optional fields (such as parent contact, medical notes, and fees) empty unless there is a real need. Schools/teachers can export their student data and delete a student, a class, or all records at any time from the app.",
-      "We do not sell children's data, serve targeted advertising to children, or use student records for marketing. Analytics events are designed to exclude student names and scores (see the analytics section).",
-      "Get specific parent/guardian and school permission before filming or photographing a child with the camera features, and follow your school's own photo/video policy.",
+      "Student records are not used by SmartPE India to train AI models, build cross-school benchmarks or league tables, or improve algorithms. If a future feature ever proposed using de-identified student data for research or product improvement, it would need a separate clear notice and consent process first, and de-identified data would never be re-identified.",
+      "Section 9(3) safeguard: we do not sell children's data, track or behaviourally monitor children for advertising or profiling, serve targeted advertising to children, or use student records for marketing. Recording a child's PE progress over time at the school's instruction is an educational record for teaching and reporting to the school/parent; it must not be used to profile, rank publicly, shame, or advertise to the child. Analytics events are designed to exclude student names and scores (see the analytics section), and analytics must not be used to track a child.",
+      "Get separate, specific parent/guardian and school permission before filming or photographing a child, publishing a photo, sharing a report link, or using an optional feature such as AI coaching insights, unless that exact purpose was already clearly covered in the notice and consent. Follow your school's own photo/video and safeguarding policy, and do not process a child's data in a way likely to harm the child's well-being.",
       "Parents/guardians who want access, correction, or deletion of a child's record should first contact their school or academy, which controls the record. You may also write to us at the contact below and we will help route the request; we may need to verify identity and the school's instructions before acting.",
     ],
   },
@@ -246,10 +248,11 @@ export const TERMS_SECTIONS: LegalSection[] = [
     heading: "3. Your responsibilities",
     bullets: [
       "Enter only genuine educational data you are authorised to process, keep it accurate, and record only what is needed. Do not enter Aadhaar numbers, home addresses, or unrelated medical/financial details.",
-      "Obtain and record parent/guardian consent through your school/academy before entering a child's records, filming/photographing a child, or sharing a child's report. Honour refusals and withdrawals.",
+      "Give clear notice and obtain and keep a record of verifiable parent/lawful-guardian consent for each purpose through your school/academy before entering a child's records, using AI insights or camera features, filming/photographing or publishing a child, or sharing a child's report. The in-app declaration only confirms your school process; it is not parent consent. Do not enter a child who is not covered, and honour refusals and withdrawals.",
       "Keep login credentials confidential, use a strong unique password, limit admin access, sign out on shared devices, and clear local browser data after use on shared computers (some records persist on the device — see the Privacy Policy).",
       "Check AI-generated plans, questions, letters, marks calculations, and insights before use or official submission. You remain responsible for teaching decisions, assessment judgements, and records you submit to your school or board.",
-      "Do not misuse the platform: no unlawful content, no attempting to access another school's data, no scraping or overloading the service, no uploading malware, and no using student data for marketing or any purpose outside your school's authorisation.",
+      "Supervise every physical test or activity in person. Fitness testing carries ordinary physical risk: follow your school's safeguarding and medical-clearance process, warm up, use safe space and equipment, adapt or stop the test for any child who is unwell, injured, or in pain, and never use a score, BMI category, or AI insight to decide a child's medical fitness.",
+      "Do not misuse the platform: no unlawful content, no attempting to access another school's data, no scraping or overloading the service, no uploading malware, and no using student data for marketing, targeted advertising, advertising tracking or profiling, public ranking or shaming, or any purpose outside your school's authorisation and the parent notice/consent.",
     ],
   },
   {

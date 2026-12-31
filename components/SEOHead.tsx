@@ -9,7 +9,7 @@ import {
   SeoToolPageSlug
 } from './seo/seoToolPagesData.ts';
 import { RESOURCE_PAGES_BY_SLUG, RESOURCES_HUB, ResourceSlug } from './seo/resourcesData.ts';
-import { EVENTS_HUB, TOURNAMENT_EVENT } from '../utils/eventsData.ts';
+import { buildTournamentEventJsonLd, EVENTS_HUB, TOURNAMENT_EVENT } from '../utils/eventsData.ts';
 
 interface SEOHeadProps {
   activeTab?: string;
@@ -89,6 +89,8 @@ export const SEOHead: React.FC<SEOHeadProps> = ({
     ? `${seoToolPage.keywords}, ${config.keywords}`
     : resourcePage?.keywords
       ? `${resourcePage.keywords}, ${config.keywords}`
+      : eventMeta?.keywords
+        ? `${eventMeta.keywords}, ${config.keywords}`
       : isResourcesHub
         ? `${RESOURCES_HUB.keywords}, ${config.keywords}`
         : routeOverride.keywords
@@ -264,6 +266,7 @@ export const SEOHead: React.FC<SEOHeadProps> = ({
             }
           ]
         : []),
+      ...(eventMeta ? [buildTournamentEventJsonLd(CANONICAL_ORIGIN)] : []),
       ...(seoToolPage
         ? [
             {

@@ -1032,7 +1032,7 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onNaviga
               </button>
             ) : null}
             {effectiveStudents.length === 0 && !isSampleCohortActive && (
-              <a href={whatsappUrl('Hello SmartPE India, I am a Principal. I want to book a Free 1-Term Pilot for our school.')} target="_blank" rel="noopener noreferrer" className="min-h-[42px] inline-flex items-center px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs uppercase tracking-wider rounded-xl shrink-0 transition-colors">
+              <a href={whatsappUrl()} className="min-h-[42px] inline-flex items-center px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs uppercase tracking-wider rounded-xl shrink-0 transition-colors">
                 Book Free 1-Term Pilot
               </a>
             )}

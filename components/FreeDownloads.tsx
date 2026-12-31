@@ -88,13 +88,11 @@ export const FreeDownloads: React.FC<FreeDownloadsProps> = ({
           Want this for your whole PE department? Schools get a <strong>free 1-term pilot</strong>, no card needed.
         </p>
         <a
-          href={whatsappUrl('Hello SmartPE India, I downloaded a free PDF. I want to know about the free 1-term school pilot.')}
-          target="_blank"
-          rel="noopener noreferrer"
+          href={whatsappUrl()}
           className="min-h-[44px] px-4 py-2.5 bg-[#D4A017] hover:bg-[#b98d14] text-[#0D2B52] font-extrabold text-xs sm:text-sm rounded-xl inline-flex items-center justify-center gap-2 transition-colors shrink-0"
         >
           <MessageCircle size={15} />
-          <span>Book Free Pilot on WhatsApp</span>
+          <span>Book Free Pilot</span>
         </a>
       </div>
     </section>

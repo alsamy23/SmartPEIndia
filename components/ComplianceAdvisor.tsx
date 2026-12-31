@@ -87,7 +87,7 @@ const ComplianceAdvisor: React.FC<ComplianceAdvisorProps> = ({ onNavigate }) => 
       console.warn("Compliance guidance failed:", e?.message || e);
       setInsights(null);
       setInsightsSource(null);
-      setInsightsError('Unable to load compliance guidance right now. Please try again, or ask us on WhatsApp.');
+      setInsightsError('Unable to load compliance guidance right now. Please try again, or contact us for help.');
     }
     setLoading(false);
   };
@@ -183,7 +183,7 @@ const ComplianceAdvisor: React.FC<ComplianceAdvisorProps> = ({ onNavigate }) => 
               <p className="text-slate-500 max-w-sm font-medium leading-relaxed mb-8">{insightsError}</p>
               <div className="flex flex-wrap gap-3 justify-center">
                 <button type="button" onClick={handleAnalyze} className="bg-indigo-600 text-white font-black px-6 py-3 rounded-2xl text-xs uppercase hover:bg-indigo-700">Try again</button>
-                <a href={whatsappUrl('Hello SmartPE India, I need help with CBSE HPE compliance guidance.')} target="_blank" rel="noopener noreferrer" className="bg-emerald-600 text-white font-black px-6 py-3 rounded-2xl text-xs uppercase hover:bg-emerald-700">Ask on WhatsApp</a>
+                <a href={whatsappUrl()} className="bg-emerald-600 text-white font-black px-6 py-3 rounded-2xl text-xs uppercase hover:bg-emerald-700">Contact Us</a>
               </div>
             </div>
           ) : !insights && !loading ? (

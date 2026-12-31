@@ -123,7 +123,7 @@ export const SchoolDPAModal: React.FC<SchoolDPAModalProps> = ({
               <div className="pt-1 flex items-center gap-2 text-xs text-emerald-700 font-bold">
                 <CheckCircle2 size={16} className="text-emerald-600" />
                 <span>
-                  Agreement executed on {acceptedAt ? new Date(acceptedAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' }) : 'Record'} by {acceptedBy || 'School Administrator'}.
+                  Acceptance recorded on {acceptedAt ? new Date(acceptedAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' }) : 'Record'} by {acceptedBy || 'School Administrator'}.
                 </span>
               </div>
             )}
@@ -140,7 +140,7 @@ export const SchoolDPAModal: React.FC<SchoolDPAModalProps> = ({
                 This Data Processing Agreement ("<strong>Agreement</strong>") governs the processing of student, educator, and physical education assessment data by <strong>SmartPE India</strong> ("<strong>Data Processor</strong>") on behalf of the partnering school, academy, or educational institution ("<strong>Data Fiduciary</strong>").
               </p>
               <p>
-                SmartPE India processes student fitness records solely to facilitate digital PE curriculum delivery, Khelo India Fitness Assessment scoring, CBSE Board Practical Examination grading (Strands 1–4), timetable scheduling, and academic physical literacy reporting.
+                SmartPE India processes student records on the institution's instructions for the PE purposes the institution enables, such as curriculum delivery, fitness assessment and progress reporting, practical examination records, academy/coaching records, parent reports, and tournament administration. A purpose may be used for a child only where the institution's parent notice and consent, or another lawful basis confirmed by its counsel, covers that purpose.
               </p>
             </section>
 
@@ -150,7 +150,7 @@ export const SchoolDPAModal: React.FC<SchoolDPAModalProps> = ({
                 Categories of Student Data Processed
               </h3>
               <p>
-                Data processing is strictly restricted to educational PE requirements:
+                Data processing should be limited to the minimum needed for the enabled educational PE purpose:
               </p>
               <ul className="list-disc list-inside pl-2 space-y-1 text-slate-600 font-semibold text-xs">
                 <li><strong>Student Identifiers:</strong> Name or student enrollment/roll number, Grade, and Section.</li>
@@ -165,7 +165,7 @@ export const SchoolDPAModal: React.FC<SchoolDPAModalProps> = ({
                 🔒 <strong>Data Minimisation:</strong> SmartPE India does not require student home addresses or Aadhaar numbers. Academy tools let staff enter parent/guardian contact, medical notes, and fee details — enter those only if genuinely needed and consented. Do not enter unrelated medical or financial details.
               </div>
               <div className="p-3 bg-indigo-50 border border-indigo-200 rounded-xl text-indigo-950 text-xs font-semibold">
-                👨‍👩‍👧 <strong>Parental &amp; Guardian Consent (DPDP Act Sec. 9):</strong> Because school students are under 18 years of age, the Partner Institution (<strong>Data Fiduciary</strong>) confirms and warrants that it has provided appropriate notice and obtained valid parent/guardian consent under school admission or PE program policies before authorizing educators to record student records in SmartPE India.
+                👨‍👩‍👧 <strong>Parental &amp; Guardian Consent (DPDP Act Sec. 9):</strong> Because school students are under 18 years of age, the Partner Institution (<strong>Data Fiduciary</strong>) confirms that, before authorising educators to record a child's data for a purpose in SmartPE India, it has given the parent/lawful guardian a clear, specific notice and obtained and recorded verifiable consent for that purpose, or has another lawful basis confirmed by its counsel. A general admission form or school policy is not treated as consent for every purpose unless it clearly covers that purpose. The in-app declaration only records the institution's confirmation; it is not parent consent. Children not covered for a purpose must not be entered for that purpose, and refusals/withdrawals must be honoured.
               </div>
             </section>
 
@@ -181,7 +181,7 @@ export const SchoolDPAModal: React.FC<SchoolDPAModalProps> = ({
                 </div>
                 <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl">
                   <div className="font-black text-rose-800 text-xs uppercase tracking-wider">No Targeted Advertising</div>
-                  <p className="text-[11px] text-rose-900/90 mt-1 font-medium">No behavioral profiling, commercial tracking, or marketing advertisements are conducted on student data.</p>
+                  <p className="text-[11px] text-rose-900/90 mt-1 font-medium">Student data is not used for behavioural profiling, advertising tracking, or targeted marketing advertisements to children. This safeguard does not remove DPDP duties for the educational records themselves. Analytics and login/usage logs about adult educator use are described in the Privacy Policy and must not be used to track a child.</p>
                 </div>
               </div>
             </section>
@@ -192,10 +192,10 @@ export const SchoolDPAModal: React.FC<SchoolDPAModalProps> = ({
                 Security, Access Control & Encryption
               </h3>
               <p>
-                SmartPE India implements robust organizational and technical safeguards:
+                SmartPE India implements organisational and technical safeguards designed for this service:
               </p>
               <ul className="list-disc list-inside pl-2 space-y-1 text-slate-600 font-semibold text-xs">
-                <li><strong>Role-Based Access Control (RBAC):</strong> Student records are accessible solely to authenticated teachers and administrators belonging to the specific school.</li>
+                <li><strong>Role-Based Access Control (RBAC):</strong> Student records are intended to be accessible to authenticated teachers and administrators belonging to the specific school, plus SmartPE India administrators and listed service providers only as needed to operate, secure, and support the service (see the Privacy Policy).</li>
                 <li><strong>Tenant Isolation:</strong> Firestore database security rules are designed to isolate each school workspace and prevent cross-school access.</li>
                 <li><strong>Encryption:</strong> Data is encrypted in transit over HTTPS and stored with Google Cloud / Firebase infrastructure.</li>
               </ul>
@@ -207,7 +207,7 @@ export const SchoolDPAModal: React.FC<SchoolDPAModalProps> = ({
                 Data Retention, Export & Safe Deletion
               </h3>
               <p>
-                The School retains complete ownership of all data. The School Administrator can:
+                As between the School and SmartPE India, the School retains ownership of the records it enters. The School Administrator can:
               </p>
               <ul className="list-disc list-inside pl-2 space-y-1 text-slate-600 font-semibold text-xs">
                 <li><strong>Export Data:</strong> Download a structured export (students, fitness results, practical assessments, teams, and workloads in JSON; students in CSV). It may not include composites, interventions, academy/coaching records, tournaments, logs, or on-device clips.</li>
@@ -239,7 +239,7 @@ export const SchoolDPAModal: React.FC<SchoolDPAModalProps> = ({
                 Acceptance is recorded for {schoolName}.
               </span>
             ) : (
-              <span>Review and accept this agreement to register institutional compliance.</span>
+              <span>Review and accept this agreement to record institutional acceptance. Acceptance alone does not prove legal compliance; the school should take its own legal advice.</span>
             )}
           </div>
 

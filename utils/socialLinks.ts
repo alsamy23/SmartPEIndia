@@ -11,18 +11,25 @@ export const YOUTUBE_URL = 'https://www.youtube.com/@smartpeindiaapp';
 export const YOUTUBE_HANDLE = '@smartpeindiaapp';
 
 /**
- * Official WhatsApp click-to-chat.
- * TO CHANGE THE WHATSAPP NUMBER LATER: edit WHATSAPP_NUMBER below (country
- * code + number, digits only) — every "WhatsApp Us" button follows.
- * This number is public by design (it appears in the wa.me link), so use a
- * dedicated WhatsApp Business number here, never a private personal number.
+ * Official WhatsApp click-to-chat is DISABLED until the owner confirms
+ * the correct public business number and the live button is tested
+ * end to end. Do not put a personal or legacy number here. While
+ * disabled, every official contact CTA goes to /contact instead, so
+ * no visitor message can reach a wrong number. Share links that use
+ * wa.me/?text= (no number, visitor picks the recipient) are separate
+ * and unaffected. To enable later: set WHATSAPP_ENABLED = true and
+ * WHATSAPP_NUMBER to the confirmed number (country code + number,
+ * digits only), then test the live button before promoting it.
  */
-export const WHATSAPP_NUMBER = '919443389025';
+export const WHATSAPP_ENABLED = false;
+export const WHATSAPP_NUMBER = '';
 export const WHATSAPP_MESSAGE =
   'Hello SmartPE India, I am a PE teacher. I want to know about the free tools / school pilot.';
 
 export const whatsappUrl = (message: string = WHATSAPP_MESSAGE): string =>
-  `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
+  WHATSAPP_ENABLED && WHATSAPP_NUMBER
+    ? `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`
+    : '/contact';
 
 export const WHATSAPP_URL = whatsappUrl();
 

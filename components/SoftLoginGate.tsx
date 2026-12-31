@@ -63,13 +63,11 @@ export const SoftLoginGate: React.FC<SoftLoginGateProps> = ({ open, reason, onCl
             Continue with Google — Free
           </button>
           <a
-            href={whatsappUrl('Hello SmartPE India, I am a PE teacher. I need help with login / free Founding Pass.')}
-            target="_blank"
-            rel="noopener noreferrer"
+            href={whatsappUrl()}
             className="w-full min-h-[52px] py-3.5 bg-white text-[#0D2B52] border-2 border-[#0D2B52] rounded-2xl font-black text-sm uppercase tracking-wider hover:bg-slate-50 transition-all flex items-center justify-center gap-2"
           >
             <MessageCircle size={18} />
-            <span>Continue with WhatsApp help</span>
+            <span>Get help from support</span>
           </a>
           <button
             type="button"

@@ -152,7 +152,7 @@ export const ConsentGateBanner: React.FC<ConsentGateBannerProps> = ({
   existingStudentCount = 0,
   dark = false,
 }) => {
-  const [selected, setSelected] = useState<ConsentScope[]>(requiredScopes);
+  const [selected, setSelected] = useState<ConsentScope[]>([]);
   const [busy, setBusy] = useState(false);
   const [confirmingRevoke, setConfirmingRevoke] = useState(false);
   const [showExtend, setShowExtend] = useState(false);
@@ -293,14 +293,16 @@ export const ConsentGateBanner: React.FC<ConsentGateBannerProps> = ({
             new fitness/camera data, please confirm below.{' '}
           </>
         )}
-        This is one school-level declaration — not per-student paperwork. I declare that my
-        school/academy has the authority, under school policy, and has given parents/guardians
-        clear notice and obtained their consent (DPDP Act, Section 9) for the scopes ticked
-        below, and that I am authorised to declare this. Only minimal student data is needed
-        (name, class, test results; no exact date of birth or medical details). SmartPE India
-        records who declared, when, which scopes, and the declaration version — it does not
-        collect consent from parents directly. If consent is refused or withdrawn for a child,
-        do not enter that child&apos;s data.
+        This declaration is <strong>not parent consent</strong> and does not create consent. Tick
+        a scope only if your school/academy has already given parents/lawful guardians a clear,
+        specific notice and obtained and recorded their verifiable consent (DPDP Act, Section 9)
+        for that exact purpose, and you are authorised to declare this. A general admission form
+        or school policy is not enough unless it clearly covers that purpose. Do not enter a
+        child who is not covered for a ticked scope. Only minimal student data is needed (name,
+        class, test results; no exact date of birth or medical details). SmartPE India records
+        who declared, when, which scopes, and the declaration version — it does not collect or
+        verify consent from parents directly. If consent is refused or withdrawn for a child,
+        stop new recording for that child and purpose.
       </p>
       {isRevoked && record && (
         <p className="text-[11px] font-bold mt-2">
@@ -348,7 +350,7 @@ export const ConsentGateBanner: React.FC<ConsentGateBannerProps> = ({
           </button>
         )}
         <span className={`text-[11px] font-medium ${subText}`}>
-          Covers all classes in this workspace. You can withdraw it any time; existing records are kept.
+          This covers all classes in this workspace, so tick only if every child you will enter is covered. You can withdraw it any time; existing records are kept.
         </span>
       </div>
     </div>

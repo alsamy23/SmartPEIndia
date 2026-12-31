@@ -22,7 +22,7 @@ import {
 } from '../services/telemetryService';
 import { motion, AnimatePresence } from 'motion/react';
 import { safeCopyToClipboard } from '../utils/safeBrowser';
-import { WHATSAPP_URL, whatsappUrl } from '../utils/socialLinks.ts';
+const SUPPORT_EMAIL_URL = 'mailto:contact@smartpeindia.app';
 
 export const UserSupportModal: React.FC = () => {
   const [isOpen, setIsOpen] = useState(false);
@@ -111,12 +111,23 @@ export const UserSupportModal: React.FC = () => {
           }).catch(() => null)
         ]);
       } else {
-        // Real WhatsApp click-to-chat: opens the visitor's own WhatsApp
-        // with the message pre-filled; they press send, so it truly arrives.
-        const text = userContact.trim()
-          ? `${userNote.trim()}\n\n(My contact: ${userContact.trim()})`
-          : userNote.trim();
-        window.open(whatsappUrl(text), '_blank', 'noopener,noreferrer');
+        // Official WhatsApp is disabled until the owner confirms the
+        // correct public number, so save the message through the same
+        // support channel as issue reports instead of opening a chat
+        // to an unconfirmed number. Success shows only after saving.
+        await Promise.all([
+          sendPrivateSupportMessage({
+            message: userNote,
+            senderContact: userContact,
+            topic: 'Support',
+            channel: 'contact',
+            recentIncident
+          }),
+          reportUserFeedback(userNote, userContact, {
+            recentIncident,
+            pageUrl: window.location.href
+          }).catch(() => null)
+        ]);
       }
 
       setSubmitted(true);
@@ -172,12 +183,12 @@ export const UserSupportModal: React.FC = () => {
                     SmartPE India Support
                   </h2>
                   <p className="text-xs text-slate-300 font-medium">
-                    Private WhatsApp desk &amp; issue reporting
+                    Message us &amp; issue reporting
                   </p>
                 </div>
               </div>
 
-              {/* Tabs: WhatsApp + Report Issue (AI Prompt shown strictly to verified Super Admin) */}
+              {/* Tabs: Message Us + Report Issue (AI Prompt shown strictly to verified Super Admin) */}
               <div className="flex bg-black/30 p-1 rounded-xl mt-4 gap-1 border border-white/10">
                 <button
                   type="button"
@@ -193,7 +204,7 @@ export const UserSupportModal: React.FC = () => {
                   }`}
                 >
                   <MessageCircle size={14} />
-                  <span>WhatsApp</span>
+                  <span>Message Us</span>
                 </button>
                 <button
                   type="button"
@@ -240,12 +251,12 @@ export const UserSupportModal: React.FC = () => {
                 </div>
               ) : (
                 <>
-                  {/* TAB 1: Private WhatsApp Relay */}
+                  {/* TAB 1: Support message (saved, not WhatsApp) */}
                   {activeTab === 'whatsapp' && (
                     <form onSubmit={(e) => handleSendSupport(e, 'whatsapp')} className="space-y-4">
                       <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-3.5 text-emerald-950">
                         <p className="text-xs text-emerald-900 font-semibold leading-relaxed">
-                          Send a message straight to our WhatsApp support desk. Share your number or email below if you want a direct reply.
+                          Send a message to our support team. Share your number or email below if you want a direct reply.
                         </p>
                       </div>
 
@@ -279,8 +290,8 @@ export const UserSupportModal: React.FC = () => {
                       {submitError && (
                         <p className="text-xs font-bold text-rose-600">
                           {submitError}{' '}
-                          <a href={WHATSAPP_URL} target="_blank" rel="noopener noreferrer" className="underline">
-                            Chat on WhatsApp instead
+                          <a href={SUPPORT_EMAIL_URL} className="underline">
+                            Email contact@smartpeindia.app instead
                           </a>
                         </p>
                       )}
@@ -291,12 +302,12 @@ export const UserSupportModal: React.FC = () => {
                         className="w-full py-3.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-black text-xs uppercase tracking-wider rounded-2xl shadow-lg shadow-emerald-600/20 flex items-center justify-center gap-2 transition-all"
                       >
                         <MessageCircle size={16} />
-                        <span>{submitting ? 'Sending...' : 'Send WhatsApp Message'}</span>
+                        <span>{submitting ? 'Sending...' : 'Send Message'}</span>
                       </button>
 
                       <p className="text-[11px] text-center text-slate-400 flex items-center justify-center gap-1 font-medium">
                         <Lock size={11} />
-                        <span>Opens your WhatsApp with the message ready — you press send</span>
+                        <span>Your message is saved for our support team — we reply to your contact above</span>
                       </p>
                     </form>
                   )}
@@ -334,8 +345,8 @@ export const UserSupportModal: React.FC = () => {
                       {submitError && (
                         <p className="text-xs font-bold text-rose-600">
                           {submitError}{' '}
-                          <a href={WHATSAPP_URL} target="_blank" rel="noopener noreferrer" className="underline">
-                            Chat on WhatsApp instead
+                          <a href={SUPPORT_EMAIL_URL} className="underline">
+                            Email contact@smartpeindia.app instead
                           </a>
                         </p>
                       )}

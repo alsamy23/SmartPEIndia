@@ -36,6 +36,7 @@ import { auth } from '../services/firebase.ts';
 import { onAuthStateChanged } from 'firebase/auth';
 import { toast } from '../services/toast.ts';
 import { PracticalVivaAssistantModal } from './practical/PracticalVivaAssistantModal.tsx';
+import { ExaminerModePanel } from './practical/ExaminerModePanel.tsx';
 import { RecordFileWhatToWrite } from './practical/RecordFileWhatToWrite.tsx';
 import { generateCbsePracticalAwardSheetPdf } from './practical/CbseAwardSheetPdf.ts';
 import { downloadCsvFile, safeOpenExternal } from '../utils/safeBrowser.ts';
@@ -259,6 +260,7 @@ export const PracticalAssessmentHub: React.FC<PracticalAssessmentHubProps> = ({
   const [centerCode, setCenterCode] = useState<string>(initialDraft?.centerCode || '');
   const [showExtraPracticals, setShowExtraPracticals] = useState<boolean>(false);
   const [recordFileTab, setRecordFileTab] = useState<'write' | 'marks'>('write');
+  const [showExaminerMode, setShowExaminerMode] = useState<boolean>(false);
   const [currentUserUid, setCurrentUserUid] = useState<string | null>(() => auth.currentUser?.uid || null);
 
   useEffect(() => {
@@ -821,6 +823,21 @@ export const PracticalAssessmentHub: React.FC<PracticalAssessmentHubProps> = ({
           </div>
         </div>
       </header>
+
+      {/* External Examiner Mode: visiting examiner, batches of 30, local only */}
+      {!isRecordFileMode && (
+        <div className="space-y-3 print:hidden">
+          <button
+            type="button"
+            onClick={() => setShowExaminerMode(v => !v)}
+            aria-expanded={showExaminerMode}
+            className="w-full min-h-[56px] px-4 rounded-2xl bg-[#0D2B52] text-white border-2 border-[#D4A017] font-black text-sm sm:text-base cursor-pointer"
+          >
+            {showExaminerMode ? 'Close Examiner Mode' : 'External Examiner Mode — Batch of 30 / 100 / 200 Students'}
+          </button>
+          {showExaminerMode && <ExaminerModePanel />}
+        </div>
+      )}
 
       {/* Record File 2-Tab Switch: What to Write vs Marks Sheet */}
       {isRecordFileMode && (

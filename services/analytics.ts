@@ -373,6 +373,11 @@ export interface AnalyticsEventParams {
     route_path?: string;
     [key: string]: any;
   };
+  contact_click: {
+    source: string;
+    route_path?: string;
+    [key: string]: any;
+  };
   login_success: {
     method: string;
     workspace?: string;

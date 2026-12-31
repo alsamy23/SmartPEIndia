@@ -688,7 +688,7 @@ export const PAGE_EDITORIAL_GUIDES: Record<string, PageEditorialGuideData> = {
     solutionParagraphs: [
       'SmartPE India is led by L Samy, PE Teacher with 15+ years experience, with one simple principle: teachers get core planning and fitness calculators completely free, and schools only upgrade when their entire PE department wants centralized student databases, custom school logo PDFs, and the Principal Inspection Dashboard.',
       'Schools can start with a Free 1-Term Pilot across their PE teachers, run baseline fitness tests, generate CBSE lesson plans, and deliver inspection reports to their Principal with zero upfront commitment. Purchase order and school tax invoice support are built directly into our institutional plan.',
-      'During the pilot term, founder L Samy personally supports your PE teachers and Principal via WhatsApp onboarding so every teacher generates lesson plans and scores Khelo India assessments comfortably in less than 15 minutes.',
+      'During the pilot term, founder L Samy personally supports your PE teachers and Principal during onboarding so every teacher generates lesson plans and scores Khelo India assessments comfortably in less than 15 minutes.',
       'SmartPE India is strictly a Physical Education platform for schools—not a payment, recharge, or wallet app—and we keep school pricing straightforward at ₹1,999/year for whole-school access after your free pilot evaluation, backed by GST/School invoice documentation whenever your accounts office requires a formal purchase order.'
     ],
     stepsTitle: 'How It Works in 3 Steps',
@@ -742,7 +742,7 @@ export const PAGE_EDITORIAL_GUIDES: Record<string, PageEditorialGuideData> = {
         <tr><td>Duration &amp; Pilot Cost</td><td>1 Complete School Term — 100% Free Pilot</td></tr>
         <tr><td>Teacher &amp; Principal Accounts</td><td>Unlimited School PE Staff + Principal Inspection Dashboard</td></tr>
         <tr><td>CBSE &amp; Khelo India Suite</td><td>60s Lesson Plans, SAI Percentiles, Practical 30M Award Sheets, Health Cards</td></tr>
-        <tr><td>Onboarding Assistance</td><td>15-minute staff setup call via WhatsApp / Online Session</td></tr>
+        <tr><td>Onboarding Assistance</td><td>15-minute staff setup call / Online Session</td></tr>
       </table>
       ${SAMPLE_DOC_FOOTER}
     `,
@@ -760,7 +760,7 @@ export const PAGE_EDITORIAL_GUIDES: Record<string, PageEditorialGuideData> = {
       {
         question: 'Does SmartPE India provide formal school invoices for management approval?',
         answer:
-          'Yes. Use the Request Official School Invoice button on this page or message us on WhatsApp to receive a formal school quote or purchase-order invoice.'
+          'Yes. Use the Request Official School Invoice button on this page or contact us to receive a formal school quote or purchase-order invoice.'
       },
       {
         question: 'Are there per-student fees as our school grows?',
@@ -798,9 +798,9 @@ export const PAGE_EDITORIAL_GUIDES: Record<string, PageEditorialGuideData> = {
   contact: {
     key: 'contact',
     path: '/contact',
-    h1: 'Contact SmartPE India - Book Free School Pilot & WhatsApp Support',
+    h1: 'Contact SmartPE India - Book Free School Pilot & Support',
     subtitle:
-      'Speak directly with founder L Samy (PE Teacher, 15+ years) and the SmartPE India team for CBSE onboarding, Principal demos, or instant WhatsApp assistance.',
+      'Speak directly with founder L Samy (PE Teacher, 15+ years) and the SmartPE India team for CBSE onboarding, Principal demos, or support assistance.',
     problemTitle: 'Why Teachers Hate Automated Support Bots When Ground Periods Start in 10 Minutes',
     problemParagraphs: [
       'When a CBSE PE teacher needs help adding a class roster before Fitness Day, formatting a Class 12 practical award sheet, or demonstrating the Principal Dashboard to school management, waiting three days for a generic ticket reply is useless.',
@@ -809,19 +809,19 @@ export const PAGE_EDITORIAL_GUIDES: Record<string, PageEditorialGuideData> = {
     ],
     solutionTitle: 'How SmartPE India Gives Schools Direct Educator-to-Educator Support',
     solutionParagraphs: [
-      'At SmartPE India, support goes directly to practicing educators and our founding team led by L Samy (PE Teacher, 15+ years, Founder and Physical Education Lead). Whether you need a 15-minute live walkthrough for your school Principal, a custom pilot setup link, or quick help troubleshooting a school account, you can reach us immediately via WhatsApp or the direct form below.',
+      'At SmartPE India, support goes directly to practicing educators and our founding team led by L Samy (PE Teacher, 15+ years, Founder and Physical Education Lead). Whether you need a 15-minute live walkthrough for your school Principal, a custom pilot setup link, or quick help troubleshooting a school account, you can reach us through the direct form below.',
       'Most school onboarding requests and technical questions are answered within 12–24 working hours (and privacy/DPA requests within 72 hours) so your PE department never loses valuable ground coaching time during busy examination or annual sports weeks.',
       'We also help partner schools format initial Excel or CSV student rosters, configure their school crest logo on Student Health Cards, align annual HPE Strand 1–4 calendars, and invite multiple PE teachers under secure school-isolated login access—all included cleanly as part of your Free 1-Term CBSE School Pilot.',
       'Because SmartPE India is built solely as Your Digital PE Department for Indian schools (never a wallet or recharge product), every onboarding call focuses strictly on curriculum readiness, faster Khelo India testing, and inspection-ready documentation.',
-      'From helping multi-campus CBSE chains configure standardized term templates to walking individual teachers through Class 11–12 Viva rubrics and mobile track entry on WhatsApp, our team makes digital transition calm, practical, and zero-pressure before your school commits to any annual pass.'
+      'From helping multi-campus CBSE chains configure standardized term templates to walking individual teachers through Class 11–12 Viva rubrics and mobile track entry, our team makes digital transition calm, practical, and zero-pressure before your school commits to any annual pass.'
     ],
     stepsTitle: 'How to Reach SmartPE India in 3 Steps',
     steps: [
       {
         stepNumber: '01',
-        title: 'Tap WhatsApp Us for Instant Chat',
+        title: 'Send Us a Message',
         description:
-          'Open our official SmartPE India WhatsApp support line in 1 click to ask quick questions or schedule a school Principal walkthrough.'
+          'Use the contact form to ask quick questions or schedule a school Principal walkthrough.'
       },
       {
         stepNumber: '02',
@@ -849,7 +849,7 @@ export const PAGE_EDITORIAL_GUIDES: Record<string, PageEditorialGuideData> = {
       'Download our quick 1-page CBSE School Onboarding Checklist to prepare your Principal demo or PE staff orientation.',
     sampleBadge: 'Free Onboarding Checklist',
     sampleRows: [
-      { label: 'Direct WhatsApp Helpdesk', value: 'Click "WhatsApp Us" anytime for immediate educator chat' },
+      { label: 'Direct Support', value: 'Use the contact form for educator support' },
       { label: 'Official Support Email', value: 'support@smartpeindia.app & admin@smartpeindia.app' },
       { label: 'Founder & Lead Educator', value: 'L Samy, PE Teacher (15+ years), Founder & Physical Education Lead' },
       { label: 'Typical Response Window', value: 'Within 12–24 working hours (privacy & DPA requests within 72 hours)' },
@@ -864,7 +864,7 @@ export const PAGE_EDITORIAL_GUIDES: Record<string, PageEditorialGuideData> = {
         <li>Step 1: Confirm School Name &amp; Optional Crest Logo for Student Report Cards.</li>
         <li>Step 2: List PE Teachers &amp; Principal Email Addresses for School Role Access.</li>
         <li>Step 3: Try 1 Free Lesson Plan &amp; 1 Khelo India Fitness Calculation.</li>
-        <li>Step 4: Message SmartPE India on WhatsApp to activate your Free 1-Term Pilot.</li>
+        <li>Step 4: Contact SmartPE India to activate your Free 1-Term Pilot.</li>
       </ul>
       ${SAMPLE_DOC_FOOTER}
     `,
@@ -877,7 +877,7 @@ export const PAGE_EDITORIAL_GUIDES: Record<string, PageEditorialGuideData> = {
       {
         question: 'Can we request a live demo for our School Principal before signing up?',
         answer:
-          'Yes. Tap WhatsApp Us or submit the contact form with your preferred date and time, and we will walk your Principal and HOD through the inspection dashboard.'
+          'Yes. Submit the contact form with your preferred date and time, and we will walk your Principal and HOD through the inspection dashboard.'
       },
       {
         question: 'How fast do you respond to school pilot requests?',

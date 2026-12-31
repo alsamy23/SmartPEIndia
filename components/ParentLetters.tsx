@@ -65,34 +65,40 @@ const ParentLetters: React.FC = () => {
   const handleLoadDpdpConsentTemplate = () => {
     const schoolLabel = localStorage.getItem('smartpe_school_name') || '[School / Institution Name]';
     const studentLabel = studentName.trim() || '[Student Full Name]';
-    const template = `SUBJECT: PARENT / GUARDIAN CONSENT NOTICE — PHYSICAL EDUCATION & FITNESS ASSESSMENT (INDIA DPDP ACT, 2023)
+    const template = `SUBJECT: PARENT / GUARDIAN NOTICE AND CONSENT — PHYSICAL EDUCATION & FITNESS RECORDS (INDIA DPDP ACT, 2023)
 
 Dear Parent / Guardian,
 
-At ${schoolLabel}, we conduct structured Physical Education (PE) assessments aligned with NEP 2020 and Khelo India / CBSE physical literacy standards to support your child's health, motor development, and fitness progress.
+${schoolLabel} asks for your consent before recording your child's Physical Education (PE) and fitness information in SmartPE India, a digital PE platform used by our teachers. Please read this notice and tick only the choices you agree to. You may ask the school to explain it in a language you understand. This form is a school template and should be checked by the school before use.
 
-1. WHAT INFORMATION IS RECORDED:
-• Student Name / Roll Number, Class & Section
-• Age and Gender (used strictly to calculate age-appropriate fitness percentiles)
-• Height, Weight (BMI), and PE Battery Metrics (flexibility, strength, agility, endurance, and CBSE practical marks)
+1. WHAT IS RECORDED, AND WHY
+• Student name / roll number, class and section — to identify the correct record.
+• Age (not exact date of birth) and gender — only where needed for age-appropriate fitness comparison.
+• Height, weight/BMI, fitness test results, PE practical marks and teacher observations — to teach PE, check progress over time, and prepare school/parent reports.
+We do not ask for Aadhaar number, home address, or the student's personal phone number for this PE record. Please do not write medical details on this form; speak to the school separately if there is a health or safety need.
 
-2. WHAT WE DO NOT COLLECT OR DO:
-• We do NOT collect Aadhaar numbers, home addresses, or student personal phone numbers in the PE system.
-• Student data is NEVER sold, shared with advertisers, or used for commercial profiling.
-• All records remain strictly under school control and are isolated to authorized PE staff of ${schoolLabel}.
+2. WHO PROCESSES THE DATA
+The school decides why the record is kept. SmartPE India processes it for the school. Hosting, sign-in/database, email, analytics about teacher use, and — only for the optional AI choice below — AI service providers may process limited data to run the service, as described at smartpeindia.app/privacy. Student names and scores are designed to be kept out of analytics events. Student data is not sold and is not used for targeted advertising, advertising tracking, or advertising profiling of children. No advertisements are shown to children in SmartPE India. These safeguards do not remove the school's or SmartPE India's duties under the DPDP Act.
 
-3. YOUR RIGHTS AS PARENT / GUARDIAN:
-You may inspect your child's PE fitness report card, request correction of any details, or ask the School PE Coordinator to remove your child's digital PE profile at any time.
+3. HOW LONG AND YOUR CHOICES
+The school keeps the record while it is needed for PE teaching and school reporting, and reviews/deletes it when no longer needed, subject to school record duties. You may refuse, or later withdraw consent, by contacting the school. If you refuse or withdraw, the school will stop new digital recording for that purpose; your child will still take part in PE class, and the school will explain any manual alternative. You may ask the school for access to, correction of, or deletion of your child's record. For privacy questions or grievances, contact the school first; you may also write to contact@smartpeindia.app. If you are not satisfied, you may approach the Data Protection Board of India under the DPDP Act, 2023.
 
 ------------------------------------------------------------
-STUDENT DETAILS & PARENT CONSENT SLIP
+STUDENT DETAILS & PARENT / LAWFUL GUARDIAN CONSENT
 
 Student Name: ${studentLabel}
 Class / Section: ___________________   Roll No.: ___________
 
-[ ] I have read this notice and give my consent for ${schoolLabel} to record and track my ward's Physical Education & Fitness Assessment progress.
+Tick each choice separately:
+[ ] CORE PE RECORD: I give consent for ${schoolLabel} to record and track my child's PE and fitness assessment progress in SmartPE India for teaching and school/parent reporting, as described above.
+[ ] OPTIONAL AI INSIGHTS: I also agree that limited information without my child's name (such as age, gender, scores and camera exercise counts) may be sent to the AI provider named in the Privacy Policy to prepare a teacher-reviewed coaching insight. I understand I may refuse this and still agree to the core PE record.
+[ ] OPTIONAL PARENT REPORT LINK: I also agree that the school may send me my own child's fitness report through a private link/QR slip. I understand anyone holding the link can open it until it expires or is revoked, so I will keep it private.
+[ ] OPTIONAL PHOTO / CAMERA: I also agree to the photo/camera use explained separately by the school for: ___________________. I understand public sharing needs this specific permission.
 
-Parent / Guardian Name: ____________________________________
+[ ] I do NOT give consent for the digital PE record described above. Please contact me to explain the manual alternative.
+
+Parent / Lawful Guardian Name: ____________________________________
+Relationship to child: __________________   Phone (optional, for consent queries): __________________
 Signature: _________________________   Date: _______________
 
 Issued by: ${teacherName}
@@ -222,7 +228,7 @@ Physical Education Department, ${schoolLabel}`;
                   onClick={handleLoadDpdpConsentTemplate}
                   className="px-3 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-lg text-[10px] font-black uppercase tracking-wider transition-colors cursor-pointer"
                 >
-                  Load Instant DPDP Parent Consent Form
+                  Load DPDP Parent Notice & Consent Template
                 </button>
               </div>
               <select 

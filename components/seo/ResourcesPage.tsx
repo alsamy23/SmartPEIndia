@@ -171,7 +171,7 @@ const PilotCta: React.FC = () => (
       className="min-h-[44px] px-4 py-2.5 bg-[#D4A017] hover:bg-[#b98d14] text-[#0D2B52] font-extrabold text-sm rounded-xl inline-flex items-center gap-2 transition-colors cursor-pointer"
     >
       <MessageCircle size={16} />
-      <span>Book Free Pilot on WhatsApp</span>
+      <span>Book Free Pilot</span>
     </button>
   </section>
 );

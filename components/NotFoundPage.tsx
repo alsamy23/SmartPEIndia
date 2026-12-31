@@ -63,7 +63,7 @@ export const NotFoundPage: React.FC<{ onNavigate: (tabId: any) => void }> = ({ o
       </div>
       <p className="text-sm sm:text-base text-slate-200 leading-relaxed max-w-3xl">
         Sorry, this link may have been typed incorrectly, or the page has moved. Popular free
-        tools are below — start from there. Need something else? Ask us on WhatsApp and we will
+        tools are below — start from there. Need something else? Contact us and we will
         send you the right link.
       </p>
       <div className="flex flex-wrap gap-3 pt-1">
@@ -83,7 +83,7 @@ export const NotFoundPage: React.FC<{ onNavigate: (tabId: any) => void }> = ({ o
           className="min-h-[44px] px-4 py-2.5 bg-white hover:bg-slate-100 text-[#0D2B52] font-extrabold text-sm rounded-xl inline-flex items-center gap-2 transition-colors cursor-pointer"
         >
           <MessageCircle size={16} />
-          <span>WhatsApp Help</span>
+          <span>Contact Help</span>
         </button>
       </div>
     </header>

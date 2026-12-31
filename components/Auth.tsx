@@ -953,7 +953,7 @@ const Auth: React.FC<AuthProps> = ({ onBack }) => {
                     }}
                     className="text-[11px] font-black text-emerald-700 hover:text-emerald-800 flex items-center gap-1 uppercase tracking-wider cursor-pointer"
                   >
-                    <span>WhatsApp Help →</span>
+                    <span>Get Support →</span>
                   </button>
                 </div>
               </div>
