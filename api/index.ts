@@ -480,6 +480,8 @@ const getGeminiKeys = (): string[] => {
 
 function isApprovedAdminAlertEmail(email: string): boolean {
   const normalized = email.trim().toLowerCase();
+  // Alert recipient only (not admin access): public contact mailbox.
+  if (normalized === "contact@smartpeindia.app") return true;
   if (SUPER_ADMIN_EMAILS.has(normalized)) return true;
   const envAlert = (process.env.ADMIN_ALERT_EMAIL || "").trim().toLowerCase();
   return Boolean(envAlert && normalized === envAlert);
