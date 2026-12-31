@@ -55,10 +55,11 @@ check('total: blank is pending not zero, absent separate, upload rounds up', () 
   assert.equal(examinerProgress([s]).done, 1);
 });
 
-check('viva: 5 questions, specialization + record + general', () => {
+check('viva: 5 mixed questions game + yoga + record + general', () => {
   const q = generateVivaQuestions('Football', 1, new Set(), 'batch-1');
   assert.equal(q.length, 5);
-  assert.ok(q.slice(0, 3).every(x => x.includes('Football')));
+  assert.ok(q.slice(0, 2).every(x => x.includes('Football')));
+  assert.ok(/asana|yoga|pranayama|kapalabhati|surya/i.test(q[2]));
   assert.ok(/record file/i.test(q[3]));
 });
 
@@ -77,7 +78,7 @@ check('viva: no repeat inside a batch of 30, even same game for all', () => {
 
 check('viva: different games get game-specific questions', () => {
   const a = generateVivaQuestions('Kabaddi', 2, new Set(), 'batch-1');
-  assert.ok(a.slice(0, 3).every(x => x.includes('Kabaddi')));
+  assert.ok(a.slice(0, 2).every(x => x.includes('Kabaddi')));
 });
 
 check('csv export has components, total, upload marks, viva asked', () => {

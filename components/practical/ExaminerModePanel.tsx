@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Camera, Check, ChevronLeft, ChevronRight, ClipboardPaste, Download, Eye, EyeOff, Printer, RefreshCw, Trash2, Users } from 'lucide-react';
+import { Camera, Check, ScanLine, ChevronLeft, ChevronRight, ClipboardPaste, Download, Eye, EyeOff, Printer, RefreshCw, Trash2, Users } from 'lucide-react';
 import {
   EXAMINER_COMPONENTS, EXAMINER_GAMES, EXAMINER_TOTAL_OPTIONS,
   applyNameList, createExaminerSlots, examinerBatches, examinerCsv,
@@ -8,6 +8,7 @@ import {
   type ExaminerField, type ExaminerStudent,
 } from '../../utils/examinerMode.ts';
 import { downloadBlobFile } from '../../utils/safeBrowser.ts';
+import { recognizeNameListPhoto } from '../../utils/examinerOcr.ts';
 
 const STORAGE_KEY = 'smartpe_examiner_mode_v1';
 
@@ -45,6 +46,10 @@ export const ExaminerModePanel: React.FC = () => {
   const [message, setMessage] = useState('');
   const [shownAnswers, setShownAnswers] = useState<Set<number>>(new Set());
   const [sheetOpen, setSheetOpen] = useState(false);
+  // Registration/names open first time, then collapse so student card is the screen.
+  const [setupOpen, setSetupOpen] = useState(!initial?.school && !initial?.students?.some(x => x.name));
+  const [ocrBusy, setOcrBusy] = useState(false);
+  const [ocrProgress, setOcrProgress] = useState(0);
   const photoRef = useRef<HTMLInputElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
 
@@ -75,15 +80,25 @@ export const ExaminerModePanel: React.FC = () => {
     const list = parseExaminerNameList(pasteText);
     if (!list.length) { setMessage('No names found. Paste one name per line.'); return; }
     setStudents(prev => applyNameList(prev, list, batch.from));
-    setMessage(`${Math.min(list.length, batch.to - batch.from + 1)} names filled in Batch ${batch.batch}. Check spelling before final upload.`);
+    setMessage(`${Math.min(list.length, batch.to - batch.from + 1)} names filled in Batch ${batch.batch}. Now select each student's game below.`);
     setPasteText('');
+    setSetupOpen(false);
   };
 
-  const onPhoto = (file?: File | null) => {
+  const onPhoto = async (file?: File | null) => {
     if (!file) return;
     if (photoUrl) URL.revokeObjectURL(photoUrl);
     setPhotoUrl(URL.createObjectURL(file));
-    setMessage('Photo is reference on this device only (no OCR yet) — paste/type names beside it. Photo is never uploaded.');
+    setOcrBusy(true); setOcrProgress(0);
+    setMessage('Reading printout on this phone… first time downloads OCR library, photo is not uploaded.');
+    try {
+      const text = await recognizeNameListPhoto(file, setOcrProgress);
+      if (!text) throw new Error('empty');
+      setPasteText(text);
+      setMessage('Names read from printout. Please correct spelling/roll numbers in the box, then tap Fill names.');
+    } catch {
+      setMessage('OCR could not read this photo. Photo is kept as reference — paste or type names in the box. Try a straight, bright, close photo.');
+    } finally { setOcrBusy(false); }
   };
 
   /** One tap: select game -> 5 questions + answers ready, no repeat in batch. */
@@ -158,19 +173,21 @@ export const ExaminerModePanel: React.FC = () => {
       </p>
 
       {/* Setup stays collapsed — examiner works on the student card only */}
-      <details className="bg-[#F5F7FA] rounded-xl px-3 print:hidden">
+      <details open={setupOpen} onToggle={e => setSetupOpen((e.target as HTMLDetailsElement).open)}
+        className="bg-[#F5F7FA] rounded-xl px-3 print:hidden">
         <summary className="font-black text-[#0D2B52] cursor-pointer min-h-[48px] flex items-center text-sm">
-          Batch setup · name list · criteria · export
+          Step 1–2 · Practical registration &amp; names {school ? `· ${school}` : ''} {date ? `· ${date}` : ''}
         </summary>
         <div className="pb-3 space-y-3">
+          <p className="text-xs font-bold text-slate-600">Separate practical registration — not your school register. Enter the visited school, date and batches (2–3 batches of 30 is common).</p>
           <div className="grid sm:grid-cols-3 gap-3">
-            <label className="text-xs font-black text-slate-600">Total students
+            <label className="text-xs font-black text-slate-600">Batches (30 students each)
               <select value={total} onChange={e => resize(Number(e.target.value))}
                 className="mt-1 w-full min-h-[48px] rounded-xl border border-slate-300 px-3 text-base font-bold bg-white">
-                {EXAMINER_TOTAL_OPTIONS.map(n => <option key={n} value={n}>{n} students ({Math.ceil(n / 30)} batch{Math.ceil(n / 30) > 1 ? 'es' : ''} of 30)</option>)}
+                {EXAMINER_TOTAL_OPTIONS.map(n => <option key={n} value={n}>{Math.ceil(n / 30)} batch{Math.ceil(n / 30) > 1 ? 'es' : ''} · {n} students</option>)}
               </select>
             </label>
-            <label className="text-xs font-black text-slate-600">School / centre (optional)
+            <label className="text-xs font-black text-slate-600">Visited school / centre
               <input value={school} onChange={e => setSchool(e.target.value)} placeholder="School name"
                 className="mt-1 w-full min-h-[48px] rounded-xl border border-slate-300 px-3 text-base font-bold" />
             </label>
@@ -182,8 +199,9 @@ export const ExaminerModePanel: React.FC = () => {
 
           <div className="grid md:grid-cols-2 gap-3">
             <div>
+              <p className="text-xs font-black text-slate-600 mb-1">Step 2 · Scan printout or paste names — correct, then fill</p>
               <textarea value={pasteText} onChange={e => setPasteText(e.target.value)} rows={5}
-                placeholder={'Paste names, one per line:\n1. Student Name\n2. Student Name, 12345678'}
+                placeholder={'Scanned names will come here for correction. Or paste, one per line:\n1. Student Name\n2. Student Name, 12345678'}
                 className="w-full rounded-xl border border-slate-300 p-3 text-sm font-medium" />
               <button type="button" onClick={applyPaste}
                 className="mt-2 min-h-[48px] px-4 rounded-xl bg-[#0D2B52] text-white font-black text-sm inline-flex items-center gap-2">
@@ -193,11 +211,13 @@ export const ExaminerModePanel: React.FC = () => {
             <div>
               <input ref={photoRef} type="file" accept="image/*" capture="environment" className="hidden"
                 onChange={e => onPhoto(e.target.files?.[0])} />
-              <button type="button" onClick={() => photoRef.current?.click()}
-                className="min-h-[48px] px-4 rounded-xl bg-white border-2 border-[#0D2B52] text-[#0D2B52] font-black text-sm inline-flex items-center gap-2">
-                <Camera size={18} /> Photo / scan of name list
+              <button type="button" disabled={ocrBusy} onClick={() => photoRef.current?.click()}
+                className="min-h-[56px] px-4 rounded-xl bg-[#0D2B52] text-white font-black text-sm inline-flex items-center gap-2 disabled:opacity-60">
+                <ScanLine size={20} /> {ocrBusy ? `Reading printout… ${ocrProgress}%` : 'Scan printout (OCR names)'}
               </button>
-              <p className="text-xs text-slate-600 font-medium mt-2">Reference only on this device. No OCR yet — names never sent to AI/server.</p>
+              <p className="text-xs text-slate-600 font-medium mt-2">
+                <Camera size={14} className="inline mr-1" />Photo is read on this phone only — never uploaded. Check/correct names before filling.
+              </p>
               {photoUrl && <img src={photoUrl} alt="Printed name list reference" className="mt-2 max-h-64 rounded-xl border" />}
             </div>
           </div>
@@ -304,7 +324,10 @@ export const ExaminerModePanel: React.FC = () => {
                 const shown = shownAnswers.has(i);
                 return (
                   <div key={i} className={`rounded-xl border-2 p-3 ${correct ? 'border-emerald-400 bg-emerald-50' : 'border-slate-200 bg-white'}`}>
-                    <p className="font-bold text-slate-900 text-[15px] leading-snug"><span className="text-[#0D2B52] font-black">Q{i + 1}.</span> {q}</p>
+                    <button type="button" onClick={() => toggleAnswer(i)} aria-expanded={shown}
+                      className="w-full text-left font-bold text-slate-900 text-[15px] leading-snug min-h-[44px]">
+                      <span className="text-[#0D2B52] font-black">Q{i + 1}.</span> {q}
+                    </button>
                     {shown && (
                       <p className="mt-2 text-sm font-medium text-emerald-900 bg-emerald-100/70 rounded-lg px-3 py-2">
                         <strong>Answer:</strong> {active.vivaAnswers?.[i] || 'Old set — tap New set to get answer keys.'}
@@ -323,11 +346,12 @@ export const ExaminerModePanel: React.FC = () => {
                   </div>
                 );
               })}
-              <p className="text-xs font-bold text-slate-500">Q1–3 game · Q4 record file · Q5 yoga/fitness. No question repeats in this batch. Viva marks fill automatically from ticks.</p>
+              <p className="text-xs font-bold text-slate-500">Tap a question to see its answer. Q1–2 game · Q3 yoga · Q4 record/chapter · Q5 general. No repeat in batch. Viva marks auto from ticks.</p>
             </div>
           )}
 
-          {/* Other marks in one compact row; viva is auto from ticks */}
+          {/* Scoring entry after tests; viva is auto from ticks */}
+          <p className="font-black text-[#0D2B52] text-sm">Step 3 · After tests, enter marks</p>
           <div className="grid grid-cols-5 gap-2">
             {otherComponents.map(c => (
               <label key={c.field} className="text-[11px] font-black text-slate-600 text-center">

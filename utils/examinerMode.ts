@@ -134,7 +134,8 @@ export const examinerProgress = (students: ExaminerStudent[]) => {
 
 /* ------------------------------------------------------------------ */
 /* Viva question generator: 5 per student, never repeated in a batch.  */
-/* Q1-3 specialization, Q4 record file, Q5 yoga/fitness/general.       */
+/* Mixed viva: Q1-2 specialization game, Q3 yoga, Q4 record/chapter,   */
+/* Q5 general/fitness.                                                  */
 /* Deterministic facet rotation gives 150+ unique questions even when  */
 /* all 30 students in a batch choose the same game.                    */
 /* ------------------------------------------------------------------ */
@@ -197,6 +198,35 @@ const GENERAL_QUESTIONS = [
   'Explain any two postural deformities and corrective exercises.',
   'What is periodisation in sports training?',
   'How do you calculate the number of matches in a league tournament?',
+];
+
+const YOGA_QUESTIONS = [
+  'Which asana is best for diabetes? Give procedure and one contraindication.',
+  'Name two asanas for obesity and their benefits.',
+  'Which asanas help in asthma? Why?',
+  'Name two asanas for hypertension. What precaution is needed?',
+  'Which asana helps in back pain? Give one contraindication.',
+  'What is the difference between asana and exercise?',
+  'Explain Surya Namaskar — how many steps and one benefit.',
+  'Which asana improves concentration for students? How?',
+  'Name two meditative asanas and their benefits.',
+  'What precautions should be taken before yogic practices?',
+  'Which asana is good for digestion? Give its procedure.',
+  'Explain Kapalabhati — benefit and who should avoid it.',
+];
+const YOGA_ANSWERS = [
+  'Mandukasana / Ardha Matsyendrasana / Bhujangasana. Accept correct procedure; contraindication: pregnancy, spinal injury, ulcer, recent abdominal surgery.',
+  'Any two: Paschimottanasana, Ardha Matsyendrasana, Trikonasana, Kapalabhati. Benefits: metabolism, digestion, abdominal fat reduction.',
+  'Gomukhasana, Sukhasana, Matsyasana, Bhujangasana — expand chest, improve lung capacity, calm breathing.',
+  'Sukhasana, Shavasana, Gomukhasana, Ardha Chakrasana. Precaution: avoid inverted/forceful asanas, stop if dizzy.',
+  'Bhujangasana / Makarasana / Shalabhasana. Contraindication: severe spinal injury, pregnancy, recent surgery.',
+  'Asana: slow, steady posture with breathing and relaxation. Exercise: fast, repetitive, muscle fatigue focused.',
+  '12 steps (positions) in sequence; benefit: whole-body flexibility, strength, circulation, concentration.',
+  'Sukhasana / Padmasana / Vajrasana with deep breathing — calms mind, improves focus.',
+  'Padmasana, Sukhasana, Vajrasana, Siddhasana. Benefits: posture, calm mind, breathing control.',
+  'Empty stomach, clean airy place, loose dress, warm-up, no force, stop if pain/dizziness, learn from teacher.',
+  'Vajrasana (after food) / Pawanmuktasana / Mandukasana. Accept correct procedure and breathing.',
+  'Forceful exhalation pranayama; benefit: lungs, metabolism, concentration. Avoid: hypertension, heart disease, pregnancy, hernia.',
 ];
 
 /* Model answers / marking points — examiner sees answer only on tap. */
@@ -321,7 +351,7 @@ export const generateVivaQA = (
   return [
     pick(gamePool, 'g1'),
     pick(gamePool, 'g2'),
-    pick(gamePool, 'g3'),
+    pick(YOGA_QUESTIONS.map((question, i) => ({ question, answer: YOGA_ANSWERS[i] })), 'yoga'),
     pick(RECORD_QUESTIONS.map((question, i) => ({ question, answer: RECORD_ANSWERS[i] })), 'record'),
     pick(GENERAL_QUESTIONS.map((question, i) => ({ question, answer: GENERAL_ANSWERS[i] })), 'general'),
   ];
