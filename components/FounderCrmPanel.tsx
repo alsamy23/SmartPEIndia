@@ -1,9 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Users, Building, Trophy, Inbox, AlertTriangle, Mail, HeartPulse, Search, RefreshCw, Loader2, ShieldCheck } from 'lucide-react';
+import { Users, Building, Trophy, Inbox, AlertTriangle, Mail, HeartPulse, Search, RefreshCw, Loader2, ShieldCheck, Eye, Download, Share2, BookOpen, TrendingUp } from 'lucide-react';
 import { auth } from '../services/firebase.ts';
 import { isBrandSuperAdmin } from '../types.ts';
 import { LEAD_STATUSES, leadStatusLabel, matchesSearch } from '../utils/founderCrm.ts';
 import { toast } from '../services/toast.ts';
+import { recordCrmActivity } from '../services/analytics.ts';
 
 type View = 'all' | 'users' | 'leads' | 'errors';
 const fmt = (iso?: string) => iso ? new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '—';
@@ -96,6 +97,74 @@ export const FounderCrmPanel: React.FC = () => {
         </p>
       </section>
 
+
+      {data.activity && (
+        <section className="bg-white border-2 border-[#D4A017] rounded-[1.75rem] p-4 sm:p-5 space-y-4">
+          <div>
+            <h3 className="text-lg font-black text-[#0D2B52] flex items-center gap-2"><Eye size={19} /> Visitor & Teacher Activity</h3>
+            <p className="text-xs font-semibold text-slate-500 mt-1">
+              {data.activity.trackingSince ? `Tracking since ${fmtTime(data.activity.trackingSince)} · ` : 'Tracking starts now — activity will appear as teachers visit. '}
+              Teacher/visitor usage only, hashed device IDs, no student data.
+            </p>
+          </div>
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+            {[
+              { label: 'Visitors today', value: data.activity.visitorsToday, sub: `${data.activity.newVisitorsToday} new · ${data.activity.returningVisitorsToday} returning`, icon: Eye },
+              { label: 'Visitors 7 days', value: data.activity.visitors7d, sub: `${data.activity.pageViewsToday} page views today`, icon: TrendingUp },
+              { label: 'Lesson plans 30d', value: data.activity.lessonPlans30d, sub: `${data.activity.downloads30d} downloads · ${data.activity.shares30d} shares`, icon: BookOpen },
+              { label: 'Active teachers 30d', value: data.activity.activeTeachers30d, sub: `${data.activity.inactiveTeachers30d} inactive · ${data.followUpDue ?? 0} leads to follow up`, icon: Users },
+            ].map((k) => { const Icon = k.icon; return (
+              <div key={k.label} className="bg-[#F5F7FA] border border-slate-200 rounded-2xl p-3.5 min-h-[92px]">
+                <span className="flex items-center justify-between text-[#0D2B52]"><span className="text-[10px] font-black uppercase tracking-wider">{k.label}</span><Icon size={15} className="text-[#D4A017]" /></span>
+                <span className="block text-2xl font-black text-[#0D2B52] mt-1">{k.value}</span>
+                <span className="block text-[11px] text-slate-600 font-semibold">{k.sub}</span>
+              </div> ); })}
+          </div>
+          <div>
+            <p className="text-[10px] font-black uppercase tracking-widest text-slate-500 mb-2">Visitors — last 14 days</p>
+            <div className="flex items-end gap-1 h-20" role="img" aria-label="Daily visitors chart">
+              {data.activity.daily14.map((d: any) => {
+                const max = Math.max(1, ...data.activity.daily14.map((x: any) => x.visitors));
+                return <div key={d.day} className="flex-1 flex flex-col items-center gap-1 min-w-0">
+                  <span className="text-[9px] font-black text-[#0D2B52]">{d.visitors || ''}</span>
+                  <div className="w-full bg-[#0D2B52] rounded-t" style={{ height: `${Math.max(4, (d.visitors / max) * 52)}px` }} title={`${d.day}: ${d.visitors} visitors`} />
+                  <span className="text-[8px] font-bold text-slate-400">{d.day.slice(8)}</span>
+                </div>;
+              })}
+            </div>
+          </div>
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3 text-sm">
+            {[
+              ['Top pages', data.activity.topPages], ['Top tools', data.activity.topTools],
+              ['Lesson topics', data.activity.topLessonTopics], ['Top downloads', data.activity.topDownloads],
+              ['Searches', data.activity.topSearches], ['Failed searches', data.activity.failedSearches],
+            ].map(([title, rows]: any) => (
+              <div key={title} className="bg-[#F5F7FA] border border-slate-200 rounded-2xl p-3.5">
+                <p className="text-[10px] font-black uppercase tracking-widest text-[#0D2B52]">{title}</p>
+                {rows.length === 0 ? <p className="text-xs font-semibold text-slate-500 mt-2">No data yet.</p> :
+                  <ul className="mt-2 space-y-1">{rows.map((r: any) => (
+                    <li key={r.label} className="flex justify-between gap-2 text-xs font-semibold text-slate-700"><span className="break-words">{r.label}</span><span className="font-black text-[#0D2B52]">{r.count}</span></li>
+                  ))}</ul>}
+              </div>
+            ))}
+          </div>
+          <div className="grid sm:grid-cols-2 gap-3">
+            <div className="bg-[#0D2B52] text-white rounded-2xl p-4">
+              <p className="text-[10px] font-black uppercase tracking-widest text-[#D4A017]">Free → Login → Pilot (30 days)</p>
+              <p className="text-sm font-bold mt-2">{data.activity.funnel30d.visitors} visitors → {data.activity.funnel30d.freePlans} lesson plans → {data.activity.funnel30d.logins} logins → {data.activity.funnel30d.signups} signups → {data.activity.funnel30d.pilotEnquiries} pilot enquiries</p>
+              <p className="text-xs text-slate-300 font-semibold mt-2">Tools 30d: Lesson Planner {data.activity.toolBuckets30d.lessonPlanner} · Khelo {data.activity.toolBuckets30d.khelo} · Examiner {data.activity.toolBuckets30d.examiner} · Tournament {data.activity.toolBuckets30d.tournament} · Reports {data.activity.toolBuckets30d.reports}</p>
+            </div>
+            <div className="bg-[#F5F7FA] border border-slate-200 rounded-2xl p-4">
+              <p className="text-[10px] font-black uppercase tracking-widest text-[#0D2B52] flex items-center gap-1.5"><Share2 size={12} /> Latest activity</p>
+              {data.activity.recent.length === 0 ? <p className="text-xs font-semibold text-slate-500 mt-2">No activity recorded yet.</p> :
+                <ul className="mt-2 space-y-1">{data.activity.recent.slice(0, 8).map((e: any, i: number) => (
+                  <li key={i} className="text-xs font-semibold text-slate-700 break-words">{e.event.replace(/_/g, ' ')}{e.tool ? ` · ${e.tool}` : ''}{e.topic ? ` · ${e.topic}` : ''}{e.query ? ` · “${e.query}”` : ''} · {fmtTime(e.createdAt)}</li>
+                ))}</ul>}
+            </div>
+          </div>
+        </section>
+      )}
+
       <div className="flex flex-col sm:flex-row gap-2.5">
         <label className="relative flex-1">
           <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
@@ -125,7 +194,7 @@ export const FounderCrmPanel: React.FC = () => {
                 <span className="text-[10px] font-black uppercase px-2 py-1 rounded-full bg-[#0D2B52] text-white">{leadStatusLabel(l.status)}</span>
               </div>
               <p className="text-xs font-semibold text-slate-600 break-words">{l.message}</p>
-              <p className="text-xs font-bold text-[#0D2B52] break-all"><a className="underline" href={`mailto:${l.email}`}>{l.email}</a> · {l.topic} · {fmtTime(l.createdAt)}</p>
+              <p className="text-xs font-bold text-[#0D2B52] break-all"><a className="underline" href={`mailto:${l.email}`} onClick={() => recordCrmActivity('lead_click', { source: 'crm_lead_email' })}>{l.email}</a> · {l.topic} · {fmtTime(l.createdAt)}</p>
               <div className="flex flex-col sm:flex-row gap-2">
                 <input aria-label="Follow-up note" value={notes[l.id] ?? l.followUpNote ?? ''} onChange={(e) => setNotes((p) => ({ ...p, [l.id]: e.target.value }))} placeholder="Follow-up note (e.g. Called, pilot next week)" className="flex-1 min-h-[44px] px-3 rounded-xl border border-slate-300 bg-white text-sm font-semibold outline-none" />
                 <select aria-label="Lead status" value={l.status} disabled={savingId === l.id} onChange={(e) => void saveLead(l, e.target.value)} className="min-h-[44px] px-3 rounded-xl border-2 border-[#0D2B52] bg-white text-xs font-black uppercase">

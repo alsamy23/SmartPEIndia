@@ -3,6 +3,7 @@ import { Search, BookOpen, User, ArrowRight, Wrench, X } from 'lucide-react';
 import { fitnessService, Student } from '../services/fitnessService.ts';
 import { auth } from '../services/firebase.ts';
 import { onAuthStateChanged } from 'firebase/auth';
+import { trackEvent } from '../services/analytics.ts';
 
 interface GlobalSearchProps {
   onNavigate: (tabId: string, data?: any) => void;
@@ -204,6 +205,22 @@ export const GlobalSearch: React.FC<GlobalSearchProps> = ({ onNavigate }) => {
     if (activeFilter === 'resources') return resourceMatches;
     return allMatches;
   }, [activeFilter, allMatches, toolMatches, studentMatches, resourceMatches]);
+
+  // Privacy-safe search activity: tool/resource terms only. If the query
+  // matches a student record it is never sent.
+  const lastSearchTrackedRef = useRef('');
+  useEffect(() => {
+    const q = query.trim().toLowerCase();
+    if (q.length < 3 || studentMatches.length > 0) return;
+    const timer = setTimeout(() => {
+      const key = `${q}:${toolMatches.length + resourceMatches.length}`;
+      if (lastSearchTrackedRef.current === key) return;
+      lastSearchTrackedRef.current = key;
+      const count = toolMatches.length + resourceMatches.length;
+      trackEvent(count === 0 ? 'search_no_results' : 'search', { query: q, resultCount: count });
+    }, 900);
+    return () => clearTimeout(timer);
+  }, [query, toolMatches.length, resourceMatches.length, studentMatches.length]);
 
   // Reset keyboard selection index when query or filter changes
   useEffect(() => {

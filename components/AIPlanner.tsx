@@ -449,6 +449,11 @@ const AIPlanner: React.FC<AIPlannerProps> = ({ onNavigate, onOpenAuth, hideEdito
         gameDiagramUrl: gameUrl 
       }) : null);
 
+      trackEvent('lesson_plan_generated', {
+        tool_name: 'cbse_pe_lesson_planner', topic: `${sport} - ${topic}`, grade: String(grade),
+        method: normalizedPlan.source === 'template' ? 'template_fallback' : 'ai_generated',
+        route_path: '/cbse-pe-lesson-planner'
+      });
       trackEvent('resource_viewed', {
         resource_name: `${sport} - ${topic} (Grade ${grade})`,
         category: 'Lesson Plan'
@@ -476,7 +481,7 @@ const AIPlanner: React.FC<AIPlannerProps> = ({ onNavigate, onOpenAuth, hideEdito
     trackEvent('resource_downloaded', {
       resource_name: plan ? plan.topic : `${sport} - ${topic} (Grade ${grade})`,
       resource_type: 'Lesson Plan',
-      format: 'PDF'
+      format: 'PDF', topic: `${sport} - ${topic}`, grade: String(grade)
     });
     // Structured plain text so the text-PDF fallback (used when canvas
     // rendering fails on mobile) still contains the full plan.

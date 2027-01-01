@@ -32,6 +32,7 @@ import {
 } from "./email.js";
 import { selectRecipients, optOutDocId, unsubscribeToken, verifyUnsubscribeToken, isNewYearSendWindow } from "../utils/newYearCampaign.js";
 import { isLeadStatus, planLabel, toIso } from "../utils/founderCrm.js";
+import { sanitizeActivityEvent, aggregateActivity } from "../utils/crmActivity.js";
 import { redactFreeTextPII, redactPromptContents, sanitizePageUrl, sanitizeTelemetryDetails } from "../utils/privacyRedaction.js";
 import {
   LESSON_PLAN_RESPONSE_SCHEMA,
@@ -2092,6 +2093,46 @@ function crmDb() {
   const dbId = firebaseConfig.firestoreDatabaseId;
   return { appAdmin, db: dbId && dbId !== "(default)" ? getFirestore(appAdmin, dbId) : getFirestore(appAdmin) };
 }
+
+// First-party CRM activity: teacher/visitor usage only. IDs hashed with a
+// server secret, raw IP never stored, no student/child data accepted
+// (allowlist sanitizer), parent-report/academy/live paths rejected.
+function activityHash(value: string): string {
+  const secret = (process.env.ACTIVITY_HASH_SECRET || process.env.CRON_SECRET || process.env.EMAIL_UNSUBSCRIBE_SECRET || "smartpe-activity").trim();
+  return crypto.createHmac("sha256", secret).update(value).digest("hex").slice(0, 32);
+}
+apiRouter.post("/activity/event", async (req: AuthenticatedRequest, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  if (!isSameOriginRequest(req.headers.origin as string | undefined, req.headers.host as string | undefined)) {
+    return res.status(403).json({ success: false, error: "Cross-site activity rejected." });
+  }
+  const cleanEvent = sanitizeActivityEvent(req.body);
+  if (!cleanEvent) return res.status(400).json({ success: false, error: "Invalid activity event." });
+  const visitorId = typeof req.body?.visitorId === "string" ? req.body.visitorId.slice(0, 80) : "";
+  const sessionId = typeof req.body?.sessionId === "string" ? req.body.sessionId.slice(0, 80) : "";
+  const rateKey = activityHash(`${req.ip || "unknown"}:${visitorId}`);
+  if (!applyRateLimit(res, `activity_${rateKey}`, 120, 60 * 1000, "Too many activity events.")) return;
+  const ctx = crmDb();
+  if (!ctx) return res.status(503).json({ success: false, error: "Activity storage unavailable." });
+  let uidHash: string | undefined;
+  const { present, token } = extractBearerToken(req.headers.authorization);
+  if (present && token) {
+    const verified = await verifyFirebaseIdToken(token);
+    if (verified.ok && verified.payload?.uid) uidHash = activityHash(`uid:${verified.payload.uid}`);
+  }
+  try {
+    await ctx.db.collection("activity_events").add({
+      ...cleanEvent,
+      ...(visitorId ? { visitorHash: activityHash(`visitor:${visitorId}`) } : {}),
+      ...(sessionId ? { sessionHash: activityHash(`session:${sessionId}`) } : {}),
+      ...(uidHash ? { uidHash } : {}),
+      createdAt: new Date().toISOString(),
+    });
+    res.status(202).json({ success: true });
+  } catch {
+    res.status(503).json({ success: false, error: "Activity storage unavailable." });
+  }
+});
 apiRouter.get("/admin/crm", requireAdmin, async (req: AuthenticatedRequest, res) => {
   res.setHeader("Cache-Control", "no-store");
   if (!applyRateLimit(res, `admin_crm_${req.user!.uid}`, 60, 60 * 1000, "Too many CRM requests.")) return;
@@ -2102,7 +2143,7 @@ apiRouter.get("/admin/crm", requireAdmin, async (req: AuthenticatedRequest, res)
     const authAdmin = getAuth(appAdmin);
     const authUsers: any[] = []; let pageToken: string | undefined;
     do { const page: any = await authAdmin.listUsers(1000, pageToken); authUsers.push(...page.users); pageToken = page.pageToken; } while (pageToken);
-    const [profilesSnap, schoolsSnap, programsSnap, leadsSnap, errorsSnap, sendsSnap, optSnap] = await Promise.all([
+    const [profilesSnap, schoolsSnap, programsSnap, leadsSnap, errorsSnap, sendsSnap, optSnap, activitySnap] = await Promise.all([
       db.collection("users").get(),
       db.collection("schools").get().catch(() => null),
       db.collection("academic_programs").get().catch(() => null),
@@ -2110,6 +2151,7 @@ apiRouter.get("/admin/crm", requireAdmin, async (req: AuthenticatedRequest, res)
       db.collection("errorReports").orderBy("createdAt", "desc").limit(50).get().catch(() => null),
       db.collection("emailCampaignSends").get().catch(() => null),
       db.collection("emailOptOuts").get().catch(() => null),
+      db.collection("activity_events").orderBy("createdAt", "desc").limit(5000).get().catch(() => null),
     ]);
     const profiles = new Map<string, any>();
     profilesSnap.forEach((d: any) => profiles.set(d.id, d.data() || {}));
@@ -2151,6 +2193,9 @@ apiRouter.get("/admin/crm", requireAdmin, async (req: AuthenticatedRequest, res)
     const campaignCounts: Record<string, number> = {};
     if (sendsSnap) sendsSnap.forEach((d: any) => { const c = String(d.data()?.campaign || "unknown"); campaignCounts[c] = (campaignCounts[c] || 0) + 1; });
     const now = Date.now();
+    const activityEvents = activitySnap ? activitySnap.docs.map((d: any) => d.data() || {}) : [];
+    const activity = aggregateActivity(activityEvents, users, new Date(now), (uid: string) => activityHash(`uid:${uid}`));
+    const followUpDue = leads.filter((l: any) => l.status === "new" || l.status === "contacted").length;
     res.json({
       success: true, generatedAt: new Date().toISOString(),
       counts: {
@@ -2167,13 +2212,15 @@ apiRouter.get("/admin/crm", requireAdmin, async (req: AuthenticatedRequest, res)
         emailCampaignSent: Object.values(campaignCounts).reduce((a, b) => a + b, 0),
         emailOptOuts: optSnap ? optSnap.size : null,
       },
-      campaignCounts, users: users.slice(0, 500), usersTruncated: users.length > 500,
+      campaignCounts, activity, followUpDue, users: users.slice(0, 500), usersTruncated: users.length > 500,
       leads, errors,
       health: { api: "ok", emailConfigured: Boolean((process.env.BREVO_API_KEY || "").trim()), aiConfigured: getGeminiKeys().length > 0, serviceAccountConfigured: true },
       gaps: [
         "Firebase Auth is shared with ScholarEarn: Auth-only accounts without a SmartPE profile are counted separately and not shown as SmartPE teachers.",
         "Academy attendance/skill ratings are local-first on coach devices, so academy activity is not fully cloud-counted yet.",
         "Email sent counts are SmartPE campaign send records; delivered/bounced detail lives in Brevo.",
+        "Activity tracking starts from CRM v2 launch; earlier visitor/tool activity is in GA4 only, not backfilled here.",
+        "Activity is teacher/visitor usage with hashed device IDs; parent-report, academy-profile and live-tournament pages are excluded so children/parents are not tracked.",
       ],
     });
   } catch (e: any) {

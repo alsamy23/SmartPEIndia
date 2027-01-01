@@ -415,6 +415,17 @@ export interface AnalyticsEventParams {
     route_path?: string;
     [key: string]: any;
   };
+  lesson_plan_generated: {
+    tool_name: string;
+    topic?: string;
+    grade?: string;
+    method?: string;
+    route_path?: string;
+    [key: string]: any;
+  };
+  search: { query: string; resultCount?: number; [key: string]: any };
+  search_no_results: { query: string; resultCount?: number; [key: string]: any };
+  lead_click: { source: string; [key: string]: any };
 }
 
 /**
@@ -479,6 +490,7 @@ export function setAnalyticsUser(
     if (typeof window === 'undefined') return;
     const isSuperAdmin = Boolean(options?.isSuperAdmin);
     window.__smartpeIsSuperAdminSession = isSuperAdmin;
+    (window as any).__smartpeSignedIn = Boolean(uid);
     try {
       if (isSuperAdmin) {
         window.localStorage.setItem(GA_SUPER_ADMIN_STORAGE_KEY, 'true');
@@ -510,6 +522,55 @@ export function setAnalyticsUser(
   }
 }
 
+
+// --- First-party CRM activity (privacy-safe) ---
+// Random device/session IDs are hashed on the server; raw IDs, IPs, emails
+// and student data are never stored. Parent-report/academy/live pages and
+// super-admin sessions are excluded so children/parents are not tracked.
+const CRM_ACTIVITY_EVENTS = new Set([
+  'tool_used','tool_start','tool_complete','lesson_plan_generated','free_plan_generated',
+  'resource_downloaded','pdf_download','resource_shared','whatsapp_click','search',
+  'search_no_results','login_success','sign_up','pilot_enquiry','lead_click','print_click','contact_click'
+]);
+function activityId(storage: Storage, key: string): string {
+  try {
+    let id = storage.getItem(key);
+    if (!id) { id = (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`); storage.setItem(key, id); }
+    return id;
+  } catch { return 'unavailable'; }
+}
+export function recordCrmActivity(event: string, params: Record<string, any> = {}): void {
+  try {
+    if (typeof window === 'undefined') return;
+    const path = normalizeAnalyticsPath(params.route_path || params.page_path || window.location.pathname, window.location.search);
+    if (/^\/(parent-report|academy|live|super-admin|logs)(\/|$)/.test(path)) return;
+    const { eligible } = syncGaDisableFlag(path);
+    if (!eligible) return;
+    const firstSeenKey = 'smartpe_activity_first_seen';
+    let isNewVisitor = false;
+    try {
+      if (!window.localStorage.getItem(firstSeenKey)) { isNewVisitor = true; window.localStorage.setItem(firstSeenKey, new Date().toISOString()); }
+    } catch { /* ignore */ }
+    const payload = {
+      event, path,
+      tool: params.tool_name || params.resource_name || params.resource_type || params.feature_name,
+      topic: params.topic, grade: params.grade, format: params.format,
+      channel: params.channel, query: params.query, source: params.source,
+      method: params.method, workspace: params.workspace, resultCount: params.resultCount,
+      visitorId: activityId(window.localStorage, 'smartpe_activity_visitor'),
+      sessionId: activityId(window.sessionStorage, 'smartpe_activity_session'),
+      isNewVisitor,
+      signedIn: Boolean((window as any).__smartpeSignedIn),
+    };
+    const body = JSON.stringify(payload);
+    if (navigator.sendBeacon) {
+      navigator.sendBeacon('/api/activity/event', new Blob([body], { type: 'application/json' }));
+    } else {
+      void fetch('/api/activity/event', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, keepalive: true }).catch(() => {});
+    }
+  } catch { /* non-fatal */ }
+}
+
 /**
  * Sends a standard GA4 page_view event during SPA route transitions on eligible production hosts.
  * Strips query parameters/hashes and masks dynamic IDs (e.g. /live/trn_*) before reporting.
@@ -527,6 +588,7 @@ export function trackPageView(params?: {
     );
     const { eligible } = syncGaDisableFlag(cleanPath);
     if (!eligible) return;
+    recordCrmActivity('page_view', { page_path: cleanPath });
 
     const cleanLocation = buildCanonicalAnalyticsLocation(
       params?.page_location || cleanPath,
@@ -658,6 +720,9 @@ export function trackEvent<K extends keyof AnalyticsEventParams>(
       });
     }
 
+    if (CRM_ACTIVITY_EVENTS.has(String(eventName))) {
+      recordCrmActivity(String(eventName), sanitized);
+    }
     if (
       eventName === 'tool_used' ||
       eventName === 'resource_downloaded' ||
