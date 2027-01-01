@@ -86,6 +86,8 @@ export const ALIAS_REDIRECTS: Record<string, string> = {
   '/school-students': '/students',
   '/school-teams': '/teams',
   '/super-admin-dashboard': '/super-admin',
+  '/crm': '/super-admin?tab=crm',
+  '/founder-crm': '/super-admin?tab=crm',
   '/brand-welcome': '/welcome',
   '/downloads': '/resources',
   '/free-downloads': '/resources',

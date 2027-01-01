@@ -29,19 +29,20 @@ import {
   updateTeacherFeedbackStatus,
   deleteTeacherFeedback
 } from '../services/superAdminService.ts';
+import { FounderCrmPanel } from './FounderCrmPanel.tsx';
 import { privacyAuditService } from '../services/privacyAuditService.ts';
 import { toast } from '../services/toast.ts';
 import { downloadCsvFile, safeOpenExternal } from '../utils/safeBrowser.ts';
 import { getGaRuntimeDiagnostics, setAnalyticsSelfExclude } from '../services/analytics.ts';
 
-type SuperAdminTab = 'institutions' | 'feedback' | 'analytics';
+type SuperAdminTab = 'crm' | 'institutions' | 'feedback' | 'analytics';
 
 interface SuperAdminDashboardProps {
   onNavigate?: (tab: any) => void;
 }
 
 export const SuperAdminDashboard: React.FC<SuperAdminDashboardProps> = ({ onNavigate }) => {
-  const [activeTab, setActiveTab] = useState<SuperAdminTab>('institutions');
+  const [activeTab, setActiveTab] = useState<SuperAdminTab>(() => new URLSearchParams(window.location.search).get('tab') === 'institutions' ? 'institutions' : 'crm');
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [data, setData] = useState<SuperAdminOverviewData>({
@@ -261,10 +262,10 @@ export const SuperAdminDashboard: React.FC<SuperAdminDashboardProps> = ({ onNavi
               </span>
             </div>
             <h1 className="text-2xl sm:text-4xl font-black uppercase tracking-tight">
-              SmartPE India Institution Registry
+              SmartPE India Founder CRM
             </h1>
             <p className="text-slate-300 text-xs sm:text-sm max-w-2xl">
-              View which schools and sports academies are registering on SmartPE India and their numeric student registration totals. All student, teacher, coach, and fitness details stay isolated inside each school.
+              Registered users, schools, academies, contact/pilot leads with follow-up, error reports, email counts and health — founder only, no student private data.
             </p>
           </div>
 
@@ -389,6 +390,7 @@ export const SuperAdminDashboard: React.FC<SuperAdminDashboardProps> = ({ onNavi
       {/* Navigation Tabs */}
       <div className="flex flex-wrap gap-2 bg-white p-2 rounded-2xl border-2 border-slate-900 shadow-[4px_4px_0px_0px_rgba(15,23,42,1)]">
         {[
+          { id: 'crm', label: 'Founder CRM', icon: Shield },
           { id: 'institutions', label: `Registered Schools & Academies (${data.institutions.length})`, icon: Building },
           { id: 'feedback', label: `Teacher Feedback (${data.feedbackList.length})`, icon: MessageSquareHeart },
           { id: 'analytics', label: 'Platform Analytics', icon: BarChart3 }
@@ -410,6 +412,8 @@ export const SuperAdminDashboard: React.FC<SuperAdminDashboardProps> = ({ onNavi
           );
         })}
       </div>
+
+      {activeTab === 'crm' && <FounderCrmPanel />}
 
       {/* TAB 1: REGISTERED SCHOOLS & ACADEMIES (ZERO STUDENT/STAFF PII) */}
       {activeTab === 'institutions' && (

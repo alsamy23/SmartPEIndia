@@ -254,6 +254,16 @@
       "permanent": true
     },
     {
+      "source": "/crm",
+      "destination": "/super-admin?tab=crm",
+      "permanent": false
+    },
+    {
+      "source": "/founder-crm",
+      "destination": "/super-admin?tab=crm",
+      "permanent": false
+    },
+    {
       "source": "/brand-welcome",
       "destination": "/welcome",
       "permanent": true

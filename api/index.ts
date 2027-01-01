@@ -31,6 +31,7 @@ import {
   type IncidentEmailData
 } from "./email.js";
 import { selectRecipients, optOutDocId, unsubscribeToken, verifyUnsubscribeToken, isNewYearSendWindow } from "../utils/newYearCampaign.js";
+import { isLeadStatus, planLabel, toIso } from "../utils/founderCrm.js";
 import { redactFreeTextPII, redactPromptContents, sanitizePageUrl, sanitizeTelemetryDetails } from "../utils/privacyRedaction.js";
 import {
   LESSON_PLAN_RESPONSE_SCHEMA,
@@ -2081,6 +2082,124 @@ apiRouter.all("/email/unsubscribe", async (req,res)=>{
   await db.collection("emailOptOuts").doc(optOutDocId(email)).set({uid,email,optedOutAt:new Date().toISOString(),source:"new-year-2027"},{merge:true});
   res.setHeader("Content-Type","text/html; charset=utf-8");
   res.send("<h1>Unsubscribed</h1><p>You will not receive SmartPE India update emails. Account and welcome emails may still be sent when needed.</p>");
+});
+
+// Founder CRM (super-admin only): registered users, leads, errors, email
+// campaign counts and health. Never queries student/fitness collections.
+function crmDb() {
+  const appAdmin: any = getCampaignAdminApp();
+  if (!appAdmin) return null;
+  const dbId = firebaseConfig.firestoreDatabaseId;
+  return { appAdmin, db: dbId && dbId !== "(default)" ? getFirestore(appAdmin, dbId) : getFirestore(appAdmin) };
+}
+apiRouter.get("/admin/crm", requireAdmin, async (req: AuthenticatedRequest, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  if (!applyRateLimit(res, `admin_crm_${req.user!.uid}`, 60, 60 * 1000, "Too many CRM requests.")) return;
+  const ctx = crmDb();
+  if (!ctx) return res.status(503).json({ success: false, error: "Firebase service account env is not configured; CRM data unavailable." });
+  try {
+    const { appAdmin, db } = ctx;
+    const authAdmin = getAuth(appAdmin);
+    const authUsers: any[] = []; let pageToken: string | undefined;
+    do { const page: any = await authAdmin.listUsers(1000, pageToken); authUsers.push(...page.users); pageToken = page.pageToken; } while (pageToken);
+    const [profilesSnap, schoolsSnap, programsSnap, leadsSnap, errorsSnap, sendsSnap, optSnap] = await Promise.all([
+      db.collection("users").get(),
+      db.collection("schools").get().catch(() => null),
+      db.collection("academic_programs").get().catch(() => null),
+      db.collection("leads").orderBy("createdAt", "desc").limit(100).get().catch(() => null),
+      db.collection("errorReports").orderBy("createdAt", "desc").limit(50).get().catch(() => null),
+      db.collection("emailCampaignSends").get().catch(() => null),
+      db.collection("emailOptOuts").get().catch(() => null),
+    ]);
+    const profiles = new Map<string, any>();
+    profilesSnap.forEach((d: any) => profiles.set(d.id, d.data() || {}));
+    const authByUid = new Map(authUsers.map((u: any) => [u.uid, u]));
+    // SmartPE users = SmartPE Firestore profiles (Auth project is shared with
+    // ScholarEarn, so Auth-only accounts are counted separately, not listed
+    // as SmartPE teachers).
+    const users = [...profiles.entries()].map(([uid, p]) => {
+      const a: any = authByUid.get(uid);
+      return {
+        uid,
+        name: String(p.displayName || a?.displayName || "").slice(0, 160),
+        email: String(p.email || a?.email || "").slice(0, 200),
+        emailVerified: Boolean(a?.emailVerified ?? p.emailVerified),
+        disabled: Boolean(a?.disabled),
+        role: String(p.role || "teacher").slice(0, 60),
+        workspaceType: p.workspaceType === "academy" ? "academy" : "school",
+        organisation: String(p.schoolName || p.academyName || "").slice(0, 200),
+        plan: planLabel(p),
+        planExpiresAt: toIso(p.planExpiresAt || p.foundingPassExpiresAt),
+        signupAt: toIso(p.createdAt || p.registrationDate) || a?.metadata?.creationTime,
+        lastLoginAt: toIso(p.lastLoginAt) || a?.metadata?.lastSignInTime,
+        loginCount: typeof p.loginCount === "number" ? p.loginCount : undefined,
+      };
+    }).sort((x, y) => String(y.signupAt || "").localeCompare(String(x.signupAt || "")));
+    const leads = leadsSnap ? leadsSnap.docs.map((d: any) => { const l = d.data() || {}; return {
+      id: d.id, name: String(l.name || "").slice(0, 160), email: String(l.email || "").slice(0, 200),
+      schoolName: String(l.schoolName || "").slice(0, 200), topic: String(l.topic || "contact").slice(0, 60),
+      source: String(l.source || "").slice(0, 80), message: String(l.message || "").slice(0, 1000),
+      status: isLeadStatus(l.status) ? l.status : "new",
+      followUpNote: String(l.followUpNote || "").slice(0, 500),
+      createdAt: toIso(l.createdAt), updatedAt: toIso(l.updatedAt),
+    }; }) : [];
+    const errors = errorsSnap ? errorsSnap.docs.map((d: any) => { const r = d.data() || {}; return {
+      id: d.id, message: String(r.message || "").slice(0, 500), type: String(r.type || "").slice(0, 80),
+      page: String(r.page || "").slice(0, 200), device: String(r.device || "").slice(0, 80),
+      userNote: String(r.userNote || "").slice(0, 500), createdAt: toIso(r.createdAt),
+    }; }) : [];
+    const campaignCounts: Record<string, number> = {};
+    if (sendsSnap) sendsSnap.forEach((d: any) => { const c = String(d.data()?.campaign || "unknown"); campaignCounts[c] = (campaignCounts[c] || 0) + 1; });
+    const now = Date.now();
+    res.json({
+      success: true, generatedAt: new Date().toISOString(),
+      counts: {
+        smartpeUsers: users.length,
+        verifiedUsers: users.filter((u) => u.emailVerified).length,
+        authAccountsSharedProject: authUsers.length,
+        authOnlyNoSmartpeProfile: authUsers.filter((u: any) => !profiles.has(u.uid)).length,
+        schools: schoolsSnap ? schoolsSnap.size : null,
+        academies: programsSnap ? programsSnap.size : null,
+        leads: leads.length, newLeads: leads.filter((l: any) => l.status === "new").length,
+        pilotLeads: leads.filter((l: any) => l.topic === "pilot").length,
+        errors: errors.length,
+        errorsLast24h: errors.filter((e: any) => e.createdAt && now - new Date(e.createdAt).getTime() < 86400000).length,
+        emailCampaignSent: Object.values(campaignCounts).reduce((a, b) => a + b, 0),
+        emailOptOuts: optSnap ? optSnap.size : null,
+      },
+      campaignCounts, users: users.slice(0, 500), usersTruncated: users.length > 500,
+      leads, errors,
+      health: { api: "ok", emailConfigured: Boolean((process.env.BREVO_API_KEY || "").trim()), aiConfigured: getGeminiKeys().length > 0, serviceAccountConfigured: true },
+      gaps: [
+        "Firebase Auth is shared with ScholarEarn: Auth-only accounts without a SmartPE profile are counted separately and not shown as SmartPE teachers.",
+        "Academy attendance/skill ratings are local-first on coach devices, so academy activity is not fully cloud-counted yet.",
+        "Email sent counts are SmartPE campaign send records; delivered/bounced detail lives in Brevo.",
+      ],
+    });
+  } catch (e: any) {
+    console.error("Founder CRM error:", e?.message || "unknown");
+    res.status(503).json({ success: false, error: "CRM data unavailable right now." });
+  }
+});
+apiRouter.post("/admin/crm/leads/:id/status", requireAdmin, async (req: AuthenticatedRequest, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  const id = String(req.params.id || "");
+  if (!VALID_DOC_ID_REGEX.test(id)) return res.status(400).json({ success: false, error: "Invalid lead id." });
+  const status = req.body?.status;
+  if (!isLeadStatus(status)) return res.status(400).json({ success: false, error: "Invalid lead status." });
+  const followUpNote = typeof req.body?.followUpNote === "string" ? req.body.followUpNote.trim().slice(0, 500) : undefined;
+  const ctx = crmDb();
+  if (!ctx) return res.status(503).json({ success: false, error: "CRM update unavailable." });
+  try {
+    const ref = ctx.db.collection("leads").doc(id);
+    const snap = await ref.get();
+    if (!snap.exists) return res.status(404).json({ success: false, error: "Lead not found." });
+    await ref.set({ status, ...(followUpNote !== undefined ? { followUpNote } : {}), updatedAt: new Date().toISOString(), updatedBy: req.user!.email }, { merge: true });
+    res.json({ success: true, id, status });
+  } catch (e: any) {
+    console.error("Founder CRM lead update error:", e?.message || "unknown");
+    res.status(503).json({ success: false, error: "Could not update lead." });
+  }
 });
 
 export const MAX_ANNOUNCEMENT_RECIPIENTS = 100;

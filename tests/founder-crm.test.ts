@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import { isLeadStatus, leadStatusLabel, planLabel, matchesSearch } from '../utils/founderCrm.ts';
+assert.equal(isLeadStatus('contacted'), true);
+assert.equal(isLeadStatus('deleted'), false);
+assert.equal(leadStatusLabel('pilot_started'), 'Pilot started');
+assert.equal(planLabel({ role: 'super_admin' }), 'Founder / Super Admin');
+assert.match(planLabel({ planExpiresAt: '2099-01-01' }), /Founding Pass \(free/);
+assert.match(planLabel({ planExpiresAt: '2020-01-01' }), /expired/);
+assert.equal(planLabel(undefined), 'No SmartPE profile');
+assert.equal(matchesSearch('pilot', ['Free Pilot School']), true);
+assert.equal(matchesSearch('xyz', ['School']), false);
+console.log('founder-crm tests passed');
