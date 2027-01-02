@@ -1,5 +1,5 @@
 import { lazy, type ComponentType } from 'react';
-import { isChunkLoadError, recoverFromStaleChunk } from './chunkRecovery.ts';
+import { isStaleBundleError, recoverFromStaleChunk } from './chunkRecovery.ts';
 
 /**
  * React.lazy with one cache-busting retry. If a deploy invalidated the
@@ -14,7 +14,7 @@ export function lazyWithRetry<T extends ComponentType<any>>(
     try {
       return await factory();
     } catch (firstError) {
-      if (!isChunkLoadError(firstError)) throw firstError;
+      if (!isStaleBundleError(firstError)) throw firstError;
       try {
         // Small delay: the new deploy may still be propagating.
         await new Promise((resolve) => setTimeout(resolve, 800));

@@ -3,7 +3,7 @@ import React, { Component, ErrorInfo, ReactNode } from 'react';
 import { AlertTriangle, RefreshCcw, Home } from 'lucide-react';
 import { logError } from '../services/logService';
 import { isBenignError } from '../services/telemetryService';
-import { isChunkLoadError, recoverFromStaleChunk } from '../utils/chunkRecovery.ts';
+import { isChunkLoadError, isStaleBundleError, recoverFromStaleChunk } from '../utils/chunkRecovery.ts';
 import { reportError } from '../services/errorReportService.ts';
 import ReportProblemButton from './ReportProblemButton.tsx';
 import { errorCodeFor, errorCategory } from '../utils/errorReport.ts';
@@ -27,7 +27,7 @@ class ErrorBoundary extends Component<Props, State> {
   public componentDidCatch(error: Error, errorInfo: ErrorInfo) {
     // Stale hashed chunk after a deploy: clear caches + reload once,
     // automatically. Teacher should never see a scary error for an update.
-    if (isChunkLoadError(error)) {
+    if (isStaleBundleError(error)) {
       void reportError({ type: 'chunk_load', error }).then(r=>this.setState({reportStatus:r.ok?`Report sent · Code ${r.code}`:`Report could not be sent · Code ${r.code}`}));
       void recoverFromStaleChunk(error);
       return;
@@ -91,7 +91,7 @@ class ErrorBoundary extends Component<Props, State> {
 
   private handleReset = () => {
     this.setState({ hasError: false, error: null });
-    if (isChunkLoadError(this.state.error)) {
+    if (isStaleBundleError(this.state.error)) {
       void recoverFromStaleChunk(this.state.error, { force: true });
       return;
     }
@@ -108,10 +108,10 @@ class ErrorBoundary extends Component<Props, State> {
             </div>
             
             <h1 className="text-3xl font-black text-slate-900 mb-4 tracking-tight uppercase">
-              {isChunkLoadError(this.state.error) ? 'App updated' : 'Something went wrong'}
+              {isStaleBundleError(this.state.error) ? 'App updated' : 'Something went wrong'}
             </h1>
             <p className="text-slate-500 text-sm font-medium mb-8 leading-relaxed">
-              {isChunkLoadError(this.state.error)
+              {isStaleBundleError(this.state.error)
                 ? 'A new version is available. The page is refreshing automatically. If it does not, tap Reload App. Your data is safe.'
                 : 'The application encountered an unexpected error. This might be due to a temporary connection issue or a system glitch.'}
             </p>
@@ -148,6 +148,6 @@ export default ErrorBoundary;
 export class SectionBoundary extends Component<{children:ReactNode;label?:string},{hasError:boolean;error:Error|null;reportStatus?:string}> {
   state={hasError:false,error:null as Error|null,reportStatus:undefined as string|undefined};
   static getDerivedStateFromError(error:Error){return{hasError:true,error};}
-  componentDidCatch(error:Error){ void reportError({type:'react_error',error}).then(r=>this.setState({reportStatus:r.ok?'Report sent':'Report could not be sent'})); }
+  componentDidCatch(error:Error){ if(isStaleBundleError(error)) void recoverFromStaleChunk(error); void reportError({type:isStaleBundleError(error)?'chunk_load':'react_error',error}).then(r=>this.setState({reportStatus:r.ok?'Report sent':'Report could not be sent'})); }
   render(){ if(this.state.hasError) return <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 text-sm font-bold text-amber-800">{this.props.label||'This section'} could not load. The rest of the report is below. Code: {errorCodeFor(this.state.error?.message||'section')} · Type: {errorCategory(this.state.error?.message||'')}{this.state.reportStatus?` · ${this.state.reportStatus}`:''}</div>; return this.props.children; }
 }

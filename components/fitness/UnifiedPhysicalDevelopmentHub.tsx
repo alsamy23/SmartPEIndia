@@ -94,7 +94,7 @@ export const UnifiedPhysicalDevelopmentHub: React.FC<UnifiedPhysicalDevelopmentH
   const [students, setStudents] = useState<Student[]>(() => {
     try {
       const raw = localStorage.getItem('smartpe_offline_students');
-      return raw ? (JSON.parse(raw) as Student[]) : [];
+      const parsed = raw ? JSON.parse(raw) : []; return Array.isArray(parsed) ? (parsed as Student[]) : [];
     } catch {
       return [];
     }
@@ -104,7 +104,7 @@ export const UnifiedPhysicalDevelopmentHub: React.FC<UnifiedPhysicalDevelopmentH
   const [interventions, setInterventions] = useState<InterventionRecord[]>(() => {
     try {
       const raw = localStorage.getItem('smartpe_interventions_data');
-      return raw ? (JSON.parse(raw) as InterventionRecord[]) : [];
+      const parsed = raw ? JSON.parse(raw) : []; return Array.isArray(parsed) ? (parsed as InterventionRecord[]) : [];
     } catch {
       return [];
     }
@@ -158,7 +158,7 @@ export const UnifiedPhysicalDevelopmentHub: React.FC<UnifiedPhysicalDevelopmentH
       physicalDevelopmentStorage
         .getInterventions(undefined, schoolId)
         .then((loadedInterventions) => {
-          if (active) setInterventions(loadedInterventions);
+          if (active) setInterventions(Array.isArray(loadedInterventions) ? loadedInterventions : []);
         })
         .catch(() => {});
 
@@ -168,7 +168,7 @@ export const UnifiedPhysicalDevelopmentHub: React.FC<UnifiedPhysicalDevelopmentH
         isAdmin,
         (studentList) => {
           if (!active) return;
-          setStudents(studentList);
+          setStudents(Array.isArray(studentList) ? studentList : []);
           setSelectedProfileStudentId((prev) => prev || initialStudentId || studentList[0]?.id || '');
         }
       );
@@ -179,7 +179,7 @@ export const UnifiedPhysicalDevelopmentHub: React.FC<UnifiedPhysicalDevelopmentH
         isAdmin,
         (resultsList) => {
           if (!active) return;
-          setAllResults(resultsList);
+          setAllResults(Array.isArray(resultsList) ? resultsList : []);
           setIsSyncing(false);
         }
       );
@@ -190,7 +190,7 @@ export const UnifiedPhysicalDevelopmentHub: React.FC<UnifiedPhysicalDevelopmentH
         isAdmin,
         (evalList) => {
           if (!active) return;
-          setEvaluations(evalList);
+          setEvaluations(Array.isArray(evalList) ? evalList : []);
         }
       );
     };

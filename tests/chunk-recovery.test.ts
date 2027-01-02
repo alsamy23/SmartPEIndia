@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { chunkNameFromError, isChunkLoadError, recoveryAlreadyTried } from '../utils/chunkRecovery.ts';
+import { chunkNameFromError, isChunkLoadError, isStaleBundleError, recoveryAlreadyTried } from '../utils/chunkRecovery.ts';
 
 test('detects stale lazy chunk errors from owner phone screenshot', () => {
   assert.equal(
@@ -40,4 +40,9 @@ test('recovery guard is per-chunk, not time-only (second deploy recovers)', () =
   assert.equal(recoveryAlreadyTried('FitnessReports-old123.js', now + 1000), true); // same chunk: loop guard
   assert.equal(recoveryAlreadyTried('FitnessReports-new456.js', now + 1000), false); // next deploy: recover again
   assert.equal(recoveryAlreadyTried('FitnessReports-old123.js', now + 61_000), false); // window passed
+});
+
+test('TDZ from mixed old/new bundle auto-recovers (2027-01-02 physical-development)', () => {
+  assert.equal(isStaleBundleError(new Error("Cannot access 'f' before initialization")), true);
+  assert.equal(isStaleBundleError(new Error('Permission denied')), false);
 });

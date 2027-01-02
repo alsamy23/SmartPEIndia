@@ -32,6 +32,7 @@ export function buildErrorReport(input: {
   userAgent?: string; userNote?: string; signedIn?: boolean; appVersion?: string;
 }): ErrorReportPayload {
   const rawMsg = input.message ?? (input.error instanceof Error ? input.error.message : String(input.error ?? 'Unknown error'));
+  const stack = input.error instanceof Error ? String(input.error.stack || '') : '';
   const message = sanitizeReportText(rawMsg, 500) || 'Unknown error';
   const { browser, device } = browserDevice(input.userAgent || '');
   return {
@@ -39,7 +40,7 @@ export function buildErrorReport(input: {
     page: normalizeReportPage(input.page),
     browser, device,
     appVersion: sanitizeReportText(input.appVersion || 'web', 60),
-    chunk: chunkFromMessage(rawMsg),
+    chunk: chunkFromMessage(rawMsg) || chunkFromMessage(stack),
     userNote: sanitizeReportText(input.userNote || '', 300),
     signedIn: Boolean(input.signedIn),
   };
@@ -71,7 +72,7 @@ export function parseSentryDsn(dsn?: string | null): { envelopeUrl: string; publ
 /** Safe, non-sensitive category shown to the user for diagnosis. */
 export function errorCategory(message: string): string {
   const m = String(message || '').toLowerCase();
-  if (/dynamically imported module|chunk|loading css/.test(m)) return 'app update (stale file)';
+  if (/dynamically imported module|chunk|loading css|before initialization/.test(m)) return 'app update (stale file)';
   if (/cannot read propert|undefined|null/.test(m)) return 'missing data field';
   if (/is not a function/.test(m)) return 'data format';
   if (/invalid date|invalid time/.test(m)) return 'invalid date';

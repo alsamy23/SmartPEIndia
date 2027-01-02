@@ -20,4 +20,7 @@ assert.ok(shouldSendReport('k', 1000 + 300001, seen, sent));
 // Sentry DSN parse
 assert.equal(parseSentryDsn(''), null);
 assert.equal(parseSentryDsn('https://abc123@o1.ingest.sentry.io/456')?.envelopeUrl, 'https://o1.ingest.sentry.io/api/456/envelope/');
+const tdz = new Error("Cannot access 'f' before initialization");
+tdz.stack = 'Error: x at https://smartpeindia.app/assets/UnifiedPhysicalDevelopmentHub-BNTz1lLl.js:1:1';
+assert.equal(buildErrorReport({ type: 'chunk_load', error: tdz, page: '/physical-development' }).chunk, 'UnifiedPhysicalDevelopmentHub-BNTz1lLl.js');
 console.log('error-report tests passed');

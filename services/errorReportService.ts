@@ -33,7 +33,7 @@ export async function reportError(input: { type: ErrorReportType; error?: unknow
       page: typeof window !== 'undefined' ? window.location.pathname : '/',
       userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : '',
       signedIn: Boolean(auth.currentUser),
-      appVersion: 'smartpe-web-2026-12-30',
+      appVersion: (() => { try { const src = document.querySelector('script[src*="/assets/index-"]')?.getAttribute('src') || ''; return src.split('/').pop() || 'smartpe-web'; } catch { return 'smartpe-web'; } })(),
     });
     const key = `${payload.type}|${payload.page}|${payload.message}`;
     const code = errorCodeFor(payload.message);

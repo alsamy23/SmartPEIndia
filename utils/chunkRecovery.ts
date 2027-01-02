@@ -26,6 +26,25 @@ export function isChunkLoadError(error: unknown): boolean {
   );
 }
 
+/**
+ * Mixed old/new bundle on a returning phone: the shell and a lazy chunk
+ * come from different deploys, so minified bindings line up wrong and the
+ * first render dies with e.g. "Cannot access 'f' before initialization"
+ * (seen 2027-01-02 on /physical-development, signed-in Android Chrome,
+ * while the same live page loaded fine fresh). Same cure as a stale
+ * chunk: clear caches + one guarded reload to the fresh shell. The
+ * session guard prevents a loop if a fresh bundle ever has a real TDZ.
+ */
+export function isStaleBundleError(error: unknown): boolean {
+  const message =
+    error instanceof Error ? error.message : String((error as any)?.message || error || '');
+  return (
+    isChunkLoadError(error) ||
+    /cannot access ['‘’]?[A-Za-z_$][\w$]*['‘’]? before initialization/i.test(message) ||
+    /does not provide an export named/i.test(message)
+  );
+}
+
 /** True when we already auto-reloaded recently — do not loop. */
 export function recoveryAlreadyTried(chunk = 'unknown-chunk', now: number = Date.now()): boolean {
   try {
@@ -57,7 +76,7 @@ export async function recoverFromStaleChunk(
   error?: unknown,
   opts?: { force?: boolean },
 ): Promise<boolean> {
-  const chunk = chunkNameFromError(error);
+  const chunk = chunkNameFromError(error) === 'unknown-chunk' && error ? `tdz-${String((error as any)?.message || error).slice(0, 60)}` : chunkNameFromError(error);
   if (!opts?.force && recoveryAlreadyTried(chunk)) return false;
   markRecovery(chunk);
   try {
