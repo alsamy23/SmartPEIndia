@@ -29,6 +29,7 @@ import { SportTemplates } from './SportTemplates';
 import { AssessmentEntry } from './AssessmentEntry';
 import { TrainingGoalsView } from './TrainingGoalsView';
 import { SkillProgressView } from './SkillProgressView';
+import { AcademyCameraSkillLab } from './AcademyCameraSkillLab';
 import { trackEvent } from '../../services/analytics.ts';
 import { CoachingReportsView } from './CoachingReportsView';
 import { ParentReportModal } from './ParentReportModal';
@@ -175,6 +176,7 @@ export const CoachingAcademyHub: React.FC<CoachingAcademyHubProps> = ({
   const [isDatabaseModalOpen, setIsDatabaseModalOpen] = useState(false);
   const [isManagementExcelModalOpen, setIsManagementExcelModalOpen] = useState(false);
   const [openAddPlayerModal, setOpenAddPlayerModal] = useState(false);
+  const [assessMode, setAssessMode] = useState<'manual' | 'camera'>('manual');
   const [activeProgram, setActiveProgram] = useState<AcademicCoachingProgram | null>(() => 
     academicCoachingCloudService.getLocalProgram()
   );
@@ -416,6 +418,12 @@ export const CoachingAcademyHub: React.FC<CoachingAcademyHubProps> = ({
         )}
 
         {activeTab === 'assessments' && (
+          <div className="space-y-4">
+            <div className="grid grid-cols-2 gap-2" role="tablist" aria-label="Assessment mode">
+              <button type="button" onClick={() => setAssessMode('manual')} className={`min-h-[48px] rounded-2xl font-black border-2 ${assessMode === 'manual' ? 'bg-[#0D2B52] text-white border-[#0D2B52]' : 'bg-white text-[#0D2B52] border-slate-300'}`}>Skill Assessment</button>
+              <button type="button" onClick={() => setAssessMode('camera')} className={`min-h-[48px] rounded-2xl font-black border-2 ${assessMode === 'camera' ? 'bg-[#D4A017] text-[#0D2B52] border-[#D4A017]' : 'bg-white text-[#0D2B52] border-slate-300'}`}>📷 AI Camera Skill Lab</button>
+            </div>
+            {assessMode === 'camera' ? <AcademyCameraSkillLab /> : (
           <AssessmentEntry
             key={`${targetPlayerIdForAssessment || 'default'}-${startVideoModeForAssessment ? 'video' : 'manual'}`}
             initialPlayerId={targetPlayerIdForAssessment}
@@ -443,6 +451,8 @@ export const CoachingAcademyHub: React.FC<CoachingAcademyHubProps> = ({
               setActiveTab('players');
             }}
           />
+            )}
+          </div>
         )}
 
         {activeTab === 'training-plans' && (
