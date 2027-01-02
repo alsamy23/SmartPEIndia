@@ -18,11 +18,11 @@ export const FREE_DOWNLOADS: FreeDownload[] = [
   },
   {
     id: 'record-file-sample',
-    title: 'Class 12 PE Practical Record File Sample (PDF)',
+    title: 'CBSE Class 12 PE Complete Practical File Sample (PDF)',
     description:
-      'Sample format for Code 048: 30-mark breakup (6+7+7+5+5), cover/certificate/index format and the 3 compulsory practicals explained.',
+      'Complete sample practical file for Code 048: cover, certificate, index, fitness, yoga and game sample pages, viva questions and submission checklist. Write your own readings and words.',
     href: '/downloads/smartpe-class12-pe-record-file-sample.pdf',
-    meta: 'Free PDF · 2 pages · Sample format'
+    meta: 'Free PDF · 6 pages · Sample format'
   },
   {
     id: 'khelo-score-sheet',

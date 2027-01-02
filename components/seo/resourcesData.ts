@@ -123,7 +123,7 @@ export const RESOURCE_PAGES: ResourcePageData[] = [
     category: 'Class 12 Practical',
     cardTitle: 'Class 12 PE Viva Questions with Answers',
     cardSummary: 'Game, yoga, fitness and theory viva Q&A with model answers for the 5-mark viva voce.',
-    title: 'CBSE Class 12 PE Viva Questions with Answers (Code 048) | SmartPE India',
+    title: 'CBSE Class 12 PE Viva Questions with Answers 2026-27 (Code 048) | SmartPE India',
     description:
       'CBSE Class 12 Physical Education viva questions with model answers: games rules, yoga asanas for lifestyle diseases, SAI fitness tests and PE theory. Free preparation guide for the 5-mark viva voce.',
     keywords:
@@ -191,12 +191,12 @@ export const RESOURCE_PAGES: ResourcePageData[] = [
     category: 'Class 12 Practical',
     cardTitle: 'Class 12 PE Practical File Format',
     cardSummary: 'Record file sections, index format and the 30-mark breakup (6+7+7+5+5), with a free sample PDF.',
-    title: 'CBSE Class 12 PE Practical File Format & Index (Code 048) | SmartPE India',
+    title: 'CBSE Class 12 PE Practical File 2026-27: Sample Pages, Index & PDF | SmartPE India',
     description:
-      'CBSE Class 12 PE practical record file format: cover, certificate and index format, the 3 compulsory practicals, and the 30-mark breakup 6+7+7+5+5. Free sample PDF download.',
+      'Complete CBSE Class 12 PE practical file (Code 048): sample pages for cover, index, fitness tests, yoga and game, 30-mark breakup 6+7+7+5+5, viva tips and free sample PDF download.',
     keywords:
       'CBSE Class 12 PE practical file format, PE record file index format, practical file Code 048, 30 marks breakup, SmartPE India',
-    h1: 'CBSE Class 12 PE Practical File Format',
+    h1: 'CBSE Class 12 PE Practical File — Sample Pages, Index & Free PDF',
     subtitle:
       'Cover, certificate, index and the 3 compulsory practicals — the complete record file structure for Subject Code 048, with a free sample PDF.',
     introParagraphs: [
@@ -246,6 +246,25 @@ export const RESOURCE_PAGES: ResourcePageData[] = [
           'Practical 1 — SAI Khelo India Fitness Tests: for each test write aim, equipment, procedure, diagram or labelled figure, observation table (your readings with units), and result / fitness level. Class 4-12 group tests: BMI, partial curl-ups, push-ups (girls: modified), sit & reach, 50m dash, 600m run and walk. Class 1-3 group tests (flamingo balance, plate tapping) are written for administration understanding.',
           'Practical 2 — Yoga for Lifestyle Diseases: for each asana write name, procedure step by step, benefits, contraindications, and a neat labelled diagram. Cover asanas linked to lifestyle diseases such as obesity, diabetes, asthma and hypertension, as taught in your school.',
           'Practical 3 — One IOA Recognised Sport / Game: history in brief, court/field dimensions with labelled diagram, equipment, rules and fouls, fundamental skills, and famous players / tournaments. Examples: Football, Basketball, Volleyball, Cricket, Kho-Kho, Kabaddi, Athletics, Badminton.'
+        ]
+      },
+      {
+        heading: 'Complete File Order — Page by Page',
+        list: [
+          'Page 1: Cover page (school, Code 048, name, class/section, roll number, session).',
+          'Page 2: Certificate with PE Teacher and Principal signature lines.',
+          'Page 3: Acknowledgement in your own words.',
+          'Page 4: Index — Practical 1, 2 and 3 with page numbers, date and teacher sign.',
+          'Practical 1: Fitness tests — one spread per test (aim, equipment, procedure, diagram, observation table with your readings and units, result).',
+          'Practical 2: Yoga — one asana per page (disease, procedure, benefits, contraindications, labelled diagram).',
+          'Practical 3: Your game — history, labelled court/field diagram with dimensions, equipment, rules and fouls, fundamental skills, famous players/tournaments.',
+          'Last page: Bibliography / sources and teacher remarks. Number every page.'
+        ]
+      },
+      {
+        heading: 'Viva Questions Come From This File',
+        paragraphs: [
+          'The 5-mark viva follows your file: fitness test aim and unit, your asana benefits and contraindications, and your game dimensions, rules and fouls. Revise your own pages first, then practise common questions on the Class 12 PE viva questions page linked below.'
         ]
       },
       {

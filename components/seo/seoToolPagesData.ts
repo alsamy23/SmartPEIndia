@@ -100,7 +100,7 @@ export const SEO_TOOL_PAGES: SeoToolPageData[] = [
     cardTitle: 'CBSE Class 12 PE Practical',
     cardSubtitle: '30-mark format & award sheet',
     cardButtonText: 'Open Practical',
-    title: 'CBSE Class 12 PE Practical 30 Marks: Record File and Viva | SmartPE India',
+    title: 'CBSE Class 12 PE Practical 2026-27: 30 Marks, Record File, Viva & Sample PDF | SmartPE India',
     description:
       'Free CBSE Class 12 PE practical 30-mark breakup, SAI fitness norms, yoga rubric, viva topics, and printable award sheet tools for Indian PE teachers.',
     keywords:
@@ -373,9 +373,9 @@ export const SEO_TOOL_PAGES: SeoToolPageData[] = [
     cardTitle: 'CBSE PE Record File',
     cardSubtitle: 'Practical file & viva checklist',
     cardButtonText: 'Open Checklist',
-    title: 'CBSE Class 12 PE Record File Format and Checklist | SmartPE India',
+    title: 'CBSE Class 12 PE Practical File Sample Pages, Index & PDF (Code 048) | SmartPE India',
     description:
-      'Complete CBSE Class 11 and 12 Physical Education record file checklist. Verify fitness tests, yoga asanas, game diagrams, and certificate pages fast.',
+      'Complete CBSE Class 12 PE practical file with sample pages: cover, index, fitness tests, yoga asanas, labelled game diagram, viva checklist and free sample PDF download.',
     keywords:
       'CBSE PE record file, Class 12 Physical Education practical file, PE practical file index, yoga asanas record file, labelled court diagram, SmartPE India',
     shareImage: SEO_SHARE_IMAGE_URL,

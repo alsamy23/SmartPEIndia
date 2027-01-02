@@ -246,6 +246,58 @@ function disclaimer(doc, text, y) {
   ], y);
   y = disclaimer(doc, 'Note: Sample format prepared by SmartPE India (smartpeindia.app) based on the CBSE Code 048 practical structure described on the website. Always confirm the current year CBSE practical guidelines and your school / external examiner instructions before submission. SmartPE India is not owned, endorsed or approved by CBSE.', y + 1);
   y = para(doc, 'Free help: 30-mark practical calculator, award sheet and record file writing guide at smartpeindia.app/cbse-class-12-pe-practical', y, 9.5);
+
+  // Sample spread: fitness
+  doc.addPage();
+  y = header(doc, 'Sample Page - Practical 1: Fitness Test', 'Copy the structure, write YOUR readings with units', 'SAMPLE PAGE');
+  y = h2(doc, '50m Standing Start (Speed)', y);
+  y = para(doc, 'Aim: To measure speed and acceleration. Equipment: measured 50m track, cones, stopwatch, whistle. Procedure: (1) Warm up 5-8 minutes. (2) Stand behind the start line, one foot forward. (3) On the whistle, sprint through the finish line. (4) Record time in seconds; best of two trials counts.', y);
+  y = table(doc, ['Trial', 'Time (seconds)', 'Remark'], [['1', '', ''], ['2', '', ''], ['Best', '', '']], [40, 70, 76], y, 9, 10);
+  y = para(doc, 'Repeat this spread for every test: BMI (height cm, weight kg), 600m run/walk (min:sec), sit & reach (cm), partial curl-ups (reps in 30 seconds), push-ups / modified push-ups (reps in 60 seconds). Class 1-3 administration tests: flamingo balance (falls in 60 seconds), plate tapping (seconds for 25 cycles).', y);
+  y = checklist(doc, ['Labelled diagram of the test setup drawn/pasted on the blank side.', 'Units written with every reading.', 'Result written in your own words.'], y);
+
+  // Sample spread: yoga
+  doc.addPage();
+  y = header(doc, 'Sample Page - Practical 2: Yoga Asana', 'One asana per page - procedure, benefits, contraindications, diagram', 'SAMPLE PAGE');
+  y = h2(doc, 'Asana Name: __________________  For: __________________', y);
+  y = para(doc, 'Procedure: write each step in order, with breathing (inhale/exhale) and how long to hold. Benefits: 3-4 points linked to the lifestyle disease. Contraindications: who should avoid or modify the asana. Draw or paste a neat labelled diagram on the blank side.', y);
+  y = table(doc, ['Lifestyle Disease', 'Write Asanas Taught in Your School'], [
+    ['Obesity', ''], ['Diabetes', ''], ['Asthma', ''], ['Hypertension', ''], ['Back pain / posture', ''],
+  ], [60, 126], y, 9, 11);
+  y = para(doc, 'Viva tip: for every asana in your file, be ready to say procedure, benefits and contraindications in 3-4 lines without reading.', y);
+
+  // Sample spread: game
+  doc.addPage();
+  y = header(doc, 'Sample Page - Practical 3: My Game', 'One IOA recognised sport/game - labelled diagram with dimensions', 'SAMPLE PAGE');
+  y = h2(doc, 'Game: __________________', y);
+  y = checklist(doc, [
+    'History in brief: origin, governing body, major tournaments.',
+    'Court/field diagram: neat, labelled, with length x width and all markings measured.',
+    'Equipment: ball/shuttle, net, protective gear - with sizes/weights.',
+    'Rules and fouls: match duration, scoring, common fouls and penalties.',
+    'Fundamental skills: 4-6 skills with one-line technique each.',
+    'Famous players and tournaments (2-3 names).',
+  ], y);
+  y = para(doc, 'Viva tip: dimensions, rules and fouls of YOUR game are the most asked questions. Learn them without looking at the file.', y);
+
+  // Viva + final checklist
+  doc.addPage();
+  y = header(doc, 'Viva Preparation + Final Checklist', '5-mark viva questions follow your record file', 'SAMPLE FORMAT');
+  y = h2(doc, 'Prepare These Viva Areas', y);
+  y = checklist(doc, [
+    'Fitness: what each test measures, its unit and correct protocol.',
+    'Yoga: procedure, benefits and contraindications of your asanas.',
+    'Game: court dimensions, equipment, rules, fouls and skills.',
+    'General: BMI meaning, warm-up/cool-down, sports injuries first aid.',
+  ], y);
+  y = h2(doc, 'Final Submission Checklist', y + 1);
+  y = checklist(doc, [
+    'Cover, certificate, acknowledgement and index complete; page numbers filled.',
+    'All diagrams labelled; headings underlined; margins neat.',
+    'Your own readings with units; no copied readings from another student.',
+    'File signed by PE Teacher before the practical exam.',
+  ], y);
+  y = disclaimer(doc, 'Honest sample: this PDF shows format and structure only. Write the file yourself in your own words with your own readings - examiners ask viva questions from the file, and a self-written file answers best.', y + 1);
   footer(doc);
   doc.save(path.join(outDir, 'smartpe-class12-pe-record-file-sample.pdf'));
 }

@@ -10,6 +10,7 @@ import {
   ResourceSlug
 } from './resourcesData.ts';
 import { FreeDownloads } from '../FreeDownloads.tsx';
+import { PracticalFileSampleGallery } from './PracticalFileSampleGallery.tsx';
 import { openOfficialWhatsApp } from '../SiteNavigation.tsx';
 
 /** Map a public href to the SPA tab id used by App.tsx routing. */
@@ -190,6 +191,8 @@ const ResourceArticle: React.FC<{ page: ResourcePageData; onLinkClick: LinkClick
         <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">{page.disclaimer}</p>
       </div>
     </article>
+
+    {page.slug === 'cbse-class-12-pe-practical-file-format' && <PracticalFileSampleGallery />}
 
     {page.sections.map((section, i) => (
       <section key={i} className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-7 space-y-4 shadow-sm">

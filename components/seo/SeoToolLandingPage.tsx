@@ -16,6 +16,7 @@ import {
 import { openOfficialWhatsApp } from '../SiteNavigation.tsx';
 import { FreeDownloads } from '../FreeDownloads.tsx';
 import { RelatedResources } from './ResourcesPage.tsx';
+import { PracticalFileSampleGallery } from './PracticalFileSampleGallery.tsx';
 import { RELATED_RESOURCES_BY_PAGE } from './resourcesData.ts';
 
 interface SeoToolLandingPageProps {
@@ -241,7 +242,12 @@ export const SeoToolLandingPage: React.FC<SeoToolLandingPageProps> = ({
         {children}
       </section>
 
-      {slug === 'cbse-pe-record-file' && <div className="order-7"><FreeDownloads ids={['record-file-sample']} /></div>}
+      {(slug === 'cbse-pe-record-file' || slug === 'cbse-class-12-pe-practical') && (
+        <div className="order-7 space-y-4">
+          <PracticalFileSampleGallery />
+          <FreeDownloads ids={['record-file-sample']} />
+        </div>
+      )}
 
       <div className="order-8"><RelatedResources slugs={RELATED_RESOURCES_BY_PAGE[slug] || []} onNavigate={onNavigate} /></div>
 
