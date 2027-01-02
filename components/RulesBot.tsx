@@ -349,7 +349,7 @@ const RulesBot: React.FC = () => {
         </div>
 
         <div className="flex items-center justify-between text-[10px] text-slate-400 px-2 pt-1 font-semibold">
-          <span>🎙️ Powered by Gemini Voice Transcription (gemini-3.5-transcribe)</span>
+          <span>🎙️ Voice: live speech first, AI transcription fallback</span>
           <span>Official rules: FIFA, ICC, FIDE, ICF, AKFI, BWF, ITTF</span>
         </div>
       </div>

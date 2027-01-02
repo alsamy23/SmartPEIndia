@@ -66,6 +66,18 @@ import {
   resolveGroqModels,
   validateLessonPlanJson
 } from "../utils/groqLessonPlan.js";
+import {
+  GROQ_TRANSCRIBE_URL,
+  GROQ_TRANSCRIBE_MODEL,
+  GEMINI_TRANSCRIBE_MODEL,
+  GROQ_TRANSCRIBE_TIMEOUT_MS,
+  GEMINI_TRANSCRIBE_TIMEOUT_MS,
+  resolveTranscribeLanguage,
+  audioFileExtension,
+  buildWhisperPrompt,
+  validateTranscribeRequest,
+  classifyTranscribeError
+} from "../utils/transcription.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -3161,8 +3173,13 @@ const ALLOWED_AUDIO_MIME_TYPES = new Set([
   "audio/flac"
 ]);
 
-// Dedicated Audio Transcription Endpoint (Authenticated Users Only, Per-User Rate Limiting, Approved Audio MIME Only)
-apiRouter.post("/ai/transcribe", express.json({ limit: "8mb" }), requireAuth, async (req: AuthenticatedRequest, res) => {
+// Dedicated Audio Transcription Endpoint (Authenticated, verified email,
+// per-user caps). Routing (2027-01-02): browser speech is client-first and
+// free; recorded fallback goes Groq Whisper Turbo first (purpose-built,
+// fast, multilingual), then ONE Gemini Flash-Lite attempt. The old chain
+// tried 3 Gemini models x every key with no timeout and burned quota/time.
+apiRouter.post("/ai/transcribe", express.json({ limit: "6mb" }), requireAuth, async (req: AuthenticatedRequest, res) => {
+  const startedAt = Date.now();
   try {
     if (!requireVerifiedEmail(req, res)) return;
     const userKey = `u:${req.user!.uid}`;
@@ -3171,33 +3188,28 @@ apiRouter.post("/ai/transcribe", express.json({ limit: "8mb" }), requireAuth, as
     if (!daily.allowed) {
       res.setHeader("Retry-After", String(daily.retryAfter || 3600));
       return res.status(429).json({
-        error: "Daily voice limit reached for your account. Please try again tomorrow.",
+        error: "Daily voice limit reached for your account. Please use live voice or type, or try again tomorrow.",
         code: "AI_DAILY_LIMIT",
         retryAfter: daily.retryAfter
       });
     }
-    const rl = checkRateLimit(`ai_transcribe_${userKey}`, 6, 60 * 1000);
+    const rl = checkRateLimit(`ai_transcribe_${userKey}`, 4, 60 * 1000);
     if (!rl.allowed) {
       res.setHeader("Retry-After", String(rl.retryAfter || 60));
       return res.status(429).json({
         error: "Too many voice requests. Please wait a moment before recording again.",
+        code: "AI_RATE_LIMIT",
         retryAfter: rl.retryAfter
       });
     }
-
     if (!req.body || typeof req.body !== "object" || Array.isArray(req.body)) {
       return res.status(400).json({ error: "Invalid request body." });
     }
-
     const defaultTranscribePrompt = "Transcribe this physical education coaching audio recording accurately. Focus on sports terminology, referee rules, drills, and tactical feedback. Omit personal student identifiers if spoken.";
-    const {
-      audioBase64,
-      mimeType = "audio/webm",
-      prompt = defaultTranscribePrompt
-    } = req.body;
-
-    if (!audioBase64 || typeof audioBase64 !== "string") {
-      return res.status(400).json({ error: "Missing audioBase64 data in request body." });
+    const { audioBase64, mimeType = "audio/webm", prompt = defaultTranscribePrompt, language, durationSec } = req.body;
+    const validation = validateTranscribeRequest({ audioBase64, durationSec });
+    if (!validation.ok) {
+      return res.status(validation.status || 400).json({ error: validation.error, code: "VOICE_TOO_LONG" });
     }
     if (typeof mimeType !== "string") {
       return res.status(400).json({ error: "Invalid audio MIME type." });
@@ -3209,91 +3221,106 @@ apiRouter.post("/ai/transcribe", express.json({ limit: "8mb" }), requireAuth, as
     if (typeof prompt !== "string" || prompt.length > 1000) {
       return res.status(400).json({ error: "Transcription prompt exceeds maximum length." });
     }
-
-    // Protect against massive memory bloat (>10MB decoded audio)
-    if (audioBase64.length > 7 * 1024 * 1024) {
-      return res.status(413).json({ error: "Audio recording exceeds maximum permitted length (5MB). Please record shorter voice notes." });
-    }
-
-    const cleanBase64 = audioBase64.replace(/^data:[^;]+;base64,/, "").trim();
+    const cleanBase64 = String(audioBase64).replace(/^data:[^;]+;base64,/, "").trim();
     if (!cleanBase64 || !/^[A-Za-z0-9+/=\r\n]+$/.test(cleanBase64)) {
       return res.status(400).json({ error: "Invalid audio base64 encoding." });
     }
+    const sanitizedPrompt = redactFreeTextPII(prompt.trim()).slice(0, 1000) || defaultTranscribePrompt;
+    const languageCode = resolveTranscribeLanguage(language);
+    const failures: string[] = [];
 
-    const geminiKeys = getGeminiKeys();
-    if (geminiKeys.length === 0) {
-      return res.status(503).json({ 
-        error: "Transcription AI service is not configured on this server.",
-        message: "Gemini AI service is not configured on the server."
-      });
+    // 1) Groq Whisper Turbo — one attempt, hard timeout.
+    const groqKey = cleanGroqKey(process.env.GROQ_API_KEY);
+    if (groqKey) {
+      try {
+        const form = new FormData();
+        const audioBytes = Buffer.from(cleanBase64, "base64");
+        form.append("file", new Blob([audioBytes], { type: normalizedMime }), `voice.${audioFileExtension(normalizedMime)}`);
+        form.append("model", GROQ_TRANSCRIBE_MODEL);
+        form.append("prompt", buildWhisperPrompt(sanitizedPrompt));
+        form.append("response_format", "json");
+        form.append("temperature", "0");
+        if (languageCode) form.append("language", languageCode);
+        const groqRes = await fetch(GROQ_TRANSCRIBE_URL, {
+          method: "POST",
+          headers: { Authorization: `Bearer ${groqKey}` },
+          body: form,
+          signal: AbortSignal.timeout(GROQ_TRANSCRIBE_TIMEOUT_MS)
+        });
+        if (groqRes.ok) {
+          const data: any = await groqRes.json().catch(() => ({}));
+          // Empty text = no speech detected; do not burn a Gemini attempt.
+          return res.json({
+            text: redactFreeTextPII(String(data?.text || "").trim()),
+            model: GROQ_TRANSCRIBE_MODEL,
+            provider: "groq",
+            attempts: 1,
+            elapsedMs: Date.now() - startedAt,
+            success: true
+          });
+        }
+        const kind = classifyTranscribeError(groqRes.status);
+        failures.push(`groq:${kind}:${groqRes.status}`);
+        console.warn(`[Transcribe] Groq Whisper failed kind=${kind} status=${groqRes.status}`);
+      } catch (err: any) {
+        const kind = classifyTranscribeError(0, String(err?.name || err?.message || ""));
+        failures.push(`groq:${kind}`);
+        console.warn(`[Transcribe] Groq Whisper error kind=${kind}`);
+      }
+    } else {
+      failures.push("groq:not-configured");
     }
 
-    const sanitizedPrompt = redactFreeTextPII(prompt.trim()).slice(0, 1000) || defaultTranscribePrompt;
-    let lastError: any = null;
-    const modelsToTry = ["gemini-3.5-transcribe", "gemini-3.8-flash", "gemini-3.1-flash-lite"];
-
-    for (const key of geminiKeys) {
+    // 2) Gemini — exactly one model, one key, hard timeout.
+    const geminiKeys = getGeminiKeys();
+    if (geminiKeys.length > 0) {
       try {
-        const ai = new GoogleGenAI({ 
-          apiKey: key,
+        const ai = new GoogleGenAI({
+          apiKey: geminiKeys[0],
           httpOptions: { headers: { 'User-Agent': 'aistudio-build' } }
         });
-
-        const audioPart = {
-          inlineData: {
-            mimeType: normalizedMime,
-            data: cleanBase64,
-          },
-        };
-
-        for (const currentModel of modelsToTry) {
-          try {
-            const response = await ai.models.generateContent({
-              model: currentModel,
-              contents: [
-                audioPart,
-                { 
-                  text: sanitizedPrompt
-                }
-              ],
-              config: {
-                systemInstruction: "You are a Physical Education & Sports speech-to-text transcriber. Transcribe spoken coaching instructions, drills, referee rules, and sports concepts accurately without adding commentary or pleasantries. Do not extract or emphasize personal student identifiers. If no speech is detected, output nothing."
-              }
-            });
-
-            // Privacy Limitation: Raw binary audio uploaded cannot be scrubbed for spoken names/PII
-            // prior to reaching the transcription model; apply defense-in-depth redaction to output text.
-            const transcription = redactFreeTextPII((response.text || "").trim());
-
-            return res.json({
-              text: transcription,
-              model: currentModel,
-              provider: "gemini",
-              success: true
-            });
-          } catch (modelErr: any) {
-            console.warn(`Model ${currentModel} transcription attempt failed`);
-            lastError = modelErr;
-            continue;
-          }
-        }
+        const response: any = await ai.models.generateContent({
+          model: GEMINI_TRANSCRIBE_MODEL,
+          contents: [
+            { inlineData: { mimeType: normalizedMime, data: cleanBase64 } },
+            { text: `${sanitizedPrompt}${languageCode ? ` The spoken language code is ${languageCode}; transcribe in that language.` : " Transcribe in the spoken language."}` }
+          ],
+          config: {
+            abortSignal: AbortSignal.timeout(GEMINI_TRANSCRIBE_TIMEOUT_MS),
+            systemInstruction: "You are a Physical Education & Sports speech-to-text transcriber. Transcribe spoken coaching instructions, drills, referee rules, and sports concepts accurately without adding commentary or pleasantries. Do not extract or emphasize personal student identifiers. If no speech is detected, output nothing."
+          } as any
+        });
+        return res.json({
+          text: redactFreeTextPII(String(response.text || "").trim()),
+          model: GEMINI_TRANSCRIBE_MODEL,
+          provider: "gemini",
+          attempts: failures.length + 1,
+          elapsedMs: Date.now() - startedAt,
+          success: true
+        });
       } catch (err: any) {
-        lastError = err;
-        console.warn("Transcription error with current key");
-        continue;
+        const status = Number(err?.status || err?.code) || 0;
+        const kind = classifyTranscribeError(status, String(err?.message || ""));
+        failures.push(`gemini:${kind}${status ? `:${status}` : ""}`);
+        console.warn(`[Transcribe] Gemini fallback failed kind=${kind} status=${status || "none"}`);
       }
+    } else {
+      failures.push("gemini:not-configured");
     }
 
-    console.error("Transcription exhausted all keys/models");
-    const statusCode = String(lastError?.message || "").toLowerCase().includes("quota") ? 429 : 503;
-    return res.status(statusCode).json({ 
-      error: "Audio transcription failed.", 
-      message: "Could not transcribe audio at this time. Please try again."
+    const quota = failures.some((f) => f.includes(":quota"));
+    return res.status(quota ? 429 : 503).json({
+      error: "Audio transcription failed.",
+      code: quota ? "VOICE_QUOTA" : "VOICE_UNAVAILABLE",
+      message: "Could not transcribe audio at this time. Please use live voice, type the note, or try again.",
+      attempts: failures.length,
+      elapsedMs: Date.now() - startedAt
     });
   } catch (error: any) {
     console.error("Critical error in /ai/transcribe:", error?.message || "unknown");
-    res.status(500).json({ 
-      error: "Audio transcription failed.", 
+    return res.status(500).json({
+      error: "Audio transcription failed.",
+      code: "VOICE_UNAVAILABLE",
       message: "Failed to process audio transcription."
     });
   }

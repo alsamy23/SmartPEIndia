@@ -20,7 +20,8 @@ import {
   requestMicrophonePermission, 
   checkMicrophonePermissionState, 
   isInIframe, 
-  isSpeechRecognitionSupported 
+  isSpeechRecognitionSupported,
+  MAX_VOICE_SECONDS
 } from '../services/transcriptionService';
 import { showToast } from '../services/toast';
 
@@ -51,13 +52,21 @@ export const VoiceTranscribeButton: React.FC<VoiceTranscribeButtonProps> = ({
   const [fallbackText, setFallbackText] = useState('');
   const [isSpeechRecognizing, setIsSpeechRecognizing] = useState(false);
   const speechRecognizerRef = useRef<{ stop: () => void; abort: () => void } | null>(null);
+  const applyOnStopRef = useRef(false);
+  const handleStopAndTranscribeRef = useRef<(() => Promise<void>) | null>(null);
   const timerRef = useRef<any>(null);
 
   useEffect(() => {
     if (isRecording) {
       setRecordDuration(0);
       timerRef.current = setInterval(() => {
-        setRecordDuration((prev) => prev + 1);
+        setRecordDuration((prev) => {
+          if (prev + 1 >= MAX_VOICE_SECONDS) {
+            // 60-second notes keep upload/quota small; start a new note for more.
+            setTimeout(() => { void handleStopAndTranscribeRef.current?.(); }, 0);
+          }
+          return prev + 1;
+        });
       }, 1000);
     } else {
       if (timerRef.current) clearInterval(timerRef.current);
@@ -71,17 +80,21 @@ export const VoiceTranscribeButton: React.FC<VoiceTranscribeButtonProps> = ({
   }, [isRecording]);
 
   const handleStart = async () => {
+    // Browser live speech first: free, instant, no AI quota. Recorded
+    // AI transcription is only the fallback when live speech is
+    // unavailable or fails (see modal).
+    if (isSpeechRecognitionSupported()) {
+      handleStartWebSpeech();
+      return;
+    }
     try {
       const state = await checkMicrophonePermissionState();
       setPermissionState(state);
-
       if (state === 'granted') {
-        // Permission is already granted by browser
         await transcriptionService.startRecording();
         setIsRecording(true);
         showToast('Listening... Speak your question or note', 'info');
       } else {
-        // Permission needs to be requested or was previously denied
         setShowPermissionModal(true);
       }
     } catch (err: any) {
@@ -124,37 +137,58 @@ export const VoiceTranscribeButton: React.FC<VoiceTranscribeButtonProps> = ({
 
   const handleStartWebSpeech = () => {
     if (!isSpeechRecognitionSupported()) {
-      showToast('Live browser speech recognition is not supported in this browser.', 'warning');
+      setShowPermissionModal(true);
       return;
     }
-
     try {
+      setFallbackText('');
+      applyOnStopRef.current = false;
       setIsSpeechRecognizing(true);
-      showToast('Listening with live speech recognition...', 'info');
-
+      showToast('Listening live... speak, then tap Done', 'info');
       speechRecognizerRef.current = transcriptionService.startSpeechRecognition({
         onResult: (transcript, isFinal) => {
           setFallbackText(transcript);
-          if (isFinal && transcript.trim()) {
+          if (isFinal && applyOnStopRef.current && transcript.trim()) {
+            applyOnStopRef.current = false;
             setIsSpeechRecognizing(false);
             onTranscribe(transcript.trim());
             setShowPermissionModal(false);
-            showToast('Voice recognized successfully!', 'success');
+            showToast('Voice recognized!', 'success');
           }
         },
         onError: (err) => {
           console.warn('Speech recognition error:', err);
           setIsSpeechRecognizing(false);
-          showToast('Speech recognition ended. You can type or retry.', 'info');
+          // Fall back to recorded AI transcription / typing.
+          setShowPermissionModal(true);
+          showToast('Live voice did not work here. Record or type below.', 'info');
         },
         onEnd: () => {
           setIsSpeechRecognizing(false);
         },
       });
+      if (!speechRecognizerRef.current) {
+        setIsSpeechRecognizing(false);
+        setShowPermissionModal(true);
+      }
     } catch (err: any) {
       setIsSpeechRecognizing(false);
-      showToast('Failed to start speech recognition', 'error');
+      setShowPermissionModal(true);
     }
+  };
+
+  const handleStopWebSpeech = () => {
+    applyOnStopRef.current = true;
+    speechRecognizerRef.current?.stop();
+    // If nothing was heard, stop() emits nothing; close cleanly.
+    setTimeout(() => {
+      setIsSpeechRecognizing((active) => {
+        if (active && !fallbackText.trim()) {
+          showToast('No speech heard. Please try again.', 'warning');
+        }
+        return false;
+      });
+    }, 600);
   };
 
   const handleStopAndTranscribe = async () => {
@@ -170,8 +204,8 @@ export const VoiceTranscribeButton: React.FC<VoiceTranscribeButtonProps> = ({
         return;
       }
 
-      showToast('Transcribing audio with Gemini...', 'info');
-      const result = await transcriptionService.transcribeAudio(blob, mimeType, promptContext);
+      showToast('Transcribing voice...', 'info');
+      const result = await transcriptionService.transcribeAudio(blob, mimeType, promptContext, { durationSec: recordDuration });
 
       if (result.text && result.text.trim()) {
         onTranscribe(result.text.trim());
@@ -186,6 +220,8 @@ export const VoiceTranscribeButton: React.FC<VoiceTranscribeButtonProps> = ({
       setIsTranscribing(false);
     }
   };
+
+  handleStopAndTranscribeRef.current = handleStopAndTranscribe;
 
   const handleCancel = () => {
     transcriptionService.cancelRecording();
@@ -246,6 +282,32 @@ export const VoiceTranscribeButton: React.FC<VoiceTranscribeButtonProps> = ({
     }
   };
 
+  // Render live browser speech state (default, free route)
+  if (isSpeechRecognizing) {
+    return (
+      <div className={`inline-flex items-center gap-2 bg-emerald-600 text-white rounded-2xl px-3 py-1.5 text-xs font-black shadow-lg ${className}`}>
+        <span className="w-2.5 h-2.5 rounded-full bg-white animate-ping" />
+        <span className="max-w-[180px] truncate">{fallbackText || 'Listening live...'}</span>
+        <button
+          type="button"
+          onClick={handleStopWebSpeech}
+          title="Done"
+          className="ml-1 px-2 py-1 bg-white text-emerald-700 hover:bg-emerald-100 rounded-lg transition"
+        >
+          Done
+        </button>
+        <button
+          type="button"
+          onClick={handleCancel}
+          title="Cancel"
+          className="p-1 hover:bg-emerald-700 rounded-lg text-emerald-100 hover:text-white transition"
+        >
+          <MicOff size={12} />
+        </button>
+      </div>
+    );
+  }
+
   // Render Recording active state
   if (isRecording) {
     return (
@@ -277,7 +339,7 @@ export const VoiceTranscribeButton: React.FC<VoiceTranscribeButtonProps> = ({
     return (
       <div className={`inline-flex items-center gap-2 bg-indigo-600 text-white rounded-2xl px-3 py-1.5 text-xs font-black shadow-md ${className}`}>
         <Loader2 size={14} className="animate-spin text-indigo-200" />
-        <span>Transcribing with Gemini...</span>
+        <span>Transcribing voice...</span>
       </div>
     );
   }

@@ -2,11 +2,15 @@ import { auth } from './firebase';
 import { redactFreeTextPII } from '../utils/privacyRedaction';
 
 /**
- * Dedicated Voice Audio Transcription Service using model gemini-3.5-transcribe.
+ * Voice transcription, cheapest reliable route first (2027-01-02):
+ * 1. Browser SpeechRecognition (no SmartPE AI quota) — default in UI.
+ * 2. Recorded fallback -> server Groq Whisper Turbo, then one Gemini attempt.
  * Privacy note: raw audio bytes cannot be pre-redacted in the browser before upload,
  * and browser SpeechRecognition uses vendor speech services; always avoid dictating
  * personal student details into voice recordings. Transcript text is redacted locally.
  */
+
+export const MAX_VOICE_SECONDS = 60;
 
 export interface TranscribeResult {
   text: string;
@@ -132,7 +136,12 @@ export class TranscriptionService {
       mimeType = 'audio/ogg';
     }
 
-    this.mediaRecorder = new MediaRecorder(this.stream, { mimeType });
+    try {
+      // Low speech bitrate: smaller upload, same intelligibility, less quota.
+      this.mediaRecorder = new MediaRecorder(this.stream, { mimeType, audioBitsPerSecond: 24000 });
+    } catch {
+      this.mediaRecorder = new MediaRecorder(this.stream, { mimeType });
+    }
 
     this.mediaRecorder.ondataavailable = (event) => {
       if (event.data && event.data.size > 0) {
@@ -216,41 +225,68 @@ export class TranscriptionService {
     const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
     if (!SpeechRecognition) return null;
 
-    try {
-      const recognition = new SpeechRecognition();
-      recognition.continuous = false;
+    let stopped = false;
+    let finalText = '';
+    let lastCombined = '';
+    let recognition: any = null;
+    let restarts = 0;
+
+    const startOnce = () => {
+      recognition = new SpeechRecognition();
+      recognition.continuous = true;
       recognition.interimResults = true;
+      recognition.maxAlternatives = 1;
       recognition.lang = options.lang || 'en-IN';
 
       recognition.onresult = (event: any) => {
         let interimText = '';
-        let finalText = '';
         for (let i = event.resultIndex; i < event.results.length; ++i) {
+          const transcript = event.results[i][0]?.transcript || '';
           if (event.results[i].isFinal) {
-            finalText += event.results[i][0].transcript;
+            finalText = `${finalText} ${transcript}`.trim();
           } else {
-            interimText += event.results[i][0].transcript;
+            interimText += transcript;
           }
         }
-        const safeTranscript = redactFreeTextPII(finalText || interimText);
-        options.onResult(safeTranscript, Boolean(finalText));
+        const combined = `${finalText} ${interimText}`.trim();
+        lastCombined = combined;
+        options.onResult(redactFreeTextPII(combined), Boolean(finalText) && !interimText);
       };
 
       recognition.onerror = (event: any) => {
+        const code = String(event?.error || '');
+        // 'no-speech'/'aborted' during a pause: let onend restart quietly.
+        if (code === 'no-speech' || code === 'aborted') return;
+        stopped = true;
         if (options.onError) options.onError(event);
       };
 
       recognition.onend = () => {
+        // Chrome ends recognition after pauses even in continuous mode.
+        // Restart a few times so a teacher can speak a full note; the
+        // accumulated finalText above is preserved across restarts.
+        if (!stopped && restarts < 6) {
+          restarts += 1;
+          try { startOnce(); return; } catch { /* fall through */ }
+        }
         if (options.onEnd) options.onEnd();
       };
 
       recognition.start();
+    };
+
+    try {
+      startOnce();
       return {
         stop: () => {
-          try { recognition.stop(); } catch (e) {}
+          stopped = true;
+          try { recognition?.stop(); } catch (e) {}
+          const best = (finalText.trim() || lastCombined.trim());
+          if (best) options.onResult(redactFreeTextPII(best), true);
         },
         abort: () => {
-          try { recognition.abort(); } catch (e) {}
+          stopped = true;
+          try { recognition?.abort(); } catch (e) {}
         },
       };
     } catch (e) {
@@ -277,12 +313,14 @@ export class TranscriptionService {
   }
 
   /**
-   * Transcribe recorded audio blob or base64 using server endpoint (gemini-3.5-transcribe)
+   * Transcribe recorded audio via server (Groq Whisper first, one Gemini
+   * fallback). Only used when browser live speech is unavailable/failed.
    */
   async transcribeAudio(
     audioSource: Blob | string,
     mimeType = 'audio/webm',
-    prompt = 'Transcribe this physical education coaching audio accurately. Keep sports rules, drills, positions, and tactical coaching feedback exact. Omit spoken personal student identifiers.'
+    prompt = 'Transcribe this physical education coaching audio accurately. Keep sports rules, drills, positions, and tactical coaching feedback exact. Omit spoken personal student identifiers.',
+    options: { language?: string; durationSec?: number } = {}
   ): Promise<TranscribeResult> {
     let base64Audio = '';
     if (typeof audioSource === 'string') {
@@ -304,15 +342,26 @@ export class TranscriptionService {
       }
     }
 
-    const response = await fetch('/api/ai/transcribe', {
-      method: 'POST',
-      headers,
-      body: JSON.stringify({
-        audioBase64: base64Audio,
-        mimeType: mimeType.split(';')[0], // Extract clean mime type
-        prompt,
-      }),
-    });
+    let response: Response;
+    try {
+      response = await fetch('/api/ai/transcribe', {
+        method: 'POST',
+        headers,
+        signal: AbortSignal.timeout(40000),
+        body: JSON.stringify({
+          audioBase64: base64Audio,
+          mimeType: mimeType.split(';')[0], // Extract clean mime type
+          prompt,
+          language: options.language || 'en-IN',
+          durationSec: options.durationSec,
+        }),
+      });
+    } catch (err: any) {
+      if (err?.name === 'TimeoutError' || err?.name === 'AbortError') {
+        throw new Error('Voice transcription timed out. Please use live voice or type the note.');
+      }
+      throw new Error('Voice transcription could not reach the server. Please check connection or type the note.');
+    }
 
     if (!response.ok) {
       let errMessage = 'Transcription request failed';
@@ -328,8 +377,9 @@ export class TranscriptionService {
     const data = await response.json();
     return {
       text: redactFreeTextPII(data.text || ''),
-      model: data.model || 'gemini-3.5-transcribe',
-      provider: data.provider || 'gemini',
+      model: data.model || 'whisper-large-v3-turbo',
+      provider: data.provider || 'groq',
+      durationMs: data.elapsedMs,
     };
   }
 }

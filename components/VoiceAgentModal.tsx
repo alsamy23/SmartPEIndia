@@ -63,6 +63,7 @@ export const VoiceAgentModal: React.FC<VoiceAgentModalProps> = ({
   const [isAskingPermission, setIsAskingPermission] = useState(false);
   const [isLiveRecognizing, setIsLiveRecognizing] = useState(false);
   const speechRecognizerRef = useRef<{ stop: () => void; abort: () => void } | null>(null);
+  const applyOnStopRef = useRef(false);
   const [currentResponse, setCurrentResponse] = useState<VoiceAgentResponse | null>(null);
   const [activeCategoryFilter, setActiveCategoryFilter] = useState<string>('all');
   const [catalogSearch, setCatalogSearch] = useState('');
@@ -103,6 +104,12 @@ export const VoiceAgentModal: React.FC<VoiceAgentModalProps> = ({
   }, [isOpen]);
 
   const handleStartVoice = async () => {
+    // Browser live speech first (free, no AI quota); recorded AI
+    // transcription is only the fallback.
+    if (isSpeechRecognitionSupported()) {
+      handleStartLiveSpeech();
+      return;
+    }
     try {
       const permState = await checkMicrophonePermissionState();
       if (permState === 'granted') {
@@ -160,34 +167,46 @@ export const VoiceAgentModal: React.FC<VoiceAgentModalProps> = ({
       showToast('Live speech recognition is not supported in this browser.', 'warning');
       return;
     }
-
     try {
       voiceAgentService.stopSpeaking();
+      applyOnStopRef.current = false;
+      setQueryText('');
       setIsLiveRecognizing(true);
-      showToast('Listening live... Speak in any language', 'info');
-
+      setShowPermissionPrompt(false);
+      showToast('Listening live... speak, then tap Done', 'info');
       speechRecognizerRef.current = transcriptionService.startSpeechRecognition({
         onResult: (transcript, isFinal) => {
           setQueryText(transcript);
-          if (isFinal && transcript.trim()) {
+          if (isFinal && applyOnStopRef.current && transcript.trim()) {
+            applyOnStopRef.current = false;
             setIsLiveRecognizing(false);
-            setShowPermissionPrompt(false);
-            setMicBlocked(false);
             executeQuery(transcript.trim());
           }
         },
         onError: (err) => {
           console.warn('Live speech recognition error:', err);
           setIsLiveRecognizing(false);
+          setShowPermissionPrompt(true);
+          showToast('Live voice did not work here. Record or type below.', 'info');
         },
         onEnd: () => {
           setIsLiveRecognizing(false);
         },
       });
+      if (!speechRecognizerRef.current) {
+        setIsLiveRecognizing(false);
+        setShowPermissionPrompt(true);
+      }
     } catch (err: any) {
       setIsLiveRecognizing(false);
-      showToast('Failed to start speech recognition', 'error');
+      setShowPermissionPrompt(true);
     }
+  };
+
+  const handleStopLiveSpeech = () => {
+    applyOnStopRef.current = true;
+    speechRecognizerRef.current?.stop();
+    setTimeout(() => setIsLiveRecognizing(false), 600);
   };
 
   const handleStopAndProcessVoice = async () => {
@@ -203,11 +222,12 @@ export const VoiceAgentModal: React.FC<VoiceAgentModalProps> = ({
         return;
       }
 
-      showToast('Transcribing your voice with Gemini...', 'info');
+      showToast('Transcribing your voice...', 'info');
       const transcribeResult = await transcriptionService.transcribeAudio(
         blob, 
         mimeType, 
-        'Transcribe this voice query for Physical Education, sports rules, lesson plans, or fitness assessments.'
+        'Transcribe this voice query for Physical Education, sports rules, lesson plans, or fitness assessments.',
+        { durationSec: recordSeconds }
       );
 
       const spoken = transcribeResult.text?.trim();
@@ -474,7 +494,24 @@ export const VoiceAgentModal: React.FC<VoiceAgentModalProps> = ({
                   </div>
                 )}
 
-                {isRecording ? (
+                {isLiveRecognizing ? (
+                  <div className="flex flex-col items-center space-y-3">
+                    <div className="relative">
+                      <span className="absolute -inset-2 rounded-full bg-emerald-500/20 animate-ping" />
+                      <button
+                        type="button"
+                        onClick={handleStopLiveSpeech}
+                        className="relative w-20 h-20 rounded-full bg-emerald-600 text-white flex items-center justify-center shadow-xl hover:bg-emerald-700 active:scale-95 transition-all"
+                      >
+                        <MicOff className="w-8 h-8 animate-pulse" />
+                      </button>
+                    </div>
+                    <div>
+                      <div className="text-sm font-black text-emerald-700">Listening live...</div>
+                      <div className="text-xs text-slate-500 mt-0.5">{queryText || 'Speak now, then tap the green button when done'}</div>
+                    </div>
+                  </div>
+                ) : isRecording ? (
                   <div className="flex flex-col items-center space-y-3">
                     <div className="relative">
                       <span className="absolute -inset-2 rounded-full bg-rose-500/20 animate-ping" />
