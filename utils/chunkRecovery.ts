@@ -9,6 +9,8 @@
  */
 const GUARD_KEY = 'smartpe_chunk_recovery_at';
 const GUARD_WINDOW_MS = 60 * 1000;
+const CLEANUP_TIMEOUT_MS = 1200;
+let recoveryInFlight: Promise<boolean> | null = null;
 
 /** Hashed chunk name from an error message, so each deploy gets its own recovery. */
 export function chunkNameFromError(error: unknown): string {
@@ -59,6 +61,19 @@ export function recoveryAlreadyTried(chunk = 'unknown-chunk', now: number = Date
   }
 }
 
+export function withTimeout<T>(promise: Promise<T>, ms = CLEANUP_TIMEOUT_MS): Promise<T | undefined> {
+  return Promise.race([
+    promise,
+    new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), ms)),
+  ]);
+}
+
+export function buildCacheBustUrl(href: string, now: number = Date.now()): string {
+  const url = new URL(href);
+  url.searchParams.set('app-update', String(now));
+  return url.toString();
+}
+
 function markRecovery(chunk: string, now: number = Date.now()): void {
   try {
     sessionStorage.setItem(GUARD_KEY, `${chunk}@${now}`);
@@ -76,29 +91,39 @@ export async function recoverFromStaleChunk(
   error?: unknown,
   opts?: { force?: boolean },
 ): Promise<boolean> {
-  const chunk = chunkNameFromError(error) === 'unknown-chunk' && error ? `tdz-${String((error as any)?.message || error).slice(0, 60)}` : chunkNameFromError(error);
-  if (!opts?.force && recoveryAlreadyTried(chunk)) return false;
-  markRecovery(chunk);
+  if (recoveryInFlight && !opts?.force) return recoveryInFlight;
+  const run = (async (): Promise<boolean> => {
+    const chunk = chunkNameFromError(error) === 'unknown-chunk' && error ? `tdz-${String((error as any)?.message || error).slice(0, 60)}` : chunkNameFromError(error);
+    if (!opts?.force && recoveryAlreadyTried(chunk)) return false;
+    markRecovery(chunk);
+
+    // Cleanup must never trap a teacher on an update screen. Some Android
+    // browsers can leave Cache Storage / service-worker promises pending;
+    // race the whole cleanup against a short timeout, then navigate anyway.
+    const cleanup = (async () => {
+      try {
+        if ('caches' in window) {
+          const keys = await caches.keys();
+          await Promise.all(keys.map((key) => caches.delete(key)));
+        }
+      } catch { /* reload anyway */ }
+      try {
+        if ('serviceWorker' in navigator) {
+          const registrations = await navigator.serviceWorker.getRegistrations();
+          await Promise.all(registrations.map((reg) => reg.unregister()));
+        }
+      } catch { /* reload anyway */ }
+    })();
+    await withTimeout(cleanup);
+
+    // Cache-busting navigation forces a fresh shell instead of a stale one.
+    window.location.replace(buildCacheBustUrl(window.location.href));
+    return true;
+  })();
+  recoveryInFlight = run;
   try {
-    if ('caches' in window) {
-      const keys = await caches.keys();
-      await Promise.all(keys.map((key) => caches.delete(key)));
-    }
-  } catch {
-    /* ignore — reload anyway */
+    return await run;
+  } finally {
+    if (recoveryInFlight === run) recoveryInFlight = null;
   }
-  try {
-    if ('serviceWorker' in navigator) {
-      const registrations = await navigator.serviceWorker.getRegistrations();
-      await Promise.all(registrations.map((reg) => reg.unregister()));
-    }
-  } catch {
-    /* ignore — reload anyway */
-  }
-  // Cache-busting navigation: a plain reload can be served the same stale
-  // shell by the old service worker; a fresh URL forces network fetch.
-  const url = new URL(window.location.href);
-  url.searchParams.set('app-update', String(Date.now()));
-  window.location.replace(url.toString());
-  return true;
 }

@@ -12,7 +12,7 @@ interface Props {
   children: ReactNode;
 }
 
-interface State { hasError: boolean; error: Error | null; reportStatus?: string; }
+interface State { hasError: boolean; error: Error | null; reportStatus?: string; recoveryFailed?: boolean; }
 
 class ErrorBoundary extends Component<Props, State> {
   public state: State = {
@@ -29,6 +29,9 @@ class ErrorBoundary extends Component<Props, State> {
     // automatically. Teacher should never see a scary error for an update.
     if (isStaleBundleError(error)) {
       void reportError({ type: 'chunk_load', error }).then(r=>this.setState({reportStatus:r.ok?`Report sent · Code ${r.code}`:`Report could not be sent · Code ${r.code}`}));
+      // Silent recovery first. Only if navigation has not happened after a
+      // grace period (real loop) do we reveal manual controls.
+      window.setTimeout(() => this.setState({ recoveryFailed: true }), 3500);
       void recoverFromStaleChunk(error);
       return;
     }
@@ -99,6 +102,17 @@ class ErrorBoundary extends Component<Props, State> {
   };
 
   public render() {
+    if (this.state.hasError && isStaleBundleError(this.state.error) && !this.state.recoveryFailed) {
+      return (
+        <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6 font-sans" role="status" aria-live="polite">
+          <div className="text-center">
+            <div className="w-12 h-12 mx-auto mb-5 rounded-full border-4 border-slate-200 border-t-[#0D2B52] animate-spin" />
+            <p className="text-slate-700 font-bold">Updating SmartPE…</p>
+            <p className="text-slate-500 text-sm mt-1">One moment. Your data is safe.</p>
+          </div>
+        </div>
+      );
+    }
     if (this.state.hasError) {
       return (
         <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6 font-sans">
@@ -145,9 +159,9 @@ class ErrorBoundary extends Component<Props, State> {
 
 export default ErrorBoundary;
 
-export class SectionBoundary extends Component<{children:ReactNode;label?:string},{hasError:boolean;error:Error|null;reportStatus?:string}> {
-  state={hasError:false,error:null as Error|null,reportStatus:undefined as string|undefined};
+export class SectionBoundary extends Component<{children:ReactNode;label?:string},{hasError:boolean;error:Error|null;reportStatus?:string;recoveryFailed?:boolean}> {
+  state={hasError:false,error:null as Error|null,reportStatus:undefined as string|undefined,recoveryFailed:false};
   static getDerivedStateFromError(error:Error){return{hasError:true,error};}
-  componentDidCatch(error:Error){ if(isStaleBundleError(error)) void recoverFromStaleChunk(error); void reportError({type:isStaleBundleError(error)?'chunk_load':'react_error',error}).then(r=>this.setState({reportStatus:r.ok?'Report sent':'Report could not be sent'})); }
-  render(){ if(this.state.hasError) return <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 text-sm font-bold text-amber-800">{this.props.label||'This section'} could not load. The rest of the report is below. Code: {errorCodeFor(this.state.error?.message||'section')} · Type: {errorCategory(this.state.error?.message||'')}{this.state.reportStatus?` · ${this.state.reportStatus}`:''}</div>; return this.props.children; }
+  componentDidCatch(error:Error){ if(isStaleBundleError(error)){ window.setTimeout(()=>this.setState({recoveryFailed:true}),3500); void recoverFromStaleChunk(error); } void reportError({type:isStaleBundleError(error)?'chunk_load':'react_error',error}).then(r=>this.setState({reportStatus:r.ok?'Report sent':'Report could not be sent'})); }
+  render(){ if(this.state.hasError && isStaleBundleError(this.state.error) && !this.state.recoveryFailed) return <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 text-sm font-bold text-slate-600" role="status">Updating SmartPE… One moment.</div>; if(this.state.hasError) return <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 text-sm font-bold text-amber-800">{this.props.label||'This section'} could not load. The rest of the report is below. Code: {errorCodeFor(this.state.error?.message||'section')} · Type: {errorCategory(this.state.error?.message||'')}{this.state.reportStatus?` · ${this.state.reportStatus}`:''}</div>; return this.props.children; }
 }

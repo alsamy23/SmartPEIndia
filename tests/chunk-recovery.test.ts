@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { chunkNameFromError, isChunkLoadError, isStaleBundleError, recoveryAlreadyTried } from '../utils/chunkRecovery.ts';
+import { chunkNameFromError, isChunkLoadError, isStaleBundleError, recoveryAlreadyTried, buildCacheBustUrl, withTimeout } from '../utils/chunkRecovery.ts';
 
 test('detects stale lazy chunk errors from owner phone screenshot', () => {
   assert.equal(
@@ -45,4 +45,19 @@ test('recovery guard is per-chunk, not time-only (second deploy recovers)', () =
 test('TDZ from mixed old/new bundle auto-recovers (2027-01-02 physical-development)', () => {
   assert.equal(isStaleBundleError(new Error("Cannot access 'f' before initialization")), true);
   assert.equal(isStaleBundleError(new Error('Permission denied')), false);
+});
+
+
+test('cache cleanup timeout cannot trap update screen (SP-5JSNL5)', async () => {
+  const started = Date.now();
+  const result = await withTimeout(new Promise(() => {}), 20);
+  assert.equal(result, undefined);
+  assert.ok(Date.now() - started < 500);
+});
+
+test('cache-bust URL preserves route and query', () => {
+  assert.equal(
+    buildCacheBustUrl('https://smartpeindia.app/ai-camera-fitness?tab=live', 123),
+    'https://smartpeindia.app/ai-camera-fitness?tab=live&app-update=123',
+  );
 });

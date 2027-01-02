@@ -20,7 +20,12 @@ export function lazyWithRetry<T extends ComponentType<any>>(
         await new Promise((resolve) => setTimeout(resolve, 800));
         return await factory();
       } catch (secondError) {
-        void recoverFromStaleChunk(secondError);
+        const recovering = await recoverFromStaleChunk(secondError);
+        if (recovering) {
+          // Keep Suspense's quiet loading state while navigation happens;
+          // throwing here is what flashed the scary APP UPDATED screen.
+          return new Promise<never>(() => {});
+        }
         throw secondError;
       }
     }

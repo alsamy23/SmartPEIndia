@@ -3,7 +3,7 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import './index.css';
 import App from './App.tsx';
-import { isChunkLoadError, recoverFromStaleChunk } from './utils/chunkRecovery.ts';
+import { isStaleBundleError, recoverFromStaleChunk } from './utils/chunkRecovery.ts';
 
 // Vite fires this when a lazy chunk 404s after a deploy (stale shell on
 // the phone). Recover automatically: clear caches + one reload.
@@ -12,7 +12,7 @@ window.addEventListener('vite:preloadError', (event) => {
   void recoverFromStaleChunk((event as any).payload);
 });
 window.addEventListener('unhandledrejection', (event) => {
-  if (isChunkLoadError(event.reason)) void recoverFromStaleChunk(event.reason);
+  if (isStaleBundleError(event.reason)) void recoverFromStaleChunk(event.reason);
 });
 
 // No service worker (permanent stale-chunk fix, 2026-12-30): a caching
@@ -29,6 +29,15 @@ if ('serviceWorker' in navigator) {
       .catch(() => {});
   }
 }
+
+// The cache-bust marker has done its job once this fresh shell boots.
+try {
+  const url = new URL(window.location.href);
+  if (url.searchParams.has('app-update')) {
+    url.searchParams.delete('app-update');
+    window.history.replaceState(window.history.state, '', url.toString());
+  }
+} catch { /* ignore */ }
 
 const rootElement = document.getElementById('root');
 if (!rootElement) {
