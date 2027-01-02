@@ -22,7 +22,16 @@ export const termOrder = (term?: string): number => TERM_ORDER[term || 'Baseline
 const isBaselineTerm = (term?: string) => !term || term === 'Baseline';
 
 export function resultAcademicYear(r: FitnessResult): string {
-  if (r.academicYear) return r.academicYear;
+  if (r.academicYear) {
+    // Stored labels vary ("2026-2027", "2026–27", "2026-27"); canonicalize
+    // so existing baseline is not hidden by a separator mismatch.
+    const m = String(r.academicYear).match(/(\d{4})\D+(\d{2,4})/);
+    if (m) {
+      const start = Number(m[1]);
+      return `${start}–${start + 1}`;
+    }
+    return r.academicYear;
+  }
   const d = r.date ? new Date(r.date) : null;
   return d && !Number.isNaN(d.getTime()) ? getAcademicYearLabel(d) : getAcademicYearLabel();
 }

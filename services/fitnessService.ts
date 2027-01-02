@@ -28,6 +28,7 @@ import {
 } from '../types';
 import { reconcileRegisteredUsers } from '../utils/userReconciliation';
 import { normalizePracticalAssessment, hasSavablePracticalMarks } from '../utils/practicalMarks';
+import { mergeRecordsById, ownRegisterScopeIds } from '../utils/registerScope';
 
 export enum OperationType {
   CREATE = 'create',
@@ -763,7 +764,7 @@ export const fitnessService = {
     displayName?: string | null
   ): Promise<SchoolMember | null> => {
     const cleanEmail = (rawEmail || '').trim().toLowerCase();
-    if (!uid || !emailVerified || !cleanEmail || isBrandSuperAdmin(cleanEmail)) {
+    if (!uid || !emailVerified || !cleanEmail) {
       return null;
     }
 
@@ -832,17 +833,9 @@ export const fitnessService = {
     const normalizedAuthEmail = (currentUser.email || '').trim().toLowerCase();
     const isVerifiedSuperAccount = Boolean(currentUser.emailVerified === true && isBrandSuperAdmin(normalizedAuthEmail));
 
-    if (isVerifiedSuperAccount) {
-      const virtualSuperMember: SchoolMember = {
-        uid,
-        schoolId: `personal_${uid}`,
-        role: 'teacher',
-        displayName: currentUser.displayName || 'Super Admin',
-        email: normalizedAuthEmail
-      };
-      schoolMemberCache[uid] = virtualSuperMember;
-      return virtualSuperMember;
-    }
+    // Super Admin is also a teacher with an own school/register. Do not
+    // force a virtual personal workspace: resolve the real schoolMembers /
+    // users record below (own tenant only; rules still block other schools).
 
     if (schoolMemberCache[uid] !== undefined && schoolMemberCache[uid] !== null) {
       return schoolMemberCache[uid];
@@ -850,7 +843,7 @@ export const fitnessService = {
 
     // Seed immediately from localStorage cache on cold boot and refresh once in background
     const localCached = offlineCacheService.getMemberFromOfflineCache(uid);
-    if (localCached && !schoolMemberRefreshedThisSession.has(uid)) {
+    if (localCached && !isVerifiedSuperAccount && !schoolMemberRefreshedThisSession.has(uid)) {
       schoolMemberCache[uid] = localCached;
       schoolMemberRefreshedThisSession.add(uid);
       // Quiet background refresh so removed teachers lose stale access & newly invited teachers claim their school
@@ -1128,17 +1121,16 @@ export const fitnessService = {
     try {
       let data: Student[] = [];
 
-      if (effectiveSchoolId) {
-        const qSchool = query(collection(db, 'students'), where('schoolId', '==', effectiveSchoolId));
-        const snapSchool = await getDocs(qSchool);
-        data = snapSchool.docs.map((doc: any) => doc.data() as Student);
-      }
-
-      if (data.length === 0 && teacherId && (!effectiveSchoolId || effectiveSchoolId.startsWith('personal_'))) {
-        const qTeacher = query(collection(db, 'students'), where('teacherId', '==', teacherId));
-        const snapTeacher = await getDocs(qTeacher);
-        data = snapTeacher.docs.map((doc: any) => doc.data() as Student);
-      }
+      const scopeIds = ownRegisterScopeIds(teacherId, effectiveSchoolId);
+      const scopeGroups = await Promise.all(scopeIds.map(async (scopeId) => {
+        try {
+          const snap = await getDocs(query(collection(db, 'students'), where('schoolId', '==', scopeId)));
+          return snap.docs.map((doc: any) => doc.data() as Student);
+        } catch {
+          return [] as Student[];
+        }
+      }));
+      data = mergeRecordsById(scopeGroups);
 
       if (effectiveSchoolId && !effectiveSchoolId.startsWith('personal_')) {
         syncSchoolRegistrationCount(effectiveSchoolId, schoolCache[effectiveSchoolId]?.name || '', data.length).catch(() => {});
@@ -1308,65 +1300,62 @@ export const fitnessService = {
 
   subscribeToResults: (teacherId: string, schoolId: string | undefined, isAdmin: boolean, callback: (results: FitnessResult[]) => void) => {
     const effectiveSchoolId = schoolId || `personal_${teacherId}`;
-    const channelKey = effectiveSchoolId;
-
+    const scopeIds = ownRegisterScopeIds(teacherId, effectiveSchoolId);
+    const channelKey = `${teacherId}::${effectiveSchoolId}`;
     if (!resultsChannels[channelKey]) {
-      resultsChannels[channelKey] = {
-        callbacks: new Set(),
-        unsubFirestore: null,
-        lastData: null,
-        hasSyncedFromServer: false
-      };
+      resultsChannels[channelKey] = { callbacks: new Set(), unsubFirestore: null, lastData: null, hasSyncedFromServer: false };
     }
-
     const channel = resultsChannels[channelKey];
     channel.callbacks.add(callback);
-
-    // Emit immediately from in-memory session cache or localStorage offline cache (<2ms)
-    if (channel.lastData !== null) {
+    if (channel.lastData !== null && channel.lastData.length > 0) {
       callback(channel.lastData);
     } else {
       const cachedResults = offlineCacheService.getResultsFromOfflineCache(channelKey);
-      if (cachedResults.length > 0) {
-        channel.lastData = cachedResults;
-        callback(cachedResults);
-      }
+      if (cachedResults.length > 0) { channel.lastData = cachedResults; callback(cachedResults); }
     }
-
     if (!auth.currentUser) {
-      callback(channel.lastData ?? offlineCacheService.getResultsFromOfflineCache(channelKey));
-      return () => {
-        channel.callbacks.delete(callback);
-      };
+      callback([]);
+      return () => { channel.callbacks.delete(callback); };
     }
-
-    // Open at most ONE live Firestore listener per school/scope
     if (!channel.unsubFirestore) {
-      const q = query(collection(db, 'results'), where('schoolId', '==', effectiveSchoolId), limit(5000));
-
-      channel.unsubFirestore = onSnapshot(
-        q,
+      // Existing baseline may sit under the real school id while the profile
+      // resolves to personal (or reverse). Merge every own scope and only
+      // emit after all scopes answered, so an empty first scope never
+      // flashes "no baseline / add class" over an existing register.
+      const byScope = new Map<string, FitnessResult[]>();
+      const pending = new Set(scopeIds);
+      const emit = () => {
+        if (pending.size > 0) return;
+        const results = mergeRecordsById([...byScope.values()]);
+        results.sort((a: FitnessResult, b: FitnessResult) => new Date(b.date).getTime() - new Date(a.date).getTime());
+        channel.lastData = results;
+        channel.hasSyncedFromServer = true;
+        offlineCacheService.saveResultsToOfflineCache(channelKey, results);
+        channel.callbacks.forEach(cb => cb(results));
+      };
+      const unsubs = scopeIds.map((scopeId) => onSnapshot(
+        query(collection(db, 'results'), where('schoolId', '==', scopeId), limit(5000)),
         (snapshot: any) => {
-          const results = snapshot.docs.map((doc: any) => doc.data() as FitnessResult);
-          results.sort((a: FitnessResult, b: FitnessResult) => new Date(b.date).getTime() - new Date(a.date).getTime());
-          channel.lastData = results;
-          channel.hasSyncedFromServer = true;
-          offlineCacheService.saveResultsToOfflineCache(channelKey, results);
-          channel.callbacks.forEach(cb => cb(results));
+          byScope.set(scopeId, snapshot.docs.map((doc: any) => doc.data() as FitnessResult));
+          pending.delete(scopeId);
+          emit();
         },
         (error: any) => {
           console.warn("Firestore results subscription notice:", error?.message || error);
-          const fallback = channel.lastData ?? offlineCacheService.getResultsFromOfflineCache(channelKey);
-          channel.callbacks.forEach(cb => cb(fallback));
+          if (!byScope.has(scopeId)) byScope.set(scopeId, []);
+          pending.delete(scopeId);
+          emit();
         }
-      );
+      ));
+      channel.unsubFirestore = () => unsubs.forEach((unsub) => unsub());
     }
-
     return () => {
       channel.callbacks.delete(callback);
       if (channel.callbacks.size === 0 && channel.unsubFirestore) {
         channel.unsubFirestore();
         channel.unsubFirestore = null;
+        channel.lastData = null;
+        channel.hasSyncedFromServer = false;
       }
     };
   },
@@ -1396,9 +1385,13 @@ export const fitnessService = {
     if (!auth.currentUser) return [];
     try {
       const effectiveSchoolId = schoolId || `personal_${teacherId}`;
-      const q = query(collection(db, 'results'), where('schoolId', '==', effectiveSchoolId));
-      const snapshot = await getDocs(q);
-      const results = snapshot.docs.map((doc: any) => doc.data() as FitnessResult);
+      const groups = await Promise.all(ownRegisterScopeIds(teacherId, effectiveSchoolId).map(async (scopeId) => {
+        try {
+          const snapshot = await getDocs(query(collection(db, 'results'), where('schoolId', '==', scopeId)));
+          return snapshot.docs.map((doc: any) => doc.data() as FitnessResult);
+        } catch { return [] as FitnessResult[]; }
+      }));
+      const results = mergeRecordsById(groups);
       results.sort((a: FitnessResult, b: FitnessResult) => new Date(b.date).getTime() - new Date(a.date).getTime());
       return results;
     } catch (err) {
@@ -1412,60 +1405,59 @@ export const fitnessService = {
     // on a shared device. Empty list only; no cache read.
     if (!auth.currentUser) { callback([]); return () => {}; }
     const effectiveSchoolId = schoolId || `personal_${teacherId}`;
-    const channelKey = effectiveSchoolId;
-
+    const scopeIds = ownRegisterScopeIds(teacherId, effectiveSchoolId);
+    const channelKey = `${teacherId}::${effectiveSchoolId}`;
     if (!studentsChannels[channelKey]) {
-      studentsChannels[channelKey] = {
-        callbacks: new Set(),
-        unsubFirestore: null,
-        lastData: null,
-        hasSyncedFromServer: false
-      };
+      studentsChannels[channelKey] = { callbacks: new Set(), unsubFirestore: null, lastData: null, hasSyncedFromServer: false };
     }
-
     const channel = studentsChannels[channelKey];
     channel.callbacks.add(callback);
-
-    // Immediately trigger callback from session memory or school-scoped offline cache for instant non-blocking load
-    if (channel.lastData !== null) {
+    // Cached existing students may show instantly; an empty cache must not
+    // end loading or flash Step 1 before Firestore scopes answer.
+    if (channel.lastData !== null && channel.lastData.length > 0) {
       callback(channel.lastData);
     } else {
       const cachedStudents = offlineCacheService.getStudentsFromOfflineCache(effectiveSchoolId);
-      if (cachedStudents.length > 0) {
-        channel.lastData = cachedStudents;
-        callback(cachedStudents);
-      }
+      if (cachedStudents.length > 0) { channel.lastData = cachedStudents; callback(cachedStudents); }
     }
-
-
     if (!channel.unsubFirestore) {
-      const q = query(collection(db, 'students'), where('schoolId', '==', effectiveSchoolId));
-
-      channel.unsubFirestore = onSnapshot(
-        q,
+      const byScope = new Map<string, Student[]>();
+      const pending = new Set(scopeIds);
+      const emit = () => {
+        if (pending.size > 0) return;
+        const data = mergeRecordsById([...byScope.values()]);
+        channel.lastData = data;
+        channel.hasSyncedFromServer = true;
+        offlineCacheService.saveStudentsToOfflineCache(data);
+        if (!effectiveSchoolId.startsWith('personal_')) {
+          const schoolCount = byScope.get(effectiveSchoolId)?.length ?? data.length;
+          syncSchoolRegistrationCount(effectiveSchoolId, schoolCache[effectiveSchoolId]?.name || '', schoolCount).catch(() => {});
+        }
+        channel.callbacks.forEach(cb => cb(data));
+      };
+      const unsubs = scopeIds.map((scopeId) => onSnapshot(
+        query(collection(db, 'students'), where('schoolId', '==', scopeId)),
         (snapshot: any) => {
-          const data = snapshot.docs.map((doc: any) => doc.data() as Student);
-          channel.lastData = data;
-          channel.hasSyncedFromServer = true;
-          offlineCacheService.saveStudentsToOfflineCache(data);
-          if (!effectiveSchoolId.startsWith('personal_')) {
-            syncSchoolRegistrationCount(effectiveSchoolId, schoolCache[effectiveSchoolId]?.name || '', data.length).catch(() => {});
-          }
-          channel.callbacks.forEach(cb => cb(data));
+          byScope.set(scopeId, snapshot.docs.map((doc: any) => doc.data() as Student));
+          pending.delete(scopeId);
+          emit();
         },
         (error: any) => {
           console.warn("Firestore students subscription notice (fallback to offline):", error?.message || error);
-          const offlineStudents = channel.lastData ?? offlineCacheService.getStudentsFromOfflineCache(effectiveSchoolId);
-          channel.callbacks.forEach(cb => cb(offlineStudents));
+          if (!byScope.has(scopeId)) byScope.set(scopeId, []);
+          pending.delete(scopeId);
+          emit();
         }
-      );
+      ));
+      channel.unsubFirestore = () => unsubs.forEach((unsub) => unsub());
     }
-
     return () => {
       channel.callbacks.delete(callback);
       if (channel.callbacks.size === 0 && channel.unsubFirestore) {
         channel.unsubFirestore();
         channel.unsubFirestore = null;
+        channel.lastData = null;
+        channel.hasSyncedFromServer = false;
       }
     };
   },
